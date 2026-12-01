@@ -1,6 +1,6 @@
 # CHANGELOG
 
-- 2026-12-01: Save button moved to a sticky bottom bar (shown only when there are unsaved changes) in version form, settings and permissions screens; structure editor already had one. 66 test files pass; not browser-tested.
+- 2026-12-01: Save button now lives in the top header (compact bar anchored after the breadcrumb via CSS anchor positioning, shown only when there are unsaved changes) in version form, structure editor, settings and permissions. Tests pass; not browser-tested.
 
 - 2026-12-01: Permissions built (SPEC §5.2א): roles/positions/20 objects, system+version membership, join requests, pending/provisioned users, admin tab, filtered lists, per-control gating; single enforcement in a storage authorizer (`requiredObjects`, portable to a server). Bootstrap is an Initialize button (not install settings). "מוצר"→"מערכת". Go + security review closed.
 

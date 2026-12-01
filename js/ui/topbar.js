@@ -112,6 +112,7 @@
         h('div', { class: 'app-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
         h('nav', { class: 'breadcrumb', 'aria-label': 'מיקום' }, crumbs(ctx, viewName)),
         h('span', { class: 'topbar-spacer' }),
+        h('span', { class: 'save-anchor', 'aria-hidden': 'true' }),
         ctx.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
         ctx.user ? requestsBtn : null,
         ctx.user ? userMenu(ctx, safe) : null),

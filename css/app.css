@@ -380,7 +380,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
      .avatar(.avatar-sm|.avatar-lg)               initials circle
      .menu-wrap > .menu-trigger + .menu > .menu-item(.menu-item-danger) / .menu-sep    C.menu(trigger, items)
      .empty-state > .empty-state-icon/.empty-state-title/.empty-state-help            C.emptyState({icon,title,text,action})
-     .savebar > .savebar-text + buttons           sticky bottom save bar (show only when dirty)
+     .savebar > .savebar-text + buttons           save bar inside the top header (show only when dirty)
      .progress-ring (SVG)                         C.progressRing(percent, size);  .progress > span = thin bar
      .card, .badge, .banner(-warn|-error|-readonly), .icon-tile, .modal, .toast
    ===================================================================================== */
@@ -647,26 +647,28 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .empty-state-help { max-width: 440px; color: var(--c-muted); }
 .empty-state .btn { margin-top: var(--sp-3); }
 
-/* ---------- sticky save bar ---------- */
+/* ---------- save bar: lives inside the top header, in the free space after the breadcrumb ---------- */
 .savebar {
-  position: sticky;
-  bottom: var(--sp-4);
-  z-index: 40;
+  position: fixed;
+  top: calc(var(--header-height) / 2);
+  inset-inline-end: 260px;
+  position-anchor: --save-anchor;
+  top: anchor(center);
+  inset-inline-end: anchor(end);
+  translate: 0 -50%;
+  z-index: 70;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  margin-top: var(--sp-4);
-  padding: 10px 12px;
-  padding-inline-start: var(--sp-5);
-  background: var(--c-inverse);
-  color: var(--c-on-inverse);
+  gap: var(--sp-2);
+  padding: 2px 4px;
+  padding-inline-start: var(--sp-3);
+  background: var(--c-surface-3);
+  border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
   animation: vt-rise var(--t) var(--ease);
 }
-.savebar-text { flex: 1; font-weight: var(--fw-medium); }
-.savebar .btn-ghost { color: var(--c-on-inverse-muted); }
-.savebar .btn-ghost:hover:not(:disabled) { background: var(--c-inverse-hover); color: var(--c-on-inverse); }
+.savebar .btn { height: 28px; padding-inline: 10px; font-size: var(--fs-sm); }
+.savebar-text { font-size: var(--fs-sm); font-weight: var(--fw-medium); white-space: nowrap; }
 @keyframes vt-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- progress: ring (SVG) and thin bar ---------- */
