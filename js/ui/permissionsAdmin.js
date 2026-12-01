@@ -46,9 +46,10 @@
   /** A save bar: dirty marker, save, discard. */
   function bar(label, session, save, discard) {
     const dirty = session.isDirty();
-    return h('div', { class: 'perm-bar' }, h('span', { class: 'dirty-marker' }, dirty ? '● שינויים שלא נשמרו' : ''), h('span', { class: 'topbar-spacer' }),
-      h('button', { type: 'button', class: 'btn btn-primary', disabled: !dirty, onClick: save }, 'שמירת ' + label),
-      h('button', { type: 'button', class: 'btn', disabled: !dirty, onClick: discard }, 'ביטול שינויי ' + label));
+    return h('div', { class: 'savebar', hidden: !dirty },
+      h('span', { class: 'savebar-text', role: 'status' }, dirty ? '● שינויים שלא נשמרו: ' + label : ''),
+      h('button', { type: 'button', class: 'btn btn-ghost', disabled: !dirty, onClick: discard }, 'ביטול שינויי ' + label),
+      h('button', { type: 'button', class: 'btn btn-primary', disabled: !dirty, onClick: save }, 'שמירת ' + label));
   }
 
   async function adminScreen(container, ctx) {
@@ -91,9 +92,9 @@
       if (closed || mine !== token) return;
       VT.dom.mount(container,
         h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'הרשאות'), h('p', { class: 'view-subtitle' }, 'רולים, תפקידים, משתמשים וחברויות'))),
+        generalCard(env), roles.rolesCard(env), roles.matrixCard(env), roles.positionsCard(env), VT.ui.permissionsUsers.usersCard(env), members, queue,
         h('div', { class: 'permissions-bars' }, bar('הרשאות', env.permsSession, guard('שמירת הרשאות', savePerms), discard(env.permsSession)),
-          bar('משתמשים', env.usersSession, guard('שמירת משתמשים', saveUsers), discard(env.usersSession))),
-        generalCard(env), roles.rolesCard(env), roles.matrixCard(env), roles.positionsCard(env), VT.ui.permissionsUsers.usersCard(env), members, queue);
+          bar('משתמשים', env.usersSession, guard('שמירת משתמשים', saveUsers), discard(env.usersSession))));
     };
     await env.draw();
     return () => { closed = true; ctx.untrackSession(env.permsSession); ctx.untrackSession(env.usersSession); };

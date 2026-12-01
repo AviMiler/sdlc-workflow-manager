@@ -123,8 +123,10 @@
     }
 
     const status = h('span', { class: 'dirty-marker' });
+    let savebar = null;
     function updateStatus() {
       status.textContent = session.isDirty() ? '● שינויים שלא נשמרו' : '';
+      if (savebar) savebar.hidden = !session.isDirty();
     }
 
     async function save() {
@@ -136,12 +138,14 @@
     function draw() {
       root.VT.dom.mount(container,
         h('div', { class: 'view-header' }, h('h2', null, 'הגדרות'), status, h('span', { class: 'topbar-spacer' }),
-          productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : [
-            h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירת הגדרות', save) }, 'שמור'),
-            h('button', { type: 'button', class: 'btn', onClick: guard('ביטול שינויים', discard) }, 'בטל שינויים')]),
+          productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
         listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
-        paramsCard());
+        paramsCard(),
+        productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },
+          h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'),
+          h('button', { type: 'button', class: 'btn btn-ghost', onClick: guard('ביטול שינויים', discard) }, 'בטל שינויים'),
+          h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירת הגדרות', save) }, 'שמור'))));
       updateStatus();
     }
     draw();

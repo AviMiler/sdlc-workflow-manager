@@ -330,7 +330,9 @@ body:has(#topbar:empty) { background: radial-gradient(1200px 600px at 50% -10%, 
 }
 
 /* ---------- permissions screen, no-access and join-request screens (tokens only) ---------- */
-.permissions-bars { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.permissions-bars { display: flex; flex-direction: column; gap: var(--sp-2); position: sticky; bottom: var(--sp-4); z-index: 40; }
+.permissions-bars .savebar { margin-top: 0; position: static; }
+.savebar[hidden] { display: none; }
 .matrix-group { margin-bottom: var(--sp-4); }
 .matrix-row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: var(--sp-3); align-items: center; padding: var(--sp-1) 0; border-bottom: 1px solid var(--c-border); }
 .membership-system, .membership-version, .provision-form { margin-top: var(--sp-4); }

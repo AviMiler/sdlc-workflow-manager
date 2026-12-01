@@ -102,7 +102,7 @@
       };
     };
     const first = perm();
-    const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, status: null, collapsed: {},
+    const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
       screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null };
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
@@ -117,6 +117,7 @@
       const dirty = session.isDirty();
       view.status.textContent = dirty ? '● שינויים שלא נשמרו' : '';
       view.saveBtn.disabled = !dirty || readOnly;
+      if (view.savebar) view.savebar.hidden = !dirty || readOnly || view.tab !== 'form';
     }
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
@@ -164,12 +165,13 @@
       view.stepper.el.hidden = view.tab !== 'form';
       view.saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, icon('save'), 'שמור');
       view.status = h('span', { class: 'dirty-marker' });
+      view.savebar = readOnly ? null : h('div', { class: 'savebar no-print', hidden: true }, h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'), view.saveBtn);
       const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' btn-primary' : ''), onClick: setTab(id) }, label);
       buildForm();
       root.VT.dom.mount(container,
         h('div', { class: 'view-header form-commands no-print' }, back, view.status, h('span', { class: 'topbar-spacer' }),
           h('div', { class: 'command-bar' },
-            readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : view.saveBtn,
+            readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
             readOnly || !p.structure ? null : h('button', { type: 'button', class: 'btn btn-command', onClick: guard('משיכת שדות', pull) }, icon('pull'), 'משוך שדות חדשים מהתבנית'),
             p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: () => root.print() }, icon('print'), 'הדפסה') : null,
             p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV') : null)),
@@ -180,7 +182,8 @@
         view.stepper.el,
         view.formArea,
         view.screensPanel.el,
-        h('div', { hidden: view.tab !== 'structure' }, editor.el));
+        h('div', { hidden: view.tab !== 'structure' }, editor.el),
+        view.savebar);
       updateAll();
     }
 
