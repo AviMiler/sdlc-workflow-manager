@@ -1,0 +1,80 @@
+// Tests for js/ui/format.js: Hebrew relative time, date-time text, content description for conflicts, human labels for dirty paths.
+'use strict';
+const assert = require('node:assert');
+const { test } = require('./helpers/harness.js');
+const F = require('../js/ui/format.js');
+const { makeVersionDoc } = require('./helpers/fixtures.js');
+
+const NOW = '2026-11-30T12:00:00.000Z';
+const ago = (ms) => new Date(Date.parse(NOW) - ms).toISOString();
+const MIN = 60000, HOUR = 3600000, DAY = 86400000;
+
+test('relativeTime uses Hebrew singular/dual/plural forms by unit', () => {
+  assert.strictEqual(F.relativeTime(ago(20000), NOW), 'הרגע');
+  assert.strictEqual(F.relativeTime(ago(MIN), NOW), 'לפני דקה');
+  assert.strictEqual(F.relativeTime(ago(5 * MIN), NOW), 'לפני 5 דקות');
+  assert.strictEqual(F.relativeTime(ago(HOUR), NOW), 'לפני שעה');
+  assert.strictEqual(F.relativeTime(ago(2 * HOUR), NOW), 'לפני שעתיים');
+  assert.strictEqual(F.relativeTime(ago(7 * HOUR), NOW), 'לפני 7 שעות');
+  assert.strictEqual(F.relativeTime(ago(DAY), NOW), 'לפני יום');
+  assert.strictEqual(F.relativeTime(ago(2 * DAY), NOW), 'לפני יומיים');
+  assert.strictEqual(F.relativeTime(ago(9 * DAY), NOW), 'לפני 9 ימים');
+});
+
+test('relativeTime falls back to a date for old timestamps and to empty text for garbage', () => {
+  assert.strictEqual(F.relativeTime(new Date(2026, 0, 5, 10, 0).toISOString(), NOW), '05/01/2026');
+  assert.strictEqual(F.relativeTime('not a date', NOW), '');
+  assert.strictEqual(F.relativeTime(null, NOW), '');
+});
+
+test('formatDateTime renders local dd/mm/yyyy hh:mm', () => {
+  assert.strictEqual(F.formatDateTime(new Date(2026, 10, 30, 9, 4).toISOString()), '30/11/2026 09:04');
+  assert.strictEqual(F.formatDateTime(''), '');
+});
+
+test('describeContent shows a lone value plainly and labels data fields with Hebrew booleans', () => {
+  assert.strictEqual(F.describeContent({ value: 'testing' }), 'testing');
+  assert.strictEqual(F.describeContent({ data: { done: true }, na: null, dueDate: null, assignee: null }), 'בוצע: כן');
+  assert.strictEqual(F.describeContent({ data: { done: false } }), 'בוצע: לא');
+});
+
+test('describeContent shows N/A with its reason, skips empty fields, and joins list items by name', () => {
+  assert.strictEqual(F.describeContent({ data: {}, na: { reason: 'אין שינויי DB' } }), 'לא רלוונטי: אין שינויי DB');
+  assert.strictEqual(F.describeContent({ data: {}, na: null, dueDate: null }), '(ריק)');
+  assert.strictEqual(F.describeContent({ list: [{ id: 'a', name: 'גבייה' }, { id: 'b', name: 'חיוב' }] }), 'רשימה: גבייה, חיוב');
+});
+
+test('describeContent of undefined (the element no longer exists) says so', () => {
+  assert.strictEqual(F.describeContent(undefined), '(לא קיים)');
+});
+
+test('pathLabel names meta fields, items under their stage, and singletons in Hebrew', () => {
+  const doc = makeVersionDoc();
+  assert.strictEqual(F.pathLabel(doc, 'meta.status'), 'פרט גירסה: סטטוס');
+  assert.strictEqual(F.pathLabel(doc, 'item:itm_task0001.value'), 'פיתוח › Code Review (ערך)');
+  assert.strictEqual(F.pathLabel(doc, 'item:itm_task0001.def'), 'פיתוח › Code Review (הגדרה)');
+  assert.strictEqual(F.pathLabel(doc, 'item:itm_gng00001.value.entries.qa'), 'שחרור › Go/No-Go (ערך: qa)');
+  assert.strictEqual(F.pathLabel(doc, 'stage:stg_bbbbbbbb.def'), 'שלב: שחרור (הגדרה)');
+  assert.strictEqual(F.pathLabel(doc, 'rules'), 'כללי אכיפה');
+  assert.strictEqual(F.pathLabel({}, 'products'), 'מוצרים');
+  assert.strictEqual(F.pathLabel({ users: { usr_a: { name: 'דנה' } } }, 'user:usr_a'), 'משתמש: דנה');
+});
+
+test('pathLabel falls back to the raw path for unknown or missing parents instead of throwing', () => {
+  assert.strictEqual(F.pathLabel(makeVersionDoc(), 'item:itm_gone0000.value'), 'item:itm_gone0000.value');
+  assert.strictEqual(F.pathLabel(makeVersionDoc(), '???'), '???');
+});
+
+test('pathLabel names a linked screen by its name, falling back to its id', () => {
+  const doc = makeVersionDoc();
+  doc.linkedScreens = { scr_aaaaaaaa: { rev: 1, name: 'קופה', url: 'https://a.b', hidden: false, order: 10 } };
+  assert.strictEqual(F.pathLabel(doc, 'screen:scr_aaaaaaaa'), 'מסך מקושר: קופה');
+  assert.strictEqual(F.pathLabel(doc, 'screen:scr_bbbbbbbb'), 'מסך מקושר: scr_bbbbbbbb');
+});
+
+test('describeContent of a screen shows name, url and "הוסתר", but never the order bookkeeping', () => {
+  const shown = F.describeContent({ hidden: false, order: 10, name: 'קופה', url: 'https://a.b' });
+  assert.strictEqual(shown, 'שם: קופה\nקישור: https://a.b');
+  const hidden = F.describeContent({ hidden: true, order: 10, name: 'קופה', url: 'https://a.b' });
+  assert.strictEqual(hidden, 'הוסתר\nשם: קופה\nקישור: https://a.b');
+});

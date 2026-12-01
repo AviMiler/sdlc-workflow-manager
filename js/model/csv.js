@@ -1,0 +1,98 @@
+// CSV export (SPEC §5.9): cell escaping with formula guard, UTF-8 BOM, per-version rows (one per field), dashboard rows.
+(function (root) {
+  'use strict';
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const E = isNode ? require('../core/elements.js') : root.VT.elements;
+  const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
+
+  const BOM = '﻿';
+  const VERSION_HEADER = ['שלב', 'שדה', 'סוג', 'ערך', 'סטטוס השלמה', 'עודכן על ידי', 'מתי', 'הערה'];
+  const DASHBOARD_HEADER = ['מוצר', 'גירסה', 'מספר גירסה', 'סוג', 'סטטוס', 'תאריך יעד', 'מנהל שחרור', 'התקדמות %', 'התראות'];
+
+  /**
+   * One CSV cell. Strings that Excel would execute as formulas (=, +, -, @ ...) get a leading apostrophe,
+   * except plain numeric strings. Quotes cells containing comma, quote or newline.
+   * @param {*} v @returns {string}
+   */
+  function escapeCell(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    let s = String(v);
+    if (/^[=+\-@\t\r]/.test(s) && !/^[-+]?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** @param {*[][]} rows @returns {string} CSV text starting with a UTF-8 BOM, CRLF row separators */
+  function toCsv(rows) {
+    return BOM + rows.map((r) => r.map(escapeCell).join(',')).join('\r\n');
+  }
+
+  /** @param {Object} item @returns {{by:Object, at:string, note:string}|null} the most recent real edit of the value or its entries */
+  function lastEdit(item) {
+    const v = item.value;
+    if (!v) return null;
+    const cands = [];
+    if (v.rev > 1 || !E.isEmptyValueContent(E.contentOf(v))) cands.push(v);
+    Object.keys(v.entries || {}).forEach((k) => cands.push(v.entries[k]));
+    if (cands.length === 0) return null;
+    return cands.reduce((best, c) => (c.at > best.at ? c : best));
+  }
+
+  /** @param {Object} item @returns {string} completion status in Hebrew */
+  function statusText(item) {
+    const na = item.value && item.value.na;
+    if (na && na.reason && item.def.allowNA) return 'לא רלוונטי';
+    const p = F.rowProgress(item);
+    const ratio = p && p.total > 0 ? ' (' + p.closed + '/' + p.total + ')' : '';
+    if (C.isItemBlocked(item)) return 'חסום' + ratio;
+    if (C.isItemComplete(item)) return 'הושלם' + ratio;
+    if (C.isItemFilled(item)) return 'בתהליך' + ratio;
+    return 'לא התחיל' + ratio;
+  }
+
+  /**
+   * Rows of the version CSV (without header): one per visible field of a visible stage; display-only types skipped.
+   * @param {Object} doc version document
+   * @param {{userName:(id:string)=>string, roleName:(id:string)=>string}} ctx
+   * @returns {string[][]} [stage, field, type, value, completion, updatedBy, when, note]
+   */
+  function versionRows(doc, ctx) {
+    const typeLabel = {};
+    F.catalog().forEach((t) => { typeLabel[t.id] = t.label; });
+    const rows = [];
+    C.visibleStages(doc).forEach((stage) => {
+      C.visibleValueItems(stage).forEach((item) => {
+        const na = item.value && item.value.na;
+        const value = na && na.reason && item.def.allowNA ? 'לא רלוונטי: ' + na.reason
+          : C.hasValidNoContent(item) ? 'אין תוכן: ' + item.value.noContent.reason.trim() : F.csvValue(item, ctx);
+        const edit = lastEdit(item);
+        rows.push([
+          stage.def.title, item.def.label, typeLabel[item.def.type] || item.def.type, value, statusText(item),
+          edit ? edit.by.name : '', edit ? edit.at : '', edit ? edit.note || '' : ''
+        ]);
+      });
+    });
+    return rows;
+  }
+
+  /** @param {Object} doc @param {Object} ctx see versionRows @returns {string} the version CSV, BOM included */
+  function versionCsv(doc, ctx) {
+    return toCsv([VERSION_HEADER].concat(versionRows(doc, ctx)));
+  }
+
+  /**
+   * @param {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,releaseManagerName:string,progressPercent:number,alerts:string[]}[]} summaries
+   * @returns {string} the dashboard CSV (the rows given, i.e. the currently filtered ones), BOM included
+   */
+  function dashboardCsv(summaries) {
+    return toCsv([DASHBOARD_HEADER].concat(summaries.map((s) => [
+      s.productName, s.name, s.versionNumber, s.versionType, s.status, s.plannedRelease, s.releaseManagerName, s.progressPercent, (s.alerts || []).join('; ')
+    ])));
+  }
+
+  const api = { BOM, escapeCell, toCsv, versionRows, versionCsv, dashboardCsv };
+  const VT = (root.VT = root.VT || {});
+  VT.csv = api;
+  if (isNode) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

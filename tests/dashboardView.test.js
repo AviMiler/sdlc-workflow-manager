@@ -1,0 +1,306 @@
+// Smoke tests for the dashboard, my-tasks and archive views (js/ui/dashboard*.js, myTasks.js, archiveView.js) over the fake-DOM harness.
+'use strict';
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('./helpers/harness.js');
+const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
+const H = require('./helpers/uiHarness.js');
+const { bootSignedIn, flush, click, typeInto, setSelect, inputs, selects, tab, viewText } = H;
+const DEF = require('../js/model/defaults.js');
+const V = require('../js/model/versions.js');
+const { DANA, T0, T1 } = require('./helpers/fixtures.js');
+
+const ROOT = path.join(__dirname, '..');
+const VIEW_FILES = ['js/ui/dashboardFilters.js', 'js/ui/dashboard.js', 'js/ui/myTasks.js', 'js/ui/archiveView.js'];
+const NOW = '2026-12-01T12:00:00.000Z';
+const PRODUCT = 'prd_a1b2c3d4';
+
+/** Boots a signed-in app, loads the view scripts on top (tracker.html is not edited by this feature), fixes the clock, adds one product. */
+async function boot() {
+  const app = await bootSignedIn();
+  if (!app.VT.ui.dashboard) VIEW_FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), app.win, { filename: f }));
+  const ctx = app.VT.ui.app.ctx;
+  ctx.now = () => NOW;
+  const s = app.mem.peek('config/settings.json');
+  s.products.list = [{ id: PRODUCT, name: 'גבייה' }];
+  app.mem.put('config/settings.json', JSON.stringify(s));
+  await ctx.reloadConfig();
+  app.navs = [];
+  ['version', 'versionNew'].forEach((name) => app.VT.ui.registerView(name, (c, x, params) => { app.navs.push({ name, params }); }));
+  app.ctx = ctx;
+  return app;
+}
+
+/** Writes a version file built from the regular template; returns its file name. */
+function addVersion(app, over) {
+  const o = over || {};
+  const tpl = DEF.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_regular').doc;
+  const meta = Object.assign({ name: 'גבייה 4.2', versionNumber: '4.2.0', productId: PRODUCT, plannedRelease: '2026-12-20', releaseManager: app.store.get('vt.userId'), status: 'development' }, o.meta);
+  const doc = V.createVersionFromTemplate(tpl, meta, DANA, T1);
+  if (o.statusAt) doc.meta.status.at = o.statusAt;
+  const file = V.versionFileName(PRODUCT, meta.versionNumber);
+  app.mem.put((o.dir || 'versions') + '/' + file, JSON.stringify(doc));
+  return file;
+}
+
+const open = async (app, label) => { click(tab(app, label)); await flush(); };
+const trs = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+const labelStarting = (app, text) => findAll(app.$('view'), (n) => n.tag === 'label' && textOf(n).trim().indexOf(text) === 0)[0];
+const filterInput = (app, label) => inputs(labelStarting(app, label))[0];
+
+test('dashboard: table shows product, version, status, manager, progress and a colored cell per stage with tooltip', async () => {
+  const app = await boot();
+  addVersion(app);
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 1);
+  const text = textOf(trs(app)[0]);
+  ['גבייה', '4.2.0', 'פיתוח', '20/12/2026', 'דנה כהן', '0%'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
+  const cells = findAll(trs(app)[0], (n) => / ?stage-cell /.test(' ' + n.className + ' '));
+  assert.ok(cells.length >= 3);
+  assert.match(cells[0].attrs.title, /לא התחיל/);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('dashboard: a past-due version gets an alert badge and the has-alert row class; a healthy one does not', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-11-01' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', plannedRelease: '2027-03-01' } });
+  await open(app, 'דשבורד');
+  const alerted = trs(app).filter((r) => String(r.className).indexOf('has-alert') !== -1);
+  assert.strictEqual(alerted.length, 1);
+  assert.match(textOf(alerted[0]), /1\.0\.0/);
+  assert.match(textOf(alerted[0]), /תאריך יעד עבר/);
+});
+
+test('dashboard: corrupt and newer-schema files are warned about visibly, left untouched, and the other versions still show', async () => {
+  const app = await boot();
+  addVersion(app);
+  app.mem.put('versions/broken.json', '{"schemaVersion":1,');
+  const newer = JSON.stringify({ schemaVersion: 99 });
+  app.mem.put('versions/future.json', newer);
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 1);
+  assert.match(viewText(app), /broken\.json/);
+  assert.match(viewText(app), /future\.json/);
+  assert.strictEqual(app.mem.files.get('versions/broken.json').text, '{"schemaVersion":1,');
+  assert.strictEqual(app.mem.files.get('versions/future.json').text, newer);
+});
+
+test('dashboard: free-text filter narrows the rows, is saved in localStorage, and is restored when the view is opened again', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 2);
+  typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
+  assert.strictEqual(trs(app).length, 1);
+  assert.match(textOf(trs(app)[0]), /2\.0\.0/);
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).text, 'בטא');
+  await open(app, 'תבניות');
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 1);
+  assert.strictEqual(filterInput(app, 'חיפוש חופשי').value, 'בטא');
+  click(byText(app.$('view'), 'button', 'נקה סינון'));
+  assert.strictEqual(trs(app).length, 2);
+});
+
+test('dashboard: a status filter works and clicking a sortable header sorts both ways', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing' } });
+  await open(app, 'דשבורד');
+  const order = () => trs(app).map((r) => (textOf(r).match(/\d\.0\.0/) || [])[0]);
+  const th = () => findAll(app.$('view'), (n) => n.tag === 'th' && textOf(n).trim().indexOf('גירסה') === 0)[0];
+  click(th());
+  assert.deepStrictEqual(order(), ['1.0.0', '2.0.0']);
+  click(th());
+  assert.deepStrictEqual(order(), ['2.0.0', '1.0.0']);
+  setSelect(selects(labelStarting(app, 'סטטוס'))[0], 'testing');
+  assert.deepStrictEqual(order(), ['2.0.0']);
+});
+
+test('dashboard: row click opens the version form, the new-version button opens the creation view', async () => {
+  const app = await boot();
+  const file = addVersion(app);
+  await open(app, 'דשבורד');
+  click(trs(app)[0]);
+  await flush();
+  await open(app, 'דשבורד');
+  click(byText(app.$('view'), 'button', 'גירסה חדשה'));
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }, { name: 'versionNew', params: {} }]);
+});
+
+test('dashboard: CSV export gives the filtered rows only, as one string that starts with the BOM', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
+  await open(app, 'דשבורד');
+  typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
+  const saved = [];
+  app.VT.ui.dashboard.downloadText = (text, name) => saved.push({ text, name });
+  click(byText(app.$('view'), 'button', 'ייצוא CSV'));
+  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(saved[0].text.charCodeAt(0), 0xFEFF);
+  assert.ok(saved[0].text.indexOf('2.0.0') !== -1 && saved[0].text.indexOf('1.0.0') === -1);
+  assert.match(saved[0].name, /^dashboard-2026-12-01\.csv$/);
+});
+
+test('dashboard: auto-refresh picks up a new file after the configured seconds and stops when the view is left', async () => {
+  const app = await boot();
+  addVersion(app);
+  const timers = [];
+  app.win.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 1);
+  const refresh = timers.find((t) => t.ms === 30000);
+  assert.ok(refresh, 'refresh timer scheduled at refreshSeconds');
+  addVersion(app, { meta: { versionNumber: '3.0.0' } });
+  refresh.fn();
+  await flush();
+  assert.strictEqual(trs(app).length, 2);
+  const next = timers.filter((t) => t.ms === 30000).pop();
+  await open(app, 'תבניות');
+  let loads = 0;
+  const orig = app.ctx.store.loadVersions;
+  app.ctx.store.loadVersions = (c) => { loads++; return orig(c); };
+  next.fn();
+  await flush();
+  assert.strictEqual(loads, 0, 'no loading after the view was left');
+});
+
+test('dashboard: an eligible released version is archived on load; a failing archive write shows an error toast and the view stays usable', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', status: 'released' }, statusAt: '2026-09-01T10:00:00.000Z' });
+  addVersion(app, { meta: { versionNumber: '2.0.0' } });
+  await open(app, 'דשבורד');
+  assert.deepStrictEqual(Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/')).length, 1);
+  assert.ok(Array.from(app.mem.files.keys()).some((k) => k.startsWith('archive/2026/')));
+  assert.strictEqual(trs(app).length, 1);
+
+  addVersion(app, { meta: { versionNumber: '3.0.0', status: 'cancelled' }, statusAt: '2026-08-01T10:00:00.000Z' });
+  app.mem.hooks.failWrite = (p) => p.startsWith('archive/');
+  await open(app, 'תבניות');
+  await open(app, 'דשבורד');
+  assert.match(app.errorToasts().join(' '), /simulated write failure/);
+  assert.match(viewText(app), /2\.0\.0/);
+});
+
+test('my tasks: open fields of my role are grouped by version, highlighted when overdue, and a click opens the version', async () => {
+  const app = await boot();
+  const file = addVersion(app, { meta: { name: 'גרסת משימות', plannedRelease: '2026-12-05' } });
+  const doc = app.mem.peek('versions/' + file);
+  const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.def.ownerRole === 'qa');
+  assert.ok(item, 'template has a QA-owned field');
+  item.value.dueDate = '2026-11-20';
+  app.mem.put('versions/' + file, JSON.stringify(doc));
+  await open(app, 'המשימות שלי');
+  assert.match(viewText(app), /גרסת משימות/);
+  const rows = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+  assert.ok(rows.length >= 1);
+  const late = rows.filter((r) => String(r.className).indexOf('has-alert') !== -1);
+  const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
+  assert.ok(mine, 'the overdue QA field is highlighted');
+  click(mine);
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+});
+
+test('archive: lists by year, searches, opens read-only with the path, and restores (asking for a new status when it would be archived again)', async () => {
+  const app = await boot();
+  addVersion(app, { dir: 'archive/2026', meta: { versionNumber: '1.0.0', name: 'אלפא', status: 'released' }, statusAt: '2026-09-01T10:00:00.000Z' });
+  addVersion(app, { dir: 'archive/2025', meta: { versionNumber: '0.9.0', name: 'ישנה', status: 'cancelled' }, statusAt: '2025-05-01T10:00:00.000Z' });
+  app.mem.put('archive/2026/bad.json', '{"x":');
+  await open(app, 'ארכיון');
+  assert.match(viewText(app), /2026/);
+  assert.match(viewText(app), /2025/);
+  assert.match(viewText(app), /bad\.json/);
+  const rowsOf = () => findAll(app.$('view'), (n) => n.tag === 'tr' && byText(n, 'button', 'שחזר לפעילות'));
+  assert.strictEqual(rowsOf().length, 2);
+  typeInto(inputs(labelStarting(app, 'חיפוש'))[0], 'אלפא');
+  assert.strictEqual(rowsOf().length, 1);
+
+  click(byText(rowsOf()[0], 'button', 'פתיחה'));
+  await flush();
+  const archivedFile = Array.from(app.mem.files.keys()).find((k) => k.startsWith('archive/2026/') && !k.endsWith('bad.json'));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file: archivedFile, archived: true } }]);
+
+  await open(app, 'ארכיון');
+  typeInto(inputs(labelStarting(app, 'חיפוש'))[0], 'אלפא');
+  click(byText(rowsOf()[0], 'button', 'שחזר לפעילות'));
+  await flush();
+  assert.match(textOf(app.$('modal-root')), /סטטוס חדש/);
+  setSelect(selects(app.$('modal-root'))[0], 'testing');
+  click(byText(app.$('modal-root'), 'button', 'שחזור'));
+  await flush();
+  const live = Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/'));
+  assert.strictEqual(live.length, 1);
+  assert.strictEqual(app.mem.peek(live[0]).meta.status.value, 'testing');
+  assert.strictEqual(app.mem.files.has(archivedFile), false);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+const kpiTile = (app, label) => findAll(app.$('view'), (n) => n.tag === 'button' && /\bkpi\b/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
+const kpiValue = (tile) => textOf(findAll(tile, (n) => n.className === 'kpi-value')[0]);
+
+test('dashboard KPI tiles: count active, in testing, blocked, overdue and releasing within 7 days', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-12-05' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing', plannedRelease: '2027-03-01' } });
+  addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
+  await open(app, 'דשבורד');
+  assert.deepStrictEqual(['פעילות', 'בבדיקות', 'חסומות', 'באיחור', 'שחרור בשבוע הקרוב'].map((l) => kpiValue(kpiTile(app, l))), ['3', '1', '0', '2', '1']);
+  // overdue = 2: 3.0.0 is past its date, and 1.0.0 has a template field due 14 days before release (2026-11-21)
+});
+
+test('dashboard KPI tiles: a click filters the grid and is saved, a second click or "clear" removes it', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2027-02-01' } });
+  addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
+  await open(app, 'דשבורד');
+  assert.strictEqual(trs(app).length, 2);
+  click(kpiTile(app, 'באיחור'));
+  assert.strictEqual(trs(app).length, 1);
+  assert.match(textOf(trs(app)[0]), /3\.0\.0/);
+  assert.strictEqual(kpiTile(app, 'באיחור').attrs['aria-pressed'], 'true');
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).kpi, 'overdue');
+  click(kpiTile(app, 'באיחור'));
+  assert.strictEqual(trs(app).length, 2);
+  assert.strictEqual(kpiTile(app, 'באיחור').attrs['aria-pressed'], 'false');
+  click(kpiTile(app, 'פעילות'));
+  click(byText(app.$('view'), 'button', 'נקה סינון'));
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).kpi, '');
+  assert.strictEqual(kpiTile(app, 'פעילות').attrs['aria-pressed'], 'false');
+});
+
+test('my tasks: an open row of a list_tasks field assigned to me is its own line ("field › row", badge, the row\'s due date, overdue highlight) and opens the version', async () => {
+  const app = await boot();
+  const file = addVersion(app, { meta: { name: 'גרסת רשימות', plannedRelease: '2026-12-30' } });
+  const me = app.store.get('vt.userId');
+  const doc = app.mem.peek('versions/' + file);
+  const E = require('../js/core/elements.js');
+  const { item } = require('./helpers/fixtures.js');
+  const list = item('itm_list0001', 'list_tasks', 'משימות פריסה', { ownerRole: 'nobody', config: { minRows: 1, allowNoContent: false } });
+  const row = (title, who, status, due) => E.newElement({ hidden: false, order: 10, data: { title, assignee: who, dueDate: due, status } }, DANA, T0);
+  list.value.entries = {
+    row_aaaaaaaa: row('לעדכן DNS', me, 'open', '2026-11-20'),
+    row_bbbbbbbb: row('כבר בוצע', me, 'done', null),
+    row_cccccccc: row('של מישהו אחר', 'usr_other001', 'open', null)
+  };
+  doc.stages[0].items.push(list);
+  app.mem.put('versions/' + file, JSON.stringify(doc));
+  await open(app, 'המשימות שלי');
+  const lines = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1 && textOf(n).indexOf('משימות פריסה') !== -1);
+  assert.strictEqual(lines.length, 1, 'one line for the open row; the field itself is not mine by role');
+  const text = textOf(lines[0]);
+  assert.match(text, /משימות פריסה › לעדכן DNS/);
+  assert.match(text, /משימה ברשימה/);
+  assert.match(text, /20\/11\/2026/);
+  assert.match(String(lines[0].className), /has-alert/);
+  assert.doesNotMatch(viewText(app), /כבר בוצע|של מישהו אחר/);
+  click(lines[0]);
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+});

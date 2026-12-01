@@ -1,0 +1,219 @@
+// App bootstrap and view router: folder -> fs/storage -> config + default templates -> identity -> top bar tabs; owns the shared context given to every view.
+(function (root) {
+  'use strict';
+  const VT = root.VT;
+  const h = VT.dom.h;
+  const toast = VT.ui.toast;
+  const router = VT.ui.router;
+  const $ = (id) => root.document.getElementById(id);
+
+  /**
+   * App context passed to every view renderer (and to wave 2b / 3 code).
+   * @typedef {Object} AppContext
+   * @property {Object|null} store storage API over the tool folder
+   * @property {Object|null} settings settings document (last saved state)
+   * @property {Object|null} usersDoc users document (contains national ids: never copy it into version data or the DOM unmasked)
+   * @property {{id:string,name:string,roles:string[]}|null} user signed-in user
+   * @property {boolean} readOnly true when a config file has a newer schema (saving is refused)
+   * @property {()=>string} now current time as ISO string
+   * @property {(name:string, params?:Object)=>Promise<void>} nav switch view (asks first when there are unsaved edits)
+   * @property {(path:string, session:Object, extra?:Object)=>Promise<Object>} save saveFlow.runSave with store/actor filled in; resolves to the SaveOutcome
+   * @property {(session:Object)=>void} trackSession include a session in the unsaved-changes guard
+   * @property {(session:Object)=>void} untrackSession
+   * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json into ctx
+   */
+  const ctx = {
+    fs: null, store: null, settings: null, usersDoc: null, user: null, readOnly: false,
+    now: () => new Date().toISOString(),
+    toast,
+    trackSession: router.trackSession,
+    untrackSession: router.untrackSession
+  };
+  const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false };
+
+  ctx.save = (path, session, extra) => VT.saveFlow.runSave(Object.assign({ store: ctx.store, path, session, actor: ctx.user }, extra || {}));
+  ctx.setSettings = (doc) => { ctx.settings = doc; };
+  ctx.setUsersDoc = (doc) => { ctx.usersDoc = doc; };
+  ctx.setUser = (user) => { ctx.user = user; VT.ui.topbar.render(ctx, state.name, state.params); };
+
+  function runCleanup() {
+    const fn = state.cleanup;
+    state.cleanup = null;
+    if (fn) fn();
+    router.unsavedSessions().forEach(router.untrackSession); // abandoned after the user agreed to leave
+  }
+
+  function showViewError(container, label, e) {
+    toast.reportError(label, e);
+    VT.dom.mount(container, h('div', { class: 'banner banner-error', role: 'alert' }, label + ': ' + toast.messageOf(e)));
+  }
+
+  const hasHistory = () => !!(root.history && typeof root.history.pushState === 'function');
+  const currentHash = () => (root.location && typeof root.location.hash === 'string' ? root.location.hash : '');
+
+  /** Writes the address-bar hash with pushState/replaceState (neither fires hashchange, so no nav loop). */
+  function writeHash(hash, mode) {
+    state.hash = hash;
+    if (!hasHistory() || mode === 'none' || currentHash() === hash) return;
+    if (mode === 'push') root.history.pushState(null, '', hash); else root.history.replaceState(null, '', hash);
+  }
+
+  /**
+   * Switches to a registered view and records it in the URL hash. Refuses (returns false) if the user declines to drop unsaved edits.
+   * @param {string} name @param {Object} params @param {'push'|'replace'|'none'} mode how the hash is written after a successful render
+   * @returns {Promise<boolean>} false only when nothing was switched (unknown view, or the user declined to drop unsaved edits)
+   */
+  async function navigate(name, params, mode) {
+    const render = router.getView(name);
+    if (!render) { toast.show('error', 'מסך לא קיים: ' + name); return false; }
+    if (router.hasUnsaved() && !(await VT.ui.modal.confirm('שינויים שלא נשמרו', 'יש שינויים שלא נשמרו. לעזוב את המסך ולאבד אותם?', { okLabel: 'עזיבה ללא שמירה', danger: true }))) return false;
+    runCleanup();
+    const token = ++state.token;
+    const container = $('view');
+    VT.dom.clear(container);
+    state.name = name;
+    state.params = params || {};
+    VT.ui.topbar.render(ctx, name, state.params);
+    try {
+      const cleanup = await render(container, ctx, params || {});
+      if (token !== state.token) { if (typeof cleanup === 'function') cleanup(); return true; } // a newer navigation owns the hash
+      if (typeof cleanup === 'function') state.cleanup = cleanup;
+      writeHash(VT.ui.routeHash.formatHash(name, params), mode);
+      return true;
+    } catch (e) {
+      if (token === state.token) showViewError(container, 'שגיאה בטעינת המסך "' + name + '"', e);
+      else toast.reportError('טעינת המסך "' + name + '"', e);
+      return true; // shown (as an error); the hash is not written
+    }
+  }
+
+  /** @param {string} name @param {Object} [params] @returns {Promise<void>} switch view (user navigation: adds a history entry) */
+  ctx.nav = async function nav(name, params) { await navigate(name, params, 'push'); };
+
+  /** @param {Object} route parsed hash @returns {Promise<string|null>} Hebrew problem text when the file the route points at is unusable, else null */
+  async function routeProblem(route) {
+    const p = route.params;
+    let path = null;
+    if (route.name === 'version') {
+      const file = String(p.file);
+      const ok = /\.json$/.test(file) && file.indexOf('..') === -1 && file.indexOf('\\') === -1 && (file.indexOf('/') === -1 || file.indexOf('archive/') === 0);
+      if (p.file === undefined || !ok || (file.indexOf('archive/') === 0) !== (p.archived === true)) return 'כתובת הגירסה אינה תקינה';
+      path = VT.ui.versionForm.pathFor(file);
+    } else if (route.name === 'templates' && p.templateId !== undefined) {
+      if (!/^[\w-]+$/.test(String(p.templateId))) return 'כתובת התבנית אינה תקינה';
+      path = 'templates/' + p.templateId + '.json';
+    }
+    if (!path) return null;
+    try {
+      const r = await ctx.store.readJson(path);
+      if (r.state === 'ok' || r.state === 'newer') return null;
+      return (r.state === 'missing' ? 'הקובץ לא נמצא: ' : 'הקובץ פגום או לא קריא: ') + path;
+    } catch (e) { return 'הקובץ לא נקרא: ' + path + ' (' + toast.messageOf(e) + ')'; }
+  }
+
+  /**
+   * Opens the route written in a URL hash (start-up, browser back/forward). Anything unusable falls back to the dashboard with a toast and replaces the bad history entry.
+   * @param {string} hash @param {'replace'|'none'} mode @returns {Promise<boolean>} false when the user declined to leave unsaved edits
+   */
+  async function openHash(hash, mode) {
+    const route = VT.ui.routeHash.parseHash(hash);
+    let problem = null;
+    if (hash && hash !== '#' && hash !== '#/' && !route) problem = 'כתובת לא תקינה, נפתח הדשבורד';
+    else if (route && !router.getView(route.name)) problem = 'מסך לא קיים: ' + route.name + ', נפתח הדשבורד';
+    else if (route) { const why = await routeProblem(route); if (why) problem = why + ' (נפתח הדשבורד)'; }
+    if (!route || problem) {
+      if (problem) toast.show('error', problem);
+      return navigate('dashboard', {}, 'replace');
+    }
+    return navigate(route.name, route.params, mode);
+  }
+
+  ctx.reloadConfig = async function reloadConfig() {
+    const cfg = await VT.config.loadConfig(ctx.store);
+    if (cfg.fatal.length) throw new Error(cfg.fatal.join('\n'));
+    ctx.settings = cfg.settings.doc;
+    ctx.usersDoc = cfg.users.doc;
+    ctx.readOnly = cfg.readOnly;
+    if (ctx.user) ctx.user = VT.identity.currentUser(ctx.usersDoc, ctx.user.id) || ctx.user;
+  };
+
+  ctx.editRoles = () => VT.ui.identity.editRoles(ctx);
+  ctx.switchUser = async () => {
+    if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת משתמש.'); return; }
+    VT.ui.topbar.clear();
+    await VT.ui.identity.switchUser(ctx, $('view'));
+    await ctx.nav('dashboard');
+  };
+  ctx.changeFolder = async () => {
+    if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת תיקייה.'); return; }
+    await VT.fsAccess.forgetHandle();
+    root.location.reload();
+  };
+
+  function showFatal(messages) {
+    VT.ui.topbar.clear();
+    VT.dom.mount($('view'), h('div', { class: 'banner banner-error', role: 'alert' },
+      h('p', null, 'לא ניתן להפעיל את הכלי: קובצי הגדרות פגומים או לא קריאים. הקבצים לא נדרסו.'), messages.map((m) => h('div', { class: 'ltr' }, m))),
+      h('button', { type: 'button', class: 'btn', onClick: () => ctx.changeFolder().catch((e) => toast.reportError('החלפת תיקייה', e)) }, 'בחירת תיקייה אחרת'));
+  }
+
+  function showReadOnlyBanner() {
+    VT.dom.mount($('banner-root'), ctx.readOnly
+      ? h('div', { class: 'banner banner-readonly' }, 'קובץ הגדרות או משתמשים נכתב בגירסה חדשה יותר של הכלי. הכלי פתוח לקריאה בלבד, ושמירה אינה אפשרית עד לעדכון הקוד.')
+      : null);
+  }
+
+  /** Creates folders/config, installs default templates, returns false (after showing why) if a config file is unusable. */
+  async function prepareFolder(handle) {
+    ctx.fs = VT.fsAccess.createFs(handle);
+    await VT.config.ensureFolders(ctx.fs);
+    ctx.store = VT.storage.createStorage(ctx.fs);
+    const ensured = await VT.config.ensureConfig(ctx.store, ctx.now());
+    ensured.errors.forEach((m) => toast.show('error', 'יצירת קובץ הגדרות נכשלה: ' + m));
+    const cfg = await VT.config.loadConfig(ctx.store);
+    if (cfg.fatal.length) { showFatal(cfg.fatal); return false; }
+    ctx.settings = cfg.settings.doc;
+    ctx.usersDoc = cfg.users.doc;
+    ctx.readOnly = cfg.readOnly;
+    const inst = await VT.defaults.installDefaults(ctx.store, ctx.now());
+    if (inst.created.length) toast.show('success', 'נוצרו תבניות ברירת מחדל: ' + inst.created.length);
+    inst.failed.forEach((f) => toast.show('error', 'יצירת תבנית ברירת מחדל נכשלה (' + f.id + '): ' + (f.error || '')));
+    return true;
+  }
+
+  /** Full start-up sequence. @returns {Promise<void>} */
+  async function start() {
+    const handle = await VT.ui.folderGate.acquire();
+    if (!(await prepareFolder(handle))) return;
+    ctx.user = await VT.ui.identity.ensureUser(ctx, $('view'));
+    showReadOnlyBanner();
+    await openHash(currentHash(), 'replace');
+  }
+
+  /** Browser back/forward or a hand-edited hash: show that route; if the user declines to drop unsaved edits, put the previous hash back without a new history entry. */
+  async function onHashChange() {
+    if (state.restoring) return;
+    const route = VT.ui.routeHash.parseHash(currentHash());
+    if (route && VT.ui.routeHash.formatHash(route.name, route.params) === state.hash) return; // our own write, or no real change
+    state.restoring = true;
+    try {
+      if (!(await openHash(currentHash(), 'none')) && state.hash && hasHistory()) root.history.replaceState(null, '', state.hash);
+    } finally { state.restoring = false; }
+  }
+
+  function installGlobalGuards() {
+    root.addEventListener('beforeunload', (e) => {
+      if (router.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; }
+    });
+    root.addEventListener('hashchange', () => { onHashChange().catch((e) => toast.reportError('ניווט', e)); });
+    root.addEventListener('error', (e) => toast.reportError('שגיאה לא צפויה', e.error || e.message));
+    root.addEventListener('unhandledrejection', (e) => toast.reportError('שגיאה לא צפויה', e.reason));
+  }
+
+  VT.ui.app = { ctx, start };
+  installGlobalGuards();
+  start().catch((e) => {
+    toast.reportError('אתחול הכלי נכשל', e);
+    VT.dom.mount($('view'), h('div', { class: 'banner banner-error', role: 'alert' }, 'אתחול הכלי נכשל: ' + toast.messageOf(e)));
+  });
+})(window);

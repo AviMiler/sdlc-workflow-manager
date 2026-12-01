@@ -1,0 +1,9 @@
+# Local Claude Code settings and agent memory
+.claude/settings.local.json
+.claude/agent-memory/
+
+# Runtime data written by the app (never commit real users / versions)
+config/
+versions/
+archive/
+templates/

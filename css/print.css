@@ -1,0 +1,67 @@
+/* Print stylesheet: clean, always-light printable version form (no navigation, stepper or controls, one page break per stage). Dark theme tokens are screen-only (app.css), so print uses the light set. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+
+  html, body { background: var(--print-bg) !important; color: var(--print-text); font-size: 11pt; padding-top: 0 !important; padding-inline-start: 0 !important; }
+  #topbar, #modal-root, #toast-root, #pick-screen,
+  .tabs, .btn, button, .no-print, .filters, .filter-bar, .kpi-row, .command-bar, .pivot-bar, .stepper, .form-actions, .history-link,
+  .stage-header .btn, .banner-readonly, .status-legend, .grid-caption, .loading-indicator, .icon, .field-type-icon, .wi-details-summary, .menu-wrap, .savebar {
+    display: none !important;
+  }
+
+  #view { padding: 0; max-width: none; margin: 0; }
+  .stage-cell.hidden { background: var(--print-bg); }
+  .card, .stage, .table-wrap, .wi-header, .wi-progress, .field-row { border: 1px solid var(--print-border); box-shadow: none !important; border-radius: 0; background: var(--print-bg) !important; }
+  .wi-header { padding: 4mm; margin-bottom: 6mm; }
+  .wi-title { font-size: 18pt; }
+  .stage.is-collapsed .stage-body, .stage.is-collapsed .stage-note:not([hidden]) { display: block !important; }
+  .stage.is-collapsed .stage-header { border-bottom: 1px solid var(--print-text); }
+
+  .stage { break-inside: auto; page-break-inside: auto; margin-bottom: 8mm; overflow: visible; }
+  .stage + .stage { break-before: page; page-break-before: always; }
+  .stage-header { break-after: avoid; page-break-after: avoid; border-bottom: 1px solid var(--print-text); }
+  .stage-body { background: var(--print-bg); padding: 2mm 0; gap: 0; }
+  .stage.is-hidden, .field-row.is-hidden { display: none !important; }
+  .stage.is-locked .stage-body { opacity: 1; }
+
+  .field-row { break-inside: avoid; page-break-inside: avoid; border-width: 0 0 1px; }
+  .field-row.dirty .field-meta::before,
+  .field-row.bg-changed .field-meta::after { content: none; }
+  .field-label > .muted { padding-inline-start: 0; }
+  .field-meta { color: var(--print-muted); border-top: 0; }
+
+  input, select, textarea {
+    border: 0 !important;
+    border-bottom: 1px solid var(--print-border) !important;
+    background: var(--print-bg) !important;
+    color: var(--print-text) !important;
+    box-shadow: none !important;
+    padding: 0;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  textarea { resize: none; }
+
+  /* keep status colors visible on paper */
+  .stage-cell, .badge, .chip, .progress > span, .progress-ring, .status-dot, .state-pill {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  a { color: var(--print-text); text-decoration: none; }
+
+  /* dynamic list fields print as a clean table of the counted rows instead of the editable one */
+  .lw-screen, .lw-toolbar, .lw-stale { display: none !important; }
+  .print-only { display: table !important; }
+  table.lw-print { width: 100%; border-collapse: collapse; }
+  table.lw-print th, table.lw-print td { border: 1px solid var(--print-border); padding: 1mm 2mm; text-align: start; }
+  table.lw-print tr { break-inside: avoid; page-break-inside: avoid; }
+
+  /* embedded screens print as a link line, never as a page; the linked-screens panel prints as a closing list */
+  .print-block { display: block !important; }
+  .embed-frame, .embed-change, .screens-panel, iframe { display: none !important; }
+  .screens-print { margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--print-text); }
+  .screens-print h3 { margin: 0 0 2mm; font-size: 12pt; }
+  .screens-print ul { margin: 0; padding-inline-start: 6mm; }
+  .screens-print li { break-inside: avoid; page-break-inside: avoid; }
+}

@@ -1,0 +1,144 @@
+// One field row of the version form: label, type editor, "not relevant" with reason, due date / assignee, "updated by X, Y ago", history popup, dirty / locked state.
+(function (root) {
+  'use strict';
+  const h = root.VT.dom.h;
+  const P = root.VT.paths;
+  const R = root.VT.rules;
+  const V = root.VT.versions;
+  const F = root.VT.fieldTypes;
+  const L = root.VT.listTypes;
+  const VE = root.VT.versionEdit;
+  const FMT = root.VT.format;
+  const SET = root.VT.settings;
+  const C = root.VT.ui.controls;
+  const O = root.VT.ui.versionOptions;
+  const modal = root.VT.ui.modal;
+  const E = root.VT.elements;
+
+  /**
+   * @typedef {Object} FieldRowOptions
+   * @property {string} itemId @property {Object} session @property {Object} ctx app context
+   * @property {boolean} readOnly disable every editor (newer-schema file)
+   * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
+   * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
+   */
+
+  /** Label shown for a history source key: checklist entry label, go-no-go role name, or the key itself. */
+  function sourceLabel(item, key, settings) {
+    if (key === null) return 'ערך';
+    if (F.isList(item.def.type)) return 'שורה: ' + L.rowTitle(item, key);
+    const cfg = item.def.config || {};
+    const e = (cfg.entries || []).find((x) => x.id === key);
+    if (e) return e.label;
+    return (cfg.roles || []).indexOf(key) !== -1 ? SET.roleName(settings, key) : key;
+  }
+
+  /** History popup: the current content and up to 10 previous ones for the value and each of its entries. */
+  function showHistory(item, ctx) {
+    const sections = VE.historySources(item).map((s) => h('div', { class: 'history-section' },
+      h('h4', null, sourceLabel(item, s.key, ctx.settings)),
+      VE.historyRows(s.el).map((r) => h('div', { class: 'conflict' },
+        h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
+        h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
+    return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגור', value: true }], width: '700px' });
+  }
+
+  /**
+   * Builds the row. update() re-evaluates classes, lock state, texts from session.working without touching the editor widgets (so focus survives typing).
+   * @param {FieldRowOptions} o @returns {{el:HTMLElement, update:()=>void}}
+   */
+  function create(o) {
+    const { session, ctx, itemId } = o;
+    const item = () => P.findItem(session.working, itemId).item;
+    const valuePath = 'item:' + itemId + '.value';
+    const display = F.isDisplayOnly(item().def.type);
+
+    const env = {
+      ctx, item, readOnly: !!o.readOnly,
+      setData(partial, note) {
+        const cur = (item().value && item().value.data) || {};
+        session.patch(valuePath, { data: VE.mergeData(cur, partial) }, note);
+        o.onChange();
+      },
+      setEntry(key, partial, note) {
+        const el = item().value && item().value.entries && item().value.entries[key];
+        session.set(valuePath + '.entries.' + key, { data: VE.mergeData((el && el.data) || {}, partial) }, note);
+        o.onChange();
+      },
+      decide(input) {
+        const r = V.applyDecision(session, itemId, ctx.user, input);
+        if (r.ok) o.onChange();
+        return r;
+      },
+      // dynamic list rows (listWidget.js): a row is its own element, replaced whole (setEntry would drop hidden/order); item.value is not touched by a row edit
+      setRow(rowId, content, note) {
+        session.set(valuePath + '.entries.' + rowId, content, note);
+        o.onChange();
+      },
+      patchValue(partial, note) {
+        session.patch(valuePath, partial, note);
+        o.onChange();
+      },
+      discardRow(rowId) {
+        session.discard(valuePath + '.entries.' + rowId);
+        o.onChange();
+      },
+      isSavedRow: (rowId) => !!P.getAt(session.base, valuePath + '.entries.' + rowId),
+      // embed field (embedFrame.js): the address lives in the field definition, not in a value
+      setEmbedUrl(url, note) {
+        const d = E.contentOf(item().def);
+        session.set('item:' + itemId + '.def', Object.assign(d, { config: Object.assign({}, d.config, { url }) }), note);
+        o.onChange();
+      },
+      now: () => ctx.now()
+    };
+
+    const editor = root.VT.ui.fieldRenderers.render(item(), env);
+    if (display) {
+      const row = h('div', { class: 'field-row field-display' }, editor);
+      return {
+        el: row,
+        update() { row.className = 'field-row field-display' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : ''); }
+      };
+    }
+
+    const def = item().def;
+    const na = item().value && item().value.na;
+    const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
+    reason.hidden = !na;
+    const naBox = def.allowNA ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
+      session.patch(valuePath, { na: on ? { reason: reason.value } : null });
+      reason.hidden = !on;
+      o.onChange();
+    }), reason) : null;
+
+    const editorBox = h('fieldset', { class: 'field-editor' }, editor, naBox);
+    const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
+    const assignee = C.select(O.userOptions(ctx, item().value && item().value.assignee), (item().value && item().value.assignee) || '', (v) => { session.patch(valuePath, { assignee: v || null }); o.onChange(); });
+    const details = h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', assignee);
+    const updated = h('span', null);
+    const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
+    const note = h('div', { class: 'field-note' });
+    const label = h('div', { class: 'field-label' }, h('span', { class: 'field-type-icon' }, C.icon('ft-' + def.type)), def.label, def.requirement === 'block' ? h('span', { class: 'required-mark', title: 'חובה חוסמת' }, '*') : null,
+      def.help ? h('div', { class: 'muted' }, def.help) : null);
+    const row = h('div', { class: 'field-row' }, label, editorBox, h('div', { class: 'field-meta' }, updated, history, details), note);
+
+    function update() {
+      const es = R.itemEditState(session.working, itemId);
+      const locked = es.locked || !!o.readOnly;
+      editorBox.disabled = locked;
+      details.disabled = locked;
+      const info = VE.updateInfo(item());
+      updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';
+      const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
+      note.textContent = lines.join(' · ');
+      note.hidden = lines.length === 0;
+      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '');
+    }
+    return { el: row, update };
+  }
+
+  const VT = (root.VT = root.VT || {});
+  VT.ui = VT.ui || {};
+  VT.ui.fieldRow = { create };
+})(window);

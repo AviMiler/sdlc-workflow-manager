@@ -1,0 +1,148 @@
+// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, and human labels for dirty paths.
+(function (root) {
+  'use strict';
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const P = isNode ? require('../core/paths.js') : root.VT.paths;
+  const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
+
+  const MIN = 60000;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+
+  /** @param {*} iso @returns {Date|null} null when not a valid date */
+  function toDate(iso) {
+    if (!iso) return null;
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /** @param {string} iso @returns {string} local "dd/mm/yyyy" ('' for invalid input) */
+  function formatDate(iso) {
+    const d = toDate(iso);
+    return d ? pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() : '';
+  }
+
+  /** @param {string} iso @returns {string} local "dd/mm/yyyy hh:mm" ('' for invalid input) */
+  function formatDateTime(iso) {
+    const d = toDate(iso);
+    return d ? formatDate(iso) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '';
+  }
+
+  function unitText(n, one, two, many) {
+    return n === 1 ? 'לפני ' + one : n === 2 && two ? 'לפני ' + two : 'לפני ' + n + ' ' + many;
+  }
+
+  /**
+   * "לפני 5 דקות" style text; dates older than 30 days fall back to dd/mm/yyyy.
+   * @param {string} iso @param {string|number|Date} [now] defaults to the current time
+   * @returns {string} '' for invalid input
+   */
+  function relativeTime(iso, now) {
+    const d = toDate(iso);
+    if (!d) return '';
+    const diff = (now === undefined ? Date.now() : new Date(now).getTime()) - d.getTime();
+    if (diff < MIN) return 'הרגע';
+    if (diff < HOUR) return unitText(Math.floor(diff / MIN), 'דקה', null, 'דקות');
+    if (diff < DAY) return unitText(Math.floor(diff / HOUR), 'שעה', 'שעתיים', 'שעות');
+    if (diff < 30 * DAY) return unitText(Math.floor(diff / DAY), 'יום', 'יומיים', 'ימים');
+    return formatDate(iso);
+  }
+
+  const KEY_LABELS = {
+    done: 'בוצע', status: 'סטטוס', decision: 'החלטה', comment: 'הערה', text: 'טקסט', number: 'מספר', date: 'תאריך', datetime: 'תאריך ושעה',
+    selected: 'נבחר', url: 'קישור', label: 'תווית', vote: 'הצבעה', checked: 'סומן', userId: 'משתמש', passed: 'עברו', failed: 'נכשלו',
+    blocked: 'חסומים', total: 'סה"כ', dueDate: 'תאריך יעד', assignee: 'אחראי', title: 'כותרת', hidden: 'מוסתר', requirement: 'דרישה',
+    order: 'סדר', name: 'שם', roles: 'תפקידים', list: 'רשימה', type: 'סוג', allowNA: 'לא רלוונטי מותר', ownerRole: 'תפקיד אחראי',
+    description: 'תיאור', help: 'הסבר', config: 'הגדרות', dependsOn: 'תלויות', releaseGate: 'שער שחרור', requireNoteOnOverride: 'הערה בדריסה',
+    versionType: 'סוג גירסה', dueOffsetDays: 'ימים מהשחרור', stageId: 'שלב',
+    cells: 'תאים', key: 'מפתח', value: 'ערך', seq: 'מס׳', step: 'צעד', performer: 'מבצע', plannedTime: 'זמן מתוכנן', actualTime: 'זמן בפועל',
+    severity: 'חומרה', owner: 'בעלים', rollback: 'Rollback', noContent: 'אין תוכן'
+  };
+
+  function isEmpty(v) {
+    return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+  }
+
+  function formatValue(v) {
+    if (typeof v === 'boolean') return v ? 'כן' : 'לא';
+    if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' ? x.name || x.label || x.title || JSON.stringify(x) : String(x))).join(', ');
+    if (v && typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+  }
+
+  function linesOf(content) {
+    const lines = [];
+    const isScreen = 'hidden' in content && 'order' in content && 'url' in content && 'name' in content; // a linked screen: hidden/order are bookkeeping
+    const isRow = isScreen || ('hidden' in content && 'order' in content && 'data' in content); // a dynamic list row: hidden/order are bookkeeping, not content
+    Object.keys(content).forEach((k) => {
+      const v = content[k];
+      if (k === 'na') { if (v) lines.push('לא רלוונטי: ' + (v.reason || '')); return; }
+      if (k === 'noContent') { if (v) lines.push('אין תוכן: ' + (v.reason || '')); return; }
+      if (isRow && k === 'order') return;
+      if (isRow && k === 'hidden') { if (v === true) lines.push(isScreen ? 'הוסתר' : 'הוסרה'); return; }
+      if (k === 'data' && v && typeof v === 'object') { lines.push.apply(lines, linesOf(v)); return; }
+      if (!isEmpty(v)) lines.push((KEY_LABELS[k] || k) + ': ' + formatValue(v));
+    });
+    return lines;
+  }
+
+  /**
+   * Readable text for an element's content (what a conflict dialog shows as "mine" / "theirs").
+   * @param {Object|undefined} content element content without metadata
+   * @returns {string} one "label: value" line per non-empty field; a lone {value} is shown plainly
+   */
+  function describeContent(content) {
+    if (content === undefined) return '(לא קיים)';
+    if (content === null || typeof content !== 'object') return String(content);
+    const keys = Object.keys(content);
+    if (keys.length === 1 && keys[0] === 'value') return isEmpty(content.value) ? '(ריק)' : formatValue(content.value);
+    const lines = linesOf(content);
+    return lines.length ? lines.join('\n') : '(ריק)';
+  }
+
+  const META_LABELS = {
+    name: 'שם', versionNumber: 'מספר גירסה', productId: 'מוצר', versionType: 'סוג', plannedRelease: 'תאריך שחרור מתוכנן',
+    releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
+  };
+  const LIST_LABELS = { products: 'מוצרים', roles: 'תפקידים', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
+
+  function itemPathLabel(doc, p, path) {
+    const f = P.findItem(doc, p.itemId);
+    if (!f) return path;
+    const base = f.stage.def.title + ' › ' + f.item.def.label;
+    if (p.kind === 'itemDef') return base + ' (הגדרה)';
+    if (p.kind === 'itemValue') return base + ' (ערך)';
+    if (p.kind === 'entry') {
+      const listed = L.isList(f.item.def.type) && f.item.value && f.item.value.entries && f.item.value.entries[p.key];
+      return listed ? base + ' (שורה: ' + L.rowTitle(f.item, p.key) + ')' : base + ' (ערך: ' + p.key + ')';
+    }
+    return base;
+  }
+
+  /**
+   * Human label for a dirty path, for conflict and error messages.
+   * @param {Object} doc document the path belongs to @param {string} path
+   * @returns {string} Hebrew label; the raw path when it cannot be resolved
+   */
+  function pathLabel(doc, path) {
+    let p;
+    try { p = P.parsePath(path); } catch (e) { return path; }
+    if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
+    if (p.kind === 'rules') return 'כללי אכיפה';
+    if (p.kind === 'templateDef') return 'הגדרות תבנית';
+    if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];
+    if (p.kind === 'screen') { const sc = doc.linkedScreens && doc.linkedScreens[p.screenId]; return 'מסך מקושר: ' + ((sc && sc.name) || p.screenId); }
+    if (p.kind === 'user') { const u = doc.users && doc.users[p.userId]; return u ? 'משתמש: ' + u.name : path; }
+    if (p.kind === 'stage' || p.kind === 'stageDef') {
+      const s = P.findStage(doc, p.stageId);
+      return s ? 'שלב: ' + s.def.title + (p.kind === 'stageDef' ? ' (הגדרה)' : '') : path;
+    }
+    return itemPathLabel(doc, p, path);
+  }
+
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel };
+  const VT = (root.VT = root.VT || {});
+  VT.format = api;
+  if (isNode) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

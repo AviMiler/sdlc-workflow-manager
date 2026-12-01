@@ -1,0 +1,164 @@
+// Tests for js/model/compute.js: complete/blocked/overdue per field, stage state, version progress and alerts, date helpers.
+'use strict';
+const assert = require('node:assert');
+const { test } = require('./helpers/harness.js');
+const C = require('../js/model/compute.js');
+const E = require('../js/core/elements.js');
+const P = require('../js/core/paths.js');
+const { DANA, T0, makeVersionDoc, item } = require('./helpers/fixtures.js');
+
+const NOW = '2026-12-01T12:00:00.000Z';
+
+/** Sets value content of an item in a doc (test-side shortcut). */
+function setValue(doc, itemId, content, entries) {
+  const f = P.findItem(doc, itemId);
+  f.item.value = Object.assign(E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, content), DANA, T0), entries ? { entries } : {});
+}
+const setDef = (doc, itemId, patch) => {
+  const f = P.findItem(doc, itemId);
+  f.item.def = E.applyChange(f.item.def, Object.assign(E.contentOf(f.item.def), patch), DANA, T0, '');
+};
+
+test('todayStr and addDays do plain calendar arithmetic', () => {
+  assert.strictEqual(C.todayStr(new Date(2026, 11, 1, 12, 0, 0)), '2026-12-01');
+  assert.strictEqual(C.addDays('2026-12-20', -14), '2026-12-06');
+  assert.strictEqual(C.addDays('2026-12-30', 3), '2027-01-02');
+  assert.strictEqual(C.addDays('2026-03-01', -1), '2026-02-28');
+});
+
+test('item complete follows the type; NA with a reason counts as complete when allowed', () => {
+  const doc = makeVersionDoc();
+  assert.strictEqual(C.isItemComplete(P.findItem(doc, 'itm_task0001').item), false);
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  assert.strictEqual(C.isItemComplete(P.findItem(doc, 'itm_task0001').item), true);
+  setValue(doc, 'itm_text0001', { na: { reason: 'אין' } });
+  assert.strictEqual(C.isItemComplete(P.findItem(doc, 'itm_text0001').item), false);
+  setDef(doc, 'itm_text0001', { allowNA: true });
+  assert.strictEqual(C.isItemComplete(P.findItem(doc, 'itm_text0001').item), true);
+  setValue(doc, 'itm_text0001', { na: { reason: '  ' } });
+  assert.strictEqual(C.isItemComplete(P.findItem(doc, 'itm_text0001').item), false);
+});
+
+test('item blocked: blocked status, rejected approval, no_go vote', () => {
+  const doc = makeVersionDoc();
+  setValue(doc, 'itm_appr0001', { data: { decision: 'rejected' } });
+  assert.strictEqual(C.isItemBlocked(P.findItem(doc, 'itm_appr0001').item), true);
+  setValue(doc, 'itm_gng00001', {}, { qa: E.newElement({ data: { vote: 'no_go' } }, DANA, T0) });
+  assert.strictEqual(C.isItemBlocked(P.findItem(doc, 'itm_gng00001').item), true);
+});
+
+test('item overdue: has a past dueDate and is not complete', () => {
+  const doc = makeVersionDoc();
+  const it = () => P.findItem(doc, 'itm_task0001').item;
+  setValue(doc, 'itm_task0001', { dueDate: '2026-11-30' });
+  assert.strictEqual(C.isItemOverdue(it(), NOW), true);
+  setValue(doc, 'itm_task0001', { dueDate: '2026-12-01' });
+  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
+  setValue(doc, 'itm_task0001', { dueDate: '2026-11-01', data: { done: true } });
+  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
+  setValue(doc, 'itm_task0001', { dueDate: null });
+  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
+});
+
+test('isCounted: visible value items that are block or warn only', () => {
+  const doc = makeVersionDoc();
+  assert.strictEqual(C.isCounted(P.findItem(doc, 'itm_task0001').item), true);
+  setDef(doc, 'itm_task0001', { requirement: 'optional' });
+  assert.strictEqual(C.isCounted(P.findItem(doc, 'itm_task0001').item), false);
+  setDef(doc, 'itm_task0001', { requirement: 'block', hidden: true });
+  assert.strictEqual(C.isCounted(P.findItem(doc, 'itm_task0001').item), false);
+  assert.strictEqual(C.isCounted(item('itm_h0000001', 'heading', 'h', { requirement: 'block' })), false);
+});
+
+test('stage state: not_started, in_progress, done, blocked, hidden', () => {
+  const doc = makeVersionDoc();
+  const stage = () => P.findStage(doc, 'stg_aaaaaaaa');
+  assert.strictEqual(C.stageState(stage()), 'not_started');
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  assert.strictEqual(C.stageState(stage()), 'in_progress');
+  setValue(doc, 'itm_text0001', { data: { text: 'main' } });
+  setValue(doc, 'itm_appr0001', { data: { decision: 'approved' } });
+  assert.strictEqual(C.stageState(stage()), 'done');
+  setValue(doc, 'itm_appr0001', { data: { decision: 'rejected' } });
+  assert.strictEqual(C.stageState(stage()), 'blocked');
+  setDef(doc, 'itm_appr0001', { hidden: true });
+  setValue(doc, 'itm_appr0001', { data: { decision: 'rejected' } });
+  assert.strictEqual(C.stageState(stage()), 'done');
+  const s = stage();
+  s.def = E.applyChange(s.def, Object.assign(E.contentOf(s.def), { hidden: true }), DANA, T0, '');
+  assert.strictEqual(C.stageState(s), 'hidden');
+});
+
+test('a stage without any block/warn field is never done', () => {
+  const doc = makeVersionDoc();
+  ['itm_task0001', 'itm_text0001', 'itm_appr0001'].forEach((id) => setDef(doc, id, { requirement: 'optional' }));
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  assert.strictEqual(C.stageState(P.findStage(doc, 'stg_aaaaaaaa')), 'in_progress');
+});
+
+test('optional and hidden fields do not hold back a stage from done', () => {
+  const doc = makeVersionDoc();
+  setDef(doc, 'itm_text0001', { requirement: 'optional' });
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  setValue(doc, 'itm_appr0001', { data: { decision: 'approved' } });
+  assert.strictEqual(C.stageState(P.findStage(doc, 'stg_aaaaaaaa')), 'done');
+});
+
+test('version progress counts visible block/warn fields of visible stages', () => {
+  const doc = makeVersionDoc();
+  assert.deepStrictEqual(C.versionProgress(doc), { done: 0, total: 5, percent: 0 });
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  setValue(doc, 'itm_text0001', { data: { text: 'x' } });
+  assert.deepStrictEqual(C.versionProgress(doc), { done: 2, total: 5, percent: 40 });
+});
+
+test('progress ignores optional fields, hidden fields and hidden stages', () => {
+  const doc = makeVersionDoc();
+  setDef(doc, 'itm_text0001', { requirement: 'optional' });
+  setDef(doc, 'itm_appr0001', { hidden: true });
+  assert.strictEqual(C.versionProgress(doc).total, 3);
+  const s = P.findStage(doc, 'stg_bbbbbbbb');
+  s.def = E.applyChange(s.def, Object.assign(E.contentOf(s.def), { hidden: true }), DANA, T0, '');
+  assert.deepStrictEqual(C.versionProgress(doc), { done: 0, total: 1, percent: 0 });
+});
+
+test('progress of a version with nothing countable is 0 percent', () => {
+  const doc = makeVersionDoc();
+  doc.stages = [];
+  assert.deepStrictEqual(C.versionProgress(doc), { done: 0, total: 0, percent: 0 });
+});
+
+test('versionState reports blocked and overdue fields and a passed planned date', () => {
+  const doc = makeVersionDoc();
+  setValue(doc, 'itm_appr0001', { data: { decision: 'rejected' } });
+  setValue(doc, 'itm_task0001', { dueDate: '2026-11-01' });
+  const st = C.versionState(doc, NOW);
+  assert.deepStrictEqual(st.blockedItems.map((b) => b.itemId), ['itm_appr0001']);
+  assert.deepStrictEqual(st.overdueItems.map((b) => b.itemId), ['itm_task0001']);
+  assert.strictEqual(st.pastDue, false);
+  assert.strictEqual(st.hasAlert, true);
+  assert.deepStrictEqual(st.stages.map((s) => s.state), ['blocked', 'not_started']);
+  doc.meta.plannedRelease = E.applyChange(doc.meta.plannedRelease, { value: '2026-11-30' }, DANA, T0, '');
+  assert.strictEqual(C.versionState(doc, NOW).pastDue, true);
+  doc.meta.status = E.applyChange(doc.meta.status, { value: 'released' }, DANA, T0, '');
+  assert.strictEqual(C.versionState(doc, NOW).pastDue, false);
+});
+
+test('versionState of a clean version has no alert', () => {
+  const st = C.versionState(makeVersionDoc(), NOW);
+  assert.strictEqual(st.hasAlert, false);
+  assert.strictEqual(st.progress.percent, 0);
+});
+
+test('isActiveStatus: everything except released and cancelled', () => {
+  ['planning', 'development', 'testing', 'ready', 'on_hold'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), true, s));
+  ['released', 'cancelled'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), false, s));
+});
+
+test('an embed field changes neither version progress nor stage state', () => {
+  const doc = makeVersionDoc();
+  const before = JSON.stringify([C.versionProgress(doc), C.stageState(P.findStage(doc, 'stg_aaaaaaaa'))]);
+  P.findStage(doc, 'stg_aaaaaaaa').items.push(item('itm_emb00001', 'embed', 'מסך', { requirement: 'block', config: { url: 'https://a.b', height: 480 } }));
+  assert.strictEqual(C.isCounted(P.findItem(doc, 'itm_emb00001').item), false);
+  assert.strictEqual(JSON.stringify([C.versionProgress(doc), C.stageState(P.findStage(doc, 'stg_aaaaaaaa'))]), before);
+});

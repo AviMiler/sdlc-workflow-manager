@@ -1,0 +1,172 @@
+// StructureEditor component (the process builder, SPEC §5.3): outline / canvas / inspector layout, selection and inspector drafts, edit vs preview mode, show-hidden, and the sticky save bar; used by the template builder and the version "structure" tab.
+(function (root) {
+  'use strict';
+  const h = root.VT.dom.h;
+  const C = root.VT.ui.controls;
+  const toast = root.VT.ui.toast;
+  const modal = root.VT.ui.modal;
+
+  const MODES = [{ id: 'edit', label: 'עריכה' }, { id: 'preview', label: 'תצוגה מקדימה' }];
+
+  /**
+   * @typedef {Object} StructureEditorOptions
+   * @property {Object} session editing session over a template or version document (session.working is what is shown)
+   * @property {'template'|'version'} kind template: fields get dueOffsetDays; version: new fields also get a value element, stages show their state
+   * @property {{user:{id:string,name:string}, settings:Object, now:()=>string}} ctx app context
+   * @property {boolean} [readOnly] no editing controls (newer-schema or archived files)
+   * @property {()=>void} [onChange] called after every edit so the host can update its own chrome
+   * @property {()=>(void|Promise<void>)} [onSave] the host's save (saveFlow); when given, a sticky save bar appears while there are unsaved changes
+   * @property {()=>void} [onDiscard] the host drops every unsaved change (asked for confirmation first by the save bar)
+   * @property {(notify:()=>void)=>(Node|Node[])} [processExtras] extra controls at the top of "הגדרות תהליך" (template details); call notify() after each edit
+   */
+
+  /**
+   * @typedef {{kind:'stage', id:string}|{kind:'item', id:string}|{kind:'new-stage'}|{kind:'new-item', stageId:string, type:string}} Selection
+   * @typedef {Object} Builder shared by builderOutline / builderCanvas / builderInspector / builderFieldInspector
+   * @property {Object} session @property {'template'|'version'} kind @property {Object} ctx @property {boolean} readOnly
+   * @property {{selection:Selection|null, draft:Object|null, tab:string, mode:'edit'|'preview', showHidden:boolean, drag:{kind:'stage'|'item', id:string}|null}} state
+   * @property {(sel:Selection|null)=>void} select change the selection; asks first when the inspector holds unapplied edits
+   * @property {(sel:Selection|null)=>void} selectAfter set the selection inside an act() (act re-renders); asks first like select
+   * @property {()=>void} reload rebuild the inspector draft from session.working (drops unapplied edits)
+   * @property {(sel:Selection|null)=>void} commit after Apply: select `sel` with a fresh draft, re-render, notify the host
+   * @property {()=>void} cancel drop the inspector draft and show the process settings
+   * @property {(label:string, fn:()=>*)=>()=>void} act wraps an edit: run it, re-render, notify; a failure becomes an error toast
+   * @property {()=>void} notify update the save bar and tell the host (no re-render)
+   * @property {()=>void} refresh re-render from session.working
+   * @property {(path:string)=>boolean} isDirty @property {(stageId:string)=>void} addField opens the type palette for a stage
+   * @property {(stageId:string)=>void} reveal scrolls the canvas to a stage card @property {Object<string,HTMLElement>} stageEls
+   * @property {((notify:()=>void)=>(Node|Node[]))|null} processExtras
+   */
+
+  /**
+   * Creates the builder. Every edit goes through the session (structure.js operations); saving is the host's saveFlow call.
+   * @param {StructureEditorOptions} o
+   * @returns {{el:HTMLElement, refresh:()=>void}} refresh() re-renders from session.working (call after the session was rebased/accepted)
+   */
+  function create(o) {
+    const session = o.session;
+    const el = h('div', { class: 'structure-editor' });
+    const INS = root.VT.ui.builderInspector;
+    const b = {
+      session, kind: o.kind, ctx: o.ctx, readOnly: !!o.readOnly, stageEls: {}, processExtras: o.processExtras || null,
+      state: { selection: null, draft: null, draftBase: '', stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null }
+    };
+
+    const draftDirty = () => !!b.state.draft && JSON.stringify(b.state.draft) !== b.state.draftBase;
+    function setSelection(sel, keepTab) {
+      const draft = INS.makeDraft(b, sel);
+      b.state.selection = draft ? sel : null;
+      b.state.draft = draft;
+      b.state.draftBase = draft ? JSON.stringify(draft) : '';
+      b.state.stale = false;
+      if (!keepTab) b.state.tab = 'general';
+    }
+
+    /** True if the selected stage/field still exists and is shown (hidden ones only with "הצג מוסתרים"). */
+    function selectionShown(sel) {
+      if (sel.kind !== 'stage' && sel.kind !== 'item') return true;
+      const el = sel.kind === 'stage' ? root.VT.paths.findStage(session.working, sel.id) : (root.VT.paths.findItem(session.working, sel.id) || {}).item;
+      return !!el && (b.state.showHidden || !el.def.hidden);
+    }
+
+    /**
+     * Keeps the inspector in step with session.working after edits, saves and rebases: a gone/hidden selection is cleared; when the
+     * stored definition changed under the draft (e.g. another user's edit came in with a save), a clean draft is rebuilt and a dirty
+     * one is kept but marked stale (the inspector warns and offers "טען מחדש").
+     */
+    function reconcile() {
+      const sel = b.state.selection;
+      if (!sel) return;
+      const fresh = b.state.draft && selectionShown(sel) ? INS.makeDraft(b, sel) : null;
+      if (!fresh) { setSelection(null); return; }
+      const freshJson = JSON.stringify(fresh);
+      if (freshJson === b.state.draftBase) return;
+      if (!draftDirty()) { setSelection(sel, true); return; }
+      b.state.draftBase = freshJson === JSON.stringify(b.state.draft) ? freshJson : b.state.draftBase;
+      b.state.stale = freshJson !== JSON.stringify(b.state.draft);
+    }
+
+    /** Runs `then` now, or after the user agreed to drop unapplied inspector edits. */
+    function guarded(then) {
+      if (!draftDirty()) { then(); return; }
+      modal.confirm('שינויים שלא הוחלו', 'בפאנל המאפיינים יש שינויים שלא הוחלו. לבטל אותם ולעבור?', { okLabel: 'ביטול השינויים', cancelLabel: 'המשך עריכה', danger: true })
+        .then((ok) => { if (ok) then(); })
+        .catch((e) => toast.reportError('מעבר בחירה', e));
+    }
+
+    b.isDirty = (path) => !!session.dirty[path];
+    b.notify = () => { updateSavebar(); if (o.onChange) o.onChange(); };
+    b.refresh = () => render();
+    b.selectAfter = (sel) => guarded(() => { const now = !draftDirty(); setSelection(sel); if (!now) render(); });
+    b.reload = () => { setSelection(b.state.selection, true); render(); };
+    b.commit = (sel) => { setSelection(sel); render(); b.notify(); };
+    b.cancel = () => { setSelection(null); render(); };
+    b.select = (sel) => {
+      const same = JSON.stringify(sel) === JSON.stringify(b.state.selection);
+      if (same) return;
+      guarded(() => { setSelection(sel); render(); });
+    };
+    b.act = (label, fn) => () => {
+      try { fn(); } catch (e) { toast.reportError(label, e); }
+      render();
+      b.notify();
+    };
+    b.addField = (stageId) => {
+      root.VT.ui.typePalette.open().then((type) => { if (type) b.select({ kind: 'new-item', stageId, type }); }).catch((e) => toast.reportError('הוספת שדה', e));
+    };
+    b.reveal = (stageId) => {
+      const card = b.stageEls[stageId];
+      if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const saveText = h('span', { class: 'savebar-text', role: 'status' });
+    const savebar = o.onSave && !o.readOnly ? h('div', { class: 'savebar', hidden: true },
+      saveText,
+      h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => discard().catch((e) => toast.reportError('ביטול שינויים', e)) }, 'ביטול'),
+      h('button', { type: 'button', class: 'btn btn-primary', onClick: () => Promise.resolve().then(o.onSave).catch((e) => toast.reportError('שמירה', e)) }, 'שמור')) : null;
+
+    function updateSavebar() {
+      if (!savebar) return;
+      const n = session.dirtyPaths().length;
+      saveText.textContent = 'שינויים שלא נשמרו: ' + n;
+      savebar.hidden = n === 0;
+    }
+
+    async function discard() {
+      const ok = await modal.confirm('ביטול שינויים', 'לבטל את כל השינויים שלא נשמרו? הפעולה אינה הפיכה.', { okLabel: 'ביטול השינויים', cancelLabel: 'חזרה', danger: true });
+      if (!ok) return;
+      setSelection(null);
+      if (o.onDiscard) o.onDiscard();
+      render();
+      b.notify();
+    }
+
+    function toolbar() {
+      return h('div', { class: 'b-toolbar' },
+        C.seg(MODES, b.state.mode, (m) => { b.state.mode = m; render(); }, { label: 'מצב תצוגה' }),
+        b.state.mode === 'edit' ? C.switch('הצג מוסתרים', b.state.showHidden, (on) => { b.state.showHidden = on; render(); }) : null,
+        h('span', { class: 'topbar-spacer' }),
+        b.readOnly ? C.chip('לקריאה בלבד', 'neutral') : h('span', { class: 'muted b-toolbar-hint' }, 'גררו שדות ושלבים כדי לסדר, או השתמשו בתפריט "⋯"'));
+    }
+
+    function render() {
+      reconcile();
+      const preview = b.state.mode === 'preview';
+      root.VT.dom.mount(el,
+        toolbar(),
+        h('div', { class: 'builder' + (preview ? ' is-preview' : '') },
+          root.VT.ui.builderOutline.render(b),
+          preview ? root.VT.ui.builderPreview.processPreview(session.working, o.ctx) : root.VT.ui.builderCanvas.render(b),
+          preview ? null : INS.render(b)),
+        savebar);
+      updateSavebar();
+    }
+
+    render();
+    return { el, refresh: render };
+  }
+
+  const VT = (root.VT = root.VT || {});
+  VT.ui = VT.ui || {};
+  VT.ui.StructureEditor = { create };
+})(window);

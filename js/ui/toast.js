@@ -1,0 +1,40 @@
+// Toasts (VT.ui.toast): visible, never-silent messages; errors stay until dismissed. reportError logs to console and shows the message.
+(function (root) {
+  'use strict';
+  const h = root.VT.dom.h;
+
+  const AUTO_CLOSE_MS = { success: 4000, warn: 10000, info: 6000 };
+
+  /** @param {*} err @returns {string} message text of an Error or any thrown value */
+  function messageOf(err) {
+    return err && err.message ? err.message : String(err);
+  }
+
+  /**
+   * Shows a toast in #toast-root. 'error' toasts never close by themselves.
+   * @param {'success'|'warn'|'error'|'info'} kind @param {string} message
+   * @returns {void}
+   */
+  function show(kind, message) {
+    const host = root.document.getElementById('toast-root');
+    const el = h('div', { class: 'toast toast-' + kind, role: kind === 'error' ? 'alert' : 'status' },
+      h('div', { class: 'toast-body' }, message),
+      h('button', { type: 'button', class: 'toast-close', 'aria-label': 'סגור', onClick: () => el.remove() }, '×'));
+    host.appendChild(el);
+    if (AUTO_CLOSE_MS[kind]) root.setTimeout(() => el.remove(), AUTO_CLOSE_MS[kind]);
+  }
+
+  /**
+   * Logs the error and shows "<context>: <message>" as an error toast.
+   * @param {string} context what was being done, e.g. "טעינת תבניות" @param {*} err
+   * @returns {void}
+   */
+  function reportError(context, err) {
+    root.console.error(context, err);
+    show('error', context + ': ' + messageOf(err));
+  }
+
+  const VT = (root.VT = root.VT || {});
+  VT.ui = VT.ui || {};
+  VT.ui.toast = { show, reportError, messageOf };
+})(window);

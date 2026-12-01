@@ -1,0 +1,335 @@
+// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, KPI tile counts and filters, row alerts, "my tasks", CSV rows, filter persistence, archive candidates.
+(function (root) {
+  'use strict';
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
+  const V = isNode ? require('./versions.js') : root.VT.versions;
+  const A = isNode ? require('./archive.js') : root.VT.archive;
+  const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
+
+  const TEXT_LIMIT = 200;
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const FILTER_KEYS = ['product', 'status', 'type', 'manager', 'assignee', 'from', 'to', 'text', 'kpi'];
+  /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
+  const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
+  const SOON_DAYS = 7;
+  const DATE_KEYS = ['from', 'to'];
+  const REQUIRED_META = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'releaseManager', 'status'];
+
+  /**
+   * @typedef {{product:string, status:string, type:string, manager:string, assignee:string, from:string, to:string, text:string, kpi:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS
+   * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
+   * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
+   */
+
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const nonBlank = (s) => typeof s === 'string' && s.trim() !== '';
+  const messageOf = (e) => (e && e.message ? e.message : String(e));
+
+  /** @param {*} doc @returns {boolean} true if the document has every part that summarize/compute/archive read (meta fields, stages, items with def) */
+  function isVersionDoc(doc) {
+    if (!isObj(doc) || !isObj(doc.meta) || !Array.isArray(doc.stages)) return false;
+    if (!REQUIRED_META.every((k) => isObj(doc.meta[k]) && 'value' in doc.meta[k])) return false;
+    return doc.stages.every((s) => isObj(s) && isObj(s.def) && Array.isArray(s.items) && s.items.every((i) => isObj(i) && isObj(i.def)));
+  }
+
+  // ---------- entries -> docs / warnings / rows ----------
+
+  /**
+   * Separates usable version documents from files that must not be summarized (SPEC §7, acceptance 8): corrupt, newer-schema,
+   * unreadable, or of unexpected shape. Null entries are ignored.
+   * @param {Entry[]} entries @returns {{docs:{file:string, doc:Object}[], warnings:Warning[]}}
+   */
+  function splitEntries(entries) {
+    const out = { docs: [], warnings: [] };
+    (entries || []).forEach((e) => {
+      if (!e) return;
+      if (e.state === 'ok') {
+        if (isVersionDoc(e.doc)) out.docs.push({ file: e.file, doc: e.doc });
+        else out.warnings.push({ file: e.file, kind: 'invalid', error: 'Unexpected file structure' });
+      } else {
+        out.warnings.push({ file: e.file, kind: typeof e.state === 'string' ? e.state : 'invalid', error: e.error || '' });
+      }
+    });
+    return out;
+  }
+
+  /** @param {Object} doc valid version document @returns {string[]} distinct assignee user ids over visible fields of visible stages, including the assignees of counted list_tasks rows */
+  function assigneeIdsOf(doc) {
+    const seen = {};
+    C.visibleStages(doc).forEach((s) => C.visibleValueItems(s).forEach((i) => {
+      const a = i.value && i.value.assignee;
+      if (nonBlank(a)) seen[a] = true;
+      if (i.def.type === 'list_tasks') L.countedRows(i).forEach((r) => { if (nonBlank(r.data.assignee)) seen[r.data.assignee] = true; });
+    }));
+    return Object.keys(seen);
+  }
+
+  /**
+   * Dashboard rows for loaded entries: versions.summarize plus the fields filters need (file, productId, releaseManagerId, notes, assigneeIds)
+   * and alertList (see alerts). Entries that cannot be summarized become warnings; summarize is never called on them.
+   * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string}} ctx @param {Date|string|number} now
+   * @returns {{rows:Object[], docs:Object[], warnings:Warning[]}} docs are the version documents behind rows (same order), for myTasks
+   */
+  function buildDashboard(entries, ctx, now) {
+    const split = splitEntries(entries);
+    const out = { rows: [], docs: [], warnings: split.warnings };
+    split.docs.forEach(({ file, doc }) => {
+      try {
+        const m = (k) => doc.meta[k].value;
+        const row = Object.assign(V.summarize(doc, ctx, now), {
+          file, productId: m('productId'), releaseManagerId: m('releaseManager'), notes: doc.meta.notes && doc.meta.notes.value ? String(doc.meta.notes.value) : '',
+          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now)
+        });
+        out.rows.push(row);
+        out.docs.push(doc);
+      } catch (e) {
+        out.warnings.push({ file, kind: 'invalid', error: messageOf(e) });
+      }
+    });
+    return out;
+  }
+
+  // ---------- filters ----------
+
+  /** @returns {Filters} no restriction */
+  function defaultFilters() {
+    const f = {};
+    FILTER_KEYS.forEach((k) => { f[k] = ''; });
+    return f;
+  }
+
+  /** @param {*} raw @returns {Filters} only known keys, strings only, trimmed and length-capped, bad dates dropped */
+  function normalizeFilters(raw) {
+    const f = defaultFilters();
+    if (!isObj(raw)) return f;
+    FILTER_KEYS.forEach((k) => {
+      const v = raw[k];
+      if (typeof v !== 'string') return;
+      const s = v.trim().slice(0, TEXT_LIMIT);
+      if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
+      else if (k === 'kpi' && KPIS.indexOf(s) === -1) f[k] = '';
+      else f[k] = s;
+    });
+    return f;
+  }
+
+  /** @param {Filters} filters @returns {string} JSON for localStorage */
+  function serializeFilters(filters) {
+    return JSON.stringify(normalizeFilters(filters));
+  }
+
+  /** @param {string|null|undefined} text stored JSON, possibly garbage @returns {Filters} never throws; defaults for anything unusable */
+  function parseFilters(text) {
+    if (typeof text !== 'string') return defaultFilters();
+    try {
+      return normalizeFilters(JSON.parse(text));
+    } catch (e) {
+      return defaultFilters();
+    }
+  }
+
+  /** @param {Object} row @param {string[]} keys @returns {string} lower-cased text of the given row fields */
+  const haystack = (row, keys) => keys.map((k) => (row[k] === undefined || row[k] === null ? '' : String(row[k]))).join('\n').toLowerCase();
+  const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'releaseManagerName', 'notes'];
+
+  /**
+   * Filters dashboard rows (all given criteria must hold). Product and manager compare to the row's productId/releaseManagerId, falling back to the display name.
+   * Date range is inclusive on plannedRelease; rows without a date are excluded while a range is set. Text: every whitespace-separated word must occur,
+   * case-insensitively, in name, version number, product, manager or notes.
+   * kpi: see matchesKpi.
+   * @param {Object[]} rows @param {Partial<Filters>|null} filters @param {Date|string|number} [now] today's date for the "soon" KPI
+   * @returns {Object[]} new array, input untouched
+   */
+  function filterRows(rows, filters, now) {
+    const f = normalizeFilters(filters);
+    const words = f.text === '' ? [] : f.text.toLowerCase().split(/\s+/);
+    return (rows || []).filter((r) => {
+      if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
+      if (f.manager && (r.releaseManagerId !== undefined ? r.releaseManagerId : r.releaseManagerName) !== f.manager) return false;
+      if (f.status && r.status !== f.status) return false;
+      if (f.type && r.versionType !== f.type) return false;
+      if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
+      if (f.from || f.to) {
+        if (!r.plannedRelease) return false;
+        if (f.from && r.plannedRelease < f.from) return false;
+        if (f.to && r.plannedRelease > f.to) return false;
+      }
+      if (f.kpi && !matchesKpi(r, f.kpi, now)) return false;
+      if (words.length) {
+        const h = haystack(r, SEARCH_KEYS);
+        if (!words.every((w) => h.indexOf(w) !== -1)) return false;
+      }
+      return true;
+    });
+  }
+
+  // ---------- KPI tiles ----------
+
+  /**
+   * Whether a dashboard row belongs to a KPI tile. Only active versions (not released/cancelled) count for any tile.
+   * active: any active version; testing: status "testing"; blocked: a blocked field; overdue: an overdue field or a past planned date;
+   * soon: planned release from today through today+7 (inclusive).
+   * @param {{status:string, plannedRelease?:string, blockedItems?:Object[], overdueItems?:Object[], pastDue?:boolean}} row
+   * @param {string} kpi one of KPIS (anything else matches nothing) @param {Date|string|number} now
+   * @returns {boolean}
+   */
+  function matchesKpi(row, kpi, now) {
+    if (!row || !C.isActiveStatus(row.status)) return false;
+    const count = (list) => (Array.isArray(list) ? list.length : 0);
+    switch (kpi) {
+      case 'active': return true;
+      case 'testing': return row.status === 'testing';
+      case 'blocked': return count(row.blockedItems) > 0;
+      case 'overdue': return count(row.overdueItems) > 0 || !!row.pastDue;
+      case 'soon': {
+        if (!DATE_RE.test(row.plannedRelease || '')) return false;
+        const today = C.todayStr(now);
+        return row.plannedRelease >= today && row.plannedRelease <= C.addDays(today, SOON_DAYS);
+      }
+      default: return false;
+    }
+  }
+
+  /** @param {Object[]} rows dashboard rows @param {Date|string|number} now @returns {{active:number, testing:number, blocked:number, overdue:number, soon:number}} */
+  function kpiCounts(rows, now) {
+    const out = {};
+    KPIS.forEach((k) => { out[k] = (rows || []).filter((r) => matchesKpi(r, k, now)).length; });
+    return out;
+  }
+
+  const isEmpty = (v) => v === undefined || v === null || v === '';
+
+  /**
+   * Stable sort by one row key; strings compare numeric-aware (4.2.0 before 4.10.0), empty values come last in both directions, ties keep input order.
+   * @param {Object[]} rows @param {string} key @param {'asc'|'desc'} [dir='asc'] @returns {Object[]} new array
+   */
+  function sortRows(rows, key, dir) {
+    const sign = dir === 'desc' ? -1 : 1;
+    return (rows || []).map((r, i) => ({ r, i })).sort((x, y) => {
+      const a = x.r[key];
+      const b = y.r[key];
+      if (isEmpty(a) || isEmpty(b)) return isEmpty(a) && isEmpty(b) ? x.i - y.i : isEmpty(a) ? 1 : -1;
+      const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'he', { numeric: true, sensitivity: 'base' });
+      return c !== 0 ? sign * c : x.i - y.i;
+    }).map((x) => x.r);
+  }
+
+  // ---------- alerts ----------
+
+  /**
+   * Alert list that flags a dashboard row (SPEC §5.7). Hidden stages/fields raise nothing (computed by compute.versionState).
+   * @param {Object} docOrRow a version document, or a summarize row (then "rejected" cannot be told apart from "blocked")
+   * @param {Date|string|number} now
+   * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string})[]}
+   */
+  function alerts(docOrRow, now) {
+    let blocked;
+    let overdue;
+    let pastDue;
+    let planned;
+    const typeOf = {};
+    if (Array.isArray(docOrRow.stages)) {
+      const st = C.versionState(docOrRow, now);
+      blocked = st.blockedItems;
+      overdue = st.overdueItems;
+      pastDue = st.pastDue;
+      planned = docOrRow.meta.plannedRelease.value;
+      C.visibleStages(docOrRow).forEach((s) => C.visibleValueItems(s).forEach((i) => { typeOf[i.id] = i.def.type; }));
+    } else {
+      blocked = docOrRow.blockedItems || [];
+      overdue = docOrRow.overdueItems || [];
+      pastDue = !!docOrRow.pastDue;
+      planned = docOrRow.plannedRelease;
+    }
+    const out = [];
+    blocked.forEach((r) => out.push({ kind: typeOf[r.itemId] === 'approval' ? 'rejected' : 'blocked', stageId: r.stageId, itemId: r.itemId, label: r.label }));
+    overdue.forEach((r) => out.push({ kind: 'overdue', stageId: r.stageId, itemId: r.itemId, label: r.label }));
+    if (pastDue) out.push({ kind: 'pastDue', plannedRelease: planned });
+    return out;
+  }
+
+  // ---------- my tasks ----------
+
+  /** @param {Object} item @returns {string[]} roles responsible for the field: ownerRole, plus the approval role / go-no-go roles from its config */
+  function itemRoles(item) {
+    const d = item.def;
+    const cfg = d.config || {};
+    const roles = [d.ownerRole];
+    if (d.type === 'approval') roles.push(cfg.role);
+    if (d.type === 'gonogo' && Array.isArray(cfg.roles)) cfg.roles.forEach((r) => roles.push(r));
+    return roles.filter(nonBlank);
+  }
+
+  /**
+   * Open fields of active versions that are mine: the field's role is one of my roles, or I am its assignee (SPEC §5.7). In addition every open counted row of a
+   * list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date), placed before the field's own entry.
+   * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
+   * @param {Object[]} docs version documents @param {{id:string, roles?:string[]}|null} user @param {Date|string|number} now
+   * @returns {{kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'role', rowId?:string, rowTitle?:string}[]} in document order
+   */
+  function myTasks(docs, user, now) {
+    if (!user) return [];
+    const myRoles = Array.isArray(user.roles) ? user.roles : [];
+    const out = [];
+    (docs || []).forEach((doc) => {
+      if (!isVersionDoc(doc) || !C.isActiveStatus(doc.meta.status.value)) return;
+      C.visibleStages(doc).forEach((stage) => C.visibleValueItems(stage).forEach((item) => {
+        if (item.def.type === 'list_tasks' && !C.hasValidNA(item)) {
+          L.openTasksFor(item, user.id).forEach((t) => out.push({
+            kind: 'row', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
+            rowId: t.rowId, rowTitle: t.title, dueDate: t.dueDate, overdue: !!t.dueDate && t.dueDate < C.todayStr(now), blocked: false, assignee: user.id, reason: 'assignee'
+          }));
+        }
+        if (C.isItemComplete(item)) return;
+        const assignee = item.value && nonBlank(item.value.assignee) ? item.value.assignee : null;
+        const mine = assignee !== null && assignee === user.id;
+        if (!mine && !itemRoles(item).some((r) => myRoles.indexOf(r) !== -1)) return;
+        out.push({
+          kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
+          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason: mine ? 'assignee' : 'role'
+        });
+      }));
+    });
+    return out;
+  }
+
+  // ---------- export / archive ----------
+
+  /**
+   * Narrows (filtered) dashboard rows to exactly what csv.dashboardCsv reads, with safe defaults; extra row fields (doc, notes, ...) never leak into the file.
+   * @param {Object[]} rows @returns {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,releaseManagerName:string,progressPercent:number,alerts:string[]}[]}
+   */
+  function dashboardCsvRows(rows) {
+    const s = (v) => (v === undefined || v === null ? '' : v);
+    return (rows || []).map((r) => ({
+      productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), versionType: s(r.versionType), status: s(r.status),
+      plannedRelease: s(r.plannedRelease), releaseManagerName: s(r.releaseManagerName), progressPercent: typeof r.progressPercent === 'number' ? r.progressPercent : 0,
+      alerts: Array.isArray(r.alerts) ? r.alerts.slice() : []
+    }));
+  }
+
+  /**
+   * Entries a client should move to the archive now (SPEC §5.8). Only readable, well-formed documents are considered; eligibility is archive.isArchiveEligible.
+   * @param {Entry[]} entries @param {Date|string|number} now @param {number} days archiveAfterDays @returns {Entry[]}
+   */
+  function archiveCandidates(entries, now, days) {
+    return (entries || []).filter((e) => {
+      if (!e || e.state !== 'ok' || !isVersionDoc(e.doc) || !nonBlank(e.doc.meta.status.at)) return false;
+      try {
+        return A.isArchiveEligible(e.doc, now, days);
+      } catch (err) {
+        return false;
+      }
+    });
+  }
+
+  const api = {
+    KPIS, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
+    alerts, myTasks, dashboardCsvRows, archiveCandidates
+  };
+  const VT = (root.VT = root.VT || {});
+  VT.dashboard = api;
+  if (isNode) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,128 @@
+// Pure logic of the version form (SPEC 5.4/5.6): value-data merging, "updated by" info, history rows, stale dirty paths, new-version validation, Hebrew texts.
+(function (root) {
+  'use strict';
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const E = isNode ? require('../core/elements.js') : root.VT.elements;
+  const P = isNode ? require('../core/paths.js') : root.VT.paths;
+
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  const isEmptyEntry = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+  /**
+   * New value.data after an edit: keys of `partial` replace those of `data`; a key whose new value is empty (undefined, null, "", []) is removed.
+   * @param {Object} data current value.data @param {Object} partial changed keys @returns {Object} a new object (inputs untouched)
+   */
+  function mergeData(data, partial) {
+    const out = Object.assign({}, data);
+    Object.keys(partial).forEach((k) => {
+      if (isEmptyEntry(partial[k])) delete out[k];
+      else out[k] = partial[k];
+    });
+    return out;
+  }
+
+  /**
+   * Most recent real edit of an item's value or its entries (what "updated by X, Y ago" shows).
+   * @param {{value?:Object}} item @returns {{by:{id:string,name:string}, at:string, note:string}|null} null when never edited (or no value)
+   */
+  function updateInfo(item) {
+    const v = item.value;
+    if (!v) return null;
+    const cands = [];
+    if (v.rev > 1 || !E.isEmptyValueContent(E.contentOf(v))) cands.push(v);
+    Object.keys(v.entries || {}).forEach((k) => cands.push(v.entries[k]));
+    if (cands.length === 0) return null;
+    const best = cands.reduce((a, c) => (c.at > a.at ? c : a));
+    return { by: best.by, at: best.at, note: best.note || '' };
+  }
+
+  /**
+   * @param {Object|undefined} el an element @returns {{rev:number, by:Object, at:string, note:string, content:Object, current:boolean}[]}
+   * the current content first, then up to HISTORY_LIMIT previous ones (newest first); [] when el is missing
+   */
+  function historyRows(el) {
+    if (!el) return [];
+    const rows = [{ rev: el.rev, by: el.by, at: el.at, note: el.note || '', content: E.contentOf(el), current: true }];
+    (el.history || []).slice(0, E.HISTORY_LIMIT).forEach((h) => rows.push({ rev: h.rev, by: h.by, at: h.at, note: h.note || '', content: h.value, current: false }));
+    return rows;
+  }
+
+  /** @param {Object} item @returns {{key:string|null, el:Object}[]} elements whose history is worth showing: the value, then each entry (key = entry id) */
+  function historySources(item) {
+    const out = [];
+    if (item.value) out.push({ key: null, el: item.value });
+    Object.keys((item.value && item.value.entries) || {}).forEach((k) => out.push({ key: k, el: item.value.entries[k] }));
+    return out;
+  }
+
+  /**
+   * Dirty elements that another user changed on disk since this session loaded them (the form marks these "changed in the background").
+   * @param {{base:Object, dirty:Object<string,{baseRev:number|null}>}} session after session.rebase(fresh)
+   * @returns {string[]} dirty paths whose element in `base` has a different rev than the one the edit started from
+   */
+  function staleDirtyPaths(session) {
+    return Object.keys(session.dirty).filter((path) => {
+      const entry = session.dirty[path];
+      if (entry.baseRev === null || entry.baseRev === undefined) return false;
+      let el;
+      try { el = P.getAt(session.base, path); } catch (e) { return false; }
+      return !!el && typeof el.rev === 'number' && el.rev !== entry.baseRev;
+    });
+  }
+
+  /** @param {{dirty:Object}} session @param {string} screenId @returns {boolean} true if that linked screen has a pending edit or add */
+  function isScreenDirty(session, screenId) {
+    return !!session.dirty['screen:' + screenId];
+  }
+
+  /** @param {{dirty:Object}} session @param {string} itemId @returns {boolean} true if the field's value, entries, definition or whole add is pending */
+  function isItemDirty(session, itemId) {
+    const own = 'item:' + itemId;
+    return Object.keys(session.dirty).some((p) => p === own || p.indexOf(own + '.') === 0);
+  }
+
+  /**
+   * @param {{name:string, versionNumber:string, productId:string, templateId:string, plannedRelease:string}} input
+   * @returns {('name'|'versionNumber'|'productId'|'templateId'|'plannedRelease')[]} invalid fields in form order; [] when acceptable
+   */
+  function validateNewVersion(input) {
+    const errors = [];
+    if (!String(input.name || '').trim()) errors.push('name');
+    if (!String(input.versionNumber || '').trim()) errors.push('versionNumber');
+    if (!input.productId) errors.push('productId');
+    if (!input.templateId) errors.push('templateId');
+    if (input.plannedRelease) {
+      const d = new Date(input.plannedRelease + 'T00:00:00Z');
+      const ok = DATE_RE.test(input.plannedRelease) && !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === input.plannedRelease;
+      if (!ok) errors.push('plannedRelease');
+    }
+    return errors;
+  }
+
+  /** @param {'unknown'|'not-decision'|'role'|'invalid'|'comment'} reason refusal from versions.applyDecision @param {string} [roleLabel] role needed @returns {string} Hebrew message */
+  function decisionError(reason, roleLabel) {
+    switch (reason) {
+      case 'role': return 'אין לך את התפקיד הנדרש להחלטה זו' + (roleLabel ? ' (' + roleLabel + ')' : '');
+      case 'comment': return 'דחייה דורשת הערה';
+      case 'invalid': return 'החלטה לא חוקית';
+      default: return 'לא ניתן לרשום החלטה בשדה זה';
+    }
+  }
+
+  /** @param {{stageId?:string, itemId?:string, title?:string, label?:string}} dep entry from rules.itemEditState / stageDependencies @returns {string} what the dependency waits for */
+  function dependencyText(dep) {
+    return dep.itemId ? 'השדה "' + dep.label + '"' : 'השלב "' + dep.title + '"';
+  }
+
+  /** @param {string} productName @param {string} versionNumber @returns {string} "<product>_<number>.csv" without characters illegal in file names */
+  function csvFileName(productName, versionNumber) {
+    const clean = (s) => String(s).replace(/[\\/:*?"<>|\s\x00-\x1f]/g, '_');
+    return clean(productName) + '_' + clean(versionNumber) + '.csv';
+  }
+
+  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, isItemDirty, isScreenDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const VT = (root.VT = root.VT || {});
+  VT.versionEdit = api;
+  if (isNode) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

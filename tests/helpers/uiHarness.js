@@ -1,0 +1,123 @@
+// UI test harness: boots tracker.html's script list in a vm over a fake DOM and offers small interaction helpers (click, type, select, find by label).
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createFakeDocument, findAll, textOf, fire, byText } = require('./fakeDom.js');
+const { createFakeFs } = require('./fakeFs.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const IDS = ['topbar', 'view', 'modal-root', 'toast-root', 'banner-root', 'pick-screen', 'pick-error', 'pick-btn', 'restore-btn'];
+
+const scriptList = () => Array.from(fs.readFileSync(path.join(ROOT, 'tracker.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)).map((m) => m[1]);
+
+/** Lets every pending promise chain run to completion. */
+const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); };
+
+/**
+ * Loads tracker.html's scripts into a fresh fake browser. The folder gate and fs adapter are replaced so the app runs over an in-memory fs.
+ * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string}} [opts] hash = initial location.hash
+ * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object}>}
+ */
+async function boot(opts) {
+  const o = opts || {};
+  const doc = createFakeDocument();
+  IDS.forEach((id) => doc.register(id, id === 'topbar' ? 'header' : 'div'));
+  doc.getElementById('pick-screen').hidden = true;
+  const store = new Map(Object.entries(o.storage || {}));
+  const handlers = {};
+  const logged = [];
+  const location = { reload() {}, hash: o.hash || '' };
+  const win = {
+    document: doc, setTimeout: () => 0, location,
+    // pushState/replaceState only change location.hash and are logged (like a browser, they fire no hashchange)
+    history: { calls: [], pushState(st, t, url) { this.calls.push(['push', url]); location.hash = url; }, replaceState(st, t, url) { this.calls.push(['replace', url]); location.hash = url; } },
+    console: { error: (...a) => logged.push(a.map(String).join(' ')), log() {}, warn() {} },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } },
+    addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); }
+  };
+  if (o.supportsPicker !== false) win.showDirectoryPicker = () => { throw new Error('not used in tests'); };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  const mem = o.fakeFs || createFakeFs();
+  mem.mkdir = async () => {};
+  for (const src of scriptList()) {
+    if (src === 'js/ui/app.js' && o.supportsPicker !== false) {
+      win.VT.ui.folderGate.acquire = async () => ({});
+      win.VT.fsAccess.createFs = () => mem;
+    }
+    const file = path.join(ROOT, src);
+    vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
+  }
+  await flush();
+  const $ = (id) => doc.getElementById(id);
+  const errorToasts = () => findAll($('toast-root'), (n) => String(n.className).indexOf('toast-error') !== -1).map(textOf);
+  return { win, doc, mem, store, handlers, logged, $, errorToasts, VT: win.VT };
+}
+
+/** Simulates the user changing the address-bar hash / pressing back or forward: sets location.hash and fires hashchange. */
+const goHash = async (app, hash) => { app.win.location.hash = hash; (app.handlers.hashchange || []).forEach((fn) => fn({})); await flush(); };
+const click = (n) => fire(n, 'click');
+const typeInto = (n, v) => { n.value = v; fire(n, 'input'); };
+const setSelect = (n, v) => { n.value = v; fire(n, 'change'); };
+const setChecked = (n, on) => { n.checked = on; fire(n, 'change'); };
+const inputs = (root) => findAll(root, (n) => n.tag === 'input');
+const selects = (root) => findAll(root, (n) => n.tag === 'select');
+const rowByLabel = (root, label) => findAll(root, (n) => n.tag === 'div' && n.className === 'form-row' && n.children[0] && textOf(n.children[0]).trim() === label)[0];
+const checkboxOf = (root, label) => inputs(byText(root, 'label', label))[0];
+const tab = (app, label) => byText(app.$('topbar'), 'button', label);
+const modalOpen = (app) => app.$('modal-root').children.length > 0;
+const modalBtn = (app, label) => byText(app.$('modal-root'), 'button', label);
+const viewText = (app) => textOf(app.$('view'));
+
+/** Boots the app and registers a user (default role QA) through the real registration form. */
+async function bootSignedIn(roleLabels) {
+  const app = await boot();
+  const view = app.$('view');
+  typeInto(inputs(view).find((n) => n.attrs.type === 'text'), 'דנה כהן');
+  typeInto(inputs(view).find((n) => n.attrs.maxlength === '9'), '123456782');
+  (roleLabels || ['QA']).forEach((r) => setChecked(checkboxOf(view, r), true));
+  click(byText(view, 'button', 'הרשמה והמשך'));
+  await flush();
+  return app;
+}
+
+/** @returns {string|undefined} file path of the template with the given name */
+const tplPathByName = (app, name) => Array.from(app.mem.files.keys()).find((k) => k.startsWith('templates/') && app.mem.peek(k).def.name === name);
+
+// ---------- process builder finders (js/ui/structureEditor.js and its builder* parts) ----------
+const hasClass = (n, cls) => n.nodeType === 1 && String(n.className).split(' ').indexOf(cls) !== -1;
+const ofClass = (root, cls) => findAll(root, (n) => hasClass(n, cls));
+/** A button found by its accessible name (aria-label) or its visible text. */
+const btnNamed = (root, label) => findAll(root, (n) => n.tag === 'button' && (n.attrs['aria-label'] === label || textOf(n).trim() === label))[0];
+const titleIn = (n, cls) => { const t = ofClass(n, cls)[0]; return t ? textOf(t).trim() : null; };
+const stageCard = (app, title) => ofClass(app.$('view'), 'b-stage').find((n) => titleIn(n, 'b-stage-title') === title);
+const fieldCard = (app, label) => ofClass(app.$('view'), 'b-field').find((n) => titleIn(n, 'b-field-label') === label);
+const fieldLabels = (stage) => ofClass(stage, 'b-field').map((n) => titleIn(n, 'b-field-label'));
+const inspectorOf = (app) => ofClass(app.$('view'), 'b-inspector')[0];
+const savebarOf = (app) => ofClass(app.$('view'), 'savebar')[0];
+const menuItem = (root, label) => findAll(root, (n) => n.attrs.role === 'menuitem' && textOf(n).trim() === label)[0];
+/** Opens the "⋯" menu named `menuName` inside `card` and picks `label`. */
+const pickMenu = (card, menuName, label) => { click(btnNamed(card, menuName)); click(menuItem(card, label)); };
+/** Picks a type in the open type palette by its label. */
+const pickType = (app, label) => click(ofClass(app.$('modal-root'), 'tp-tile').find((t) => titleIn(t, 'tp-label') === label));
+/** The on/off switch whose label text is `label`. */
+const switchNamed = (root, label) => findAll(root, (n) => n.tag === 'input' && n.attrs.role === 'switch' && n.parent && textOf(n.parent).trim() === label)[0];
+
+/** @param {Object} app @param {string} name @returns {Object|undefined} the template card (templates tab grid) whose title is `name` */
+const templateCard = (app, name) => findAll(app.$('view'), (n) => n.tag === 'article' && /(^| )tpl-card( |$)/.test(n.className) &&
+  findAll(n, (x) => x.tag === 'h3' && textOf(x).trim() === name).length > 0)[0];
+
+/** Opens a template in the process builder through the templates tab card. */
+async function openTemplate(app, name) {
+  click(tab(app, 'תבניות'));
+  await flush();
+  click(byText(templateCard(app, name), 'button', 'פתח בבונה'));
+  await flush();
+}
+
+module.exports = {
+  boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
+  tplPathByName, templateCard, openTemplate, createFakeFs,
+  hasClass, ofClass, btnNamed, titleIn, stageCard, fieldCard, fieldLabels, inspectorOf, savebarOf, menuItem, pickMenu, pickType, switchNamed
+};
