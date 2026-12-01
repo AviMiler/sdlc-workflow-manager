@@ -30,7 +30,11 @@
 
   /** @param {string} url @returns {string} the host part of a web url, for the frame header ('' when it is not one) */
   function hostOf(url) {
-    const m = /^https?:\/\/([^/?#\s]+)/i.exec(String(url || '').trim());
+    const t = String(url || '').trim();
+    if (typeof URL === 'function') {
+      try { return new URL(t).host; } catch (e) { return ''; }
+    }
+    const m = /^https?:\/\/([^/?#\s]+)/i.exec(t);
     return m ? m[1] : '';
   }
 
@@ -113,7 +117,14 @@
       paintClass();
       let pending;
       try { pending = wrapper.requestFullscreen(); } catch (e) { pending = Promise.reject(e); }
-      Promise.resolve(pending).catch(() => { leave(); openOverlay(); });
+      Promise.resolve(pending).then(() => {
+        // closed before the browser granted it: do not stay stuck in full screen with nothing listening
+        if (mode !== 'fullscreen' && doc().fullscreenElement === wrapper && typeof doc().exitFullscreen === 'function') Promise.resolve(doc().exitFullscreen()).catch(() => {});
+      }, () => {
+        if (mode !== 'fullscreen') return; // refused after the user already closed the frame: nothing to fall back to
+        leave();
+        openOverlay();
+      });
     }
 
     /** Clears the current mode and its listeners without touching the browser's full-screen state. */
@@ -172,9 +183,10 @@
       const next = await root.VT.ui.modal.prompt('שינוי כתובת המסך', 'כתובת http/https', { initial: current, required: false });
       if (next === null) return;
       if (next !== '' && !U.isWebUrl(next)) { root.VT.ui.toast.show('error', URL_ERROR); return; }
-      env.setEmbedUrl(next);
-      f.setUrl(next);
-      print.textContent = printText(next);
+      const clean = next.trim();
+      env.setEmbedUrl(clean);
+      f.setUrl(clean);
+      print.textContent = printText(clean);
     }
 
     return h('div', { class: 'embed-field' }, children);

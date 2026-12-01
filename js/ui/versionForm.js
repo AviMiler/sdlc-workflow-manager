@@ -138,7 +138,7 @@
     /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch). */
     function draw() {
       root.VT.ui.embedFrame.closeAll();
-      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
+      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, onChange: () => updateAll(), screensOpen: () => view.screens.open,
         onScreens: () => { view.screensPanel.toggle(); view.header.update(); }

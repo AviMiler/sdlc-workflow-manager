@@ -183,3 +183,74 @@ test('an open full-screen frame blocks the auto-refresh from rebuilding the form
   await flush();
   assert.notStrictEqual(panel(app), first, 'rebuilt after the screen was closed');
 });
+
+test('closing the panel with its own button also updates the header button (aria-expanded)', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה') });
+  click(headerBtn(app));
+  assert.strictEqual(headerBtn(app).attrs['aria-expanded'], 'true');
+  click(btn(panel(app), 'סגירה'));
+  assert.strictEqual(panel(app).hidden, true);
+  assert.strictEqual(headerBtn(app).attrs['aria-expanded'], 'false');
+});
+
+test('a damaged linkedScreens entry does not stop the form from opening; the panel warns how many were skipped', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_nullnull: null, bad_key: scr('x'), scr_arrarray: [] });
+  assert.strictEqual(textOf(headerBtn(app)).trim(), 'מסכים מקושרים (1)');
+  click(headerBtn(app));
+  assert.strictEqual(rows(app).length, 1);
+  assert.match(textOf(ofClass(panel(app), 'screens-warning')[0]), /3 מסכים מקושרים פגומים דולגו/);
+  assert.strictEqual(ofClass(panel(app), 'screens-warning')[0].hidden, false);
+});
+
+test('no warning is shown when every entry is sound', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה') });
+  click(headerBtn(app));
+  assert.strictEqual(ofClass(panel(app), 'screens-warning')[0].hidden, true);
+});
+
+test('an unrelated update keeps the same iframe node; editing the selected screen url swaps it', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה', { url: 'https://pos.example/app' }) });
+  click(headerBtn(app));
+  click(btn(rows(app)[0], 'קופה'));
+  const first = iframes(app)[0];
+  const nameBox = findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'text' && !panel(app).contains(n))[0];
+  typeInto(nameBox, 'שם אחר'); // goes through updateAll -> panel.update()
+  assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['meta.name']);
+  assert.strictEqual(iframes(app)[0], first, 'the page is not reloaded by an unrelated edit');
+  click(btn(rows(app)[0], 'עריכה'));
+  typeInto(input(app, 'כתובת המסך'), 'https://other.example/x');
+  click(btn(panel(app), 'שמירה'));
+  await flush();
+  assert.notStrictEqual(iframes(app)[0], first);
+  assert.strictEqual(iframes(app)[0].attrs.src, 'https://other.example/x');
+});
+
+test('rebuilding the form (save) closes an open overlay: no key listener left, auto-refresh allowed again', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה') });
+  const keys = () => (app.doc.listeners.keydown || []).length;
+  click(headerBtn(app));
+  await addScreen(app, 'חדש', 'https://new.example/a');
+  const baseline = keys();
+  click(btn(rows(app)[0], 'קופה'));
+  click(btn(panel(app), 'מסך מלא'));
+  assert.strictEqual(app.VT.ui.embedFrame.isActive(), true);
+  assert.strictEqual(keys(), baseline + 1);
+  click(byText(app.$('view'), 'button', 'שמור'));
+  await flush();
+  assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
+  assert.strictEqual(keys(), baseline);
+});
+
+test('leaving the version view closes an open overlay too', async () => {
+  const app = await open({ scr_aaaaaaaa: scr('קופה') });
+  const keys = () => (app.doc.listeners.keydown || []).length;
+  const baseline = keys();
+  click(headerBtn(app));
+  click(btn(rows(app)[0], 'קופה'));
+  click(btn(panel(app), 'מסך מלא'));
+  assert.strictEqual(keys(), baseline + 1);
+  await app.ctx.nav('dashboard');
+  await flush();
+  assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
+  assert.strictEqual(keys(), baseline);
+});

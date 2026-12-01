@@ -1,5 +1,9 @@
 # CHANGELOG
 
+- 2026-12-01: Embedded screens: display-only `embed` field (URL in item.def.config, per version) + per-version "מסכים מקושרים" side panel (`linkedScreens`, scr_ ids, hidden not deleted), full screen + open in new window; shared URL guard now rejects user:pass@ everywhere. Go, 704 tests; not browser-tested.
+
+- 2026-12-01: Dynamic list fields: 8 `list_*` types where the filler adds/edits/removes rows (each row its own element, so parallel adds don't conflict), "no content" rule, CSV/print, my-tasks rows. SPEC §5.3א. Go, 613 tests; not browser-tested.
+
 - 2026-11-30: Refresh-safe navigation: current view + params kept in the URL hash (push on user nav, replace on startup/fallback), back/forward honor the unsaved-changes guard, invalid route -> dashboard + toast. SPEC §5.6 updated. Not yet tried in real Chrome on file://.
 
 - 2026-11-30: Settings: roles and products are now tables; roles can be deleted (confirm; blocked while used by users, templates or active versions; archive/hidden items not scanned). Spec updated (SPEC §4, DATA_MODEL §3).

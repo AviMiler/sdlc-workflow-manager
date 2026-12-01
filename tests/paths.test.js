@@ -166,3 +166,9 @@ test('reserved object keys in any path segment throw instead of reaching Object.
   assert.throws(() => P.parsePath('meta.__proto__'), /Unsafe path key/);
   assert.throws(() => P.parsePath('item:itm_a.value.entries.constructor'), /Unsafe path key/);
 });
+
+test('a screen id must be scr_ plus exactly 8 base36 characters, like every generated id', () => {
+  assert.throws(() => P.parsePath('screen:scr_short'));
+  assert.throws(() => P.parsePath('screen:scr_toolongid1'));
+  assert.strictEqual(P.parsePath('screen:scr_abcd1234').screenId, 'scr_abcd1234');
+});

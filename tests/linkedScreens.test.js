@@ -60,3 +60,21 @@ test('printList is the visible screens as name and url, in order', () => {
   const doc = docWith({ scr_aaaaaaaa: el('a', 20), scr_bbbbbbbb: el('b', 10), scr_cccccccc: el('c', 5, true) });
   assert.deepStrictEqual(LS.printList(doc), [{ name: 'b', url: 'https://a.b/b' }, { name: 'a', url: 'https://a.b/a' }]);
 });
+
+test('hand-edited entries (null, non-objects, arrays) and keys that are not screen ids are skipped, never thrown on', () => {
+  const doc = docWith({
+    scr_aaaaaaaa: el('good', 10), scr_nullnull: null, scr_strstrst: 'text', scr_numnumnu: 5, scr_arrarray: [1], bad_key: el('x', 20), scr_short: el('y', 30), __proto__x: el('z', 40)
+  });
+  assert.deepStrictEqual(LS.list(doc).map((s) => s.id), ['scr_aaaaaaaa']);
+  assert.deepStrictEqual(LS.list(doc, { includeHidden: true }).map((s) => s.id), ['scr_aaaaaaaa']);
+  assert.strictEqual(LS.visibleCount(doc), 1);
+  assert.strictEqual(LS.nextOrder(doc), 20);
+  assert.deepStrictEqual(LS.printList(doc), [{ name: 'good', url: 'https://a.b/good' }]);
+});
+
+test('skippedCount counts the damaged entries so the panel can warn about them', () => {
+  assert.strictEqual(LS.skippedCount(docWith({ scr_aaaaaaaa: el('good', 10) })), 0);
+  assert.strictEqual(LS.skippedCount(docWith({ scr_aaaaaaaa: el('good', 10), scr_nullnull: null, bad_key: el('x', 20), scr_arrarray: [] })), 3);
+  assert.strictEqual(LS.skippedCount({}), 0);
+  assert.strictEqual(LS.skippedCount({ linkedScreens: 'junk' }), 0);
+});

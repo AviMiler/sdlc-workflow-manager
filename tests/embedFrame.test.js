@@ -194,3 +194,123 @@ test('an embed field in the form has no value element and shows "not defined" wh
   assert.strictEqual(app.session.get('item:' + ITEM + '.value'), undefined);
   assert.match(textOf(app.$('view')), /לא הוגדרה כתובת/);
 });
+
+// ---------- the real Fullscreen API path ----------
+
+const fsListeners = (app) => (app.doc.listeners.fullscreenchange || []).length;
+const keyListeners = (app) => (app.doc.listeners.keydown || []).length;
+const fireChange = (app) => (app.doc.listeners.fullscreenchange || []).slice().forEach((fn) => fn({}));
+
+test('real full screen: one fullscreenchange listener, is-fullscreen and a visible close button; leaving full screen clears all three', async () => {
+  const { f, E, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  f.el.requestFullscreen = () => { app.doc.fullscreenElement = f.el; return Promise.resolve(); };
+  click(fullBtn(f.el));
+  await flush();
+  assert.strictEqual(fsListeners(app), 1);
+  assert.ok(cls(f.el, 'is-fullscreen'));
+  assert.strictEqual(byText(f.el, 'button', 'סגירה').hidden, false);
+  assert.strictEqual(E.isActive(), true);
+  app.doc.fullscreenElement = null; // the user pressed Esc in the browser
+  fireChange(app);
+  assert.strictEqual(E.isActive(), false);
+  assert.ok(!cls(f.el, 'is-fullscreen'));
+  assert.strictEqual(fsListeners(app), 0);
+  assert.strictEqual(byText(f.el, 'button', 'סגירה').hidden, true);
+});
+
+test('a fullscreenchange that still shows this frame in full screen changes nothing', async () => {
+  const { f, E, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  f.el.requestFullscreen = () => { app.doc.fullscreenElement = f.el; return Promise.resolve(); };
+  click(fullBtn(f.el));
+  await flush();
+  fireChange(app);
+  assert.strictEqual(E.isActive(), true);
+  assert.strictEqual(fsListeners(app), 1);
+  f.destroy();
+});
+
+test('destroy while in real full screen asks the browser to exit once and leaves no listener', async () => {
+  const { f, E, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  let exits = 0;
+  app.doc.exitFullscreen = () => { exits++; app.doc.fullscreenElement = null; return Promise.resolve(); };
+  f.el.requestFullscreen = () => { app.doc.fullscreenElement = f.el; return Promise.resolve(); };
+  click(fullBtn(f.el));
+  await flush();
+  f.destroy();
+  f.destroy();
+  assert.strictEqual(exits, 1);
+  assert.strictEqual(fsListeners(app), 0);
+  assert.strictEqual(E.isActive(), false);
+});
+
+test('destroy before the browser granted full screen still exits it once it is granted (never stuck in full screen)', async () => {
+  const { f, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  let exits = 0;
+  let grant;
+  app.doc.exitFullscreen = () => { exits++; app.doc.fullscreenElement = null; return Promise.resolve(); };
+  f.el.requestFullscreen = () => new Promise((resolve) => { grant = () => { app.doc.fullscreenElement = f.el; resolve(); }; });
+  click(fullBtn(f.el));
+  f.destroy();
+  grant();
+  await flush();
+  assert.strictEqual(exits, 1);
+  assert.strictEqual(fsListeners(app), 0);
+});
+
+test('requestFullscreen throwing synchronously falls back to the overlay, with no fullscreenchange listener left', async () => {
+  const { f, E, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  f.el.requestFullscreen = () => { throw new Error('not allowed'); };
+  click(fullBtn(f.el));
+  await flush();
+  assert.ok(cls(f.el, 'is-overlay'));
+  assert.ok(!cls(f.el, 'is-fullscreen'));
+  assert.strictEqual(fsListeners(app), 0);
+  assert.strictEqual(E.isActive(), true);
+  f.destroy();
+});
+
+test('a rejected full-screen request ends with the overlay and zero fullscreenchange listeners', async () => {
+  const { f, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  f.el.requestFullscreen = () => Promise.reject(new Error('denied'));
+  click(fullBtn(f.el));
+  await flush();
+  assert.ok(cls(f.el, 'is-overlay'));
+  assert.strictEqual(fsListeners(app), 0);
+  f.destroy();
+});
+
+test('a late rejection after the user already closed the frame does not reopen an overlay', async () => {
+  const { f, E, app } = await frameOf({ url: 'https://a.b', title: 't', height: 480 });
+  const baseline = keyListeners(app);
+  let reject;
+  f.el.requestFullscreen = () => new Promise((_, rej) => { reject = rej; });
+  click(fullBtn(f.el));
+  click(byText(f.el, 'button', 'סגירה'));
+  reject(new Error('late'));
+  await flush();
+  assert.ok(!cls(f.el, 'is-overlay'));
+  assert.strictEqual(E.isActive(), false);
+  assert.strictEqual(keyListeners(app), baseline);
+});
+
+// ---------- urls shown in the header ----------
+
+test('the header shows the real host and port; a url with credentials is refused rather than shown as a trusted host', async () => {
+  const ok = await frameOf({ url: 'https://a.b:8443/x?y=1', title: 't', height: 480 });
+  assert.strictEqual(textOf(ofClass(ok.f.el, 'embed-host')[0]), 'a.b:8443');
+  const sneaky = await frameOf({ url: 'https://trusted.com@evil.com/', title: 't', height: 480 });
+  assert.strictEqual(iframes(sneaky.f.el).length, 0);
+  assert.strictEqual(textOf(ofClass(sneaky.f.el, 'embed-host')[0]), '');
+});
+
+test('"שנה כתובת" hands the trimmed url to env.setEmbedUrl', async () => {
+  const app = await boot();
+  const it = embedItem('https://a.b/one');
+  const got = [];
+  const el = app.VT.ui.embedFrame.field(it, fieldEnv({ item: () => it, setEmbedUrl: (u) => got.push(u) }));
+  click(byText(el, 'button', 'שנה כתובת'));
+  H.typeInto(findAll(app.$('modal-root'), (n) => n.tag === 'input')[0], '  https://c.d/two  ');
+  click(modalBtn(app, 'אישור'));
+  await flush();
+  assert.deepStrictEqual(got, ['https://c.d/two']);
+});

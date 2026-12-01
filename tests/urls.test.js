@@ -32,3 +32,17 @@ test('webUrl returns the trimmed url, or null when it is not a web url', () => {
   assert.strictEqual(urls.webUrl('javascript:alert(1)'), null);
   assert.strictEqual(urls.webUrl(null), null);
 });
+
+test('isWebUrl rejects urls carrying a username or password (the shown host would not be the real one)', () => {
+  ['https://trusted.com@evil.com/', 'http://user:pw@a.b', 'https://a.b\@evil.com/'].forEach((u) => assert.strictEqual(urls.isWebUrl(u), false, u));
+  assert.strictEqual(urls.isWebUrl('https://a.b/p?email=x@y.z'), true, 'an @ after the host is fine');
+});
+
+test('the credentials rule also holds when the URL class is unavailable', () => {
+  const saved = globalThis.URL;
+  globalThis.URL = undefined;
+  try {
+    assert.strictEqual(urls.isWebUrl('https://trusted.com@evil.com/'), false);
+    assert.strictEqual(urls.isWebUrl('https://a.b/p?email=x@y.z'), true);
+  } finally { globalThis.URL = saved; }
+});

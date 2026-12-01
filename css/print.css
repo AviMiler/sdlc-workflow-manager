@@ -61,6 +61,7 @@
   .print-block { display: block !important; }
   .embed-frame, .embed-change, .screens-panel, iframe { display: none !important; }
   .screens-print { margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--print-text); }
+  .screens-print:empty { display: none !important; }
   .screens-print h3 { margin: 0 0 2mm; font-size: 12pt; }
   .screens-print ul { margin: 0; padding-inline-start: 6mm; }
   .screens-print li { break-inside: avoid; page-break-inside: avoid; }

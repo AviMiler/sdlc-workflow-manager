@@ -20,14 +20,23 @@
     return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
   }
 
+  /** A usable entry: a valid screen id (scr_ + 8 base36, the same rule as the dirty path) holding a plain object. Hand-edited junk is skipped, never thrown on. */
+  const isSound = (m, id) => IDS.isId(id, 'scr') && !!m[id] && typeof m[id] === 'object' && !Array.isArray(m[id]);
+
+  /** @param {Object} doc @returns {number} how many entries of linkedScreens are damaged (and therefore left out of every list) */
+  function skippedCount(doc) {
+    const m = mapOf(doc);
+    return Object.keys(m).filter((id) => !isSound(m, id)).length;
+  }
+
   /**
    * @param {Object} doc version document @param {{includeHidden?:boolean}} [o]
-   * @returns {ScreenRow[]} screens sorted by order, then creation time (el.at), then id
+   * @returns {ScreenRow[]} screens sorted by order, then creation time (el.at), then id; damaged entries are left out (see skippedCount)
    */
   function list(doc, o) {
     const m = mapOf(doc);
     const includeHidden = !!(o && o.includeHidden);
-    return Object.keys(m)
+    return Object.keys(m).filter((id) => isSound(m, id))
       .map((id) => ({ id, el: m[id], name: String(m[id].name || ''), url: String(m[id].url || ''), hidden: !!m[id].hidden, order: typeof m[id].order === 'number' ? m[id].order : 0 }))
       .filter((s) => includeHidden || !s.hidden)
       .sort((a, b) => a.order - b.order || String(a.el.at || '').localeCompare(String(b.el.at || '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -66,7 +75,7 @@
   /** @param {Object} doc @returns {{name:string, url:string}[]} visible screens in order, for the printout */
   const printList = (doc) => list(doc).map((s) => ({ name: s.name, url: s.url }));
 
-  const api = { PATH, list, visibleCount, nextOrder, newScreen, contentOf, validate, printList };
+  const api = { PATH, list, skippedCount, visibleCount, nextOrder, newScreen, contentOf, validate, printList };
   const VT = (root.VT = root.VT || {});
   VT.linkedScreens = api;
   if (isNode) module.exports = api;

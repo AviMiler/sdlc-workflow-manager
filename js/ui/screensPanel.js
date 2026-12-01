@@ -14,7 +14,7 @@
    */
 
   /**
-   * @param {{session:Object, readOnly:boolean, state:ScreensState, onChange:()=>void, isStale:(id:string)=>boolean}} o
+   * @param {{session:Object, readOnly:boolean, state:ScreensState, onChange:()=>void, isStale:(id:string)=>boolean, onClose?:()=>void}} o
    * @returns {{el:HTMLElement, update:()=>void, toggle:()=>boolean, printSection:()=>HTMLElement}}
    * update() refreshes the list, the viewer and the print list without rebuilding the add/edit form (typing keeps its focus) or reloading an unchanged viewer.
    * printSection() is one persistent element that update() keeps in sync; it is empty (and prints nothing) while no screen is visible.
@@ -26,16 +26,18 @@
     let viewer = null;
     let listKey = null;
 
+    const warning = h('div', { class: 'banner banner-warn screens-warning', role: 'alert' });
+    warning.hidden = true;
     const list = h('ul', { class: 'screens-list' });
     const viewerHost = h('div', { class: 'screens-viewer' });
     const formHost = h('div', { class: 'screens-form-host' });
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command screens-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
     const addBtn = h('button', { type: 'button', class: 'btn btn-command screens-add', onClick: () => openForm('new') }, '+ הוספת מסך');
     const printEl = h('section', { class: 'print-block screens-print' });
-    const closeBtn = h('button', { type: 'button', class: 'btn btn-command', 'aria-label': 'סגירת הפאנל', onClick: () => { state.open = false; el.hidden = true; } }, 'סגירה');
+    const closeBtn = h('button', { type: 'button', class: 'btn btn-command', 'aria-label': 'סגירת הפאנל', onClick: () => { state.open = false; el.hidden = true; if (o.onClose) o.onClose(); } }, 'סגירה');
     const el = h('aside', { class: 'screens-panel no-print', 'aria-label': 'מסכים מקושרים' },
       h('div', { class: 'screens-head' }, h('h3', null, 'מסכים מקושרים'), closeBtn),
-      h('div', { class: 'screens-body' }, list, h('div', { class: 'screens-tools' }, o.readOnly ? null : addBtn, hiddenToggle), formHost, viewerHost));
+      h('div', { class: 'screens-body' }, warning, list, h('div', { class: 'screens-tools' }, o.readOnly ? null : addBtn, hiddenToggle), formHost, viewerHost));
     el.hidden = !state.open;
 
     const pathOf = (id) => LS.PATH(id);
@@ -106,7 +108,7 @@
 
     function paintViewer(rows) {
       const sel = rows.find((s) => s.id === state.selectedId);
-      const key = sel ? sel.id + '|' + sel.name + '|' + sel.url : '';
+      const key = sel ? JSON.stringify([sel.id, sel.name, sel.url]) : '';
       if (key === viewerKey) return;
       viewerKey = key;
       if (viewer) viewer.destroy();
@@ -128,6 +130,9 @@
       const hiddenCount = all.filter((s) => s.hidden).length;
       const rows = state.showHidden ? all : all.filter((s) => !s.hidden);
       if (state.selectedId && !rows.some((s) => s.id === state.selectedId)) state.selectedId = null;
+      const skipped = LS.skippedCount(doc);
+      warning.hidden = skipped === 0;
+      warning.textContent = skipped ? skipped + ' מסכים מקושרים פגומים דולגו' : '';
       hiddenToggle.hidden = hiddenCount === 0;
       hiddenToggle.textContent = (state.showHidden ? 'הסתר מוסתרים (' : 'הצג מוסתרים (') + hiddenCount + ')';
       if (editing === null) addBtn.hidden = !!o.readOnly;

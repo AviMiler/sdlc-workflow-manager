@@ -29,7 +29,7 @@
       if (m[4]) return { kind: 'entry', itemId: m[1], key: safe(path, m[4]), whole: false };
       return { kind: 'item', itemId: m[1], whole: true };
     }
-    if ((m = /^screen:(scr_[a-z0-9]+)$/.exec(path))) return { kind: 'screen', screenId: m[1], whole: false };
+    if ((m = /^screen:(scr_[a-z0-9]{8})$/.exec(path))) return { kind: 'screen', screenId: m[1], whole: false };
     if ((m = /^user:([a-z0-9_]+)$/.exec(path))) return { kind: 'user', userId: safe(path, m[1]), whole: true };
     throw new Error('Unknown path: ' + path);
   }

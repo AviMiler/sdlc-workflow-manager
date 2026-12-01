@@ -12,7 +12,7 @@ VersionTracker/
 ```
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
   לפני יצירה בודקים שאין גירסה עם אותו מוצר ומספר, ואם יש מציגים אזהרה.
-- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה). לא משתנים ולא ממוחזרים אף פעם.
+- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36). לא משתנים ולא ממוחזרים אף פעם.
 - כל קובץ מתחיל ב־`"schemaVersion": 1`.
 
 ## 2. האלמנט: יחידת העריכה והקונפליקט
@@ -36,6 +36,7 @@ VersionTracker/
   - `stage.def`: הגדרת שלב (שם, סדר, תלויות, hidden).
   - `item.def`: הגדרת שדה (סוג, תווית, דרישה, config, hidden...).
   - `item.value`: ערך השדה.
+  - `linkedScreens.<scrId>`: מסך מקושר של גירסה (שם + URL), אלמנט נפרד לכל מסך.
   - `item.value.entries.<key>`: תת־ערכים שנערכים בנפרד (פריטי צ'קליסט, הצבעות Go/No-Go, ושורות בשדות רשימה דינמית `list_*`), כדי ששני אנשים לא יתנגשו בשדה אחד.
 
 ## 3. `config/settings.json`
@@ -133,6 +134,10 @@ VersionTracker/
     "status":         { "...": "...", "value": "development" }
   },
   "rules": { "rev": 1, "...": "...", "releaseGate": "warn", "requireNoteOnOverride": true },
+  "linkedScreens": {
+    "scr_a1b2c3d4": { "rev": 1, "by": {}, "at": "", "note": "", "history": [],
+                      "hidden": false, "order": 10, "name": "לוח משימות", "url": "https://dev.azure.com/…" }
+  },
   "stages": [
     {
       "id": "stg_dev00001",
@@ -158,11 +163,19 @@ VersionTracker/
 - הערה חובה בדריסה (`requireNoteOnOverride`) חלה על כל סוגי האלמנטים, חוץ ממילוי ראשון של ערך ריק. היא לא חלה על תבניות (אין להן `meta`).
 - `value.data`: המבנה נקבע לפי סוג השדה (FIELD_TYPES).
 - סוגים עם תת־ערכים (checklist, gonogo) מחזיקים `value.entries: { <key>: { rev, by, at, note, history, data } }`.
-- **שדות רשימה דינמית (`list_*`, FIELD_TYPES "רשימות דינמיות"):** כל שורה היא ערך ב־`value.entries`, עם מפתח `row_xxxxxxxx` ושדות נוספים על המטא־דאטה הרגילה: `hidden` (הסרה = `true`, ניתן לשחזור) ו־`order`. `value.noContent` (`null` או `{ "reason": "..." }`) הוא חלק מאלמנט `item.value`, לצד `value.na`.
+- **שדות רשימה דינמית (`list_*`, FIELD_TYPES "רשימות דינמיות"):** כל שורה היא ערך ב־`value.entries`, עם מפתח `row_xxxxxxxx` ושדות נוספים על המטא־דאטה הרגילה: `hidden` (הסרה = `true`, ניתן לשחזור) ו־`order`. `value.noContent` (`null` או `{ "reason": "..." }`) הוא חלק מאלמנט `item.value`, לצד `value.na`; הוא תקף רק כשאין שורות נספרות (FIELD_TYPES).
   - **הוספת שורה** = הוספת אלמנט חדש `item:<id>.value.entries.<rowId>` (`rev: 1`). היא לא נוגעת ב־`rev` של `item.value`, ולכן שתי הוספות מקבילות לאותו שדה לא מתנגשות. עריכה או הסרה של שורה קיימת נבדקות מול ה־`rev` של אותה שורה בלבד (נתיב `dirty` זהה לנתיב הקיים של תת־ערך).
-  - אם `item.value` חסר ב־`fresh` בעת הוספת שורה, יוצרים אותו ריק (`rev: 1`, `data: null`) יחד עם השורה.
+  - אם `item.value` חסר ב־`fresh` בעת הוספת שורה, המיזוג יוצר אותו ריק (`rev: 1`, `data: null`) יחד עם השורה (`paths.ensureItemValue`).
+  - שורה שנוספה ועדיין לא נשמרה ומוסרת בממשק נזרקת מה־`dirty` (`session.discard`) ולא נכתבת כשורה מוסתרת.
   - `history` של שורה: 10 אחרונים, כמו כל אלמנט. שורות מוסתרות נשארות בקובץ ובהיסטוריה.
   - אין שינוי ב־`schemaVersion`: התוספת חיבורית (סוגי שדה ושדות חדשים בלבד).
+- **מסכים מקושרים (`linkedScreens`, SPEC §5.3ב):** מפה ברמה העליונה של קובץ הגירסה, מפתח `scr_xxxxxxxx` (בדיוק `scr_` + 8 תווי base36). כל מסך הוא אלמנט (`rev`, `by`, `at`, `note`, `history`) עם `name`, `url` (רק `http`/`https` בלי פרטי התחברות), `hidden` (הסרה = `true`, ניתן לשחזור) ו־`order` (מקסימום+10; שוויון לפי `at` ואז מזהה).
+  - **נתיב `dirty`:** `screen:<scrId>`. הוספה = אלמנט חדש (`rev: 1`) שלא נוגע באף אלמנט אחר, ולכן שתי הוספות מקבילות לא מתנגשות; עריכה או הסרה נבדקות מול ה־`rev` של אותו מסך. אם `linkedScreens` חסר (גירסה ישנה) יוצרים אותו ריק עם ההוספה הראשונה.
+  - **מפתחות שמורים:** `__proto__`, `constructor`, `prototype` נדחים בנתיבים (זורקים).
+  - **פגום:** רשומה שאינה אובייקט, `null` או מפתח לא חוקי מדולגת ולא נדרסת, והפאנל מציג "N מסכים מקושרים פגומים דולגו" (SPEC §7). `linkedScreens` שכולו לא אובייקט לא מציג אזהרה (ידוע).
+  - **בתבנית אין `linkedScreens`.** גירסה חדשה נוצרת בלי מסכים, ושכפול או משיכה מהתבנית לא נוגעים בהם.
+  - אין שינוי ב־`schemaVersion`: התוספת חיבורית.
+  - **`embed`:** שדה תצוגה בלבד, אין לו `value`; ה־URL שלו ב־`item.def.config.url` (FIELD_TYPES).
 - **העברת שדה בין שלבים:** `item.def.stageId` הוא השלב האב הקובע של השדה, והוא חלק מאלמנט `item:<id>.def` (עריכה רגילה: `rev`, `history`, התנגשות). בעת מיזוג, אם `def.stageId` שונה מהשלב שמכיל את השדה ב־`fresh`, השדה (כולל `value`) מועבר פיזית לשלב היעד. `paths.setAt` לנתיב `itemDef` מבצע זאת. שדות קיימים בלי `stageId` נחשבים שייכים לשלב שמכיל אותם. העברה לא משפיעה על `origin` או על `dependsOn`.
 - **שכפול:** שדה/שלב משוכפל הוא אלמנט חדש (`rev: 1`, מזהים חדשים, בלי `origin`); `value` לא מועתק.
 - שדה או שלב שנוספו בגירסה בלבד הם בלי `origin`.
@@ -170,7 +183,7 @@ VersionTracker/
 
 ## 7. אלגוריתם שמירה
 **מצב בזיכרון:** `base`, התוכן כפי שנטען; `dirty`, מפה של `path → { baseRev, newContent }`.
-נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.value`, `item:<id>.value.entries.<key>`; הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
+נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`; הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
 
 1. **קריאה טרייה** של הקובץ מהדיסק → `fresh`.
 2. לכל אלמנט ב־`dirty`:
