@@ -70,8 +70,12 @@
 
     /** @param {Node} container @param {...*} children replaces the container's content */
     function mount(container) {
+      // Re-rendering a view that is already on screen must not throw the user back to the top of the page.
+      const win = typeof window !== 'undefined' && typeof window.scrollTo === 'function' ? window : null;
+      const keep = win && container.firstChild ? { x: win.scrollX, y: win.scrollY } : null;
       clear(container);
       for (let i = 1; i < arguments.length; i++) appendChild(container, arguments[i]);
+      if (keep && (win.scrollX !== keep.x || win.scrollY !== keep.y)) win.scrollTo(keep.x, keep.y);
     }
 
     return { h, svg, clear, mount };
