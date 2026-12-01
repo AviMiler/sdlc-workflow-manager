@@ -64,6 +64,7 @@ VersionTracker/
 - תפקיד יכול להיות `hidden: true`, וגם ניתן למחיקה (`deleteRole`). רשימת התפקידים הפעילים (`activeRoles`) לא כוללת מוסתרים; תפקיד מוסתר שכבר משויך נשמר.
 - **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (`ownerRole`, `config.role`, `config.roles`). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מוצרים: הסתרה בלבד.
 - `archiveAfterDays` ו־`refreshSeconds` הם ערכים סקלריים בקובץ, ללא `rev`: האחרון שכותב גובר (last-writer-wins).
+- **מתוכנן (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2.
 
 ## 4. `config/users.json`
 ```json
@@ -81,6 +82,8 @@ VersionTracker/
 }
 ```
 כל משתמש הוא אלמנט נפרד. שני רישומים בו־זמנית לא מתנגשים.
+
+**מתוכנן (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `provisioned` / `active`); `schemaVersion` 2.
 
 ## 5. `templates/<templateId>.json`
 ```json
@@ -210,3 +213,42 @@ VersionTracker/
 2. כותבים עותק ל־`archive/<YYYY>/<file>` (אם קיים עם אותו תוכן, ממשיכים).
 3. מאמתים קריאה, קוראים שוב את המקור (אם השתנה מאז ההעתקה: תוצאה `changed`, לא מוחקים), ואז `removeEntry` מ־`versions/`. `NotFoundError` = מישהו אחר כבר העביר, מתעלמים.
 4. שחזור: הפעולה ההפוכה. אם הסטטוס היה מחזיר את הגירסה מיד לארכיון, נדרש סטטוס חדש.
+
+## 10. הרשאות (מתוכנן, טרם נבנה; SPEC §5.2א, docs/PERMISSIONS_DESIGN.md)
+כל הפריטים כאן אלמנטים עם `rev`/`history` (§2) ונשמרים באלגוריתם §7. **מערכת** = מה שנקרא עד כה "מוצר"; המזהים (`prd_`, `productId`) נשארים.
+
+### 10.1 `config/permissions.json` (קובץ חדש)
+```json
+{
+  "schemaVersion": 1,
+  "enforcement": "off",
+  "roles": { "rev": 1, "by": {}, "at": "", "history": [], "list": [
+    { "id": "role_admin", "name": "מנהל הרשאות", "objects": ["permissions.manage", "scope.all", "..."], "hidden": false }
+  ]},
+  "positionRoles": {
+    "release_manager": { "rev": 1, "by": {}, "at": "", "history": [], "roleIds": ["role_lead"] }
+  },
+  "memberships": {
+    "prd_a1b2c3d4:usr_k2m9x1a0": { "rev": 1, "by": {}, "at": "", "history": [], "hidden": false }
+  },
+  "requests": {
+    "req_x1y2z3w4": { "rev": 1, "by": {}, "at": "", "history": [],
+      "userId": "usr_k2m9x1a0", "scopeType": "version", "scopeId": "ver_ab12cd34", "note": "", "status": "pending" }
+  }
+}
+```
+- `enforcement`: `off` (ברירת מחדל, הכלי פועל כמו היום) או `on`. סקלרי, last-writer-wins.
+- `roles`: רשימת רולים, כל אחד עם `objects` (מזהים מהקטלוג שבקוד, SPEC §5.2א). הסרה = `hidden: true`; מחיקה חסומה כשבשימוש (תפקיד ממופה, משתמש עם רול ישיר). אובייקט שנעלם מהקטלוג נשמר ולא נבדק; אובייקט חדש לא ניתן לאף רול עד שמנהל מסמן.
+- `positionRoles`: אלמנט לכל תפקיד (המפתח הוא מזהה התפקיד), עם `roleIds`.
+- `memberships`: חברות במערכת, מפתח `<productId>:<userId>`, אלמנט לכל חברות (הוספות מקבילות לא מתנגשות). הסרה = `hidden: true`. נתיב `dirty`: `membership:<key>`.
+- `requests`: בקשות הצטרפות (`scopeType`: `product` או `version`; `status`: `pending`, `approved`, `rejected`). מזהה `req_` + 8 תווי base36.
+- **מחזיק פעיל של `permissions.manage`:** משתמש `active` שאחד מרולי תפקידיו או `directRoles` שלו מכיל אותו. אי אפשר להפעיל `enforcement` בלעדיו, ואי אפשר להסיר אותו מהאחרון.
+- **מנהל ראשון:** משתמש הרשום לפי ת"ז בהגדרות ההתקנה (`FEATURES_DRAFT.md` §B) מקבל `permissions.manage` ו־`scope.all`.
+
+### 10.2 שינויים בקבצים קיימים
+- **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7).
+- **`users.json`:** המפתח `roles` של המשתמש הופך ל־`positions` (אותה קריאה כפולה, `schemaVersion` 2), ונוספים:
+  - `directRoles`: רולים ישירים אופציונליים (חריגה).
+  - `status`: `pending` (נרשם בעצמו, ממתין; התפקידים שביקש ב־`requestedPositions`), `provisioned` (הוקם מראש על ידי `permissions.manage`, עוד לא נתבע) או `active`. משתמש שאינו `active` לא מקבל אובייקטים. נתבע בהזנת ת"ז תואמת, ואז `active` והמכשיר נקשר.
+- **קובץ גירסה:** מפה חדשה ברמה העליונה `members`, מפתח `usr_xxxxxxxx`, אלמנט לכל חבר (`rev`, `by`, `at`, `history`, `hidden`, `via`: `creator` / `releaseManager` / `approved` / `manual`). נתיב `dirty`: `member:<usrId>`. הוספה = אלמנט חדש (`rev: 1`), ולכן הוספות מקבילות לא מתנגשות. החברות נודדת עם הגירסה לארכיון ובחזרה. בגירסה קיימת בלי `members` נוצרת המפה בהוספה הראשונה. בתבנית אין `members`. שינוי מאוחר של `releaseManager` מוסיף את החדש ולא מסיר את הקודם. חברות במערכת (§10.1) מקנה חברות בכל גירסאותיה (ירושה).
+- **תבניות:** ללא שינוי. כולן גלובליות.

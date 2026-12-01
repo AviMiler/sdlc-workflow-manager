@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, tens of active versions, up to ~10 editors per version. JSON files written via File System Access API, no server. Spec: `SPEC.md` + `docs/DATA_MODEL.md`, `docs/FIELD_TYPES.md`, `docs/DEFAULT_TEMPLATES.md`. Layout: `PROJECT_MAP.md`. Git repo: https://github.com/AviMiler/sdlc-workflow-manager (branch main, pushed).
 
 ## Current State
-All 7 SPEC §10 steps built (2026-11-30), plus dynamic list fields and embedded/linked screens (2026-12-01): `js/core`, `js/model` (pure logic), `js/ui` (views), `css/`. 26 field types (15 data, 3 display-only incl. `embed`, 8 `list_*`). `node tests/run.js` passes 704 tests (logic + fake-DOM UI). Verify: Go. Never opened in a real Chrome on M:. Feature B (users/systems/permissions, `docs/FEATURES_DRAFT.md` §B) is still waiting for the owner's roles sketch; not in SPEC.
+All 7 SPEC §10 steps built (2026-11-30), plus dynamic list fields and embedded/linked screens (2026-12-01): `js/core`, `js/model` (pure logic), `js/ui` (views), `css/`. 26 field types (15 data, 3 display-only incl. `embed`, 8 `list_*`). `node tests/run.js` passes 704 tests (logic + fake-DOM UI). Verify: Go. Never opened in a real Chrome on M:. Permissions are designed but NOT built: SPEC §5.2א, DATA_MODEL §10, `docs/PERMISSIONS_DESIGN.md` (positions vs roles vs 20 catalog objects, membership per system/version, `enforcement` off by default). It supersedes the permissions part of `docs/FEATURES_DRAFT.md` §B (device-id identity, one-active-version-per-system and "system" rename are still draft).
 
 ## Standing Facts
 - One JSON file per version; field-level optimistic concurrency (`rev` per element) + verify-after-write. Owner accepted the sub-second race risk.
@@ -14,7 +14,8 @@ All 7 SPEC §10 steps built (2026-11-30), plus dynamic list fields and embedded/
 - `linkedScreens` is a top-level map of the version file (`scr_`+8 base36, element per screen, not in templates); `embed` is display-only, its URL lives in `item.def.config.url`. Damaged entries are skipped with a visible warning.
 - `js/core/urls.js` is the single http/https guard for every user-supplied link (rejects `user:pass@`); link fields keep drive paths but make them non-clickable.
 - CSS: colors only from tokens in `css/app.css` (light/dark via `data-theme`). One builder (`structureEditor.js`) serves templates and the version structure tab.
-- Everyone may edit templates and version structure; approvals are limited by role (client-side, trust-based).
+- Everyone may edit templates and version structure; approvals are limited by role (client-side, trust-based). This holds until the permissions feature (SPEC §5.2א) is built; it will be UI-only enforcement too.
+- Permissions decisions (2026-12-01): the code owns only the object catalog; roles, object-to-role, role-to-position are admin-managed data. Role is global, membership (system/version, inherited downward) filters where it applies. `ownerRole` stays a label (only approval/gonogo check position). Templates stay global. Seed role is named "מנהל הרשאות" (not "מנהל מערכת": "מערכת" will mean ex-"product").
 - Self-registration stores name + national ID + roles in `config/users.json` (owner's decision); UI masks the ID, version files store only user id + name.
 - Enforcement is set per template and overridable per version.
 - Pick a subfolder of M:, not the drive root.
@@ -23,15 +24,15 @@ All 7 SPEC §10 steps built (2026-11-30), plus dynamic list fields and embedded/
 - Start flow: folder gate -> identity -> view from `location.hash`, else dashboard; invalid route -> dashboard + toast.
 
 ## Last Changes
+- 2026-12-01: Permissions design written into SPEC §5.2א, DATA_MODEL §10, docs/PERMISSIONS_DESIGN.md (docs only, no code, no tests run).
 - 2026-12-01: Embedded screens (`embed` field + "מסכים מקושרים" panel) + URL guard rejecting credentials; spec updated; Go, 704 tests.
 - 2026-12-01: Dynamic list fields (8 `list_*` types); spec §5.3א; Go, 613 tests.
 - 2026-11-30: Refresh-safe navigation via URL hash; spec §5.6 updated; Go, 525 tests.
 - 2026-11-30: Settings roles/products tables + role delete with in-use guard; Go, 507 tests.
-- 2026-11-30: Design system, KPI tiles, stage stepper, field widgets, process builder; Go, 500 tests.
 
 ## Next Steps
 1. First real run in Chrome from M:: folder picker, registration, template/version, two-user conflict, CSV in Excel, print, RTL; builder drag & drop + dark theme; the list widget; iframe, full screen and the screens panel (does the org's Azure DevOps allow framing?).
-2. Feature B (users/roles/permissions) waits for the owner's sketch.
+2. Build permissions in a separate session per SPEC §10 (8 steps, large tier incl. security review); the rest of draft B (device identity, one active version per system) still needs the owner.
 3. Auto-refresh redraw reloads embedded iframes when someone else saves (only full screen is protected).
 4. Dashboard free-text search over list row content is not implemented.
 5. Hiding a `list_table` column makes rows that only had that column stop counting; conflict dialog shows raw cell JSON/ids; non-object whole-map `linkedScreens` shows no banner.

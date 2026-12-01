@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-01: Permissions design (docs only, no code): positions vs roles vs 20 permission objects, role/position mapping managed by a permissions admin, membership per system (ex-"product") or version with downward inheritance, join requests, `enforcement` switch off by default. Added SPEC §5.2א + acceptance 16-23, DATA_MODEL §10, docs/PERMISSIONS_DESIGN.md. "Product" to be renamed "system" in UI/docs at build time. Not built; build is a separate session.
+
 - 2026-12-01: Embedded screens: display-only `embed` field (URL in item.def.config, per version) + per-version "מסכים מקושרים" side panel (`linkedScreens`, scr_ ids, hidden not deleted), full screen + open in new window; shared URL guard now rejects user:pass@ everywhere. Go, 704 tests; not browser-tested.
 
 - 2026-12-01: Dynamic list fields: 8 `list_*` types where the filler adds/edits/removes rows (each row its own element, so parallel adds don't conflict), "no content" rule, CSV/print, my-tasks rows. SPEC §5.3א. Go, 613 tests; not browser-tested.
