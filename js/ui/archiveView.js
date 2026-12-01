@@ -1,4 +1,4 @@
-// Archive view (SPEC 5.8): archived versions grouped by year with search, read-only open, and "restore to active" (asks for a new status when it would be re-archived).
+// Archive view (SPEC 5.8; only versions the user may archive/restore, version.archive): archived versions grouped by year with search, read-only open, and "restore to active" (asks for a new status when it would be re-archived).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -67,8 +67,9 @@
 
     function draw() {
       const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const good = entries.filter((e) => e.state === 'ok' && D.isVersionDoc(e.doc));
-      const bad = entries.filter((e) => !good.includes(e));
+      const allowed = VT.ui.access.filterVersions(ctx, entries, 'version.archive');
+      const good = allowed.filter((e) => e.state === 'ok' && D.isVersionDoc(e.doc));
+      const bad = allowed.filter((e) => !good.includes(e));
       const shown = good.filter((e) => { const t = searchText(e.doc, ctx); return words.every((w) => t.indexOf(w) !== -1); });
       const years = Array.from(new Set(shown.map((e) => e.year))).sort().reverse();
       VT.dom.mount(body,
@@ -76,7 +77,7 @@
           (e.state === 'newer' ? 'קובץ מסכמה חדשה יותר, אינו מוצג: ' : 'קובץ ארכיון פגום או לא קריא, מדולג (לא נדרס): ') + e.year + '/' + e.file + (e.error ? ' - ' + e.error : ''))),
         years.length ? years.map((y) => h('div', { class: 'card' }, h('h3', null, y),
           h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-            h('thead', null, h('tr', null, ['מוצר', 'גירסה', 'סוג', 'סטטוס', 'תאריך סטטוס', 'פעולות'].map((t) => h('th', null, t)))),
+            h('thead', null, h('tr', null, ['מערכת', 'גירסה', 'סוג', 'סטטוס', 'תאריך סטטוס', 'פעולות'].map((t) => h('th', null, t)))),
             h('tbody', null, shown.filter((e) => e.year === y).map(rowEl)))))) : h('div', { class: 'card' }, C.emptyState({ icon: 'archive', title: 'אין גירסאות בארכיון להצגה.', text: words.length ? 'נסו חיפוש אחר.' : 'גירסאות שהסתיימו (שוחררו או בוטלו) עוברות לכאן אוטומטית.' })));
     }
 
@@ -93,7 +94,7 @@
     }
 
     VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'ארכיון'), loading),
-      h('div', { class: 'filters' }, h('label', null, 'חיפוש', C.text('', (v) => { text = v; draw(); }, { placeholder: 'שם, גירסה, מוצר, מנהל' }))), body);
+      h('div', { class: 'filters' }, h('label', null, 'חיפוש', C.text('', (v) => { text = v; draw(); }, { placeholder: 'שם, גירסה, מערכת, מנהל' }))), body);
     load();
   }
 

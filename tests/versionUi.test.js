@@ -103,7 +103,7 @@ test('version creation without products explains what to do', async () => {
   app.ctx.settings.products.list.length = 0;
   await app.ctx.nav('versionNew');
   await flush();
-  assert.match(viewText(app), /אין מוצרים/);
+  assert.match(viewText(app), /אין מערכות/);
 });
 
 test('version form: editing marks the row dirty, shows computed state, save writes the value and clears the mark', async () => {

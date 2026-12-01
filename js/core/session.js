@@ -95,8 +95,9 @@
       else {
         const p = P.parsePath(path);
         const holder = p.kind === 'entry' ? P.getAt(s.working, 'item:' + p.itemId + '.value') : null;
+        const slot = P.mapSlot(path);
         if (holder && holder.entries) delete holder.entries[p.key];
-        else if (p.kind === 'screen' && s.working.linkedScreens) delete s.working.linkedScreens[p.screenId];
+        else if (slot && s.working[slot.map]) delete s.working[slot.map][slot.key];
       }
       foldIntoPendingAdd(path);
     };

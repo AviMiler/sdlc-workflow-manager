@@ -8,7 +8,7 @@
 
   const BOM = '﻿';
   const VERSION_HEADER = ['שלב', 'שדה', 'סוג', 'ערך', 'סטטוס השלמה', 'עודכן על ידי', 'מתי', 'הערה'];
-  const DASHBOARD_HEADER = ['מוצר', 'גירסה', 'מספר גירסה', 'סוג', 'סטטוס', 'תאריך יעד', 'מנהל שחרור', 'התקדמות %', 'התראות'];
+  const DASHBOARD_HEADER = ['מערכת', 'גירסה', 'מספר גירסה', 'סוג', 'סטטוס', 'תאריך יעד', 'מנהל שחרור', 'התקדמות %', 'התראות'];
 
   /**
    * One CSV cell. Strings that Excel would execute as formulas (=, +, -, @ ...) get a leading apostrophe,

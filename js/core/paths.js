@@ -6,9 +6,10 @@
    * Parses a dirty path.
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
-   * kinds: meta, rules, templateDef, list (products|roles), scalar (archiveAfterDays|refreshSeconds), stage, stageDef,
-   * item, itemDef, itemValue, entry, user, screen (a linked screen element, `screen:<scr_id>`). `whole` is true for add-as-a-whole-element
-   * paths (stage, item, user).
+   * kinds: meta, rules, templateDef, list (products|roles|positions), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef,
+   * item, itemDef, itemValue, entry, user, screen (a linked screen element, `screen:<scr_id>`), and the map-element kinds member
+   * (`member:<usr>`, version file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) and request (`request:<req_id>`)
+   * (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
    */
   function parsePath(path) {
@@ -16,8 +17,8 @@
     if ((m = /^meta\.([A-Za-z0-9_]+)$/.exec(path))) return { kind: 'meta', field: safe(path, m[1]), whole: false };
     if (path === 'rules') return { kind: 'rules', whole: false };
     if (path === 'def') return { kind: 'templateDef', whole: false };
-    if (path === 'products' || path === 'roles') return { kind: 'list', name: path, whole: false };
-    if (path === 'archiveAfterDays' || path === 'refreshSeconds') return { kind: 'scalar', name: path, whole: false };
+    if (path === 'products' || path === 'roles' || path === 'positions') return { kind: 'list', name: path, whole: false };
+    if (path === 'archiveAfterDays' || path === 'refreshSeconds' || path === 'enforcement') return { kind: 'scalar', name: path, whole: false };
     if ((m = /^stage:([a-z0-9_]+)(\.def)?$/.exec(path))) {
       safe(path, m[1]);
       return m[2] ? { kind: 'stageDef', stageId: m[1], whole: false } : { kind: 'stage', stageId: m[1], whole: true };
@@ -30,11 +31,19 @@
       return { kind: 'item', itemId: m[1], whole: true };
     }
     if ((m = /^screen:(scr_[a-z0-9]{8})$/.exec(path))) return { kind: 'screen', screenId: m[1], whole: false };
+    const mapKind = /^(member|membership|positionRole|request):(.+)$/.exec(path);
+    if (mapKind && MAP_KEYS[mapKind[1]].test(mapKind[2])) {
+      mapKind[2].split(':').forEach((part) => safe(path, part));
+      return { kind: mapKind[1], map: MAP_NAMES[mapKind[1]], key: mapKind[2], whole: false };
+    }
     if ((m = /^user:([a-z0-9_]+)$/.exec(path))) return { kind: 'user', userId: safe(path, m[1]), whole: true };
     throw new Error('Unknown path: ' + path);
   }
 
   const RESERVED = ['__proto__', 'constructor', 'prototype'];
+  /** Map-element kinds besides linked screens: document key and the shape of the element key (membership keys are "<prd>:<usr>"). */
+  const MAP_NAMES = { member: 'members', membership: 'memberships', positionRole: 'positionRoles', request: 'requests' };
+  const MAP_KEYS = { member: /^[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/, request: /^req_[a-z0-9]{8}$/ };
 
   /** @param {string} path @param {string} key a captured path segment @returns {string} key; throws if it is a reserved object key */
   function safe(path, key) {
@@ -45,6 +54,17 @@
   /** @param {*} v @returns {boolean} true for a non-null, non-array object */
   function isPlain(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  /** @param {{kind:string, screenId?:string, map?:string, key?:string}} p parsed path @returns {{map:string, key:string}} the document map and key of a map-element path (linked screens included) */
+  function slotOf(p) {
+    return p.kind === 'screen' ? { map: 'linkedScreens', key: p.screenId } : { map: p.map, key: p.key };
+  }
+
+  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, member, membership, positionRole, request) lives in the document; null for any other kind */
+  function mapSlot(path) {
+    const p = parsePath(path);
+    return p.kind === 'screen' || p.map ? slotOf(p) : null;
   }
 
   /** @param {Object} doc @param {string} stageId @returns {Object|null} the stage object */
@@ -72,7 +92,10 @@
       case 'stage': return findStage(doc, p.stageId) || undefined;
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': return isPlain(doc.linkedScreens) && Object.prototype.hasOwnProperty.call(doc.linkedScreens, p.screenId) ? doc.linkedScreens[p.screenId] : undefined;
+      case 'screen': case 'member': case 'membership': case 'positionRole': case 'request': {
+        const slot = slotOf(p);
+        return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
+      }
       default: {
         const f = findItem(doc, p.itemId);
         if (!f) return undefined;
@@ -115,7 +138,12 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': if (!isPlain(doc.linkedScreens)) doc.linkedScreens = {}; doc.linkedScreens[p.screenId] = el; return true;
+      case 'screen': case 'member': case 'membership': case 'positionRole': case 'request': {
+        const slot = slotOf(p);
+        if (!isPlain(doc[slot.map])) doc[slot.map] = {};
+        doc[slot.map][slot.key] = el;
+        return true;
+      }
       case 'stage': {
         const i = (doc.stages || []).findIndex((s) => s.id === p.stageId);
         if (i === -1) return false;
@@ -178,7 +206,7 @@
     return false;
   }
 
-  const api = { parsePath, findStage, findItem, getAt, setAt, ensureItemValue, addWhole };
+  const api = { parsePath, mapSlot, findStage, findItem, getAt, setAt, ensureItemValue, addWhole };
   const VT = (root.VT = root.VT || {});
   VT.paths = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

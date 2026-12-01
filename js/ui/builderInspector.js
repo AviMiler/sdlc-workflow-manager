@@ -51,7 +51,7 @@
       h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
         C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA' })),
         C.row('תיאור', C.textarea(d.description, (v) => { d.description = v; }, { rows: '2' })),
-        C.row('תפקיד אחראי', C.roleSelect(b.ctx.settings.roles.list, d.ownerRole, (v) => { d.ownerRole = v; }, '(ללא)')),
+        C.row('תפקיד אחראי', C.roleSelect(root.VT.settings.positionsOf(b.ctx.settings).list, d.ownerRole, (v) => { d.ownerRole = v; }, '(ללא)')),
         root.VT.ui.depsEditor.render({
           candidates: ST.stageCandidates(b.session.working, adding ? '__new__' : sel.id), deps: d.dependsOn, key: 'stageId', title: 'תלות בשלבים קודמים',
           onChange: (deps) => { d.dependsOn = deps; }
@@ -84,7 +84,7 @@
         h('div', { class: 'b-inspector-titles' }, h('h3', null, 'הגדרות תהליך'), h('span', { class: 'muted' }, 'בחרו שלב או שדה כדי לערוך אותו כאן'))),
       h('dl', { class: 'b-stats' }, stats(b.session.working).map((s) => h('div', { class: 'b-stat' }, h('dt', null, s.label), h('dd', { class: 'tabular' }, String(s.value))))),
       b.processExtras ? h('section', { class: 'b-inspector-section' }, b.processExtras(b.notify)) : null,
-      h('section', { class: 'b-inspector-section' }, root.VT.ui.rulesEditor.render({ session: b.session, readOnly: b.readOnly, onChange: b.notify })));
+      h('section', { class: 'b-inspector-section' }, root.VT.ui.rulesEditor.render({ session: b.session, readOnly: b.rulesReadOnly, onChange: b.notify })));
   }
 
   /**

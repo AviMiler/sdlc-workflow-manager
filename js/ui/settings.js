@@ -9,7 +9,7 @@
   const toast = root.VT.ui.toast;
 
   const PATH = 'config/settings.json';
-  const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מוצר בשם הזה כבר קיים', unknown: 'המוצר לא נמצא' };
+  const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
   const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Applies a settings-model result to the session, or shows its error. @returns {boolean} true when applied */
@@ -47,16 +47,19 @@
     const session = S.createSession(ctx.settings, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session);
     const readOnly = !!ctx.readOnly;
+    const A = root.VT.ui.access;
+    const productsReadOnly = readOnly || !A.can(ctx, 'products.manage');
+    const settingsReadOnly = readOnly || !A.can(ctx, 'settings.manage');
     const guard = (label, fn) => (arg) => Promise.resolve().then(() => fn(arg)).then(draw).catch((e) => toast.reportError(label, e));
     const settings = () => session.working;
 
     async function renameProduct(p) {
-      const name = await modal.prompt('שינוי שם מוצר', 'שם המוצר', { initial: p.name });
+      const name = await modal.prompt('שינוי שם מערכת', 'שם המערכת', { initial: p.name });
       if (name) applyResult(session, 'products', SET.renameProduct(settings(), p.id, name), PRODUCT_ERRORS);
     }
     async function renameRole(r) {
       const name = await modal.prompt('שינוי שם תפקיד', 'שם התפקיד', { initial: r.name });
-      if (name) applyResult(session, 'roles', SET.renameRole(settings(), r.id, name), ROLE_ERRORS);
+      if (name) applyResult(session, SET.positionsPath(settings()), SET.renameRole(settings(), r.id, name), ROLE_ERRORS);
     }
 
     /** Loads templates and active versions to count references. @returns {Promise<{templates:Object[], versions:Object[], unreadable:number}>} */
@@ -75,7 +78,7 @@
         if (blocked.error === 'in_use') {
           const parts = [usage.users ? usage.users + ' משתמשים' : '', usage.templates ? usage.templates + ' תבניות' : '', usage.versions ? usage.versions + ' גירסאות פעילות' : ''].filter(Boolean);
           toast.show('error', ROLE_ERRORS.in_use + ' בשימוש אצל: ' + parts.join(', ') + '.');
-        } else applyResult(session, 'roles', blocked, ROLE_ERRORS);
+        } else applyResult(session, SET.positionsPath(settings()), blocked, ROLE_ERRORS);
         return;
       }
       const notes = ['בדקנו משתמשים, תבניות וגירסאות פעילות, ולא נמצא שימוש בתפקיד.'];
@@ -83,19 +86,19 @@
       const ok = await modal.confirm('מחיקת תפקיד', 'למחוק את התפקיד "' + r.name + '" (' + r.id + ')?\n' + notes.join(' ') +
         '\nהמחיקה היא סופית. גירסאות בארכיון ותבניות מוסתרות לא נבדקו ועדיין עשויות להפנות לתפקיד, ולכן הסתרה בטוחה יותר.' +
         '\nאין להוסיף מחדש תפקיד עם אותו מזהה.', { okLabel: 'מחיקה', danger: true });
-      if (ok) applyResult(session, 'roles', SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
+      if (ok) applyResult(session, SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
     }
 
     function productForm() {
-      const input = C.text('', () => {}, { placeholder: 'שם מוצר חדש' });
+      const input = C.text('', () => {}, { placeholder: 'שם מערכת חדשה' });
       const add = () => { if (applyResult(session, 'products', SET.addProduct(settings(), input.value), PRODUCT_ERRORS)) input.value = ''; };
-      return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת מוצר', add) }, '+ הוספה'));
+      return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת מערכת', add) }, '+ הוספה'));
     }
 
     function roleForm() {
       const id = C.text('', () => {}, { placeholder: 'מזהה (למשל release_manager)', class: 'ltr' });
       const name = C.text('', () => {}, { placeholder: 'שם תפקיד' });
-      const add = () => { if (applyResult(session, 'roles', SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
+      const add = () => { if (applyResult(session, SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
       return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
     }
 
@@ -112,7 +115,7 @@
         session.set(key, n);
         updateStatus();
       };
-      const numberOpts = (key, extra) => Object.assign({ disabled: readOnly, onInvalid: () => showError(key) }, extra);
+      const numberOpts = (key, extra) => Object.assign({ disabled: settingsReadOnly, onInvalid: () => showError(key) }, extra);
       return h('div', { class: 'card form-grid' }, h('h3', { style: { gridColumn: '1 / -1' } }, 'פרמטרים'),
         C.row('ארכוב גירסאות released/cancelled אחרי (ימים)', C.numberInput(params.archiveAfterDays, change('archiveAfterDays'), numberOpts('archiveAfterDays', { int: true, min: 1 }))),
         C.row('רענון אוטומטי (שניות)', C.numberInput(params.refreshSeconds, change('refreshSeconds'), numberOpts('refreshSeconds', { min: SET.MIN_REFRESH_SECONDS }))),
@@ -133,11 +136,11 @@
     function draw() {
       root.VT.dom.mount(container,
         h('div', { class: 'view-header' }, h('h2', null, 'הגדרות'), status, h('span', { class: 'topbar-spacer' }),
-          readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : [
+          productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : [
             h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירת הגדרות', save) }, 'שמור'),
             h('button', { type: 'button', class: 'btn', onClick: guard('ביטול שינויים', discard) }, 'בטל שינויים')]),
-        listCard('מוצרים', settings().products.list, { readOnly, onRename: guard('שינוי שם מוצר', renameProduct), onToggle: guard('הסתרת מוצר', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
-        listCard('תפקידים', settings().roles.list, { readOnly, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, 'roles', SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
+        listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
+        listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
         paramsCard());
       updateStatus();
     }

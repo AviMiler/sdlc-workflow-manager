@@ -1,4 +1,4 @@
-// Dashboard view (SPEC 5.7/5.9): KPI tiles that filter, versions grid with a stage pipeline and alerts, filter bar, sorting, empty state, CSV export, auto-refresh, and the archive sweep on each load.
+// Dashboard view (SPEC 5.7/5.9): KPI tiles that filter, versions grid with a stage pipeline and alerts, filter bar, sorting, empty state, CSV export, auto-refresh, and the archive sweep on each load; shows only the versions the user may see (version.view) and exports only those with version.export.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -19,7 +19,7 @@
     { key: 'soon', label: 'שחרור בשבוע הקרוב', hint: 'תאריך יעד ב־7 הימים הקרובים', icon: 'calendar', tone: 'ok' }
   ];
   const COLUMNS = [
-    { key: 'productName', label: 'מוצר' }, { key: 'versionNumber', label: 'גירסה' }, { key: 'versionType', label: 'סוג' }, { key: 'status', label: 'סטטוס' },
+    { key: 'productName', label: 'מערכת' }, { key: 'versionNumber', label: 'גירסה' }, { key: 'versionType', label: 'סוג' }, { key: 'status', label: 'סטטוס' },
     { key: 'plannedRelease', label: 'תאריך יעד' }, { key: 'releaseManagerName', label: 'מנהל שחרור' }, { key: 'progressPercent', label: 'התקדמות' }
   ];
 
@@ -37,6 +37,9 @@
 
   /** @param {Object} ctx @returns {Object[]} entries of the last load for this folder (empty before the first load) */
   const cachedEntries = (ctx) => (memo.store === ctx.store ? memo.entries : []);
+
+  /** @param {Object} ctx @param {Object[]} entries @returns {Object[]} the entries the signed-in user may see (version.view in scope); the archive sweep never uses this, it must see everything */
+  const visibleEntries = (ctx, entries) => VT.ui.access.filterVersions(ctx, entries, 'version.view');
 
   /** @param {Object} ctx @returns {{productName:(id:string)=>string, userName:(id:string)=>string}} name lookups for dashboard.buildDashboard */
   function rowContext(ctx) {
@@ -115,7 +118,8 @@
    */
   function render(container, ctx) {
     const filters = F.loadFilters();
-    let built = D.buildDashboard(cachedEntries(ctx), rowContext(ctx), ctx.now());
+    let built = D.buildDashboard(visibleEntries(ctx, cachedEntries(ctx)), rowContext(ctx), ctx.now());
+    let exportable = {};
     let visible = [];
     let busy = false;
     let destroyed = false;
@@ -140,7 +144,7 @@
       if (built.rows.length) empty = { icon: 'search', title: 'אין גירסאות שמתאימות לסינון', text: 'נסו לשנות את הסינון או לנקות אותו.', action: null };
       else if (memo.loaded) {
         empty = { icon: 'flow', title: 'אין גירסאות פעילות', text: 'גירסה חדשה נוצרת מתבנית וכוללת את השלבים, השדות והאישורים שלה.',
-          action: ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
+          action: ctx.readOnly || !VT.ui.access.canAnywhere(ctx, 'version.create') ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
       }
       VT.dom.mount(kpis, kpiRow(D.kpiCounts(built.rows, ctx.now()), filters.kpi, (key) => {
         filters.kpi = filters.kpi === key ? '' : key;
@@ -154,6 +158,14 @@
             h('span', { class: 'topbar-spacer' }),
             h('div', { class: 'status-legend' }, Object.keys(STAGE_TEXT).map((k) => h('span', null, h('span', { class: 'stage-cell ' + k }), STAGE_TEXT[k])))),
           h('div', { class: 'table-scroll' }, tableEl(ctx, visible, empty, (key) => { sort.dir = sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc'; sort.key = key; drawResults(); }))));
+    }
+
+    /** Rebuilds the rows from loaded entries, showing only what the user may see, and notes which of those versions the user may export. */
+    function rebuild(entries) {
+      const shown = visibleEntries(ctx, entries);
+      built = D.buildDashboard(shown, rowContext(ctx), ctx.now());
+      exportable = {};
+      VT.ui.access.filterVersions(ctx, shown, 'version.export').forEach((e) => { if (e.doc) exportable[e.doc.id] = true; });
     }
 
     /** Archives eligible versions found in `entries`; failures become toasts. @returns {Promise<boolean>} true when something was archived */
@@ -181,12 +193,12 @@
       try {
         let entries = await loadEntries(ctx);
         if (destroyed) return;
-        built = D.buildDashboard(entries, rowContext(ctx), ctx.now());
+        rebuild(entries);
         drawResults();
         if (await sweep(entries)) {
           entries = await loadEntries(ctx);
           if (destroyed) return;
-          built = D.buildDashboard(entries, rowContext(ctx), ctx.now());
+          rebuild(entries);
           drawResults();
         }
       } catch (e) {
@@ -207,7 +219,7 @@
 
     const exportCsv = () => {
       try {
-        api.downloadText(VT.csv.dashboardCsv(D.dashboardCsvRows(visible)), 'dashboard-' + String(ctx.now()).slice(0, 10) + '.csv');
+        api.downloadText(VT.csv.dashboardCsv(D.dashboardCsvRows(visible.filter((r) => exportable[r.id]))), 'dashboard-' + String(ctx.now()).slice(0, 10) + '.csv');
       } catch (e) {
         toast.reportError('ייצוא CSV', e);
       }
@@ -216,8 +228,8 @@
     VT.dom.mount(container,
       h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'דשבורד'), h('p', { class: 'view-subtitle' }, 'כל הגירסאות הפעילות במבט אחד')), loading, h('span', { class: 'topbar-spacer' }),
         h('div', { class: 'command-bar' },
-          h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, h('span', { class: 'icon icon-add', 'aria-hidden': 'true' }), 'גירסה חדשה'),
-          h('button', { type: 'button', class: 'btn btn-command', onClick: exportCsv }, h('span', { class: 'icon icon-download', 'aria-hidden': 'true' }), 'ייצוא CSV'))),
+          VT.ui.access.canAnywhere(ctx, 'version.create') ? h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, h('span', { class: 'icon icon-add', 'aria-hidden': 'true' }), 'גירסה חדשה') : null,
+          VT.ui.access.canAnywhere(ctx, 'version.export') ? h('button', { type: 'button', class: 'btn btn-command', onClick: exportCsv }, h('span', { class: 'icon icon-download', 'aria-hidden': 'true' }), 'ייצוא CSV') : null)),
       kpis, barSlot, results);
     drawBar();
     drawResults();
@@ -229,7 +241,7 @@
     };
   }
 
-  const api = { render, loadEntries, rowContext, downloadText, dmy };
+  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);

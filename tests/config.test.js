@@ -70,7 +70,7 @@ test('loadConfig marks a corrupt config file fatal (never overwritten)', async (
 test('loadConfig treats a newer-schema config file as read-only, not fatal', async () => {
   const { fs, store } = setup();
   await C.ensureConfig(store, NOW);
-  fs.put('config/users.json', JSON.stringify({ schemaVersion: 2, users: {} }));
+  fs.put('config/users.json', JSON.stringify({ schemaVersion: 3, users: {} }));
   const cfg = await C.loadConfig(store);
   assert.deepStrictEqual(cfg.fatal, []);
   assert.strictEqual(cfg.readOnly, true);

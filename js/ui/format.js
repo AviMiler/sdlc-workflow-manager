@@ -102,10 +102,10 @@
   }
 
   const META_LABELS = {
-    name: 'שם', versionNumber: 'מספר גירסה', productId: 'מוצר', versionType: 'סוג', plannedRelease: 'תאריך שחרור מתוכנן',
+    name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', versionType: 'סוג', plannedRelease: 'תאריך שחרור מתוכנן',
     releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
   };
-  const LIST_LABELS = { products: 'מוצרים', roles: 'תפקידים', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
+  const LIST_LABELS = { products: 'מערכות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
 
   function itemPathLabel(doc, p, path) {
     const f = P.findItem(doc, p.itemId);
@@ -131,7 +131,12 @@
     if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
     if (p.kind === 'rules') return 'כללי אכיפה';
     if (p.kind === 'templateDef') return 'הגדרות תבנית';
+    if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];
+    if (p.kind === 'member') return 'חבר בגירסה: ' + p.key;
+    if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
+    if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
+    if (p.kind === 'request') return 'בקשת הצטרפות';
     if (p.kind === 'screen') { const sc = doc.linkedScreens && doc.linkedScreens[p.screenId]; return 'מסך מקושר: ' + ((sc && sc.name) || p.screenId); }
     if (p.kind === 'user') { const u = doc.users && doc.users[p.userId]; return u ? 'משתמש: ' + u.name : path; }
     if (p.kind === 'stage' || p.kind === 'stageDef') {

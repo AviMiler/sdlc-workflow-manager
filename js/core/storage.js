@@ -1,4 +1,4 @@
-// Storage layer over an injectable fs interface: classified reads, the optimistic-concurrency save algorithm (DATA_MODEL §7), directory loading with lastModified cache.
+// Storage layer over an injectable fs interface: classified reads, the optimistic-concurrency save algorithm (DATA_MODEL §7), the injected authorizer hook (the single permission enforcement point), schema migration, directory loading with lastModified cache.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -45,8 +45,16 @@
   }
 
   /**
+   * What an authorizer is shown (it never gets a caller flag, only the operation, the document(s) and the actor).
+   * @typedef {{ok:true} | {ok:false, reason:'forbidden'|'lockout'|'locked'|'unknown-path', denied:{path:string, objects:string[], reason:string}[], error:string}} Verdict
+   * @typedef {Object} Authorizer
+   * @property {(req:{op:'save'|'create'|'write'|'remove', path:string, actor?:Object, dirty?:Object, fresh?:Object, doc?:Object, io:{readJson:Function, list:Function}})=>Promise<Verdict>} check runs after the fresh read and before the merge (save) / before any whole-file write
+   * @property {(req:{op:'save', path:string, actor?:Object, fresh:Object, merged:Object, io:Object})=>Promise<Verdict>} finalize runs on the merged document before it is written
+   */
+
+  /**
    * @param {Fs} fs
-   * @param {{now?:()=>string, maxAttempts?:number, concurrency?:number}} [opts]
+   * @param {{now?:()=>string, maxAttempts?:number, concurrency?:number, authorizer?:Authorizer}} [opts] authorizer: only the running app installs one
    * @returns {Object} storage API (see method docs below)
    */
   function createStorage(fs, opts) {
@@ -54,9 +62,10 @@
     const now = o.now || (() => new Date().toISOString());
     const maxAttempts = o.maxAttempts || 3;
     const concurrency = o.concurrency || 8;
+    const authorizer = o.authorizer || null;
 
     /**
-     * Reads and classifies a JSON file. Never throws.
+     * Reads and classifies a JSON file (settings/users may be at schemaVersion 2, see schema.maxVersionFor). Never throws.
      * @param {string} path
      * @returns {Promise<{state:'ok'|'newer'|'corrupt'|'missing'|'unreadable', doc?:Object, error?:string}>}
      */
@@ -67,14 +76,19 @@
       } catch (e) {
         return isNotFound(e) ? { state: 'missing' } : { state: 'unreadable', error: messageOf(e) };
       }
-      return S.classify(text);
+      return S.classify(text, S.maxVersionFor(path));
     }
 
-    /**
-     * Writes a JSON document and re-reads it to confirm the content landed.
-     * @param {string} path @param {Object} doc @returns {Promise<{ok:boolean, error?:string, state?:string}>}
-     */
-    async function writeVerified(path, doc) {
+    /** Raw access handed to the authorizer: it reads and lists on its own, unauthorized (it is the authorizer). */
+    const io = { readJson, list: (dir) => fs.list(dir) };
+
+    /** @param {Object} req what the authorizer is shown @returns {Promise<Object>} {ok:true} without an authorizer */
+    async function authorize(req) {
+      return authorizer ? authorizer.check(Object.assign({ io }, req)) : { ok: true };
+    }
+
+    /** Writes and re-reads without asking the authorizer (callers have already decided). @param {string} path @param {Object} doc @returns {Promise<{ok:boolean, error?:string, state?:string}>} */
+    async function writeRaw(path, doc) {
       try {
         await fs.writeText(path, JSON.stringify(doc, null, 2));
       } catch (e) {
@@ -86,13 +100,26 @@
     }
 
     /**
-     * Creates a new file only if nothing exists at `path` (a corrupt file counts as existing and is never touched).
-     * @param {string} path @param {Object} doc
-     * @returns {Promise<{status:'created'|'exists'|'failed', error?:string}>}
+     * Writes a JSON document and re-reads it to confirm the content landed. Authorized (op 'write') when an authorizer is installed.
+     * @param {string} path @param {Object} doc @param {{actor?:{id:string,name:string}}} [wopts] who is writing (the authorizer needs it)
+     * @returns {Promise<{ok:boolean, error?:string, state?:string, status?:'forbidden', reason?:string, denied?:Object[]}>}
      */
-    async function createDocument(path, doc) {
+    async function writeVerified(path, doc, wopts) {
+      const v = await authorize({ op: 'write', path, doc, actor: wopts && wopts.actor });
+      if (!v.ok) return { ok: false, status: 'forbidden', reason: v.reason, denied: v.denied, error: v.error };
+      return writeRaw(path, doc);
+    }
+
+    /**
+     * Creates a new file only if nothing exists at `path` (a corrupt file counts as existing and is never touched). Authorized (op 'create') after the exists check.
+     * @param {string} path @param {Object} doc @param {{actor?:{id:string,name:string}}} [copts]
+     * @returns {Promise<{status:'created'|'exists'|'failed'|'forbidden', error?:string, reason?:string, denied?:Object[]}>}
+     */
+    async function createDocument(path, doc, copts) {
       if (await fs.exists(path)) return { status: 'exists' };
-      const w = await writeVerified(path, doc);
+      const v = await authorize({ op: 'create', path, doc, actor: copts && copts.actor });
+      if (!v.ok) return { status: 'forbidden', reason: v.reason, denied: v.denied, error: v.error };
+      const w = await writeRaw(path, doc);
       if (w.ok) return { status: 'created' };
       if (w.state === 'ok') return { status: 'exists' };
       return { status: 'failed', error: w.error };
@@ -110,7 +137,9 @@
      *   {status:'conflicts', conflicts:Object[], fresh:Object} |
      *   {status:'edit', paths:string[], conflicts:Object[], fresh:Object} |
      *   {status:'needs-note', paths:string[], fresh:Object} |
+     *   {status:'forbidden', reason:'forbidden'|'lockout'|'locked'|'unknown-path', denied:Object[], error:string} |
      *   {status:'missing'|'corrupt'|'readonly'|'failed', error?:string, attempts?:number}>}
+     * With an authorizer: check (on the fresh document, before the merge) and finalize (on the merged document, before the write) can refuse with 'forbidden'; nothing is written then.
      */
     async function save(path, req) {
       const dirty = req.dirty;
@@ -125,6 +154,8 @@
         if (r.state === 'unreadable') { lastError = r.error; continue; }
 
         const fresh = r.doc;
+        const verdict = authorizer ? await authorizer.check({ op: 'save', path, dirty, fresh, actor: req.actor, io }) : { ok: true };
+        if (!verdict.ok) return { status: 'forbidden', reason: verdict.reason, denied: verdict.denied, error: verdict.error };
         const requireNote = req.requireNoteOnOverride !== undefined
           ? req.requireNoteOnOverride
           : !!(fresh.meta && fresh.rules) && fresh.rules.requireNoteOnOverride !== false;
@@ -137,6 +168,9 @@
         if (!m.applied.some((a) => !a.already)) {
           return { status: 'saved', doc: fresh, applied: m.applied, dropped: m.dropped, attempts: attempt };
         }
+
+        const final = authorizer ? await authorizer.finalize({ op: 'save', path, fresh, merged: m.merged, actor: req.actor, io }) : { ok: true };
+        if (!final.ok) return { status: 'forbidden', reason: final.reason, denied: final.denied, error: final.error };
 
         try {
           await fs.writeText(path, JSON.stringify(m.merged, null, 2));
@@ -184,17 +218,55 @@
       return { entries, cache: next };
     }
 
+    /**
+     * Removes a file. Authorized (op 'remove', shown the document about to go) when an authorizer is installed; a missing file rejects with NotFound as before.
+     * @param {string} path @param {{actor?:{id:string,name:string}}} [ropts]
+     * @returns {Promise<void>} rejects with an Error named 'ForbiddenError' (`.verdict` = the verdict) when refused
+     */
+    async function remove(path, ropts) {
+      if (authorizer) {
+        const r = await readJson(path);
+        if (r.state !== 'missing') {
+          const v = await authorize({ op: 'remove', path, doc: r.doc, actor: ropts && ropts.actor });
+          if (!v.ok) {
+            const err = new Error(v.error || 'Not allowed to remove ' + path);
+            err.name = 'ForbiddenError';
+            err.verdict = v;
+            throw err;
+          }
+        }
+      }
+      return fs.remove(path);
+    }
+
+    /**
+     * Upgrades a settings/users file to its newest schemaVersion with the fixed upgrade in schema.js (a caller cannot supply one). Not authorized: it changes no content.
+     * Read-modify-write of the whole file, so run it only from the explicit "initialize permissions" action.
+     * @param {string} path @returns {Promise<{status:'migrated'|'current'|'missing'|'corrupt'|'failed', error?:string}>}
+     */
+    async function migrate(path) {
+      const r = await readJson(path);
+      if (r.state === 'missing') return { status: 'missing' };
+      if (r.state === 'corrupt') return { status: 'corrupt', error: r.error };
+      if (r.state !== 'ok') return { status: 'failed', error: r.error || r.state };
+      const up = S.upgrade(path, r.doc);
+      if (!up) return { status: 'current' };
+      const w = await writeRaw(path, up);
+      return w.ok ? { status: 'migrated' } : { status: 'failed', error: w.error };
+    }
+
     return {
       readJson,
       save,
       createDocument,
       writeVerified,
+      migrate,
       loadDir,
       loadVersions: (cache) => loadDir('versions', cache),
       loadTemplates: (cache) => loadDir('templates', cache),
       list: (dir) => fs.list(dir),
       exists: (path) => fs.exists(path),
-      remove: (path) => fs.remove(path),
+      remove,
       isNotFound
     };
   }

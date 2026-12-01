@@ -82,7 +82,7 @@ test('dashboardCsv writes one row per summary with Hebrew headers and a BOM', ()
   ]);
   const lines = out.slice(1).split('\r\n');
   assert.strictEqual(out.charCodeAt(0), 0xfeff);
-  assert.strictEqual(lines[0], 'מוצר,גירסה,מספר גירסה,סוג,סטטוס,תאריך יעד,מנהל שחרור,התקדמות %,התראות');
+  assert.strictEqual(lines[0], 'מערכת,גירסה,מספר גירסה,סוג,סטטוס,תאריך יעד,מנהל שחרור,התקדמות %,התראות');
   assert.strictEqual(lines[1], 'גבייה,4.2,4.2.0,minor,development,2026-12-20,דנה,40,חסום; באיחור');
 });
 

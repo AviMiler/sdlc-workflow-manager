@@ -85,13 +85,27 @@
       return undefined;
     }
     const archived = !!(params && params.archived);
+    if (!root.VT.ui.access.can(ctx, archived ? 'version.archive' : 'version.view', root.VT.ui.access.versionScope(r.doc))) {
+      root.VT.ui.accessRequest.renderNoAccess(container, ctx, { file: params.file, doc: r.doc, archived });
+      return undefined;
+    }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session);
+    /** What the signed-in user may do in this version right now (membership can change when the file is refreshed). */
+    const perm = () => {
+      const scope = root.VT.ui.access.versionScope(session.working);
+      const can = (object) => root.VT.ui.access.can(ctx, object, scope);
+      return {
+        meta: can('version.meta.edit'), status: can('version.status.set'), release: can('version.release'), gateOverride: can('version.gate.override'), fill: can('version.fill'),
+        screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: can('version.export')
+      };
+    };
+    const first = perm();
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, status: null, collapsed: {},
       screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null };
     const editor = root.VT.ui.StructureEditor.create({
-      session, kind: 'version', ctx, readOnly, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
+      session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
 
     function updateAll() {
@@ -138,9 +152,11 @@
     /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch). */
     function draw() {
       root.VT.ui.embedFrame.closeAll();
-      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
+      const p = perm();
+      Object.assign(rowOptions, { fillReadOnly: !p.fill, screensReadOnly: !p.screens, lockDecisions: !!(ctx.access && ctx.access.enforcement === 'on') });
+      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, onChange: () => updateAll(), screensOpen: () => view.screens.open,
+        session, ctx, readOnly, perm: p, onChange: () => updateAll(), screensOpen: () => view.screens.open,
         onScreens: () => { view.screensPanel.toggle(); view.header.update(); }
       });
       view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
@@ -154,9 +170,9 @@
         h('div', { class: 'view-header form-commands no-print' }, back, view.status, h('span', { class: 'topbar-spacer' }),
           h('div', { class: 'command-bar' },
             readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : view.saveBtn,
-            readOnly ? null : h('button', { type: 'button', class: 'btn btn-command', onClick: guard('משיכת שדות', pull) }, icon('pull'), 'משוך שדות חדשים מהתבנית'),
-            h('button', { type: 'button', class: 'btn btn-command', onClick: () => root.print() }, icon('print'), 'הדפסה'),
-            h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV'))),
+            readOnly || !p.structure ? null : h('button', { type: 'button', class: 'btn btn-command', onClick: guard('משיכת שדות', pull) }, icon('pull'), 'משוך שדות חדשים מהתבנית'),
+            p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: () => root.print() }, icon('print'), 'הדפסה') : null,
+            p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV') : null)),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         view.header.el,

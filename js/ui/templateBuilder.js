@@ -22,9 +22,9 @@
   }
 
   async function createTemplate(ctx, doc, verb) {
-    const r = await ctx.store.createDocument(pathOf(doc.id), doc);
+    const r = await ctx.store.createDocument(pathOf(doc.id), doc, { actor: ctx.user });
     if (r.status === 'created') { toast.show('success', verb + ': ' + doc.def.name); return true; }
-    toast.show('error', 'יצירת התבנית נכשלה: ' + (r.error || r.status));
+    toast.show('error', 'יצירת התבנית נכשלה: ' + (r.status === 'forbidden' ? root.VT.saveFlow.messageFor(r) : r.error || r.status));
     return false;
   }
 
@@ -39,6 +39,19 @@
     (doc.stages || []).forEach((s) => { times.push(s.def.at); (s.items || []).forEach((i) => times.push(i.def.at)); });
     const updatedAt = times.filter(Boolean).sort().pop() || '';
     return { stages: stages.length, fields, updatedAt };
+  }
+
+  /** The card's "⋯" menu: clone needs template.create, rename and hide need template.edit; no menu at all when nothing is allowed. */
+  function menuEl(ctx, info, actions) {
+    if (ctx.readOnly) return null;
+    const A = root.VT.ui.access;
+    const items = [];
+    if (A.can(ctx, 'template.create')) items.push({ label: 'שכפול', icon: 'duplicate', onSelect: actions.clone });
+    if (A.can(ctx, 'template.edit')) {
+      if (items.length) items.push('separator');
+      items.push({ label: 'שינוי שם', icon: 'edit', onSelect: actions.rename }, { label: info.hidden ? 'שחזור' : 'הסתרה', icon: info.hidden ? 'eye' : 'eye-off', onSelect: actions.hide });
+    }
+    return items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null;
   }
 
   function templateCard(ctx, entry, redraw) {
@@ -64,12 +77,7 @@
       h('footer', { class: 'tpl-card-foot' },
         h('button', { type: 'button', class: 'btn btn-primary', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה'),
         h('span', { class: 'topbar-spacer' }),
-        ctx.readOnly ? null : C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
-          { label: 'שכפול', icon: 'duplicate', onSelect: act('שכפול', clone) },
-          { label: 'שינוי שם', icon: 'edit', onSelect: act('שינוי שם', rename) },
-          'separator',
-          { label: info.hidden ? 'שחזור' : 'הסתרה', icon: info.hidden ? 'eye' : 'eye-off', onSelect: act('הסתרה', toggleHidden) }
-        ])));
+        menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden) })));
   }
 
   function loadProblems(entries) {
@@ -95,7 +103,7 @@
         const doc = T.newTemplate({ name }, ctx.user, ctx.now());
         if (await createTemplate(ctx, doc, 'נוצרה תבנית')) ctx.nav('templates', { templateId: doc.id });
       };
-      const newCard = ctx.readOnly ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
+      const newCard = ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.create') ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
         h('span', { class: 'tpl-new-icon', 'aria-hidden': 'true' }, C.icon('add')), '+ תבנית חדשה');
       root.VT.dom.mount(container,
         h('div', { class: 'view-header' },
@@ -128,7 +136,7 @@
       root.VT.dom.mount(container, h('div', { class: 'view-header' }, back), h('div', { class: 'banner banner-error', role: 'alert' }, 'לא ניתן לפתוח את התבנית (' + r.state + '): ' + (r.error || path)));
       return undefined;
     }
-    const readOnly = r.state === 'newer' || !!ctx.readOnly;
+    const readOnly = r.state === 'newer' || !!ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.edit');
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session);
     const title = h('h2', null);
@@ -160,6 +168,10 @@
    * @returns {Promise<void|function():void>}
    */
   function render(container, ctx, params) {
+    if (!root.VT.ui.access.can(ctx, 'template.view')) {
+      root.VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'תבניות')), h('div', { class: 'banner banner-error', role: 'alert' }, 'אין לך הרשאה לצפות בתבניות.'));
+      return undefined;
+    }
     return params && params.templateId ? renderEditor(container, ctx, params.templateId) : renderList(container, ctx);
   }
 

@@ -1,4 +1,4 @@
-// Identity UI (SPEC 5.1): first-run self-registration or picking an existing user, userId in localStorage, switch user, edit own roles; ids shown masked.
+// Identity UI (SPEC 5.1, 5.2א): first-run self-registration (pending approval while permissions are enforced), picking an existing user, claiming a pre-provisioned record by national id, userId in localStorage, switch user, edit own positions; ids shown masked.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -33,12 +33,17 @@
     return r.doc;
   }
 
+  /** @param {Object} usersDoc @returns {boolean} true once the users file is at schema 2 (positions + status, i.e. permissions have been initialized) */
+  const isModern = (usersDoc) => (usersDoc.schemaVersion || 1) >= 2;
+
   async function register(ctx, input) {
     const usersDoc = await freshUsers(ctx);
+    await ctx.reloadAccess();
     const roleIds = SET.activeRoles(ctx.settings).map((r) => r.id);
     const v = U.validateRegistration(usersDoc, input, roleIds);
     if (!v.ok) return { errors: v.errors.map(I.errorText) };
-    const built = U.buildUser(input, ctx.now());
+    // schema-2 files carry a status: while permissions are enforced (or locked) a new registration waits for approval and holds nothing
+    const built = U.buildUser(input, ctx.now(), undefined, isModern(usersDoc) ? { schema: 2, pending: ctx.access.enforcement !== 'off' } : undefined);
     const actor = { id: built.id, name: built.element.name };
     const session = S.createSession(usersDoc, { actor, now: ctx.now });
     session.addUser(built.id, built.element);
@@ -67,8 +72,43 @@
       errors, h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: submit }, 'הרשמה והמשך')));
   }
 
+  /** Signs in as a user an admin set up in advance, by proving the national id. @returns {Promise<{errors?:string[], user?:Object}>} */
+  async function claim(ctx, nationalId) {
+    if (!U.validateNationalId(nationalId)) return { errors: [I.errorText('nationalId')] };
+    const usersDoc = await freshUsers(ctx);
+    const id = U.findClaimable(usersDoc, nationalId);
+    if (!id) return { errors: ['תעודת הזהות לא נמצאה, או שהרשומה כבר נתבעה'] };
+    const el = usersDoc.users[id];
+    const actor = { id, name: el.name };
+    const session = S.createSession(usersDoc, { actor, now: ctx.now });
+    session.set('user:' + id, U.claimContent(el));
+    const out = await ctx.save(USERS_PATH, session, { actor });
+    if (out.status !== 'saved') return { errors: [] };
+    ctx.setUsersDoc(session.base);
+    return { user: I.currentUser(session.base, id) };
+  }
+
+  /** @returns {HTMLElement|null} the "enter with your national id" card, only when some pre-provisioned record is still unclaimed */
+  function claimCard(ctx, usersDoc, onDone) {
+    const open = Object.keys(usersDoc.users || {}).some((k) => usersDoc.users[k].status === 'provisioned' && !usersDoc.users[k].hidden);
+    if (!open) return null;
+    let nationalId = '';
+    const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
+    const submit = () => {
+      claim(ctx, nationalId).then((res) => {
+        errors.hidden = !(res.errors && res.errors.length);
+        root.VT.dom.mount(errors, (res.errors || []).map((m) => h('div', null, m)));
+        if (res.user) onDone(res.user);
+      }).catch((e) => toast.reportError('הכניסה נכשלה', e));
+    };
+    return h('div', { class: 'card' }, h('h3', null, 'כניסה עם תעודת זהות'),
+      h('p', { class: 'muted' }, 'אם מנהל הרשאות הקים אתכם מראש, הזינו את תעודת הזהות כדי להיכנס.'),
+      C.row('תעודת זהות', C.text('', (v) => { nationalId = v.trim(); }, { class: 'ltr', inputmode: 'numeric', maxlength: '9', autocomplete: 'off' })),
+      errors, h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: submit }, 'כניסה')));
+  }
+
   function pickCard(ctx, usersDoc, onDone) {
-    const users = U.listUsers(usersDoc);
+    const users = U.listUsers(usersDoc, { excludeStatus: ['provisioned'] });
     if (!users.length) return null;
     let picked = users[0].id;
     const options = users.map((u) => ({ id: u.id, label: u.name + ' (ת״ז ' + u.maskedId + ')' }));
@@ -94,7 +134,7 @@
         h('div', { class: 'auth-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), 'מעקב גירסאות'),
         h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'מי אתם?'), h('p', { class: 'view-subtitle' }, 'בחרו משתמש קיים או הירשמו בפעם הראשונה.'))),
         readOnly ? h('div', { class: 'banner banner-readonly' }, 'קובץ המשתמשים נכתב בגירסה חדשה יותר של הכלי: אפשר לבחור משתמש קיים אך לא להירשם.') : null,
-        pickCard(ctx, usersDoc, done), readOnly ? null : registrationCard(ctx, done)));
+        pickCard(ctx, usersDoc, done), readOnly ? null : claimCard(ctx, usersDoc, done), readOnly ? null : registrationCard(ctx, done)));
     });
   }
 
@@ -121,19 +161,22 @@
     const usersDoc = await freshUsers(ctx);
     const el = usersDoc.users[ctx.user.id];
     if (!el) throw new Error('המשתמש הנוכחי לא נמצא בקובץ המשתמשים');
-    let roles = (el.roles || []).slice();
-    const allIds = ctx.settings.roles.list.map((r) => r.id);
-    const boxes = ctx.settings.roles.list.filter((r) => !r.hidden || roles.indexOf(r.id) !== -1)
-      .map((r) => C.checkbox(r.name, roles.indexOf(r.id) !== -1, (on) => { roles = I.toggleRole(roles, r.id, on); }));
+    let roles = U.positionsOf(el);
+    const positions = SET.positionsOf(ctx.settings).list;
+    const allIds = positions.map((r) => r.id);
+    // under enforcement only a permissions.manage holder assigns positions (to anyone, themself included): everyone else sees theirs read-only
+    const locked = !!ctx.access && ctx.access.enforcement === 'on' && !ctx.access.can('permissions.manage');
+    const boxes = positions.filter((r) => !r.hidden || roles.indexOf(r.id) !== -1)
+      .map((r) => C.checkbox(r.name, roles.indexOf(r.id) !== -1, (on) => { roles = I.toggleRole(roles, r.id, on); }, locked));
     const answer = await modal.open({
       title: 'התפקידים שלי',
-      body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), h('div', { class: 'check-group' }, boxes)],
-      buttons: [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
+      buttons: locked ? [{ label: 'סגור', value: null }] : [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds).map(I.errorText).join('\n') || null : null)
     });
     if (answer !== 'ok') return;
     const session = S.createSession(usersDoc, { actor: ctx.user, now: ctx.now });
-    session.set('user:' + ctx.user.id, U.rolesContent(el, roles));
+    session.set('user:' + ctx.user.id, isModern(usersDoc) ? U.positionsContent(el, roles) : U.rolesContent(el, roles));
     const out = await ctx.save(USERS_PATH, session);
     if (out.status !== 'saved') return;
     ctx.setUsersDoc(session.base);

@@ -62,9 +62,9 @@
       clearBtn = h('button', { type: 'button', class: 'link-btn', onClick: () => { Object.assign(filters, D.defaultFilters()); saveFilters(filters); draw(); onChange(); } }, 'נקה סינון');
       root.VT.dom.mount(bar,
         mark(h('label', { class: 'filter-search' }, h('span', { class: 'visually-hidden' }, 'חיפוש חופשי'), h('span', { class: 'icon icon-search', 'aria-hidden': 'true' }),
-          C.text(filters.text, set('text'), { placeholder: 'סינון לפי שם, גירסה, מוצר או הערות' })), ['text']),
+          C.text(filters.text, set('text'), { placeholder: 'סינון לפי שם, גירסה, מערכת או הערות' })), ['text']),
         h('div', { class: 'filter-pills' },
-          pill('product', 'מוצר', products.map((p) => ({ id: p.id, label: p.name }))),
+          pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
           pill('type', 'סוג', TYPES),
           pill('manager', 'מנהל שחרור', users),

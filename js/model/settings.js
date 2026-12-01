@@ -1,9 +1,10 @@
-// Settings (config/settings.json): default document, product and role list edits (add/rename/hide, guarded role delete with reference counting, as new element content), tunable parameters.
+// Settings (config/settings.json): default document, product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
+  const U = isNode ? require('./users.js') : root.VT.users;
 
   const DEFAULT_ARCHIVE_AFTER_DAYS = 30;
   const DEFAULT_REFRESH_SECONDS = 30;
@@ -29,6 +30,16 @@
   }
 
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+  /** @param {Object} settings @returns {{list:Object[]}} the positions element: `positions` in schema 2 files, the legacy `roles` key before that */
+  function positionsOf(settings) {
+    return settings.positions || settings.roles;
+  }
+
+  /** @param {Object} settings @returns {'positions'|'roles'} the dirty path to write position-list edits to (the frozen `roles` mirror of a v2 file is never written) */
+  function positionsPath(settings) {
+    return settings.positions ? 'positions' : 'roles';
+  }
 
   /**
    * Content for session.set('products', content) with a new product appended.
@@ -77,13 +88,13 @@
   function addRole(settings, id, name) {
     if (!/^[a-z][a-z0-9_]*$/.test(id || '')) return { ok: false, error: 'id' };
     if (!String(name || '').trim()) return { ok: false, error: 'name' };
-    if (settings.roles.list.some((r) => r.id === id)) return { ok: false, error: 'duplicate' };
-    return { ok: true, content: { list: settings.roles.list.map((r) => Object.assign({}, r)).concat([{ id, name: String(name).trim() }]) } };
+    if (positionsOf(settings).list.some((r) => r.id === id)) return { ok: false, error: 'duplicate' };
+    return { ok: true, content: { list: positionsOf(settings).list.map((r) => Object.assign({}, r)).concat([{ id, name: String(name).trim() }]) } };
   }
 
   function editRole(settings, id, patch) {
-    if (!settings.roles.list.some((r) => r.id === id)) return { ok: false, error: 'unknown' };
-    return { ok: true, content: { list: settings.roles.list.map((r) => (r.id === id ? Object.assign({}, r, patch) : Object.assign({}, r))) } };
+    if (!positionsOf(settings).list.some((r) => r.id === id)) return { ok: false, error: 'unknown' };
+    return { ok: true, content: { list: positionsOf(settings).list.map((r) => (r.id === id ? Object.assign({}, r, patch) : Object.assign({}, r))) } };
   }
 
   /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:'name'|'unknown'}} content for session.set('roles', content) */
@@ -103,9 +114,9 @@
    * @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'unknown'|'in_use'}} the input is not mutated
    */
   function deleteRole(settings, id, usage) {
-    if (!settings.roles.list.some((r) => r.id === id)) return { ok: false, error: 'unknown' };
+    if (!positionsOf(settings).list.some((r) => r.id === id)) return { ok: false, error: 'unknown' };
     if (usage && Object.keys(usage).some((k) => usage[k] > 0)) return { ok: false, error: 'in_use' };
-    return { ok: true, content: { list: settings.roles.list.filter((r) => r.id !== id).map((r) => Object.assign({}, r)) } };
+    return { ok: true, content: { list: positionsOf(settings).list.filter((r) => r.id !== id).map((r) => Object.assign({}, r)) } };
   }
 
   const isVisible = (x) => !!x && !x.hidden;
@@ -129,7 +140,7 @@
    */
   function roleUsage(id, sources) {
     const src = sources || {};
-    const users = Object.values((src.usersDoc && src.usersDoc.users) || {}).filter((u) => isVisible(u) && Array.isArray(u.roles) && u.roles.indexOf(id) !== -1).length;
+    const users = Object.values((src.usersDoc && src.usersDoc.users) || {}).filter((u) => isVisible(u) && U.positionsOf(u).indexOf(id) !== -1).length;
     return {
       users,
       templates: (src.templates || []).filter((d) => docUsesRole(d, id)).length,
@@ -139,12 +150,12 @@
 
   /** @param {Object} settings @returns {{id:string,name:string,hidden?:boolean}[]} roles that are not hidden (use for pickers; hidden ones still resolve via roleName) */
   function activeRoles(settings) {
-    return settings.roles.list.filter((r) => !r.hidden);
+    return positionsOf(settings).list.filter((r) => !r.hidden);
   }
 
   /** @param {Object} settings @param {string} id @returns {string} role display name, or the id if unknown */
   function roleName(settings, id) {
-    const r = settings.roles.list.find((x) => x.id === id);
+    const r = positionsOf(settings).list.find((x) => x.id === id);
     return r ? r.name : id;
   }
 
@@ -175,7 +186,7 @@
 
   const api = {
     DEFAULT_ROLES, MIN_REFRESH_SECONDS, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
-    addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
+    positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };
   const VT = (root.VT = root.VT || {});
   VT.settings = api;

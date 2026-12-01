@@ -116,7 +116,46 @@ async function openTemplate(app, name) {
   await flush();
 }
 
+// ---------- permissions worlds (js/ui/permissionsAdmin.js, access.js, accessRequest.js) ----------
+const SET_MODEL = require('../../js/model/settings.js');
+const SCHEMA = require('../../js/core/schema.js');
+const DEFAULTS_MODEL = require('../../js/model/defaults.js');
+
+/**
+ * Writes a tool folder into the in-memory fs before boot (append-only helper; nothing here is needed unless a test seeds a world).
+ * @param {Object} mem fake fs (createFakeFs) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean}} [o]
+ *   users/perms: complete documents; versions: file name -> version doc (versions/<file>); archive: path under archive/ -> doc; products: written into settings; settingsV2: settings.json at schemaVersion 2 (positions + frozen roles)
+ * @returns {Object} mem
+ */
+function seedWorld(mem, o) {
+  const w = o || {};
+  if (w.users) mem.put('config/users.json', JSON.stringify(w.users));
+  if (w.perms) mem.put('config/permissions.json', JSON.stringify(w.perms));
+  Object.keys(w.versions || {}).forEach((f) => mem.put('versions/' + f, JSON.stringify(w.versions[f])));
+  Object.keys(w.archive || {}).forEach((f) => mem.put('archive/' + f, JSON.stringify(w.archive[f])));
+  if (w.products || w.settingsV2) {
+    let settings = SET_MODEL.defaultSettings(DEFAULTS_MODEL.SYSTEM_ACTOR, '2026-11-30T09:00:00.000Z');
+    if (w.products) settings.products.list = w.products.map((p) => ({ id: p.id, name: p.name, hidden: false }));
+    if (w.settingsV2) settings = SCHEMA.upgrade('config/settings.json', settings);
+    mem.put('config/settings.json', JSON.stringify(settings));
+  }
+  return mem;
+}
+
+/**
+ * Boots the app with `userId` already signed in (vt.userId set before boot), over a world seeded by `opts.world` (see seedWorld).
+ * @param {string} userId @param {{world?:Object, fakeFs?:Object, hash?:string, storage?:Object<string,string>, supportsPicker?:boolean}} [opts]
+ * @returns {Promise<Object>} the boot() result
+ */
+async function bootAs(userId, opts) {
+  const o = opts || {};
+  const mem = o.fakeFs || createFakeFs();
+  seedWorld(mem, o.world);
+  return boot(Object.assign({}, o, { fakeFs: mem, storage: Object.assign({ 'vt.userId': userId }, o.storage || {}) }));
+}
+
 module.exports = {
+  seedWorld, bootAs,
   boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
   tplPathByName, templateCard, openTemplate, createFakeFs,
   hasClass, ofClass, btnNamed, titleIn, stageCard, fieldCard, fieldLabels, inspectorOf, savebarOf, menuItem, pickMenu, pickType, switchNamed

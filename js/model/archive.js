@@ -26,7 +26,7 @@
    * Moves one version file to the archive: write copy (or accept an identical existing one), verify by re-reading, then remove
    * the original. Safe to run concurrently from several clients: a missing original (NotFound) means someone else finished.
    * If a different archive copy already exists, the live file overwrites it; a corrupt archive copy is never overwritten.
-   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number}} opts
+   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number, actor?:{id:string,name:string}}} opts actor is passed to the store's authorizer (archive moves are exempt, so it may be omitted)
    * Right before removing, the source is read again; if it no longer equals what was copied (someone saved meanwhile) nothing is removed and
    * the result is 'changed' (the archive copy stays; the next sweep re-archives or overwrites it).
    * @returns {Promise<{status:'archived', path:string}|{status:'gone'|'not-eligible'|'corrupt'|'unsupported'|'changed'}|{status:'error', error:string}>}
@@ -44,14 +44,14 @@
     const existing = await store.readJson(dest);
     if (existing.state === 'corrupt') return { status: 'error', error: 'Archive copy exists but is corrupt: ' + dest };
     if (!(existing.state === 'ok' && E.contentEquals(existing.doc, r.doc))) {
-      const w = await store.writeVerified(dest, r.doc);
+      const w = await store.writeVerified(dest, r.doc, { actor: opts.actor });
       if (!w.ok) return { status: 'error', error: w.error };
     }
     const again = await store.readJson(src);
     if (again.state === 'ok' && !E.contentEquals(again.doc, r.doc)) return { status: 'changed' };
     if (again.state !== 'ok' && again.state !== 'missing') return { status: 'error', error: again.error || again.state };
     try {
-      if (again.state === 'ok') await store.remove(src);
+      if (again.state === 'ok') await store.remove(src, { actor: opts.actor });
     } catch (e) {
       if (!store.isNotFound(e)) return { status: 'error', error: e && e.message ? e.message : String(e) };
     }
@@ -60,7 +60,7 @@
 
   /**
    * Archives every eligible entry of a loaded versions list.
-   * @param {Object} store @param {{file:string,state:string,doc?:Object}[]} entries @param {{now:string, days:number}} opts
+   * @param {Object} store @param {{file:string,state:string,doc?:Object}[]} entries @param {{now:string, days:number, actor?:{id:string,name:string}}} opts
    * @returns {Promise<{archived:string[], skipped:string[], errors:{file:string,error:string}[]}>}
    */
   async function sweep(store, entries, opts) {
@@ -115,11 +115,11 @@
     const existing = await store.readJson(dest);
     if (existing.state !== 'missing' && !(existing.state === 'ok' && E.contentEquals(existing.doc, doc))) return { status: 'exists' };
     if (existing.state === 'missing') {
-      const w = await store.writeVerified(dest, doc);
+      const w = await store.writeVerified(dest, doc, { actor: opts.actor });
       if (!w.ok) return { status: 'error', error: w.error };
     }
     try {
-      await store.remove(archivePath);
+      await store.remove(archivePath, { actor: opts.actor });
     } catch (e) {
       if (!store.isNotFound(e)) return { status: 'error', error: e && e.message ? e.message : String(e) };
     }

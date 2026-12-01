@@ -41,7 +41,7 @@
    * @param {{name:string,versionNumber:string,productId:string,versionType?:string,plannedRelease?:string,releaseManager?:string,jiraLink?:string,notes?:string,status?:string}} meta
    * @param {{id:string,name:string}} actor creator (only id and name are stored)
    * @param {string} now ISO timestamp
-   * @param {{rng?:()=>number}} [opts]
+   * @param {{rng?:()=>number, withMembers?:boolean}} [opts] withMembers (permissions on): the creator and the chosen release manager become members of the version (`members`, via 'creator' / 'releaseManager')
    * @returns {Object} version document (not yet written; see storage.createDocument and versionFileName)
    */
   function createVersionFromTemplate(tpl, meta, actor, now, opts) {
@@ -50,7 +50,7 @@
     const metaEls = {};
     META_FIELDS.forEach((k) => { metaEls[k] = E.newElement({ value: values[k] === undefined ? '' : values[k] }, by, now); });
     const planned = values.plannedRelease;
-    return {
+    const doc = {
       schemaVersion: 1,
       id: IDS.newId('ver', opts && opts.rng),
       origin: { templateId: tpl.id, templateRev: tpl.rev, createdAt: now, createdBy: by },
@@ -63,6 +63,12 @@
       }),
       linkedScreens: {}
     };
+    if (opts && opts.withMembers) {
+      doc.members = { [by.id]: E.newElement({ via: 'creator', hidden: false }, by, now) };
+      const manager = values.releaseManager;
+      if (manager && manager !== by.id) doc.members[manager] = E.newElement({ via: 'releaseManager', hidden: false }, by, now);
+    }
+    return doc;
   }
 
   /** @param {string} productId @param {string} versionNumber @param {() => number} [rng] @returns {string} "<productId>__<versionNumber>__<rand4>.json" with illegal characters as "_" */

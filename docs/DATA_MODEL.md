@@ -4,16 +4,17 @@
 ```
 VersionTracker/
   tracker.html, js/…, css/…      ← הקוד (סקריפטים קלאסיים, בלי ES modules, כי הכלי נפתח מ־file://)
-  config/settings.json           ← מוצרים, תפקידים, סטטוסים, פרמטרים
+  config/settings.json           ← מערכות, תפקידים (positions), סטטוסים, פרמטרים
   config/users.json              ← משתמשים רשומים
+  config/permissions.json        ← רולים, חברויות, בקשות, enforcement (§10; נוצר ב"אתחול")
   templates/<templateId>.json    ← תבנית לכל קובץ
   versions/<versionFile>.json    ← גירסה פעילה לכל קובץ
   archive/<YYYY>/<versionFile>.json
 ```
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
-  לפני יצירה בודקים שאין גירסה עם אותו מוצר ומספר, ואם יש מציגים אזהרה.
+  לפני יצירה בודקים שאין גירסה עם אותה מערכת ומספר, ואם יש מציגים אזהרה.
 - מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36). לא משתנים ולא ממוחזרים אף פעם.
-- כל קובץ מתחיל ב־`"schemaVersion": 1`.
+- כל קובץ מתחיל ב־`"schemaVersion"`: 1 לכולם, חוץ מ־`settings.json` ו־`users.json` שעולים ל־2 ב"אתחול" ההרשאות (§10.2).
 
 ## 2. האלמנט: יחידת העריכה והקונפליקט
 כל דבר שניתן לערוך הוא אלמנט עם מטא־דאטה זהה:
@@ -62,7 +63,7 @@ VersionTracker/
 }
 ```
 - תפקיד יכול להיות `hidden: true`, וגם ניתן למחיקה (`deleteRole`). רשימת התפקידים הפעילים (`activeRoles`) לא כוללת מוסתרים; תפקיד מוסתר שכבר משויך נשמר.
-- **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (`ownerRole`, `config.role`, `config.roles`). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מוצרים: הסתרה בלבד.
+- **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (`ownerRole`, `config.role`, `config.roles`). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מערכות: הסתרה בלבד.
 - `archiveAfterDays` ו־`refreshSeconds` הם ערכים סקלריים בקובץ, ללא `rev`: האחרון שכותב גובר (last-writer-wins).
 - **מתוכנן (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2.
 
@@ -214,8 +215,10 @@ VersionTracker/
 3. מאמתים קריאה, קוראים שוב את המקור (אם השתנה מאז ההעתקה: תוצאה `changed`, לא מוחקים), ואז `removeEntry` מ־`versions/`. `NotFoundError` = מישהו אחר כבר העביר, מתעלמים.
 4. שחזור: הפעולה ההפוכה. אם הסטטוס היה מחזיר את הגירסה מיד לארכיון, נדרש סטטוס חדש.
 
-## 10. הרשאות (מתוכנן, טרם נבנה; SPEC §5.2א, docs/PERMISSIONS_DESIGN.md)
+## 10. הרשאות (נבנה; SPEC §5.2א, docs/PERMISSIONS_DESIGN.md)
 כל הפריטים כאן אלמנטים עם `rev`/`history` (§2) ונשמרים באלגוריתם §7. **מערכת** = מה שנקרא עד כה "מוצר"; המזהים (`prd_`, `productId`) נשארים.
+
+**אכיפה בשמירה:** `requiredObjects(dirtyPaths, freshDoc)` (`js/model/permissionsRequired.js`) ממפה נתיבי `dirty` לאובייקטי קטלוג (`meta.*` ← `version.meta.edit`; `item:<id>.value*` ← `version.fill`; `meta.status` ← `version.status.set` / `version.release` (+ `version.gate.override`); `stage:*`/`item:*.def` ← `version.structure.edit`; כללים ← `version.rules.edit`; `screen:*` וכתובת `embed` ← `version.screens.edit`; `member:*`/`membership:*`/`request:*` ← `members.manage`; `positionRole:*`, `enforcement`, `roles` ← `permissions.manage`). `js/model/authorize.js` מזריק מאשר ל־storage; `storage.save`/`merge` מחזירים סטטוס `forbidden` כשחסר אובייקט. נתיבים חדשים ב־`paths.js`: `member:`, `membership:`, `positionRole:`, `request:`, `enforcement` (סקלרי), ורשימת `positions`.
 
 ### 10.1 `config/permissions.json` (קובץ חדש)
 ```json
@@ -233,7 +236,7 @@ VersionTracker/
   },
   "requests": {
     "req_x1y2z3w4": { "rev": 1, "by": {}, "at": "", "history": [],
-      "userId": "usr_k2m9x1a0", "scopeType": "version", "scopeId": "ver_ab12cd34", "note": "", "status": "pending" }
+      "userId": "usr_k2m9x1a0", "scopeType": "version", "scopeId": "ver_ab12cd34", "productId": "prd_a1b2c3d4", "file": "<versionFile>.json", "message": "", "status": "pending" }
   }
 }
 ```
@@ -243,10 +246,11 @@ VersionTracker/
 - `memberships`: חברות במערכת, מפתח `<productId>:<userId>`, אלמנט לכל חברות (הוספות מקבילות לא מתנגשות). הסרה = `hidden: true`. נתיב `dirty`: `membership:<key>`.
 - `requests`: בקשות הצטרפות (`scopeType`: `product` או `version`; `status`: `pending`, `approved`, `rejected`). מזהה `req_` + 8 תווי base36.
 - **מחזיק פעיל של `permissions.manage`:** משתמש `active` שאחד מרולי תפקידיו או `directRoles` שלו מכיל אותו. אי אפשר להפעיל `enforcement` בלעדיו, ואי אפשר להסיר אותו מהאחרון.
-- **מנהל ראשון:** משתמש הרשום לפי ת"ז בהגדרות ההתקנה (`FEATURES_DRAFT.md` §B) מקבל `permissions.manage` ו־`scope.all`.
+- **אתחול ומנהל ראשון:** אין "הגדרות התקנה". הטאב "הרשאות" גלוי כל עוד `permissions.json` חסר; "אתחול" יוצר אותו עם ה־seed (`role_admin`: הכול; `role_lead`: כל `version.*` ו־`template.*` ו־`members.manage`; `role_contributor`: `version.view`/`fill`/`export` ו־`template.view`; `role_viewer`: `version.view` ו־`template.view`) ומעביר את settings ו־users ל־v2. המאתחל מעניק לעצמו `role_admin` (כש־`enforcement` כבוי הכול מותר) ואז מפעיל `enforcement`.
+- **בקשות:** שדה הטקסט הוא `message`; לבקשה גם `productId` ו־`file` (לפתיחה ולהיקף).
 
 ### 10.2 שינויים בקבצים קיימים
-- **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7).
+- **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7). ב־v2 נשמרת מראה קפואה של `roles` הישן. `status` חסר = `active`; `status` לא מוכר = `pending` (נכשל סגור). הסכמה לפי קובץ (settings ו־users ב־2, השאר ב־1); `storage.migrate` הוא קריאה-כתיבה של קובץ שלם, לשימוש "אתחול" בלבד.
 - **`users.json`:** המפתח `roles` של המשתמש הופך ל־`positions` (אותה קריאה כפולה, `schemaVersion` 2), ונוספים:
   - `directRoles`: רולים ישירים אופציונליים (חריגה).
   - `status`: `pending` (נרשם בעצמו, ממתין; התפקידים שביקש ב־`requestedPositions`), `provisioned` (הוקם מראש על ידי `permissions.manage`, עוד לא נתבע) או `active`. משתמש שאינו `active` לא מקבל אובייקטים. נתבע בהזנת ת"ז תואמת, ואז `active` והמכשיר נקשר.

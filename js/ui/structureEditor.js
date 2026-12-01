@@ -13,7 +13,8 @@
    * @property {Object} session editing session over a template or version document (session.working is what is shown)
    * @property {'template'|'version'} kind template: fields get dueOffsetDays; version: new fields also get a value element, stages show their state
    * @property {{user:{id:string,name:string}, settings:Object, now:()=>string}} ctx app context
-   * @property {boolean} [readOnly] no editing controls (newer-schema or archived files)
+   * @property {boolean} [readOnly] no editing controls (newer-schema or archived files, or no permission to edit the structure)
+   * @property {boolean} [rulesReadOnly] the enforcement-rules editor is read-only (defaults to readOnly; the permissions feature lets a user edit rules without editing the structure)
    * @property {()=>void} [onChange] called after every edit so the host can update its own chrome
    * @property {()=>(void|Promise<void>)} [onSave] the host's save (saveFlow); when given, a sticky save bar appears while there are unsaved changes
    * @property {()=>void} [onDiscard] the host drops every unsaved change (asked for confirmation first by the save bar)
@@ -48,7 +49,7 @@
     const el = h('div', { class: 'structure-editor' });
     const INS = root.VT.ui.builderInspector;
     const b = {
-      session, kind: o.kind, ctx: o.ctx, readOnly: !!o.readOnly, stageEls: {}, processExtras: o.processExtras || null,
+      session, kind: o.kind, ctx: o.ctx, readOnly: !!o.readOnly, rulesReadOnly: o.rulesReadOnly === undefined ? !!o.readOnly : !!o.rulesReadOnly, stageEls: {}, processExtras: o.processExtras || null,
       state: { selection: null, draft: null, draftBase: '', stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null }
     };
 

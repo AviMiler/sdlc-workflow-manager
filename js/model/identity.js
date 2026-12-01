@@ -1,6 +1,8 @@
 // Identity helpers (SPEC 5.1): resolve the signed-in user from users.json without the national id, Hebrew texts for registration errors, role toggling.
 (function (root) {
   'use strict';
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const U = isNode ? require('./users.js') : root.VT.users;
 
   const ERROR_TEXTS = {
     name: 'יש להזין שם מלא',
@@ -12,12 +14,13 @@
 
   /**
    * @param {{users:Object}} usersDoc @param {string|null} userId id kept in localStorage
-   * @returns {{id:string,name:string,roles:string[]}|null} the actor-facing user (national id deliberately left out); null if unknown or hidden
+   * @returns {{id:string,name:string,roles:string[]}|null} the actor-facing user (national id deliberately left out; `roles` = the user's positions, from either key);
+   *   null if unknown, hidden or a provisioned record nobody has claimed yet
    */
   function currentUser(usersDoc, userId) {
     const u = userId && usersDoc.users ? usersDoc.users[userId] : null;
-    if (!u || u.hidden) return null;
-    return { id: userId, name: u.name, roles: (u.roles || []).slice() };
+    if (!u || u.hidden || U.statusOf(u) === 'provisioned') return null;
+    return { id: userId, name: u.name, roles: U.positionsOf(u) };
   }
 
   /** @param {string} code error code from users.validateRegistration or validateRolesEdit @returns {string} Hebrew message (the code itself if unknown) */

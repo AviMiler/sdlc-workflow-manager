@@ -1,4 +1,4 @@
-// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction, role edits.
+// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction (self-registered, pending, provisioned), claim/approve/position edits, status and positions-or-roles reading.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -46,31 +46,93 @@
     return { ok: errors.length === 0, errors };
   }
 
+  /** @param {Object|null} user a user element/record @returns {string[]} its positions: the `positions` key, else the legacy `roles` key, else empty (a copy) */
+  function positionsOf(user) {
+    if (!user) return [];
+    const list = Array.isArray(user.positions) ? user.positions : Array.isArray(user.roles) ? user.roles : [];
+    return list.slice();
+  }
+
+  /** @param {Object|null} user @returns {'active'|'pending'|'provisioned'} a missing status is active (files written before the permissions feature); an unknown value fails closed as pending */
+  function statusOf(user) {
+    const s = user && user.status;
+    if (s === undefined || s === null || s === 'active') return 'active';
+    return s === 'provisioned' ? 'provisioned' : 'pending';
+  }
+
   /**
    * Builds a new user element authored by the user themself (self-registration).
    * @param {{name:string, nationalId:string, roles:string[]}} input
    * @param {string} now ISO timestamp
    * @param {() => number} [rng]
+   * @param {{schema?:number, pending?:boolean}} [opts] none = the pre-permissions shape (`roles`, no status). schema 2 = `positions` + status `active`;
+   *   schema 2 with pending = no positions granted, the chosen ones kept as `requestedPositions`, status `pending`
    * @returns {{id:string, element:Object}} add it with session.addUser(id, element)
    */
-  function buildUser(input, now, rng) {
+  function buildUser(input, now, rng, opts) {
     const id = IDS.newId('usr', rng);
     const name = String(input.name).trim();
-    const element = E.newElement({ name, nationalId: input.nationalId, roles: (input.roles || []).slice(), hidden: false }, { id, name }, now);
-    return { id, element };
+    const chosen = (input.roles || []).slice();
+    let content = { name, nationalId: input.nationalId, roles: chosen, hidden: false };
+    if (opts && opts.schema === 2) {
+      content = opts.pending
+        ? { name, nationalId: input.nationalId, positions: [], requestedPositions: chosen, status: 'pending', hidden: false }
+        : { name, nationalId: input.nationalId, positions: chosen, status: 'active', hidden: false };
+    }
+    return { id, element: E.newElement(content, { id, name }, now) };
   }
 
   /**
-   * Users for display. The full national id is never included, only the masked form.
-   * @param {{users:Object}} usersDoc @param {{includeHidden?:boolean}} [opts]
-   * @returns {{id:string,name:string,roles:string[],hidden:boolean,maskedId:string}[]} sorted by name
+   * A user set up in advance by an admin (permissions.manage); the person claims it later with a matching national id.
+   * @param {{name:string, nationalId:string, positions:string[]}} input @param {{id:string,name:string}} actor the admin (author of the element)
+   * @param {string} now @param {() => number} [rng]
+   * @returns {{id:string, element:Object}} add it with session.addUser(id, element)
+   */
+  function buildProvisionedUser(input, actor, now, rng) {
+    const id = IDS.newId('usr', rng);
+    const content = { name: String(input.name).trim(), nationalId: input.nationalId, positions: (input.positions || []).slice(), status: 'provisioned', hidden: false };
+    return { id, element: E.newElement(content, { id: actor.id, name: actor.name }, now) };
+  }
+
+  /** @param {{users:Object}} usersDoc @param {string} nationalId @returns {string|null} id of the visible, still unclaimed (provisioned) user with that national id */
+  function findClaimable(usersDoc, nationalId) {
+    const users = usersDoc.users || {};
+    const key = Object.keys(users).find((k) => users[k].nationalId === nationalId && statusOf(users[k]) === 'provisioned' && !users[k].hidden);
+    return key || null;
+  }
+
+  /** @param {Object} userEl a provisioned user element @returns {Object} new content for session.set('user:<id>', ...): same record, status active (the claim) */
+  function claimContent(userEl) {
+    return Object.assign(E.contentOf(userEl), { status: 'active' });
+  }
+
+  /** @param {Object} userEl a pending user element @param {string[]} positions the positions the admin grants @returns {Object} content: active, those positions, the request and any legacy `roles` dropped */
+  function approveContent(userEl, positions) {
+    const c = Object.assign(E.contentOf(userEl), { status: 'active', positions: positions.slice() });
+    delete c.requestedPositions;
+    delete c.roles;
+    return c;
+  }
+
+  /** @param {Object} userEl @param {string[]} positions @returns {Object} content with `positions` set and the legacy `roles` key removed (schema 2 files) */
+  function positionsContent(userEl, positions) {
+    const c = Object.assign(E.contentOf(userEl), { positions: positions.slice() });
+    delete c.roles;
+    return c;
+  }
+
+  /**
+   * Users for display. The full national id is never included, only the masked form. `roles` carries the user's positions (either key).
+   * @param {{users:Object}} usersDoc @param {{includeHidden?:boolean, excludeStatus?:string[]}} [opts] excludeStatus: statuses to leave out (e.g. ['provisioned'] for the "who are you" list)
+   * @returns {{id:string,name:string,roles:string[],hidden:boolean,maskedId:string,status:string}[]} sorted by name
    */
   function listUsers(usersDoc, opts) {
     const includeHidden = !!(opts && opts.includeHidden);
+    const excluded = (opts && opts.excludeStatus) || [];
     return Object.keys(usersDoc.users || {})
       .map((id) => ({ id, u: usersDoc.users[id] }))
-      .filter((x) => includeHidden || !x.u.hidden)
-      .map((x) => ({ id: x.id, name: x.u.name, roles: (x.u.roles || []).slice(), hidden: !!x.u.hidden, maskedId: maskNationalId(x.u.nationalId) }))
+      .filter((x) => (includeHidden || !x.u.hidden) && excluded.indexOf(statusOf(x.u)) === -1)
+      .map((x) => ({ id: x.id, name: x.u.name, roles: positionsOf(x.u), hidden: !!x.u.hidden, maskedId: maskNationalId(x.u.nationalId), status: statusOf(x.u) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'he'));
   }
 
@@ -89,7 +151,10 @@
     return Object.assign(E.contentOf(userEl), { roles: roles.slice() });
   }
 
-  const api = { validateNationalId, maskNationalId, findByNationalId, validateRegistration, buildUser, listUsers, userRef, hasRole, rolesContent };
+  const api = {
+    validateNationalId, maskNationalId, findByNationalId, validateRegistration, positionsOf, statusOf, buildUser, buildProvisionedUser, findClaimable,
+    claimContent, approveContent, positionsContent, listUsers, userRef, hasRole, rolesContent
+  };
   const VT = (root.VT = root.VT || {});
   VT.users = api;
   if (isNode) module.exports = api;

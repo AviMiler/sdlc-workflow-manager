@@ -10,7 +10,7 @@
   const toast = root.VT.ui.toast;
 
   const ERROR_TEXT = {
-    name: 'יש להזין שם', versionNumber: 'יש להזין מספר גירסה', productId: 'יש לבחור מוצר', templateId: 'יש לבחור תבנית', plannedRelease: 'תאריך שחרור לא תקין'
+    name: 'יש להזין שם', versionNumber: 'יש להזין מספר גירסה', productId: 'יש לבחור מערכת', templateId: 'יש לבחור תבנית', plannedRelease: 'תאריך שחרור לא תקין'
   };
   const MAX_NAME_TRIES = 3;
 
@@ -18,9 +18,10 @@
   async function writeNew(ctx, doc, productId, versionNumber) {
     for (let i = 0; i < MAX_NAME_TRIES; i++) {
       const file = V.versionFileName(productId, versionNumber);
-      const r = await ctx.store.createDocument('versions/' + file, doc);
+      const r = await ctx.store.createDocument('versions/' + file, doc, { actor: ctx.user });
       if (r.status === 'created') return { file };
       if (r.status === 'failed') return { error: r.error || 'failed' };
+      if (r.status === 'forbidden') return { error: root.VT.saveFlow.messageFor(r) };
     }
     return { error: 'שם קובץ תפוס, נסו שוב' };
   }
@@ -32,9 +33,10 @@
   async function render(container, ctx, params) {
     const tpls = (await ctx.store.loadTemplates()).entries.filter((e) => e.state === 'ok').map((e) => e.doc);
     const templates = T.listTemplates(tpls);
-    const products = O.productOptions(ctx);
+    const allProducts = O.productOptions(ctx);
+    const products = allProducts.filter((p) => root.VT.ui.access.can(ctx, 'version.create', { productId: p.id }));
     const back = h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('dashboard') }, '← לדשבורד');
-    const problem = !products.length ? 'אין מוצרים. יש להוסיף מוצר בלשונית "הגדרות" לפני יצירת גירסה.' : !templates.length ? 'אין תבניות זמינות. יש ליצור תבנית בלשונית "תבניות".' : ctx.readOnly ? 'הכלי פתוח לקריאה בלבד, לא ניתן ליצור גירסה.' : '';
+    const problem = !allProducts.length ? 'אין מערכות. יש להוסיף מערכת בלשונית "הגדרות" לפני יצירת גירסה.' : !products.length ? 'אין לך הרשאה ליצור גירסה באף מערכת.' : !templates.length ? 'אין תבניות זמינות. יש ליצור תבנית בלשונית "תבניות".' : ctx.readOnly ? 'הכלי פתוח לקריאה בלבד, לא ניתן ליצור גירסה.' : '';
     if (problem) {
       root.VT.dom.mount(container, h('div', { class: 'view-header' }, back, h('h2', null, 'גירסה חדשה')), h('div', { class: 'banner banner-warn', role: 'alert' }, problem));
       return;
@@ -53,14 +55,14 @@
       const entries = (await ctx.store.loadVersions()).entries;
       const dup = V.findDuplicate(entries, f.productId, f.versionNumber.trim());
       if (dup) {
-        setError([h('span', null, 'גירסה כזו כבר קיימת למוצר זה. '), h('button', { type: 'button', class: 'btn btn-small', onClick: () => ctx.nav('version', { file: dup }) }, 'פתח את הקיימת')]);
+        setError([h('span', null, 'גירסה כזו כבר קיימת למערכת זו. '), h('button', { type: 'button', class: 'btn btn-small', onClick: () => ctx.nav('version', { file: dup }) }, 'פתח את הקיימת')]);
         return;
       }
       setError(null);
       const tpl = tpls.find((t) => t.id === f.templateId);
       const meta = Object.assign({}, f, { name: f.name.trim(), versionNumber: f.versionNumber.trim() });
       delete meta.templateId;
-      const doc = V.createVersionFromTemplate(tpl, meta, ctx.user, ctx.now());
+      const doc = V.createVersionFromTemplate(tpl, meta, ctx.user, ctx.now(), { withMembers: !!ctx.perms });
       const w = await writeNew(ctx, doc, f.productId, meta.versionNumber);
       if (w.error) { toast.show('error', 'יצירת הגירסה נכשלה: ' + w.error); return; }
       toast.show('success', 'הגירסה נוצרה: ' + meta.name);
@@ -70,7 +72,7 @@
     root.VT.dom.mount(container,
       h('div', { class: 'view-header' }, back, h('h2', null, 'גירסה חדשה')),
       h('div', { class: 'card form-grid' },
-        C.row('מוצר', C.select(products, f.productId, set('productId'))),
+        C.row('מערכת', C.select(products, f.productId, set('productId'))),
         C.row('תבנית', C.select(templates.map((t) => ({ id: t.id, label: t.name })), f.templateId, (id) => {
           f.templateId = id;
           f.versionType = templates.find((t) => t.id === id).versionType;

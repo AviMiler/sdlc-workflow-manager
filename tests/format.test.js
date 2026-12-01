@@ -56,7 +56,7 @@ test('pathLabel names meta fields, items under their stage, and singletons in He
   assert.strictEqual(F.pathLabel(doc, 'item:itm_gng00001.value.entries.qa'), 'שחרור › Go/No-Go (ערך: qa)');
   assert.strictEqual(F.pathLabel(doc, 'stage:stg_bbbbbbbb.def'), 'שלב: שחרור (הגדרה)');
   assert.strictEqual(F.pathLabel(doc, 'rules'), 'כללי אכיפה');
-  assert.strictEqual(F.pathLabel({}, 'products'), 'מוצרים');
+  assert.strictEqual(F.pathLabel({}, 'products'), 'מערכות');
   assert.strictEqual(F.pathLabel({ users: { usr_a: { name: 'דנה' } } }, 'user:usr_a'), 'משתמש: דנה');
 });
 

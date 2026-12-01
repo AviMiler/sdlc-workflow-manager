@@ -7,6 +7,8 @@
   --icon-templates: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><rect x='4.5' y='4.5' width='9' height='9' rx='1.5'/><path d='M2.5 11V4a1.5 1.5 0 0 1 1.5-1.5h7M7 8h4M7 10.5h4'/></svg>");
   --icon-archive: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='2.5' width='13' height='3' rx='1'/><path d='M2.5 5.5v7a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-7M6.5 8.5h3'/></svg>");
   --icon-settings: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><circle cx='8' cy='8' r='2'/><circle cx='8' cy='8' r='4.6'/><path d='M8 3.4V1.7M8 12.6v1.7M3.4 8H1.7M12.6 8h1.7M4.75 4.75l-1.2-1.2M11.25 11.25l1.2 1.2M4.75 11.25l-1.2 1.2M11.25 4.75l1.2-1.2'/></svg>");
+  --icon-permissions: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M8 1.8l5 1.8v4c0 3-2.1 5.2-5 6.6-2.9-1.4-5-3.6-5-6.6v-4z'/><path d='M5.8 8l1.6 1.6 2.9-3.2'/></svg>");
+  --icon-requests: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M2 9.5h3.2l1 1.8h3.6l1-1.8H14M2 9.5l1.6-6h8.8l1.6 6v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'/></svg>");
   --icon-search: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'><circle cx='9.5' cy='6.5' r='4'/><path d='M6.5 9.5L2 14'/></svg>");
   --icon-add: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'><path d='M8 2.5v11M2.5 8h11'/></svg>");
   --icon-download: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M8 2v8.5M4.5 7L8 10.5 11.5 7M2.5 13.5h11'/></svg>");
@@ -55,6 +57,8 @@
 .icon-templates, .icon-template { --icon: var(--icon-templates); }
 .icon-archive { --icon: var(--icon-archive); }
 .icon-settings { --icon: var(--icon-settings); }
+.icon-permissions { --icon: var(--icon-permissions); }
+.icon-requests { --icon: var(--icon-requests); }
 .icon-search { --icon: var(--icon-search); }
 .icon-add, .icon-plus { --icon: var(--icon-add); }
 .icon-download { --icon: var(--icon-download); }
@@ -178,6 +182,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 .crumb-link:hover { background: var(--c-hover); color: var(--c-text); }
 .crumb-sep { color: var(--c-faint); padding: 0 2px; }
 .app-header > .badge { margin: 0; }
+.topbar-requests { flex: none; }
 
 /* user avatar + menu (the menu itself shares .menu styling in app.css) */
 .user-menu-wrap { position: relative; }
@@ -323,3 +328,12 @@ body:has(#topbar:empty) { background: radial-gradient(1200px 600px at 50% -10%, 
   #view { padding: var(--sp-6) var(--sp-6) 56px; }
   #banner-root:not(:empty) { padding: var(--sp-4) var(--sp-6) 0; }
 }
+
+/* ---------- permissions screen, no-access and join-request screens (tokens only) ---------- */
+.permissions-bars { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.matrix-group { margin-bottom: var(--sp-4); }
+.matrix-row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: var(--sp-3); align-items: center; padding: var(--sp-1) 0; border-bottom: 1px solid var(--c-border); }
+.membership-system, .membership-version, .provision-form { margin-top: var(--sp-4); }
+.request-item { padding: var(--sp-3) 0; border-bottom: 1px solid var(--c-border); }
+.no-access { max-width: 640px; }
+.perm-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius-lg); }

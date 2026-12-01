@@ -1,4 +1,4 @@
-// "My tasks" view (SPEC 5.7): open fields of active versions that match my roles or name me as assignee, plus open list_tasks rows assigned to me, grouped by version, overdue/blocked highlighted.
+// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions that match my roles or name me as assignee, plus open list_tasks rows assigned to me, grouped by version, overdue/blocked highlighted.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -8,7 +8,7 @@
 
   /** @param {Object} ctx @param {Object[]} entries @returns {{file:string, name:string, tasks:Object[]}[]} my tasks grouped by version, in file order */
   function groupTasks(ctx, entries) {
-    const split = D.splitEntries(entries);
+    const split = D.splitEntries(VT.ui.access.filterVersions(ctx, entries, 'version.view'));
     const fileOf = {};
     split.docs.forEach((d) => { fileOf[d.doc.id] = d.file; });
     const groups = [];
@@ -47,7 +47,7 @@
 
     function draw(entries) {
       const groups = groupTasks(ctx, entries);
-      const unreadable = D.splitEntries(entries).warnings.length;
+      const unreadable = D.splitEntries(VT.ui.access.filterVersions(ctx, entries, 'version.view')).warnings.length;
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))

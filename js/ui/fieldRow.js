@@ -19,6 +19,9 @@
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
+   * @property {boolean} [fillReadOnly] the user lacks version.fill: editors and due/assignee are disabled
+   * @property {boolean} [screensReadOnly] the user lacks version.screens.edit: an embed field's "change address" is hidden
+   * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user without the field's position
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
    * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
    */
@@ -54,7 +57,7 @@
     const display = F.isDisplayOnly(item().def.type);
 
     const env = {
-      ctx, item, readOnly: !!o.readOnly,
+      ctx, item, readOnly: !!o.readOnly, screensReadOnly: !!o.screensReadOnly, fillReadOnly: !!o.fillReadOnly, lockDecisions: !!o.lockDecisions,
       setData(partial, note) {
         const cur = (item().value && item().value.data) || {};
         session.patch(valuePath, { data: VE.mergeData(cur, partial) }, note);
@@ -125,7 +128,7 @@
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
-      const locked = es.locked || !!o.readOnly;
+      const locked = es.locked || !!o.readOnly || !!o.fillReadOnly;
       editorBox.disabled = locked;
       details.disabled = locked;
       const info = VE.updateInfo(item());

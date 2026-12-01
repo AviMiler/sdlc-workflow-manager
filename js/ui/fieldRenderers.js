@@ -40,7 +40,7 @@
   const ltr = (props) => Object.assign({ class: 'ltr' }, props);
   /** Options/entries removed in the builder are hidden, not deleted: offer only visible ones, plus any hidden one that is already chosen. */
   const offered = (list, chosen) => (list || []).filter((o) => !o.hidden || chosen(o.id));
-  const btn = (label, onClick, cls) => h('button', { type: 'button', class: 'btn btn-small' + (cls ? ' ' + cls : ''), onClick }, label);
+  const btn = (label, onClick, cls, disabled) => h('button', { type: 'button', class: 'btn btn-small' + (cls ? ' ' + cls : ''), disabled: !!disabled, onClick }, label);
 
   /** Big check toggle: a real checkbox (keyboard + screen reader) drawn as a large box with the label "בוצע". */
   function task(item, env) {
@@ -104,11 +104,16 @@
       root.VT.dom.mount(box,
         h('div', { class: 'decision-head' }, h('span', { class: 'badge ' + state.badge }, state.text), opts.hint ? h('span', { class: 'decision-hint' }, opts.hint) : null),
         comment,
-        h('div', { class: 'decision-actions' }, buttons.map((b) => btn(b.label, act(b.value), 'decision-btn tone-' + b.tone))),
+        h('div', { class: 'decision-actions' }, buttons.map((b) => btn(b.label, act(b.value), 'decision-btn tone-' + b.tone, opts.blocked && opts.blocked()))),
         msg);
     }
     draw();
     return box;
+  }
+
+  /** With permissions enforced the decision buttons are disabled for a user who lacks the field's position (the store would refuse the save anyway). @param {Object} env @param {string|null} entryKey go/no-go role */
+  function blockedFor(env, entryKey) {
+    return !!env.fillReadOnly || (!!env.lockDecisions && !root.VT.fieldTypes.canDecide(env.item(), env.ctx.user, entryKey || undefined));
   }
 
   function approval(item, env) {
@@ -122,7 +127,7 @@
     };
     const role = cfgOf(item).role ? SET.roleName(env.ctx.settings, cfgOf(item).role) : '';
     return decisionBox(stateOf, [{ label: 'אשר', value: 'approved', tone: 'ok' }, { label: 'דחה', value: 'rejected', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }],
-      role, (decision, comment) => env.decide({ decision, comment }), { hint: role ? 'נדרש תפקיד: ' + role : '' });
+      role, (decision, comment) => env.decide({ decision, comment }), { hint: role ? 'נדרש תפקיד: ' + role : '', blocked: () => blockedFor(env, null) });
   }
 
   function gonogo(item, env) {
@@ -139,7 +144,7 @@
       const label = SET.roleName(env.ctx.settings, role);
       wrap.appendChild(h('div', { class: 'list-row' }, h('strong', null, label),
         decisionBox(stateOf, [{ label: 'Go', value: 'go', tone: 'ok' }, { label: 'No-Go', value: 'no_go', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }], label,
-          (vote, comment) => env.decide({ entryKey: role, vote, comment }), { flat: true })));
+          (vote, comment) => env.decide({ entryKey: role, vote, comment }), { flat: true, blocked: () => blockedFor(env, role) })));
     });
     return wrap;
   }

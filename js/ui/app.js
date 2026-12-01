@@ -1,4 +1,4 @@
-// App bootstrap and view router: folder -> fs/storage -> config + default templates -> identity -> top bar tabs; owns the shared context given to every view.
+// App bootstrap and view router: folder -> fs/storage (with the permission authorizer) -> config + default templates -> identity -> permissions access -> top bar tabs; owns the shared context given to every view.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -20,10 +20,15 @@
    * @property {(path:string, session:Object, extra?:Object)=>Promise<Object>} save saveFlow.runSave with store/actor filled in; resolves to the SaveOutcome
    * @property {(session:Object)=>void} trackSession include a session in the unsaved-changes guard
    * @property {(session:Object)=>void} untrackSession
-   * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json into ctx
+   * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json (and the permissions file) into ctx
+   * @property {Object|null} perms permissions document (config/permissions.json), null when missing or unusable
+   * @property {'ok'|'missing'|'corrupt'|'unreadable'|'newer'} permsState how reading the permissions file went (missing = permissions not set up, everything allowed)
+   * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), visible(list, object).
+   *   The real enforcement is the authorizer inside ctx.store; this only lets screens hide or disable what would be refused.
+   * @property {()=>Promise<void>} reloadAccess re-read the permissions file and rebuild ctx.access
    */
   const ctx = {
-    fs: null, store: null, settings: null, usersDoc: null, user: null, readOnly: false,
+    fs: null, store: null, settings: null, usersDoc: null, user: null, readOnly: false, perms: null, permsState: 'missing', access: null,
     now: () => new Date().toISOString(),
     toast,
     trackSession: router.trackSession,
@@ -32,9 +37,21 @@
   const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false };
 
   ctx.save = (path, session, extra) => VT.saveFlow.runSave(Object.assign({ store: ctx.store, path, session, actor: ctx.user }, extra || {}));
+  /** Rebuilds ctx.access from what ctx currently holds (no file reads). */
+  function buildAccess() {
+    ctx.access = VT.permissions.createAccess({ perms: ctx.perms, permsState: ctx.permsState, usersDoc: ctx.usersDoc, userId: ctx.user ? ctx.user.id : null });
+  }
+  buildAccess();
+
+  ctx.reloadAccess = async function reloadAccess() {
+    const r = await VT.authorize.loadPermissions(ctx.store);
+    ctx.perms = r.doc;
+    ctx.permsState = r.state;
+    buildAccess();
+  };
   ctx.setSettings = (doc) => { ctx.settings = doc; };
-  ctx.setUsersDoc = (doc) => { ctx.usersDoc = doc; };
-  ctx.setUser = (user) => { ctx.user = user; VT.ui.topbar.render(ctx, state.name, state.params); };
+  ctx.setUsersDoc = (doc) => { ctx.usersDoc = doc; buildAccess(); };
+  ctx.setUser = (user) => { ctx.user = user; buildAccess(); VT.ui.topbar.render(ctx, state.name, state.params); };
 
   function runCleanup() {
     const fn = state.cleanup;
@@ -135,6 +152,29 @@
     ctx.usersDoc = cfg.users.doc;
     ctx.readOnly = cfg.readOnly;
     if (ctx.user) ctx.user = VT.identity.currentUser(ctx.usersDoc, ctx.user.id) || ctx.user;
+    await ctx.reloadAccess();
+  };
+
+  /** @returns {boolean} true when permissions are enforced and the signed-in user's registration still waits for approval (they hold no permission object yet) */
+  function isPending() {
+    const rec = ctx.user && ctx.usersDoc && ctx.usersDoc.users ? ctx.usersDoc.users[ctx.user.id] : null;
+    return !!rec && ctx.access.enforcement === 'on' && VT.users.statusOf(rec) === 'pending';
+  }
+
+  /** Shows the waiting screen instead of the app. */
+  function showPending() {
+    VT.ui.topbar.clear();
+    VT.ui.accessRequest.renderPending($('view'), ctx);
+  }
+
+  /** Waiting screen "check again": reloads users and permissions; when approved, opens the app. @returns {Promise<boolean>} false while still pending */
+  ctx.recheckPending = async function recheckPending() {
+    await ctx.reloadConfig();
+    if (isPending()) return false;
+    showReadOnlyBanner();
+    await openHash(currentHash(), 'replace');
+    await VT.ui.accessRequest.refreshBadge(ctx);
+    return true;
   };
 
   ctx.editRoles = () => VT.ui.identity.editRoles(ctx);
@@ -142,7 +182,10 @@
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת משתמש.'); return; }
     VT.ui.topbar.clear();
     await VT.ui.identity.switchUser(ctx, $('view'));
+    await ctx.reloadAccess();
+    if (isPending()) { showPending(); return; }
     await ctx.nav('dashboard');
+    await VT.ui.accessRequest.refreshBadge(ctx);
   };
   ctx.changeFolder = async () => {
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת תיקייה.'); return; }
@@ -167,7 +210,7 @@
   async function prepareFolder(handle) {
     ctx.fs = VT.fsAccess.createFs(handle);
     await VT.config.ensureFolders(ctx.fs);
-    ctx.store = VT.storage.createStorage(ctx.fs);
+    ctx.store = VT.storage.createStorage(ctx.fs, { authorizer: VT.authorize.createAuthorizer() });
     const ensured = await VT.config.ensureConfig(ctx.store, ctx.now());
     ensured.errors.forEach((m) => toast.show('error', 'יצירת קובץ הגדרות נכשלה: ' + m));
     const cfg = await VT.config.loadConfig(ctx.store);
@@ -186,8 +229,11 @@
     const handle = await VT.ui.folderGate.acquire();
     if (!(await prepareFolder(handle))) return;
     ctx.user = await VT.ui.identity.ensureUser(ctx, $('view'));
+    await ctx.reloadAccess();
     showReadOnlyBanner();
+    if (isPending()) { showPending(); return; }
     await openHash(currentHash(), 'replace');
+    await VT.ui.accessRequest.refreshBadge(ctx);
   }
 
   /** Browser back/forward or a hand-edited hash: show that route; if the user declines to drop unsaved edits, put the previous hash back without a new history entry. */

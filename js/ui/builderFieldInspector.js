@@ -61,7 +61,7 @@
     const adding = sel.kind === 'new-item';
     const d = b.state.draft;
     const display = F.isDisplayOnly(d.type);
-    const roles = b.ctx.settings.roles.list;
+    const roles = root.VT.settings.positionsOf(b.ctx.settings).list;
     const stage = P.findStage(b.session.working, adding ? sel.stageId : P.findItem(b.session.working, sel.id).stage.id);
 
     const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השדה עודכן בינתיים על ידי אחר — בדקו לפני החלה. ',

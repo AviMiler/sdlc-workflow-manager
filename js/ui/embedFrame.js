@@ -173,7 +173,7 @@
     const printText = (url) => 'מסך מוטמע: ' + label + ' — ' + (url || 'לא הוגדרה כתובת');
     const print = h('div', { class: 'print-block embed-print' }, printText(String(cfg.url || '').trim()));
     const children = [f.el];
-    if (!env.readOnly && !env.preview && typeof env.setEmbedUrl === 'function') {
+    if (!env.readOnly && !env.screensReadOnly && !env.preview && typeof env.setEmbedUrl === 'function') {
       children.push(h('button', { type: 'button', class: 'btn btn-command embed-change', onClick: () => change() }, 'שנה כתובת'));
     }
     children.push(print);

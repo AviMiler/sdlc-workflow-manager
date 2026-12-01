@@ -35,7 +35,7 @@
     const due = /^\d{4}-\d{2}-\d{2}$/.test(planned || '') && CMP.isActiveStatus(meta('status'))
       ? C.chip(daysText(planned, CMP.todayStr(ctx.now())), st.pastDue ? 'danger' : 'neutral') : null;
     return [
-      item('folder', 'מוצר', root.VT.settings.productName(ctx.settings, meta('productId')) || '—'),
+      item('folder', 'מערכת', root.VT.settings.productName(ctx.settings, meta('productId')) || '—'),
       item('flow', 'סוג', type ? type.label : meta('versionType') || '—'),
       item('calendar', 'שחרור', planned ? dmy(planned) : '—', due),
       item('person', 'מנהל שחרור', O.userName(ctx, meta('releaseManager')) || '—')
@@ -44,15 +44,24 @@
 
   /**
    * Moves meta.status through versions.changeStatus: a blocking gate explains what is missing, a warning gate asks for confirmation.
-   * @param {Object} session @param {string} newStatus @returns {Promise<boolean>} true if the status was changed in the session
+   * @param {Object} session @param {string} newStatus @param {{gateOverride?:boolean}} [perm] without gateOverride a warning gate is reported as blocking (overriding it needs version.gate.override)
+   * @returns {Promise<boolean>} true if the status was changed in the session
    */
-  async function requestStatus(session, newStatus) {
+  async function requestStatus(session, newStatus, perm) {
     const r = V.changeStatus(session, newStatus);
     if (r.ok) return true;
     if (r.reason === 'blocked') {
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים חובה ולא הושלמו:'), h('ul', null, r.gate.blockers.map((e) => h('li', null, entryText(e))))],
+        buttons: [{ label: 'סגור', value: true }]
+      });
+      return false;
+    }
+    if (perm && perm.gateOverride === false) {
+      await modal.open({
+        title: 'לא ניתן לעבור לסטטוס "שוחרר"',
+        body: [h('p', null, 'השדות הבאים לא הושלמו, ועקיפת שער השחרור דורשת הרשאה (עקיפת שער שחרור) שאין לך:'), h('ul', null, r.gate.warnings.map((e) => h('li', null, entryText(e))))],
         buttons: [{ label: 'סגור', value: true }]
       });
       return false;
@@ -70,20 +79,32 @@
     const { session, ctx } = o;
     const meta = (k) => session.working.meta[k].value;
     const rows = {};
-    const setMeta = (k) => (v) => { session.set('meta.' + k, { value: v }); o.onChange(); };
+    /** With permissions set up, choosing a release manager also makes them a member of the version (a previously chosen one that was never saved is dropped again). */
+    function followReleaseManager(userId) {
+      Object.keys(session.dirty).filter((p) => /^member:/.test(p) && session.dirty[p].baseRev === null && session.dirty[p].newContent.via === 'releaseManager').forEach((p) => session.discard(p));
+      const add = root.VT.permissionsAdmin.releaseManagerMemberEdit(session.working, userId);
+      if (add) session.set(add.path, add.content);
+    }
+    const setMeta = (k) => (v) => {
+      session.set('meta.' + k, { value: v });
+      if (k === 'releaseManager' && ctx.perms) followReleaseManager(v);
+      o.onChange();
+    };
     const field = (k, label, control) => { rows[k] = C.row(label, control); return rows[k]; };
-    const dis = { disabled: !!o.readOnly };
-
-    const statusSel = C.select(O.STATUSES, meta('status'), (v) => {
-      requestStatus(session, v).then(() => { statusSel.value = meta('status'); o.onChange(); }).catch((e) => toast.reportError('שינוי סטטוס', e));
-    }, dis);
+    const perm = o.perm || { meta: true, status: true, release: true, gateOverride: true };
+    const dis = { disabled: !!o.readOnly || !perm.meta };
+    // status: "released" needs version.release, every other status needs version.status.set; the current status is always listed
+    const statusOptions = O.STATUSES.filter((s) => s.id === meta('status') || (s.id === 'released' ? perm.release : perm.status));
+    const statusSel = C.select(statusOptions, meta('status'), (v) => {
+      requestStatus(session, v, perm).then(() => { statusSel.value = meta('status'); o.onChange(); }).catch((e) => toast.reportError('שינוי סטטוס', e));
+    }, { disabled: !!o.readOnly || statusOptions.length < 2 });
 
     const grid = h('div', { class: 'wi-fields form-grid' },
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
-      field('productId', 'מוצר', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
+      field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
       field('versionType', 'סוג', C.select(O.VERSION_TYPES, meta('versionType'), setMeta('versionType'), dis)),
-      field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: !!o.readOnly, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
+      field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('releaseManager', 'מנהל שחרור', C.select(O.userOptions(ctx, meta('releaseManager')), meta('releaseManager'), setMeta('releaseManager'), dis)),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('status', 'סטטוס', statusSel),

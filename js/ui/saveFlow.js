@@ -3,6 +3,7 @@
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const F = isNode ? require('./format.js') : root.VT.format;
+  const PERM = isNode ? require('../model/permissions.js') : root.VT.permissions;
 
   const DEFAULT_MAX_ROUNDS = 5;
 
@@ -12,13 +13,36 @@
    *   one choice per conflict path, or null to cancel the save
    * @property {(paths:string[], info:{fresh:Object,session:Object})=>Promise<null|Object<string,string>>} askNote note per path, or null to cancel
    * @typedef {{status:'saved', doc:Object, applied:Object[], dropped:string[]} | {status:'cancelled'} | {status:'edit', paths:string[]} |
+   *   {status:'forbidden', reason:string, denied:Object[], error:string, message:string} |
    *   {status:'failed'|'corrupt'|'readonly'|'missing', error:string, message:string}} SaveOutcome
    */
 
-  /** @param {{status:string, error?:string}} result failed/corrupt/readonly/missing @returns {string} Hebrew message; always says the edits stay in the form */
+  const KEPT = '\nהשינויים נשארו בטופס.';
+
+  /** @param {{reason?:string, denied?:{objects:string[], reason:string}[]}} result a 'forbidden' save result @returns {string} Hebrew message naming what is missing */
+  function forbiddenMessage(result) {
+    const denied = result.denied || [];
+    if (result.reason === 'locked') return 'קובץ ההרשאות פגום או נכתב בגירסה חדשה יותר, ולכן השמירה חסומה עד שיתוקן.' + KEPT;
+    if (result.reason === 'lockout') {
+      const noHolder = denied.some((d) => d.reason === 'enforcement-without-holder');
+      return (noHolder ? 'לא ניתן להפעיל אכיפת הרשאות כשאין משתמש פעיל עם הרשאת ניהול הרשאות.' : 'לא ניתן לשמור: השינוי היה מסיר את בעל ניהול ההרשאות האחרון.') + KEPT;
+    }
+    if (result.reason === 'unknown-path') return 'הפעולה אינה מותרת.' + KEPT;
+    if (denied.some((d) => d.reason === 'position')) return 'אין לך את התפקיד שנדרש להחלטה בשדה הזה.' + KEPT;
+    if (denied.some((d) => d.reason === 'gate-blocked')) return 'שער השחרור חוסם את המעבר לשחרור: יש שדות חובה שלא הושלמו.' + KEPT;
+    const labels = [];
+    denied.forEach((d) => d.objects.forEach((o) => {
+      const label = PERM.CATALOG_BY_ID[o] ? PERM.CATALOG_BY_ID[o].label : o;
+      if (labels.indexOf(label) === -1) labels.push(label);
+    }));
+    return 'אין לך הרשאה לבצע את הפעולה. נדרשת אחת מההרשאות: ' + labels.join(', ') + '.' + KEPT;
+  }
+
+  /** @param {{status:string, error?:string, reason?:string, denied?:Object[]}} result failed/corrupt/readonly/missing/forbidden @returns {string} Hebrew message; always says the edits stay in the form */
   function messageFor(result) {
     const err = result.error || '';
     switch (result.status) {
+      case 'forbidden': return forbiddenMessage(result);
       case 'corrupt': return 'הקובץ פגום ולא נדרס: ' + err + '\nהשינויים נשארו בטופס, אך לא ניתן לשמור אותם עד שהקובץ יתוקן.';
       case 'readonly': return 'הקובץ נכתב בגירסה חדשה יותר של הכלי ונפתח לקריאה בלבד. לא ניתן לשמור. השינויים נשארו בטופס.';
       case 'missing': return 'הקובץ כבר לא קיים (נמחק או הועבר לארכיון). השינויים נשארו בטופס, אך לא ניתן לשמור אותם.';
@@ -83,8 +107,9 @@
     const dialogs = opts.dialogs || defaultDialogs();
     const notify = opts.notify || defaultNotify();
     const resolutions = {};
-    const fail = (status, error) => {
-      const outcome = { status, error, message: messageFor({ status, error }) };
+    const fail = (status, error, extra) => {
+      const outcome = Object.assign({ status, error }, extra || {});
+      outcome.message = messageFor(outcome);
       notify('error', outcome.message);
       return outcome;
     };
@@ -116,7 +141,7 @@
         applyNotes(session, resolutions, notes);
         continue;
       }
-      return fail(r.status, r.error);
+      return fail(r.status, r.error, r.status === 'forbidden' ? { reason: r.reason, denied: r.denied } : null);
     }
     return fail('failed', 'הנתונים השתנו שוב ושוב במהלך השמירה');
   }
