@@ -1,4 +1,4 @@
-// Dashboard view (SPEC 5.7/5.9): KPI tiles that filter, versions grid with a stage pipeline and alerts, filter bar, sorting, empty state, CSV export, auto-refresh, and the archive sweep on each load; shows only the versions the user may see (version.view) and exports only those with version.export.
+// Dashboard view (SPEC 5.7/5.9): KPI tiles that filter, versions grid with a stage pipeline and alerts, filter bar, sorting, empty state, CSV export, auto-refresh, and the archive sweep on each load; viewing and exporting are open to everyone.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -20,7 +20,7 @@
   ];
   const COLUMNS = [
     { key: 'productName', label: 'מערכת' }, { key: 'versionNumber', label: 'גירסה' }, { key: 'versionType', label: 'סוג' }, { key: 'status', label: 'סטטוס' },
-    { key: 'plannedRelease', label: 'תאריך יעד' }, { key: 'releaseManagerName', label: 'מנהל שחרור' }, { key: 'progressPercent', label: 'התקדמות' }
+    { key: 'plannedRelease', label: 'תאריך יעד' }, { key: 'progressPercent', label: 'התקדמות' }
   ];
 
   /** Versions cache shared by the views of one folder (dashboard, my tasks): storage.loadDir skips files whose lastModified+size are unchanged. */
@@ -38,13 +38,16 @@
   /** @param {Object} ctx @returns {Object[]} entries of the last load for this folder (empty before the first load) */
   const cachedEntries = (ctx) => (memo.store === ctx.store ? memo.entries : []);
 
-  /** @param {Object} ctx @param {Object[]} entries @returns {Object[]} the entries the signed-in user may see (version.view in scope); the archive sweep never uses this, it must see everything */
-  const visibleEntries = (ctx, entries) => VT.ui.access.filterVersions(ctx, entries, 'version.view');
+  /** @param {Object} ctx @param {Object[]} entries @returns {Object[]} the entries to list: viewing is open to every active user, so all of them */
+  const visibleEntries = (ctx, entries) => entries;
 
   /** @param {Object} ctx @returns {{productName:(id:string)=>string, userName:(id:string)=>string}} name lookups for dashboard.buildDashboard */
   function rowContext(ctx) {
     const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
-    return { productName: (id) => VT.settings.productName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id) };
+    return {
+      productName: (id) => VT.settings.productName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
+      isMine: (doc) => (ctx.access ? ctx.access.mine([doc]).length === 1 : true)
+    };
   }
 
   /** @param {string} ymd "YYYY-MM-DD" @returns {string} "dd/mm/yyyy" (string split: no time zone shifts) */
@@ -83,7 +86,7 @@
       h('td', { class: 'cell-title' }, h('span', { class: 'row-link' }, row.versionNumber), row.name ? h('span', { class: 'row-sub' }, row.name) : null),
       h('td', null, F.typeText(row.versionType)),
       h('td', null, h('span', { class: 'status-chip' }, h('span', { class: 'status-dot status-' + row.status, 'aria-hidden': 'true' }), F.statusText(row.status))),
-      h('td', { class: 'cell-num' }, dmy(row.plannedRelease)), h('td', null, row.releaseManagerName),
+      h('td', { class: 'cell-num' }, dmy(row.plannedRelease)),
       h('td', null, h('span', { class: 'progress' + (row.progressPercent >= 100 ? ' is-done' : '') }, h('span', { style: { width: row.progressPercent + '%' } })), h('span', { class: 'progress-text' }, row.progressPercent + '%')),
       h('td', null, h('span', { class: 'stage-cells pipeline' }, cells)), h('td', null, h('span', { class: 'alert-list' }, alertBadges(row))));
   }
@@ -144,9 +147,10 @@
       if (built.rows.length) empty = { icon: 'search', title: 'אין גירסאות שמתאימות לסינון', text: 'נסו לשנות את הסינון או לנקות אותו.', action: null };
       else if (memo.loaded) {
         empty = { icon: 'flow', title: 'אין גירסאות פעילות', text: 'גירסה חדשה נוצרת מתבנית וכוללת את השלבים, השדות והאישורים שלה.',
-          action: ctx.readOnly || !VT.ui.access.canAnywhere(ctx, 'version.create') ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
+          action: ctx.readOnly || !VT.ui.access.ownsAny(ctx) ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
       }
-      VT.dom.mount(kpis, kpiRow(D.kpiCounts(built.rows, ctx.now()), filters.kpi, (key) => {
+      const scoped = D.filterRows(built.rows, { scope: filters.scope, text: filters.text }, ctx.now());
+      VT.dom.mount(kpis, kpiRow(D.kpiCounts(scoped, ctx.now()), filters.kpi, (key) => {
         filters.kpi = filters.kpi === key ? '' : key;
         F.saveFilters(filters);
         drawBar();
@@ -154,7 +158,7 @@
       }));
       VT.dom.mount(results, warningEls(built.warnings),
         h('div', { class: 'table-wrap' },
-          h('div', { class: 'grid-caption' }, h('span', { class: 'grid-count' }, 'מוצגות ' + visible.length + ' מתוך ' + built.rows.length),
+          h('div', { class: 'grid-caption' }, h('span', { class: 'grid-count' }, 'מוצגות ' + visible.length + ' מתוך ' + scoped.length),
             h('span', { class: 'topbar-spacer' }),
             h('div', { class: 'status-legend' }, Object.keys(STAGE_TEXT).map((k) => h('span', null, h('span', { class: 'stage-cell ' + k }), STAGE_TEXT[k])))),
           h('div', { class: 'table-scroll' }, tableEl(ctx, visible, empty, (key) => { sort.dir = sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc'; sort.key = key; drawResults(); }))));
@@ -165,7 +169,7 @@
       const shown = visibleEntries(ctx, entries);
       built = D.buildDashboard(shown, rowContext(ctx), ctx.now());
       exportable = {};
-      VT.ui.access.filterVersions(ctx, shown, 'version.export').forEach((e) => { if (e.doc) exportable[e.doc.id] = true; });
+      shown.forEach((e) => { if (e.doc) exportable[e.doc.id] = true; }); // exporting is open to everyone
     }
 
     /** Archives eligible versions found in `entries`; failures become toasts. @returns {Promise<boolean>} true when something was archived */
@@ -228,8 +232,8 @@
     VT.dom.mount(container,
       h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'דשבורד'), h('p', { class: 'view-subtitle' }, 'כל הגירסאות הפעילות במבט אחד')), loading, h('span', { class: 'topbar-spacer' }),
         h('div', { class: 'command-bar' },
-          VT.ui.access.canAnywhere(ctx, 'version.create') ? h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, h('span', { class: 'icon icon-add', 'aria-hidden': 'true' }), 'גירסה חדשה') : null,
-          VT.ui.access.canAnywhere(ctx, 'version.export') ? h('button', { type: 'button', class: 'btn btn-command', onClick: exportCsv }, h('span', { class: 'icon icon-download', 'aria-hidden': 'true' }), 'ייצוא CSV') : null)),
+          VT.ui.access.ownsAny(ctx) ? h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, h('span', { class: 'icon icon-add', 'aria-hidden': 'true' }), 'גירסה חדשה') : null,
+          h('button', { type: 'button', class: 'btn btn-command', onClick: exportCsv }, h('span', { class: 'icon icon-download', 'aria-hidden': 'true' }), 'ייצוא CSV'))),
       kpis, barSlot, results);
     drawBar();
     drawResults();

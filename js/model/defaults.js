@@ -27,7 +27,9 @@
   }
 
   // ---- compact field DSL -------------------------------------------------------------------------------------------
-  /** @typedef {{label:string,type:string,req:string,role?:string,na?:boolean,cfg?:Object,offset?:number,help?:string}} FieldSpec */
+  /** @typedef {{label:string,type:string,req:string,role?:string,approvers?:string[],na?:boolean,cfg?:Object,offset?:number,help?:string}} FieldSpec  role = the responsible position (default: the stage role); approvers = positions that may approve / vote (approval and go/no-go fields) */
+  /** @param {string[]} ids position ids @returns {{kind:'position', id:string}[]} plain position rows (templates hold position rows only) */
+  const rows = (ids) => ids.map((id) => ({ kind: 'position', id }));
   const f = (label, type, req, extra) => Object.assign({ label, type, req }, extra || {});
   const yesNo = () => ({ options: [{ k: 'yes', label: 'כן' }, { k: 'no', label: 'לא' }] });
   const DB_HELP = 'אם אין שינויי DB בגירסה, בחרו "לא" וסמנו "לא רלוונטי" בשאר שדות השלב.';
@@ -36,7 +38,7 @@
     regular: {
       def: { name: 'שחרור רגיל', description: 'תבנית לשחרור גירסה רגילה (minor/major)', versionType: 'minor' },
       stages: [
-        { title: 'תכנון ופתיחה', role: 'release_manager', items: [
+        { title: 'תכנון ופתיחה', role: null, items: [
           f('קישור Epic / Jira', 'link', 'warn'),
           f('תכולת הגירסה', 'textarea', 'warn'),
           f('מערכות מושפעות', 'multiselect', 'optional', { help: 'הוסיפו אפשרויות לפי הארגון.' }),
@@ -57,47 +59,47 @@
           f('תוצאות בדיקות אוטומטיות', 'testResults', 'warn', { na: true, cfg: { maxFailed: 0 } }),
           f('באגים קריטיים פתוחים', 'number', 'block', { cfg: { mustEqual: 0 } }),
           f('באגים פתוחים (סה"כ)', 'number', 'optional'),
-          f('אישור QA', 'approval', 'block', { role: 'qa', cfg: { role: 'qa' } })
+          f('אישור QA', 'approval', 'block', { role: 'qa', approvers: ['qa'] })
         ] },
         { title: 'אבטחת מידע וביצועים', role: 'security', items: [
           f('סריקת אבטחה', 'status', 'warn', { na: true }),
           f('בדיקות עומס / ביצועים', 'status', 'warn', { na: true, role: 'qa' }),
           f('ממצאים פתוחים', 'textarea', 'optional'),
-          f('אישור אבטחת מידע', 'approval', 'warn', { na: true, cfg: { role: 'security' } })
+          f('אישור אבטחת מידע', 'approval', 'warn', { na: true, approvers: ['security'] })
         ] },
         { title: 'DBA', role: 'dba', items: [
           f('יש שינויי DB בגירסה?', 'select', 'block', { na: true, role: 'dev', help: DB_HELP, cfg: yesNo() }),
           f('סקריפטים מוכנים (נתיב)', 'link', 'block', { na: true, role: 'dev' }),
           f('סקריפטים נבדקו בסביבת TEST', 'task', 'block', { na: true }),
           f('גיבוי לפני הרצה', 'task', 'block', { na: true }),
-          f('עדכון DBA', 'approval', 'block', { na: true, cfg: { role: 'dba' } })
+          f('עדכון DBA', 'approval', 'block', { na: true, approvers: ['dba'] })
         ] },
         { title: 'תשתיות ו־NOC', role: 'noc', items: [
           f('חלון התקנה', 'datetime', 'block'),
-          f('NOC עודכן על השחרור', 'task', 'block', { role: 'release_manager' }),
+          f('NOC עודכן על השחרור', 'task', 'block', { role: null }),
           f('עדכון ניטור / התראות', 'task', 'warn', { na: true }),
-          f('בדיקת NOC לפני התקנה', 'approval', 'block', { cfg: { role: 'noc' } })
+          f('בדיקת NOC לפני התקנה', 'approval', 'block', { approvers: ['noc'] })
         ] },
         { title: 'Change Management / CAB', role: 'cab', items: [
-          f('בקשת שינוי (CR)', 'link', 'block', { role: 'release_manager' }),
+          f('בקשת שינוי (CR)', 'link', 'block', { role: null }),
           f('תוכנית Rollback', 'link', 'block', { role: 'dev' }),
-          f('הערכת סיכון', 'select', 'warn', { role: 'release_manager', cfg: { options: [{ k: 'low', label: 'נמוך' }, { k: 'mid', label: 'בינוני' }, { k: 'high', label: 'גבוה' }] } }),
-          f('אישור CAB', 'approval', 'block', { cfg: { role: 'cab' } })
+          f('הערכת סיכון', 'select', 'warn', { role: null, cfg: { options: [{ k: 'low', label: 'נמוך' }, { k: 'mid', label: 'בינוני' }, { k: 'high', label: 'גבוה' }] } }),
+          f('אישור CAB', 'approval', 'block', { approvers: ['cab'] })
         ] },
         { title: 'תיעוד, הדרכה ותקשורת', role: 'docs', items: [
           f('Release Notes', 'link', 'warn'),
           f('עדכון תיעוד משתמש', 'task', 'warn', { na: true }),
           f('תדרוך צוות תמיכה', 'task', 'warn', { na: true, role: 'support' }),
-          f('הודעה ללקוחות / גורמים', 'task', 'optional', { na: true, role: 'release_manager' })
+          f('הודעה ללקוחות / גורמים', 'task', 'optional', { na: true, role: null })
         ] },
-        { title: 'שחרור לייצור', role: 'release_manager', items: [
-          f('החלטת Go/No-Go', 'gonogo', 'block', { cfg: { roles: ['release_manager', 'qa', 'dba', 'noc'], rule: 'all' } }),
+        { title: 'שחרור לייצור', role: null, items: [
+          f('החלטת Go/No-Go', 'gonogo', 'block', { approvers: ['qa', 'dba', 'noc'] }),
           f('מועד התקנה בפועל', 'datetime', 'block', { role: 'noc' }),
           f('הותקן על ידי', 'person', 'warn', { role: 'noc', cfg: { role: 'noc' } }),
           f('בדיקות Smoke בייצור', 'checklist', 'block', { role: 'qa', cfg: { entries: ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים'] } }),
-          f('בדיקת NOC אחרי התקנה', 'approval', 'block', { cfg: { role: 'noc' } })
+          f('בדיקת NOC אחרי התקנה', 'approval', 'block', { approvers: ['noc'] })
         ] },
-        { title: 'אחרי שחרור', role: 'release_manager', items: [
+        { title: 'אחרי שחרור', role: null, items: [
           f('ניטור 24 שעות', 'status', 'warn', { role: 'noc' }),
           f('בעיות שנמצאו', 'textarea', 'optional'),
           f('נדרש Rollback?', 'select', 'warn', { cfg: yesNo() }),
@@ -114,24 +116,24 @@
         ] },
         { title: 'בדיקות ממוקדות', role: 'qa', items: [
           f('בדיקת התיקון', 'status', 'block'), f('רגרסיה מצומצמת', 'status', 'warn', { na: true }),
-          f('אישור QA', 'approval', 'block', { cfg: { role: 'qa' } })
+          f('אישור QA', 'approval', 'block', { approvers: ['qa'] })
         ] },
         { title: 'DBA', role: 'dba', items: [
           f('יש שינויי DB?', 'select', 'block', { na: true, role: 'dev', help: DB_HELP, cfg: yesNo() }),
           f('סקריפטים', 'link', 'block', { na: true, role: 'dev' }),
-          f('עדכון DBA', 'approval', 'block', { na: true, cfg: { role: 'dba' } })
+          f('עדכון DBA', 'approval', 'block', { na: true, approvers: ['dba'] })
         ] },
-        { title: 'אישורים', role: 'release_manager', items: [
+        { title: 'אישורים', role: null, items: [
           f('בקשת שינוי', 'link', 'warn'), f('תוכנית Rollback', 'link', 'block', { role: 'dev' }),
-          f('אישור CAB', 'approval', 'warn', { na: true, cfg: { role: 'cab' } })
+          f('אישור CAB', 'approval', 'warn', { na: true, approvers: ['cab'] })
         ] },
-        { title: 'שחרור', role: 'release_manager', items: [
-          f('Go/No-Go', 'gonogo', 'block', { cfg: { roles: ['release_manager', 'qa', 'noc'], rule: 'all' } }),
+        { title: 'שחרור', role: null, items: [
+          f('Go/No-Go', 'gonogo', 'block', { approvers: ['qa', 'noc'] }),
           f('חלון התקנה', 'datetime', 'block', { role: 'noc' }), f('NOC עודכן', 'task', 'block'),
           f('Smoke', 'checklist', 'block', { role: 'qa', cfg: { entries: ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים'] } }),
-          f('בדיקת NOC אחרי התקנה', 'approval', 'block', { cfg: { role: 'noc' } })
+          f('בדיקת NOC אחרי התקנה', 'approval', 'block', { approvers: ['noc'] })
         ] },
-        { title: 'סגירה', role: 'release_manager', items: [
+        { title: 'סגירה', role: null, items: [
           f('Release Notes', 'link', 'warn', { role: 'docs' }), f('סגירת גירסה', 'task', 'warn')
         ] }
       ]
@@ -139,16 +141,16 @@
     emergency: {
       def: { name: 'חירום', description: 'שחרור מיידי; רוב התיעוד נעשה בדיעבד', versionType: 'emergency' },
       stages: [
-        { title: 'אירוע ותיקון', role: 'release_manager', items: [
+        { title: 'אירוע ותיקון', role: null, items: [
           f('קישור לאירוע', 'link', 'block'), f('מה תוקן', 'textarea', 'block'), f('מי אישר טלפונית', 'person', 'block')
         ] },
         { title: 'התקנה', role: 'noc', items: [
-          f('מועד התקנה', 'datetime', 'block'), f('NOC עודכן', 'task', 'block', { role: 'release_manager' }),
+          f('מועד התקנה', 'datetime', 'block'), f('NOC עודכן', 'task', 'block', { role: null }),
           f('Smoke', 'checklist', 'warn', { role: 'qa', cfg: { entries: ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים'] } })
         ] },
-        { title: 'בדיעבד (תוך 48 שעות)', role: 'release_manager', items: [
+        { title: 'בדיעבד (תוך 48 שעות)', role: null, items: [
           f('בקשת שינוי רטרואקטיבית', 'link', 'warn', { offset: 2 }),
-          f('אישור CAB בדיעבד', 'approval', 'warn', { cfg: { role: 'cab' } }),
+          f('אישור CAB בדיעבד', 'approval', 'warn', { approvers: ['cab'] }),
           f('Release Notes', 'link', 'warn', { role: 'docs' }), f('תחקיר', 'textarea', 'optional')
         ] }
       ]
@@ -171,14 +173,16 @@
     spec.stages.forEach((s, si) => {
       const stageKey = name + '.s' + si;
       const stage = T.newStage({
-        title: s.title, order: (si + 1) * 10, ownerRole: s.role,
+        title: s.title, order: (si + 1) * 10, access: { responsible: rows(s.role ? [s.role] : []) },
         dependsOn: prev ? [{ stageId: prev, mode: 'warn' }] : []
       }, SYSTEM_ACTOR, now, { id: detId('stg', stageKey) });
       s.items.forEach((it, ii) => {
         const key = stageKey + '.i' + ii;
-        const role = it.role || (it.type === 'approval' ? it.cfg.role : s.role);
+        const role = Object.prototype.hasOwnProperty.call(it, 'role') ? it.role : it.type === 'approval' ? it.approvers[0] : s.role; // role: null = nobody listed
+        const access = { responsible: rows(role ? [role] : []) };
+        if (it.type === 'approval' || it.type === 'gonogo') access.approvers = rows(it.approvers || []);
         stage.items.push(T.newItem(it.type, {
-          label: it.label, help: it.help || '', requirement: it.req, allowNA: !!it.na, ownerRole: role,
+          label: it.label, help: it.help || '', requirement: it.req, allowNA: !!it.na, access,
           dueOffsetDays: it.offset === undefined ? null : it.offset, order: (ii + 1) * 10, config: resolveConfig(it, key)
         }, SYSTEM_ACTOR, now, { id: detId('itm', key) }));
       });

@@ -1,4 +1,4 @@
-// Dashboard filter bar (SPEC 5.7): keyword search, product/status/type/manager/assignee pill filters, date range and a clear link, persisted in localStorage; also the shared status and type labels.
+// Dashboard filter bar (SPEC 5.7): keyword search, product/status/type/assignee pill filters, the "mine / all" scope, date range and a clear link, persisted in localStorage; also the shared status and type labels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -14,7 +14,11 @@
   const labelIn = (list) => (id) => { const x = list.find((y) => y.id === id); return x ? x.label : id; };
   const ANY = { id: '', label: 'הכל' };
   /** Filter keys that a "clear" resets; any non-empty one marks the bar as filtered. */
-  const KEYS = ['text', 'product', 'status', 'type', 'manager', 'assignee', 'from', 'to', 'kpi'];
+  const KEYS = ['text', 'product', 'status', 'type', 'assignee', 'from', 'to', 'kpi'];
+  const SCOPES = [{ id: 'mine', label: 'שלי' }, { id: 'all', label: 'הכל' }];
+
+  /** @param {Object} ctx @returns {'mine'|'all'} the scope a user starts with: their own versions while permissions are enforced, everything otherwise */
+  const defaultScope = (ctx) => (ctx.access && ctx.access.enforcement === 'on' ? 'mine' : 'all');
 
   /** @returns {Object} saved filters (defaults when nothing usable is stored or localStorage is unavailable) */
   function loadFilters() {
@@ -41,6 +45,7 @@
    */
   function createBar(ctx, filters, onChange) {
     const bar = h('div', { class: 'filter-bar', role: 'search' });
+    if (!filters.scope) filters.scope = defaultScope(ctx);
     const marks = []; // [{el, keys, base}] re-classed when a value changes, without rebuilding (keeps focus while typing)
     const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
     const users = ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc, { includeHidden: true }).map((u) => ({ id: u.id, label: u.name })) : [];
@@ -59,7 +64,7 @@
 
     function draw() {
       marks.length = 0;
-      clearBtn = h('button', { type: 'button', class: 'link-btn', onClick: () => { Object.assign(filters, D.defaultFilters()); saveFilters(filters); draw(); onChange(); } }, 'נקה סינון');
+      clearBtn = h('button', { type: 'button', class: 'link-btn', onClick: () => { Object.assign(filters, D.defaultFilters(), { scope: defaultScope(ctx) }); saveFilters(filters); draw(); onChange(); } }, 'נקה סינון');
       root.VT.dom.mount(bar,
         mark(h('label', { class: 'filter-search' }, h('span', { class: 'visually-hidden' }, 'חיפוש חופשי'), h('span', { class: 'icon icon-search', 'aria-hidden': 'true' }),
           C.text(filters.text, set('text'), { placeholder: 'סינון לפי שם, גירסה, מערכת או הערות' })), ['text']),
@@ -67,7 +72,7 @@
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
           pill('type', 'סוג', TYPES),
-          pill('manager', 'מנהל שחרור', users),
+          h('label', { class: 'filter-pill' }, h('span', { class: 'filter-pill-label' }, 'הצגה'), C.select(SCOPES, filters.scope, set('scope'))),
           pill('assignee', 'אחראי', users),
           mark(h('div', { class: 'filter-pill filter-range', role: 'group', 'aria-label': 'טווח תאריכי יעד' }, date('from', 'מתאריך'), date('to', 'עד תאריך')), ['from', 'to'])),
         clearBtn);

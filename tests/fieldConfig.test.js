@@ -49,11 +49,9 @@ test('clean does not mutate its input', () => {
   assert.deepStrictEqual(cfg, { entries: [{ id: 'ent_a', label: ' x ' }, { id: 'ent_b', label: '' }] });
 });
 
-test('validate requires a role for approval, roles for gonogo, entries for checklist and options for select/multiselect', () => {
-  assert.strictEqual(FC.validate('approval', { role: null, requireCommentOnReject: true }).length, 1);
-  assert.strictEqual(FC.validate('approval', { role: 'dba', requireCommentOnReject: true }).length, 0);
-  assert.strictEqual(FC.validate('gonogo', { roles: [], rule: 'all' }).length, 1);
-  assert.strictEqual(FC.validate('gonogo', { roles: ['qa'], rule: 'all' }).length, 0);
+test('validate requires entries for checklist and options for select/multiselect; approval and go/no-go configs no longer carry roles, so they need none', () => {
+  assert.strictEqual(FC.validate('approval', { requireCommentOnReject: true }).length, 0, 'who may approve is the approvers list, not the config');
+  assert.strictEqual(FC.validate('gonogo', { rule: 'all' }).length, 0);
   assert.strictEqual(FC.validate('checklist', { entries: [] }).length, 1);
   assert.strictEqual(FC.validate('select', { options: [], doneOptions: [] }).length, 1);
   assert.strictEqual(FC.validate('multiselect', { options: [{ id: 'opt_a', label: 'x' }], min: 1 }).length, 0);
@@ -72,7 +70,14 @@ test('validate requires text for a heading and info block', () => {
 });
 
 test('validate messages are Hebrew strings', () => {
-  FC.validate('approval', { role: null }).forEach((m) => assert.match(m, /[֐-׿]/));
+  const msgs = FC.validate('checklist', { entries: [] });
+  assert.strictEqual(msgs.length, 1);
+  msgs.forEach((m) => assert.match(m, /[֐-׿]/));
+});
+
+test('the approval and go/no-go editors have no role controls (the approvers live in the field access list)', () => {
+  assert.deepStrictEqual(FC.schemaFor('approval').map((c) => c.key), ['requireCommentOnReject']);
+  assert.deepStrictEqual(FC.schemaFor('gonogo').map((c) => c.key), ['rule']);
 });
 
 test('clean keeps the hidden mark of a removed option or checklist entry (nothing is deleted) and does not add it to visible ones', () => {
@@ -115,4 +120,10 @@ test('embed validate: height must be an integer from 200 to 1200', () => {
 test('embed clean trims the url and leaves other keys alone', () => {
   assert.deepStrictEqual(FC.clean('embed', { url: '  https://a.b/x  ', height: 300 }), { url: 'https://a.b/x', height: 300 });
   assert.deepStrictEqual(FC.clean('embed', { url: null, height: 300 }), { url: '', height: 300 });
+});
+
+test('clean drops the old approval / go-no-go keys (role, roles): who approves is the access lists, never the config; a person field keeps its role', () => {
+  assert.deepStrictEqual(FC.clean('approval', { role: 'qa', requireCommentOnReject: true }), { requireCommentOnReject: true });
+  assert.deepStrictEqual(FC.clean('gonogo', { roles: ['qa'], rule: 'all' }), { rule: 'all' });
+  assert.deepStrictEqual(FC.clean('person', { role: 'dev' }), { role: 'dev' });
 });

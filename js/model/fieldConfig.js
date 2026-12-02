@@ -26,8 +26,8 @@
     task: [],
     status: [bool('requireNoteOnBlocked', 'הערה חובה בסימון "חסום"')],
     checklist: [{ key: 'entries', kind: 'entries', label: 'פריטי הצ׳קליסט', idPrefix: 'ent' }],
-    approval: [{ key: 'role', kind: 'role', label: 'תפקיד מאשר', required: true }, bool('requireCommentOnReject', 'הערה חובה בדחייה')],
-    gonogo: [{ key: 'roles', kind: 'roles', label: 'תפקידים מצביעים' }, { key: 'rule', kind: 'select', label: 'כלל', options: [{ id: 'all', label: 'כולם חייבים להצביע Go' }] }],
+    approval: [bool('requireCommentOnReject', 'הערה חובה בדחייה')],
+    gonogo: [{ key: 'rule', kind: 'select', label: 'כלל', options: [{ id: 'all', label: 'כולם חייבים להצביע Go' }] }],
     text: [{ key: 'placeholder', kind: 'text', label: 'טקסט רמז' }, { key: 'pattern', kind: 'text', label: 'תבנית תקינות (ביטוי רגולרי)', ltr: true }],
     textarea: [num('rows', 'מספר שורות', { int: true, min: 1 })],
     number: [num('min', 'מינימום'), num('max', 'מקסימום'), { key: 'unit', kind: 'text', label: 'יחידה' }, num('mustEqual', 'חייב להיות שווה ל')],
@@ -80,6 +80,7 @@
    */
   function clean(type, config) {
     const out = E.deepClone(config);
+    if (type === 'approval' || type === 'gonogo') { delete out.role; delete out.roles; } // who approves is the access lists, never the config
     if (type === 'checklist') out.entries = labelled(out.entries);
     if (type === 'select' || type === 'multiselect') {
       out.options = labelled(out.options);
@@ -94,8 +95,6 @@
 
   const VALIDATORS = {
     checklist: (c) => (visible(c.entries).length ? [] : ['צ׳קליסט חייב לכלול לפחות פריט אחד']),
-    approval: (c) => (c.role ? [] : ['יש לבחור תפקיד מאשר']),
-    gonogo: (c) => ((c.roles || []).length ? [] : ['יש לבחור לפחות תפקיד מצביע אחד']),
     select: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
     multiselect: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
     heading: (c) => (blank(c.text) ? ['יש להזין טקסט לכותרת'] : []),

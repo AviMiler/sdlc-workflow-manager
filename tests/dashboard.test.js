@@ -6,7 +6,7 @@ const D = require('../js/model/dashboard.js');
 const V = require('../js/model/versions.js');
 const CSV = require('../js/model/csv.js');
 const E = require('../js/core/elements.js');
-const { DANA, YOSI, T1, item, makeVersionDoc } = require('./helpers/fixtures.js');
+const { DANA, YOSI, T1, item, makeVersionDoc, makeOwnedVersionDoc } = require('./helpers/fixtures.js');
 
 const NOW = new Date(2026, 11, 20, 12, 0, 0); // local noon, 2026-12-20
 const ctx = {
@@ -30,7 +30,7 @@ function findItem(doc, id) {
   return null;
 }
 function mk(meta) {
-  const d = makeVersionDoc();
+  const d = makeOwnedVersionDoc();
   Object.keys(meta || {}).forEach((k) => setMeta(d, k, meta[k]));
   return d;
 }
@@ -40,9 +40,9 @@ const rowOf = (doc, extra) => Object.assign(summarize(doc), extra || {});
 // ---------- filterRows ----------
 
 const R = [
-  { id: 'a', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'development', plannedRelease: '2026-12-20', releaseManagerId: 'u1', releaseManagerName: 'דנה כהן', notes: 'דחוף', assigneeIds: ['u2'] },
-  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', versionType: 'major', status: 'testing', plannedRelease: '2027-01-10', releaseManagerId: 'u3', releaseManagerName: 'יוסי לוי', notes: '', assigneeIds: ['u1', 'u2'] },
-  { id: 'c', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.3', versionNumber: '4.3.0', versionType: 'hotfix', status: 'planning', plannedRelease: '', releaseManagerId: '', releaseManagerName: '', notes: 'Hotfix for BILLING', assigneeIds: [] }
+  { id: 'a', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'development', plannedRelease: '2026-12-20', notes: 'דחוף', assigneeIds: ['u2'] },
+  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', versionType: 'major', status: 'testing', plannedRelease: '2027-01-10', notes: '', assigneeIds: ['u1', 'u2'] },
+  { id: 'c', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.3', versionNumber: '4.3.0', versionType: 'hotfix', status: 'planning', plannedRelease: '', notes: 'Hotfix for BILLING', assigneeIds: [] }
 ];
 const ids = (rows) => rows.map((r) => r.id).join('');
 
@@ -53,11 +53,10 @@ test('filterRows: empty filters and empty list return everything / nothing', () 
   assert.deepStrictEqual(D.filterRows([], { product: 'p1' }, NOW), []);
 });
 
-test('filterRows: product, status, type and release manager are exact matches and combine with AND', () => {
+test('filterRows: product, status and type are exact matches and combine with AND', () => {
   assert.strictEqual(ids(D.filterRows(R, { product: 'p1' }, NOW)), 'ac');
   assert.strictEqual(ids(D.filterRows(R, { status: 'testing' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { type: 'hotfix' }, NOW)), 'c');
-  assert.strictEqual(ids(D.filterRows(R, { manager: 'u3' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { product: 'p1', status: 'planning' }, NOW)), 'c');
   assert.strictEqual(ids(D.filterRows(R, { product: 'p2', status: 'planning' }, NOW)), '');
 });
@@ -81,11 +80,10 @@ test('filterRows: planned-date range is inclusive, open-ended on either side, an
   assert.strictEqual(ids(D.filterRows(R, { from: '2026-12-20', to: '2027-01-10' }, NOW)), 'ab');
 });
 
-test('filterRows: free text is case-insensitive across name, number, product, manager and notes; every word must match', () => {
+test('filterRows: free text is case-insensitive across name, number, product and notes; every word must match', () => {
   assert.strictEqual(ids(D.filterRows(R, { text: 'portal' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { text: 'billing' }, NOW)), 'c');
   assert.strictEqual(ids(D.filterRows(R, { text: '4.3' }, NOW)), 'c');
-  assert.strictEqual(ids(D.filterRows(R, { text: 'יוסי' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { text: 'דחוף' }, NOW)), 'a');
   assert.strictEqual(ids(D.filterRows(R, { text: 'גבייה דחוף' }, NOW)), 'a');
   assert.strictEqual(ids(D.filterRows(R, { text: '   ' }, NOW)), 'abc');
@@ -200,11 +198,31 @@ test('myTasks: open fields whose owner role matches one of my roles, with the do
   assert.strictEqual(t.find((x) => x.itemId === 'itm_text0001').dueDate, null);
 });
 
-test('myTasks: approval and go/no-go roles from the field config count, not only ownerRole', () => {
-  const qa = D.myTasks([mk()], { id: 'u', roles: ['qa'] }, NOW);
+test('myTasks: a decision field is mine through its approvers list (approval row, go/no-go slot), not only through the responsible list', () => {
+  const qa = D.myTasks([mk()], { id: 'u', positions: ['qa'] }, NOW);
   assert.deepStrictEqual(taskIds(qa), ['itm_appr0001', 'itm_gng00001']);
-  const rm = D.myTasks([mk()], { id: 'u', roles: ['release_manager'] }, NOW);
-  assert.deepStrictEqual(taskIds(rm), ['itm_gng00001']);
+  assert.deepStrictEqual(taskIds(D.myTasks([mk()], { id: 'u', positions: ['dba'] }, NOW)), ['itm_gng00001']);
+  assert.deepStrictEqual(taskIds(D.myTasks([mk()], { id: 'u', positions: ['release_manager'] }, NOW)), ['itm_gng00001'], 'the go/no-go field lists release_manager as an approver (the fixture mirrors a template built before that role was dropped)');
+});
+
+test('myTasks: a named user (responsible or approvers) gets the task with reason "named"; a held position gives "role"; an empty responsible list is nobody', () => {
+  const d = mk();
+  findItem(d, 'itm_text0001').access = E.newElement({ responsible: [{ kind: 'user', id: YOSI.id }] }, DANA, T1);
+  findItem(d, 'itm_task0001').access = E.newElement({ responsible: [] }, DANA, T1);
+  const t = D.myTasks([d], { id: YOSI.id, positions: [] }, NOW);
+  assert.deepStrictEqual(t.map((x) => [x.itemId, x.reason]), [['itm_text0001', 'named']]);
+  findItem(d, 'itm_appr0001').access = E.newElement({ responsible: [], approvers: [{ kind: 'user', id: YOSI.id }] }, DANA, T1);
+  assert.deepStrictEqual(D.myTasks([d], { id: YOSI.id, positions: [] }, NOW).map((x) => [x.itemId, x.reason]), [['itm_text0001', 'named'], ['itm_appr0001', 'named']]);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], { id: 'u', positions: ['dev'] }, NOW)).indexOf('itm_task0001'), -1, 'an emptied list gives the position nothing');
+});
+
+test('myTasks: a go/no-go slot I already voted is no longer my task, while another open slot of mine keeps it', () => {
+  const d = mk();
+  const g = findItem(d, 'itm_gng00001');
+  g.value.entries = { qa: E.newElement({ vote: 'go', comment: '' }, DANA, T1) };
+  g.value.entries.qa = Object.assign(g.value.entries.qa, { data: { vote: 'go', comment: '' } });
+  assert.strictEqual(D.myTasks([d], { id: 'u', positions: ['qa'] }, NOW).some((x) => x.itemId === 'itm_gng00001'), false);
+  assert.strictEqual(D.myTasks([d], { id: 'u', positions: ['qa', 'dba'] }, NOW).some((x) => x.itemId === 'itm_gng00001'), true);
 });
 
 test('myTasks: role mismatch and a user without roles get nothing', () => {
@@ -271,11 +289,11 @@ test('dashboardCsvRows: feeds csv.dashboardCsv with exactly the filtered rows, e
   setValue(d, 'itm_task0001', { dueDate: '2026-12-01' });
   const row = rowOf(d, { productId: 'prd_a1b2c3d4', notes: 'סודי', doc: d });
   const rows = D.dashboardCsvRows([row]);
-  assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['alerts', 'name', 'plannedRelease', 'productName', 'progressPercent', 'releaseManagerName', 'status', 'versionNumber', 'versionType']);
+  assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['alerts', 'name', 'plannedRelease', 'productName', 'progressPercent', 'status', 'versionNumber', 'versionType']);
   const text = CSV.dashboardCsv(rows);
   const lines = text.slice(1).split('\r\n');
   assert.strictEqual(lines.length, 2);
-  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,minor,development,2026-12-19,דנה כהן,0,שדה באיחור; תאריך יעד עבר');
+  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,minor,development,2026-12-19,0,שדה באיחור; תאריך יעד עבר');
   assert.ok(text.indexOf('סודי') === -1);
 });
 
@@ -288,7 +306,7 @@ test('dashboardCsvRows: missing fields become safe defaults; empty input gives a
 // ---------- filter persistence ----------
 
 test('defaultFilters: every key present and empty', () => {
-  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', type: '', manager: '', assignee: '', from: '', to: '', text: '', kpi: '' });
+  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', type: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '' });
 });
 
 test('serializeFilters/parseFilters: round trip', () => {
@@ -351,7 +369,7 @@ test('splitEntries: empty list', () => {
 });
 
 test('buildDashboard: one enriched row per good document, warnings for the rest, summarize never sees bad input', () => {
-  const d = mk({ notes: 'חשוב', releaseManager: DANA.id, plannedRelease: '2026-12-19' });
+  const d = mk({ notes: 'חשוב', plannedRelease: '2026-12-19' });
   setValue(d, 'itm_task0001', { assignee: YOSI.id });
   setValue(d, 'itm_appr0001', { data: { decision: 'rejected' } });
   const { rows, docs, warnings } = D.buildDashboard([okEntry(d, 'x.json'), { file: 'c.json', state: 'corrupt', error: 'e' }, { file: 'n.json', state: 'newer', doc: {} }], ctx, NOW);
@@ -359,7 +377,7 @@ test('buildDashboard: one enriched row per good document, warnings for the rest,
   assert.strictEqual(docs.length, 1);
   assert.strictEqual(warnings.length, 2);
   const r = rows[0];
-  assert.deepStrictEqual([r.file, r.productId, r.releaseManagerId, r.notes, r.assigneeIds, r.productName, r.releaseManagerName], ['x.json', 'prd_a1b2c3d4', DANA.id, 'חשוב', [YOSI.id], 'מערכת גבייה', DANA.name]);
+  assert.deepStrictEqual([r.file, r.productId, r.notes, r.assigneeIds, r.productName, r.isMine], ['x.json', 'prd_a1b2c3d4', 'חשוב', [YOSI.id], 'מערכת גבייה', true]);
   assert.deepStrictEqual(r.alertList.map((a) => a.kind).sort(), ['pastDue', 'rejected']);
   assert.strictEqual(D.filterRows(rows, { assignee: YOSI.id }, NOW).length, 1);
   assert.strictEqual(D.filterRows(rows, { text: 'חשוב' }, NOW).length, 1);

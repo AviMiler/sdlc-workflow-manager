@@ -23,7 +23,7 @@ test('three templates with the fixed ids, at templates/<id>.json, rev 1, valid s
   list.forEach((t) => {
     assert.strictEqual(t.path, 'templates/' + t.doc.id + '.json');
     assert.strictEqual(t.doc.rev, 1);
-    assert.strictEqual(t.doc.schemaVersion, 1);
+    assert.strictEqual(t.doc.schemaVersion, 2);
     assert.deepStrictEqual(SCH.validateShape('template', t.doc), { ok: true, errors: [] });
   });
 });
@@ -95,7 +95,9 @@ test('stage and field orders ascend; every field def is valid and has no value',
 test('regular template fields match the spec table (type, requirement, NA, role, config)', () => {
   const d = byId('tpl_default_regular');
   const cr = find(d, 'Code Review הושלם').def;
-  assert.deepStrictEqual([cr.type, cr.requirement, cr.allowNA, cr.ownerRole], ['task', 'block', false, 'dev']);
+  assert.deepStrictEqual([cr.type, cr.requirement, cr.allowNA], ['task', 'block', false]);
+  assert.deepStrictEqual(find(d, 'Code Review הושלם').access.responsible, [{ kind: 'position', id: 'dev' }], 'the stage role is the field responsible row');
+  assert.strictEqual('ownerRole' in cr, false, 'no ownerRole is written any more');
   const unit = find(d, 'בדיקות יחידה עוברות').def;
   assert.deepStrictEqual([unit.type, unit.requirement, unit.allowNA], ['task', 'warn', true]);
   const freeze = find(d, 'Code Freeze').def;
@@ -104,11 +106,13 @@ test('regular template fields match the spec table (type, requirement, NA, role,
   assert.deepStrictEqual([bugs.type, bugs.requirement, bugs.config.mustEqual], ['number', 'block', 0]);
   assert.strictEqual(find(d, 'באגים פתוחים (סה"כ)').def.requirement, 'optional');
   const qa = find(d, 'אישור QA').def;
-  assert.deepStrictEqual([qa.type, qa.requirement, qa.config.role, qa.ownerRole], ['approval', 'block', 'qa', 'qa']);
+  assert.deepStrictEqual([qa.type, qa.requirement, qa.config], ['approval', 'block', { requireCommentOnReject: true }]);
+  assert.deepStrictEqual(find(d, 'אישור QA').access, Object.assign({}, find(d, 'אישור QA').access, { responsible: [{ kind: 'position', id: 'qa' }], approvers: [{ kind: 'position', id: 'qa' }] }));
   const auto = find(d, 'תוצאות בדיקות אוטומטיות').def;
   assert.deepStrictEqual([auto.type, auto.allowNA, auto.config.maxFailed], ['testResults', true, 0]);
   const gng = find(d, 'החלטת Go/No-Go').def;
-  assert.deepStrictEqual([gng.type, gng.requirement, gng.config.roles, gng.config.rule], ['gonogo', 'block', ['release_manager', 'qa', 'dba', 'noc'], 'all']);
+  assert.deepStrictEqual([gng.type, gng.requirement, gng.config], ['gonogo', 'block', { rule: 'all' }]);
+  assert.deepStrictEqual(find(d, 'החלטת Go/No-Go').access.approvers.map((r) => r.id), ['qa', 'dba', 'noc']);
   const smoke = find(d, 'בדיקות Smoke בייצור').def;
   assert.strictEqual(smoke.type, 'checklist');
   assert.deepStrictEqual(smoke.config.entries.map((e) => e.label), ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים']);
@@ -138,7 +142,7 @@ test('hotfix and emergency follow their tables', () => {
   const h = byId('tpl_default_hotfix');
   assert.strictEqual(find(h, 'תיאור התיקון').def.type, 'textarea');
   assert.strictEqual(find(h, 'רגרסיה מצומצמת').def.allowNA, true);
-  assert.deepStrictEqual(find(h, 'Go/No-Go').def.config.roles, ['release_manager', 'qa', 'noc']);
+  assert.deepStrictEqual(find(h, 'Go/No-Go').access.approvers.map((r) => r.id), ['qa', 'noc']);
   assert.strictEqual(find(h, 'אישור CAB').def.requirement, 'warn');
   const e = byId('tpl_default_emergency');
   const retro = find(e, 'בקשת שינוי רטרואקטיבית').def;

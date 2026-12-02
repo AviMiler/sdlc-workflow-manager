@@ -1,10 +1,11 @@
-// Permissions admin builders (pure): role list edits, usage counts and guarded delete, mapping/membership/member/request contents, and who may approve which join request.
+// Permissions admin builders (pure): role list edits, usage counts and guarded delete, mapping/membership/member/request contents, and who may decide which join request (members.manage holders, version managers, system owners).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
+  const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
 
   const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   const unique = (list) => list.filter((x, i) => list.indexOf(x) === i);
@@ -83,7 +84,7 @@
     return productId + ':' + userId;
   }
 
-  /** @param {'creator'|'releaseManager'|'approved'|'manual'} via @returns {{via:string, hidden:false}} content of a version member element */
+  /** @param {'creator'|'field'|'approved'|'manual'|'releaseManager'} via (releaseManager is legacy: nothing writes it any more) @returns {{via:string, hidden:false}} content of a version member element */
   function memberContent(via) {
     return { via, hidden: false };
   }
@@ -108,19 +109,7 @@
     return Object.assign(E.contentOf(requestEl), { status: decision });
   }
 
-  /**
-   * The member edit to add alongside a change of releaseManager (SPEC: the chosen release manager joins the version; the previous one is not removed).
-   * @param {Object} versionDoc the version as currently edited @param {string} userId the new release manager
-   * @returns {{path:string, content:Object}|null} null when there is no one to add or the user already has a member element
-   */
-  function releaseManagerMemberEdit(versionDoc, userId) {
-    if (!userId || !/^[a-z0-9_]+$/.test(userId)) return null;
-    const members = versionDoc && versionDoc.members && typeof versionDoc.members === 'object' ? versionDoc.members : {};
-    if (Object.prototype.hasOwnProperty.call(members, userId)) return null;
-    return { path: 'member:' + userId, content: memberContent('releaseManager') };
-  }
-
-  /** @returns {{productId:string, versionId?:string, memberIds?:string[]}|null} the scope a request is decided in; null for a version that cannot be resolved */
+  /** @returns {{productId:string, versionId?:string, memberIds?:string[], managerIds?:string[]}|null} the scope a request is decided in; null for a version that cannot be resolved */
   function scopeOfRequest(request, scope) {
     if (request.scopeType === 'product') return { productId: request.scopeId };
     if (!scope) return null;
@@ -128,40 +117,49 @@
   }
 
   /**
-   * Who may decide a request: active holders of members.manage in its scope; when there are none (or the version cannot be resolved), the permissions.manage holders.
+   * Who may decide a request: active holders of members.manage in its scope, plus (for a version request) the version's managers and the owners of its system, and for a system request its owners;
+   * when there are none (or the version cannot be resolved), the permissions.manage holders.
    * @param {{scopeType:string, scopeId:string}} request @param {Object} perms @param {{users:Object}} usersDoc
-   * @param {Object|{productId:string, versionId:string, memberIds:string[]}|null} scope the version document (or its scope) for a version request
+   * @param {Object|{productId:string, versionId:string, memberIds:string[], managerIds?:string[]}|null} scope the version document (or its scope) for a version request
+   * @param {Object|null} [settings] config/settings.json (the system owners)
    * @returns {string[]} user ids
    */
-  function approversFor(request, perms, usersDoc, scope) {
+  function approversFor(request, perms, usersDoc, scope, settings) {
     const resolved = scopeOfRequest(request, scope);
-    const ctx = { perms, enforcement: 'on' };
-    const direct = resolved ? Object.keys((usersDoc && usersDoc.users) || {}).filter((id) => PERM.can(PERM.userRecord(usersDoc, id), 'members.manage', resolved, ctx)) : [];
+    const ctx = { perms, enforcement: 'on', settings: settings || null, usersDoc };
+    const ids = Object.keys((usersDoc && usersDoc.users) || {});
+    const direct = resolved ? ids.filter((id) => {
+      const rec = PERM.userRecord(usersDoc, id);
+      if (PERM.can(rec, 'members.manage', resolved, ctx)) return true;
+      if (request.scopeType === 'version') return VA.isManager(rec, resolved, ctx);
+      return VA.isOwner(rec, resolved.productId, ctx);
+    }) : [];
     return direct.length ? direct : PERM.activeHolders(perms, usersDoc);
   }
 
   /**
    * The pending requests a user may decide (the approvers' queue).
    * @param {string} userId @param {Object} perms @param {{users:Object}} usersDoc
-   * @param {Object<string,{file:string, productId:string, memberIds:string[]}>} versionIndex version id -> what is known of it (from the loaded versions)
+   * @param {Object<string,{file:string, productId:string, memberIds:string[], managerIds?:string[]}>} versionIndex version id -> what is known of it (from the loaded versions)
+   * @param {Object|null} [settings] config/settings.json (the system owners)
    * @returns {Object[]} request elements, each with its `id` added
    */
-  function pendingRequestsFor(userId, perms, usersDoc, versionIndex) {
+  function pendingRequestsFor(userId, perms, usersDoc, versionIndex, settings) {
     const requests = (perms && perms.requests) || {};
     return Object.keys(requests)
       .filter((id) => requests[id].status === 'pending')
       .filter((id) => {
         const r = requests[id];
         const ix = r.scopeType === 'version' && versionIndex ? versionIndex[r.scopeId] : null;
-        const scope = ix ? { productId: ix.productId, versionId: r.scopeId, memberIds: ix.memberIds } : null;
-        return approversFor(r, perms, usersDoc, scope).indexOf(userId) !== -1;
+        const scope = ix ? { productId: ix.productId, versionId: r.scopeId, memberIds: ix.memberIds, managerIds: ix.managerIds || [] } : null;
+        return approversFor(r, perms, usersDoc, scope, settings).indexOf(userId) !== -1;
       })
       .map((id) => Object.assign({ id }, requests[id]));
   }
 
   const api = {
     addRole, renameRole, setRoleHidden, setRoleObjects, roleUsage, deleteRole, positionRolesContent, membershipKey, memberContent,
-    newRequest, decideRequestContent, releaseManagerMemberEdit, approversFor, pendingRequestsFor
+    newRequest, decideRequestContent, approversFor, pendingRequestsFor
   };
   const VT = (root.VT = root.VT || {});
   VT.permissionsAdmin = api;

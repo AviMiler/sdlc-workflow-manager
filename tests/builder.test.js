@@ -66,9 +66,6 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   click(btn(insp, 'הוספה'));
   assert.match(errors(insp), /יש להזין שם לשדה/);
   typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'אישור NOC');
-  click(btn(insp, 'הוספה'));
-  assert.match(errors(insp), /יש לבחור תפקיד מאשר/);
-  setSelect(selects(rowByLabel(insp, 'תפקיד מאשר'))[0], 'noc');
   click(btn(inspector(app), 'הוספה'));
   await flush();
   assert.deepStrictEqual(fieldLabels(stageCard(app, 'התקנה')), ['מועד התקנה', 'NOC עודכן', 'Smoke', 'אישור NOC']);
@@ -80,7 +77,8 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   const saved = diskItem(app, 'אישור NOC');
   assert.strictEqual(saved.stage.def.title, 'התקנה');
   assert.strictEqual(saved.item.def.type, 'approval');
-  assert.strictEqual(saved.item.def.config.role, 'noc');
+  assert.strictEqual(saved.item.def.config.requireCommentOnReject, true);
+  assert.strictEqual('role' in saved.item.def.config, false, 'who approves is the approvers list now, not the config');
   assert.strictEqual(savebar(app).hidden, true);
   assert.deepStrictEqual(app.errorToasts(), []);
 });

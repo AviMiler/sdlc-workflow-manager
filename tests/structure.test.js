@@ -26,12 +26,13 @@ function makeTemplate() {
 
 test('addStage appends a stage after the last order, with no items, as a pending whole add', () => {
   const s = open(makeTemplate());
-  const id = ST.addStage(s, { title: 'שלב ג', ownerRole: 'qa' }, YOSI, T2);
+  const id = ST.addStage(s, { title: 'שלב ג', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, YOSI, T2);
   assert.match(id, /^stg_[a-z0-9]{8}$/);
   const st = P.getAt(s.working, 'stage:' + id);
   assert.strictEqual(st.def.order, 30);
   assert.strictEqual(st.def.title, 'שלב ג');
-  assert.strictEqual(st.def.ownerRole, 'qa');
+  assert.deepStrictEqual(st.access.responsible, [{ kind: 'position', id: 'qa' }]);
+  assert.strictEqual('ownerRole' in st.def, false);
   assert.deepStrictEqual(st.items, []);
   assert.strictEqual(s.dirty['stage:' + id].baseRev, null);
 });
@@ -41,7 +42,7 @@ test('addField uses the type defaults, goes after the last field of that stage, 
   const id = ST.addField(s, 'stg_aaaaaaaa', 'approval', { label: 'אישור DBA' }, YOSI, T2);
   const it = P.getAt(s.working, 'item:' + id);
   assert.strictEqual(it.def.order, 30);
-  assert.deepStrictEqual(it.def.config, { role: null, requireCommentOnReject: true });
+  assert.deepStrictEqual(it.def.config, { requireCommentOnReject: true });
   assert.strictEqual(it.value, undefined);
   assert.deepStrictEqual(s.dirty['item:' + id].parent, 'stg_aaaaaaaa');
 });
@@ -135,7 +136,7 @@ test('validateItemDef requires a label (except display-only types) and reports c
   assert.strictEqual(ST.validateItemDef(def('task', { label: '  ' })).length, 1);
   assert.strictEqual(ST.validateItemDef(def('task')).length, 0);
   assert.strictEqual(ST.validateItemDef(def('heading', { label: '', config: { text: 'כותרת' } })).length, 0);
-  assert.strictEqual(ST.validateItemDef(def('approval', { config: { role: null } })).length, 1);
+  assert.strictEqual(ST.validateItemDef(def('approval', { config: { requireCommentOnReject: true } })).length, 0);
   assert.strictEqual(ST.validateItemDef(def('checklist', { config: { entries: [{ id: 'ent_a', label: ' ' }] } })).length, 1);
 });
 

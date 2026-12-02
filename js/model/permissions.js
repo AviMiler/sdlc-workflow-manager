@@ -1,4 +1,4 @@
-// Permissions core (SPEC 5.2א, pure): the 20-object catalog, seed roles, effective objects of a user, can(), version visibility, lockout invariants, the read-side access helper.
+// Permissions core (SPEC 5.2א, pure): the 17-object catalog, seed roles, effective objects of a user, can(), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -13,17 +13,14 @@
    */
   /** @type {CatalogObject[]} order = PERMISSIONS_DESIGN §6 */
   const CATALOG = [
-    { id: 'version.view', group: GROUPS[0], label: 'צפייה בגירסאות', description: 'רשימה בדשבורד, מסך הגירסה ו"המשימות שלי"', scope: 'V' },
-    { id: 'version.create', group: GROUPS[0], label: 'יצירת גירסה', description: 'יצירת גירסה חדשה במערכת', scope: 'P' },
-    { id: 'version.meta.edit', group: GROUPS[0], label: 'עריכת פרטי גירסה', description: 'שם, מספר, תאריכים, הערות, Jira ומנהל שחרור', scope: 'V' },
+    { id: 'version.meta.edit', group: GROUPS[0], label: 'עריכת פרטי גירסה', description: 'שם, מספר, תאריכים והערות, Jira', scope: 'V' },
     { id: 'version.status.set', group: GROUPS[0], label: 'שינוי סטטוס', description: 'שינוי סטטוס הגירסה, חוץ משחרור', scope: 'V' },
     { id: 'version.release', group: GROUPS[0], label: 'שחרור גירסה', description: 'מעבר לסטטוס "שוחרר"', scope: 'V' },
     { id: 'version.gate.override', group: GROUPS[0], label: 'עקיפת שער שחרור', description: 'שחרור למרות אזהרת שער השחרור', scope: 'V' },
     { id: 'version.structure.edit', group: GROUPS[0], label: 'עריכת מבנה גירסה', description: 'שלבים ושדות בטאב "מבנה"', scope: 'V' },
     { id: 'version.rules.edit', group: GROUPS[0], label: 'עריכת כללי אכיפה בגירסה', description: 'כללי האכיפה ברמת הגירסה', scope: 'V' },
     { id: 'version.screens.edit', group: GROUPS[0], label: 'מסכים מקושרים', description: 'מסכים מקושרים וכתובת שדה embed', scope: 'V' },
-    { id: 'version.fill', group: GROUPS[0], label: 'מילוי שדות', description: 'מילוי ערכי שדות ושורות ברשימות, ללא הגבלה לפי התפקיד האחראי', scope: 'V' },
-    { id: 'version.export', group: GROUPS[0], label: 'הדפסה וייצוא', description: 'הדפסה ו-CSV של גירסה ושל הדשבורד (רק מה שנראה)', scope: 'V' },
+    { id: 'version.fill', group: GROUPS[0], label: 'מילוי שדות', description: 'מילוי, אישור והצבעה בגירסאות שהמשתמש חבר בהן, בכפוף לרשימות האחראים והמאשרים של כל שדה', scope: 'V' },
     { id: 'version.archive', group: GROUPS[1], label: 'ארכיון ושחזור', description: 'מסך הארכיון ושחזור גירסה לפעילות', scope: 'V' },
     { id: 'template.view', group: GROUPS[2], label: 'צפייה בתבניות', description: 'צפייה ברשימת התבניות ובתוכנן', scope: 'G' },
     { id: 'template.create', group: GROUPS[2], label: 'יצירת תבניות', description: 'יצירה ושכפול של תבנית', scope: 'G' },
@@ -32,7 +29,7 @@
     { id: 'settings.manage', group: GROUPS[3], label: 'ניהול תפקידים והגדרות', description: 'תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים', scope: 'G' },
     { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים, אכיפה וקישור מכשיר מחדש', scope: 'G' },
     { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת או לגירסה והחלטה בבקשות הצטרפות', scope: 'PV' },
-    { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: רואה ופועל בכל המערכות והגירסאות', scope: 'G' }
+    { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)', scope: 'G' }
   ];
   const OBJECT_IDS = CATALOG.map((o) => o.id);
   const CATALOG_BY_ID = {};
@@ -42,8 +39,8 @@
   const SEED_ROLES = [
     { id: 'role_admin', name: 'מנהל הרשאות', objects: OBJECT_IDS.slice() },
     { id: 'role_lead', name: 'ראש צוות', objects: only((o) => o.id.indexOf('version.') === 0 || o.group === GROUPS[2] || o.id === 'members.manage') },
-    { id: 'role_contributor', name: 'תורם', objects: ['version.view', 'version.fill', 'version.export', 'template.view'] },
-    { id: 'role_viewer', name: 'צופה', objects: ['version.view', 'template.view'] }
+    { id: 'role_contributor', name: 'תורם', objects: ['version.fill', 'template.view'] },
+    { id: 'role_viewer', name: 'צופה', objects: ['template.view'] }
   ];
 
   const has = (obj, key) => !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -117,21 +114,25 @@
 
   /**
    * @param {Object} doc a version document
-   * @returns {{productId:string, versionId:string, memberIds:string[]}} what scope checks need: its system, its id, and the non-hidden direct members
+   * @returns {{productId:string, versionId:string, memberIds:string[], managerIds:string[]}} what scope checks need: its system, its id, the non-hidden members and the non-hidden managers
    */
   function scopeOfVersion(doc) {
     const members = isPlain(doc && doc.members) ? doc.members : {};
+    const managers = isPlain(doc && doc.managers) ? doc.managers : {};
+    const visible = (map) => Object.keys(map).filter((id) => isPlain(map[id]) && !map[id].hidden);
     return {
       productId: doc && doc.meta && doc.meta.productId ? doc.meta.productId.value : undefined,
       versionId: doc ? doc.id : undefined,
-      memberIds: Object.keys(members).filter((id) => !members[id].hidden)
+      memberIds: visible(members),
+      managerIds: visible(managers)
     };
   }
 
   /**
    * Is the user allowed this object? (1) enforcement off: yes; locked: no. (2) a missing, hidden or not-active user: no. (3) object not among the user's objects: no.
-   * (4) global object: yes. (5) user holds scope.all: yes. (6) system object: member of that system. (7) version object (system objects inherit): member of the system or of the version.
-   * With no scope ("anywhere", for hiding UI): a system object needs some membership, a version object passes (rows are filtered afterwards).
+   * (4) global object: yes. (5) user holds scope.all: yes. (6) a version scope (it lists memberIds): the user must be a member of THAT version (system membership no longer inherits into versions).
+   * (7) a system scope (no memberIds): only objects that apply to a system (not version-only ones), for a member of that system.
+   * With no scope ("anywhere", for hiding UI): a system-only object needs some membership, any other passes (rows are filtered afterwards).
    * @param {Object|null} user a user record @param {string} objectId
    * @param {{productId?:string, versionId?:string, memberIds?:string[]}|null} scope see scopeOfVersion; a scope that still holds an unresolved `ref` matches nothing
    * @param {{perms:Object|null, enforcement?:'on'|'off'|'locked'}} ctx enforcement defaults to enforcementOf(perms)
@@ -146,27 +147,8 @@
     const entry = CATALOG_BY_ID[objectId];
     if (entry.scope === 'G' || held.indexOf('scope.all') !== -1) return true;
     if (!scope) return entry.scope === 'P' ? hasAnyMembership(ctx.perms, user.id) : true;
-    if (isProductMember(ctx.perms, scope.productId, user.id)) return true;
-    return entry.scope !== 'P' && Array.isArray(scope.memberIds) && scope.memberIds.indexOf(user.id) !== -1;
-  }
-
-  /**
-   * Keeps what the user may see. Enforcement off returns everything; locked returns nothing.
-   * @param {Object|null} user @param {(Object|{doc?:Object, state?:string})[]} list version documents or loaded entries ({file, state, doc})
-   * @param {{perms:Object|null, enforcement?:string}} ctx @param {string} [objectId] default 'version.view'
-   * @returns {Object[]} the kept items (same objects); entries that did not load (corrupt, newer) are kept only for a scope.all holder
-   */
-  function visibleVersions(user, list, ctx, objectId) {
-    const mode = ctx.enforcement || enforcementOf(ctx.perms);
-    if (mode === 'off') return list.slice();
-    if (mode === 'locked') return [];
-    const object = objectId || 'version.view';
-    const held = effectiveObjects(user, ctx.perms);
-    return list.filter((it) => {
-      const failed = !!it && it.state !== undefined && it.state !== 'ok';
-      if (failed || !(it && (it.doc || it.meta))) return held.indexOf(object) !== -1 && held.indexOf('scope.all') !== -1;
-      return can(user, object, scopeOfVersion(it.doc || it), ctx);
-    });
+    if (Array.isArray(scope.memberIds)) return entry.scope !== 'P' && scope.memberIds.indexOf(user.id) !== -1;
+    return entry.scope !== 'V' && isProductMember(ctx.perms, scope.productId, user.id);
   }
 
   /**
@@ -193,27 +175,51 @@
   }
 
   /**
-   * What the UI asks: the signed-in user's view of the permissions. Everything is allowed while enforcement is off (or the file is missing).
-   * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null}} src
-   * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean, visible:(list:Object[], objectId?:string)=>Object[]}}
+   * What the UI asks: the signed-in user's view of the permissions. Everything is allowed while enforcement is off (or the file is missing). The manager / owner / field questions
+   * are the same tier rules the authorizer applies (versionAccess.tierAllows), so the UI only mirrors what the save would decide.
+   * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
+   * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean,
+   *   isManager:(doc:Object)=>boolean, isOwner:(productId:string)=>boolean, ownsAny:()=>boolean, isMember:(doc:Object)=>boolean,
+   *   canFill:(doc:Object, item:Object)=>boolean, canApprove:(doc:Object, item:Object)=>boolean, canVote:(doc:Object, item:Object, key:string)=>boolean,
+   *   mine:(list:Object[])=>Object[]}}
+   *   mine keeps the versions (documents or loaded entries) the user is a member or manager of; entries that did not load are kept only for a scope.all holder; enforcement off keeps everything.
    */
   function createAccess(src) {
+    const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess; // loaded on first use: versionAccess itself requires this module
     const enforcement = enforcementOf(src.perms, src.permsState);
     const user = userRecord(src.usersDoc, src.userId);
     const ctx = { perms: src.perms, enforcement };
+    const tctx = { perms: src.perms, enforcement, settings: src.settings || null, usersDoc: src.usersDoc };
+    const objects = effectiveObjects(user, src.perms);
+    const seesAll = () => objects.indexOf('scope.all') !== -1;
     return {
       enforcement,
       user,
-      objects: effectiveObjects(user, src.perms),
+      objects,
       can: (objectId, scope) => can(user, objectId, scope || null, ctx),
       canAnywhere: (objectId) => can(user, objectId, null, ctx),
-      visible: (list, objectId) => visibleVersions(user, list, ctx, objectId)
+      isManager: (doc) => VA.isManager(user, scopeOfVersion(doc), tctx),
+      isOwner: (productId) => VA.isOwner(user, productId, tctx),
+      ownsAny: () => VA.ownsAny(user, tctx),
+      isMember: (doc) => enforcement === 'off' || (enforcement === 'on' && !!user && scopeOfVersion(doc).memberIds.indexOf(user.id) !== -1),
+      canFill: (doc, item) => VA.canFill(user, item, scopeOfVersion(doc), tctx),
+      canApprove: (doc, item) => VA.canApprove(user, item, scopeOfVersion(doc), tctx),
+      canVote: (doc, item, key) => VA.canVote(user, item, key, scopeOfVersion(doc), tctx),
+      mine: (list) => {
+        if (enforcement === 'off') return list.slice();
+        if (enforcement === 'locked') return [];
+        return list.filter((it) => {
+          const failed = !!it && it.state !== undefined && it.state !== 'ok';
+          if (failed || !(it && (it.doc || it.meta))) return seesAll();
+          return VA.isMine(user, it.doc || it);
+        });
+      }
     };
   }
 
   const api = {
     GROUPS, CATALOG, OBJECT_IDS, CATALOG_BY_ID, SEED_ROLES, seedPermissions, enforcementOf, userRecord, effectiveObjects, isProductMember,
-    scopeOfVersion, can, visibleVersions, activeHolders, checkInvariants, createAccess
+    scopeOfVersion, can, activeHolders, checkInvariants, createAccess
   };
   const VT = (root.VT = root.VT || {});
   VT.permissions = api;

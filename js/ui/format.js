@@ -113,6 +113,7 @@
     const base = f.stage.def.title + ' › ' + f.item.def.label;
     if (p.kind === 'itemDef') return base + ' (הגדרה)';
     if (p.kind === 'itemValue') return base + ' (ערך)';
+    if (p.kind === 'itemAccess') return base + ' (אחראים ומאשרים)';
     if (p.kind === 'entry') {
       const listed = L.isList(f.item.def.type) && f.item.value && f.item.value.entries && f.item.value.entries[p.key];
       return listed ? base + ' (שורה: ' + L.rowTitle(f.item, p.key) + ')' : base + ' (ערך: ' + p.key + ')';
@@ -134,14 +135,16 @@
     if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];
     if (p.kind === 'member') return 'חבר בגירסה: ' + p.key;
+    if (p.kind === 'manager') return 'מנהל גירסה: ' + p.key;
+    if (p.kind === 'owner') return 'אחראי מערכת: ' + p.key;
     if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
     if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
     if (p.kind === 'request') return 'בקשת הצטרפות';
     if (p.kind === 'screen') { const sc = doc.linkedScreens && doc.linkedScreens[p.screenId]; return 'מסך מקושר: ' + ((sc && sc.name) || p.screenId); }
     if (p.kind === 'user') { const u = doc.users && doc.users[p.userId]; return u ? 'משתמש: ' + u.name : path; }
-    if (p.kind === 'stage' || p.kind === 'stageDef') {
+    if (p.kind === 'stage' || p.kind === 'stageDef' || p.kind === 'stageAccess') {
       const s = P.findStage(doc, p.stageId);
-      return s ? 'שלב: ' + s.def.title + (p.kind === 'stageDef' ? ' (הגדרה)' : '') : path;
+      return s ? 'שלב: ' + s.def.title + (p.kind === 'stageDef' ? ' (הגדרה)' : p.kind === 'stageAccess' ? ' (אחראים)' : '') : path;
     }
     return itemPathLabel(doc, p, path);
   }

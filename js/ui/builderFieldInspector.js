@@ -10,15 +10,18 @@
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
   const PV = root.VT.ui.builderPreview;
+  const AL = root.VT.accessLists;
+  const DECISION = ['approval', 'gonogo'];
+  const positionRows = (ids) => ids.map((id) => ({ kind: 'position', id }));
 
   /**
-   * @typedef {{type:string, label:string, help:string, requirement:string, allowNA:boolean, ownerRole:string|null, dueOffsetDays:number|null,
-   *   dependsOn:Object[], config:Object}} FieldDraft
+   * @typedef {{type:string, label:string, help:string, requirement:string, allowNA:boolean, dueOffsetDays:number|null,
+   *   dependsOn:Object[], config:Object, fill:string[], approve:string[]}} FieldDraft fill / approve = the position ids of the responsible / approvers lists (template builder)
    */
 
   /** @param {string} type @returns {FieldDraft} an empty draft for a new field of `type` */
   function blankDraft(type) {
-    return { type, label: '', help: '', requirement: 'warn', allowNA: false, ownerRole: null, dueOffsetDays: null, dependsOn: [], config: F.defaultConfig(type) };
+    return { type, label: '', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], config: F.defaultConfig(type), fill: [], approve: [] };
   }
 
   /**
@@ -32,14 +35,24 @@
     const def = E.contentOf(f.item.def);
     const draft = blankDraft(def.type);
     Object.keys(draft).forEach((k) => { if (def[k] !== undefined) draft[k] = E.deepClone(def[k]); });
+    const lists = AL.accessOf(f.item);
+    draft.fill = lists.responsible.filter((e) => e.kind === 'position').map((e) => e.id);
+    draft.approve = lists.approvers.filter((e) => e.kind === 'position').map((e) => e.id);
     return draft;
   }
 
   /** @param {FieldDraft} d @returns {Object} def props for structure.addField / patchDef */
   function toProps(d) {
     const props = { label: String(d.label || '').trim(), help: d.help || '', config: FC.clean(d.type, d.config) };
-    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA, ownerRole: d.ownerRole || null, dueOffsetDays: d.dueOffsetDays, dependsOn: d.dependsOn });
+    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA, dueOffsetDays: d.dueOffsetDays, dependsOn: d.dependsOn });
     return props;
+  }
+
+  /** @param {FieldDraft} d @returns {{responsible:Object[], approvers?:Object[]}} the access content the draft's position lists stand for (template builder) */
+  function draftAccess(d) {
+    const out = { responsible: positionRows(d.fill) };
+    if (DECISION.indexOf(d.type) !== -1) out.approvers = positionRows(d.approve);
+    return out;
   }
 
   /** @param {Object} b @param {string} itemId @returns {(entryId:string)=>boolean} true for options/entries/table columns (and their options) present in the saved field */
@@ -50,6 +63,33 @@
     const colOptions = columns.reduce((all, c) => all.concat(c.options || []), []);
     const ids = (cfg.options || []).concat(cfg.entries || [], columns, colOptions).map((x) => x.id);
     return (id) => ids.indexOf(id) !== -1;
+  }
+
+  /** @param {Object} item @returns {{responsible:Object[], approvers?:Object[]}} the lists of the field as stored, in the shape draftAccess produces */
+  function accessNow(item) {
+    const a = AL.accessOf(item);
+    const out = { responsible: a.responsible.filter((e) => e.kind === 'position').map((e) => ({ kind: e.kind, id: e.id })) };
+    if (DECISION.indexOf(item.def.type) !== -1) out.approvers = a.approvers.filter((e) => e.kind === 'position').map((e) => ({ kind: e.kind, id: e.id }));
+    return out;
+  }
+
+  /**
+   * The "who fills / who approves" rows. A template lists POSITIONS (checkbox groups; empty fill = every member of the version, empty approvers = nobody approves); inside a version the lists
+   * belong to the "אחריות וחברים" tab, so they are shown read-only here.
+   * @param {Object} b builder @param {FieldDraft} d @param {Object|null} item the stored field (null for a new one) @returns {HTMLElement}
+   */
+  function accessRows(b, d, item) {
+    const CH = root.VT.ui.accessChips;
+    const decision = DECISION.indexOf(d.type) !== -1;
+    if (b.kind === 'template') {
+      return h('div', null,
+        C.row('תפקידים ממלאים', CH.positionChecks(b.ctx, d.fill), 'ריק: כל חברי הגירסה'),
+        decision ? C.row('תפקידים מאשרים', CH.positionChecks(b.ctx, d.approve), 'ריק: אין מאשרים') : null);
+    }
+    const a = item ? AL.accessOf(item) : { responsible: [], approvers: [] };
+    return h('div', null,
+      C.row('ממלאים', CH.chips(b.ctx, a.responsible, { readOnly: true, emptyText: 'כל חברי הגירסה' }), 'מנוהל בטאב "אחריות וחברים"'),
+      decision ? C.row('מאשרים', CH.chips(b.ctx, a.approvers, { readOnly: true, emptyText: 'לא הוגדרו מאשרים' })) : null);
   }
 
   /**
@@ -78,7 +118,7 @@
     ];
     if (!display) {
       general.push(C.row('דרישה', C.seg(K.REQUIREMENTS, d.requirement, (v) => { d.requirement = v; }, { label: 'רמת הדרישה' })));
-      general.push(C.row('תפקיד אחראי', C.roleSelect(roles, d.ownerRole, (v) => { d.ownerRole = v; }, '(ללא)')));
+      general.push(accessRows(b, d, adding ? null : P.findItem(b.session.working, sel.id).item));
       if (b.kind === 'template') {
         general.push(C.row('מועד יעד (ימים ביחס לתאריך השחרור)', C.numberInput(d.dueOffsetDays, (n) => { d.dueOffsetDays = n; }, { int: true }), 'למשל ‎-5 = חמישה ימים לפני השחרור. ריק = ללא מועד.'));
       }
@@ -109,10 +149,17 @@
       showErrors(errs);
       if (errs.length) return;
       if (adding) {
-        const id = ST.addField(b.session, sel.stageId, d.type, toProps(d), b.ctx.user, b.ctx.now());
+        const props = toProps(d);
+        const access = draftAccess(d);
+        if (b.kind === 'template' && !F.isDisplayOnly(d.type) && (access.responsible.length || (access.approvers || []).length)) props.access = access;
+        const id = ST.addField(b.session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
         b.commit({ kind: 'item', id });
       } else {
         ST.patchDef(b.session, 'item', sel.id, toProps(d));
+        if (b.kind === 'template' && !F.isDisplayOnly(d.type)) {
+          const next = draftAccess(d);
+          if (!E.contentEquals(next, accessNow(P.findItem(b.session.working, sel.id).item))) b.session.set('item:' + sel.id + '.access', next);
+        }
         b.commit(sel);
       }
     }

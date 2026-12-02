@@ -8,6 +8,7 @@
   const T = isNode ? require('./templates.js') : root.VT.templates;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const FC = isNode ? require('./fieldConfig.js') : root.VT.fieldConfig;
+  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
 
   /**
    * @typedef {{id:string,name:string}} Actor
@@ -34,7 +35,7 @@
 
   /**
    * Adds a stage after the last one (pending whole add; saved with the session).
-   * @param {Object} session @param {{title:string, ownerRole?:string|null, description?:string}} props @param {Actor} actor @param {string} now ISO
+   * @param {Object} session @param {{title:string, description?:string, access?:Object}} props @param {Actor} actor @param {string} now ISO
    * @returns {string} the new stage id
    */
   function addStage(session, props, actor, now) {
@@ -42,6 +43,16 @@
     const stage = T.newStage(Object.assign({}, props, { order }), actor, now);
     session.addStage(stage);
     return stage.id;
+  }
+
+  /**
+   * The single suggestion rule (design 4.1): in a VERSION a new field starts with a copy of its stage list, every row marked suggested; templates have no rule. An access given by the caller wins.
+   * @returns {{access?:Object}} what to add to the field props
+   */
+  function suggestedAccess(doc, stage, given) {
+    if (given || !isVersion(doc)) return {};
+    const s = AL.suggestResponsible(AL.accessOf(stage));
+    return s.responsible.length ? { access: s } : {};
   }
 
   /**
@@ -54,7 +65,7 @@
     const stage = P.findStage(session.working, stageId);
     if (!stage) throw new Error('Unknown stage: ' + stageId);
     const order = T.nextOrder(itemsOf(stage).map((i) => i.def));
-    const item = T.newItem(type, Object.assign({}, props, { order }), actor, now, { withValue: isVersion(session.working) });
+    const item = T.newItem(type, Object.assign({}, props, { order }, suggestedAccess(session.working, stage, props.access)), actor, now, { withValue: isVersion(session.working) });
     session.addItem(stageId, item);
     return item.id;
   }
@@ -145,6 +156,8 @@
     const props = E.contentOf(def);
     delete props.stageId;
     props.hidden = false;
+    // the old approval / go-no-go keys are mapped by the schema upgrade only; a copy must not carry them (who approves is the access lists)
+    if ((props.type === 'approval' || props.type === 'gonogo') && props.config) { props.config = E.deepClone(props.config); delete props.config.role; delete props.config.roles; }
     return props;
   }
 
@@ -159,7 +172,9 @@
     if (!f) throw new Error('Unknown field: ' + itemId);
     const props = copyProps(f.item.def);
     if (props.label) props.label += ' (עותק)';
-    const item = T.newItem(props.type, props, actor, now, { withValue: isVersion(session.working) });
+    // a copy in a template keeps the lists of the original; in a version it gets the suggestion of its stage like any new field
+    if (!isVersion(session.working) && f.item.access) props.access = E.contentOf(f.item.access);
+    const item = T.newItem(props.type, Object.assign(props, suggestedAccess(session.working, f.stage, props.access)), actor, now, { withValue: isVersion(session.working) });
     const seq = itemsOf(f.stage);
     session.addItem(f.stage.id, item);
     const copy = P.findItem(session.working, item.id).item;
@@ -177,13 +192,17 @@
   function duplicateStage(session, stageId, actor, now) {
     const src = P.findStage(session.working, stageId);
     if (!src) throw new Error('Unknown stage: ' + stageId);
-    const stage = T.newStage(Object.assign(E.contentOf(src.def), { title: src.def.title + ' (עותק)', hidden: false }), actor, now);
+    // a copied stage in a template keeps its list; in a version it starts empty (no rule applies to a stage)
+    const stageProps = Object.assign(E.contentOf(src.def), { title: src.def.title + ' (עותק)', hidden: false });
+    if (!isVersion(session.working) && src.access) stageProps.access = E.contentOf(src.access);
+    const stage = T.newStage(stageProps, actor, now);
     const visible = itemsOf(src).filter((i) => !i.def.hidden);
     const map = {};
     visible.forEach((i) => { map[i.id] = IDS.newId('itm'); });
     visible.forEach((i) => {
       const props = copyProps(i.def);
       props.dependsOn = (props.dependsOn || []).map((d) => Object.assign({}, d, { itemId: map[d.itemId] || d.itemId }));
+      if (!isVersion(session.working) && i.access) props.access = E.contentOf(i.access);
       stage.items.push(T.newItem(props.type, props, actor, now, { id: map[i.id], withValue: isVersion(session.working) }));
     });
     const seq = stagesOf(session.working);

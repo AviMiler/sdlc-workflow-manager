@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-02: Layer B built (SPEC §5.2ב, DATA_MODEL §11): system owners, version managers, per-field `responsible`/`approvers` lists (separate `access` elements), "אחריות וחברים" tab, open viewing, version/template schema v2 with read-time upgrade; catalog 20 to 17, no release manager. Deviations: empty approvers = nobody (D3), go/no-go vote per approvers row (D1). Go, 1199 tests; not browser-tested.
+
 - 2026-12-02: Layer B permissions design (docs only, no code): docs/VERSION_ACCESS_DESIGN.md + notes in PERMISSIONS_DESIGN and SPEC. Open viewing; system owners (`owners`) open versions from templates and manage them; version managers manage only members and per-field `responsible`/`approvers` lists; position restriction set in the template; no "release manager"; catalog 20 to 17. Not built; build is a separate session.
 
 - 2026-12-01: Fix: re-rendering a view (permissions, settings, version form, etc.) no longer jumps the page to the top; `dom.mount` restores the window scroll. Not browser-tested.

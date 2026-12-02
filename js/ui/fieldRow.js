@@ -20,6 +20,7 @@
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
    * @property {boolean} [fillReadOnly] the user lacks version.fill: editors and due/assignee are disabled
+   * @property {(item:Object)=>boolean} [canFill] per-field version of fillReadOnly (membership and the field's responsible list); wins over fillReadOnly
    * @property {boolean} [screensReadOnly] the user lacks version.screens.edit: an embed field's "change address" is hidden
    * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user without the field's position
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
@@ -27,19 +28,22 @@
    */
 
   /** Label shown for a history source key: checklist entry label, go-no-go role name, or the key itself. */
-  function sourceLabel(item, key, settings) {
+  function sourceLabel(item, key, ctx) {
     if (key === null) return 'ערך';
     if (F.isList(item.def.type)) return 'שורה: ' + L.rowTitle(item, key);
     const cfg = item.def.config || {};
     const e = (cfg.entries || []).find((x) => x.id === key);
     if (e) return e.label;
-    return (cfg.roles || []).indexOf(key) !== -1 ? SET.roleName(settings, key) : key;
+    const AL = root.VT.accessLists;
+    if (!AL.isVoteKeyFor(AL.accessOf(item).approvers, key)) return key;
+    const row = AL.parseVoteKey(key);
+    return row.kind === 'user' ? root.VT.ui.versionOptions.userName(ctx, row.id) : SET.roleName(ctx.settings, row.id);
   }
 
   /** History popup: the current content and up to 10 previous ones for the value and each of its entries. */
   function showHistory(item, ctx) {
     const sections = VE.historySources(item).map((s) => h('div', { class: 'history-section' },
-      h('h4', null, sourceLabel(item, s.key, ctx.settings)),
+      h('h4', null, sourceLabel(item, s.key, ctx)),
       VE.historyRows(s.el).map((r) => h('div', { class: 'conflict' },
         h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
         h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
@@ -57,7 +61,9 @@
     const display = F.isDisplayOnly(item().def.type);
 
     const env = {
-      ctx, item, readOnly: !!o.readOnly, screensReadOnly: !!o.screensReadOnly, fillReadOnly: !!o.fillReadOnly, lockDecisions: !!o.lockDecisions,
+      ctx, item, doc: () => session.working, readOnly: !!o.readOnly, screensReadOnly: !!o.screensReadOnly, lockDecisions: !!o.lockDecisions,
+      /** per field: the user is not on this field's responsible list (or lacks version.fill / membership) */
+      get fillReadOnly() { return root.VT.accessLists.accessOf(item()).damaged || (o.canFill ? !o.canFill(item()) : !!o.fillReadOnly); },
       setData(partial, note) {
         const cur = (item().value && item().value.data) || {};
         session.patch(valuePath, { data: VE.mergeData(cur, partial) }, note);
@@ -123,12 +129,14 @@
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
     const label = h('div', { class: 'field-label' }, h('span', { class: 'field-type-icon' }, C.icon('ft-' + def.type)), def.label, def.requirement === 'block' ? h('span', { class: 'required-mark', title: 'חובה חוסמת' }, '*') : null,
-      def.help ? h('div', { class: 'muted' }, def.help) : null);
+      def.help ? h('div', { class: 'muted' }, def.help) : null,
+      !display && root.VT.accessLists.accessOf(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'רשימות האחראים של השדה פגומות, ולכן השדה סגור לעריכה. מנהל הגירסה צריך לתקן אותן בטאב "אחריות וחברים".') : null,
+      !display && root.VT.accessLists.accessOf(item()).responsible.length ? h('div', { class: 'field-owners' }, 'אחראים: ', root.VT.ui.accessChips.chips(ctx, root.VT.accessLists.accessOf(item()).responsible, { readOnly: true })) : null);
     const row = h('div', { class: 'field-row' }, label, editorBox, h('div', { class: 'field-meta' }, updated, history, details), note);
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
-      const locked = es.locked || !!o.readOnly || !!o.fillReadOnly;
+      const locked = es.locked || !!o.readOnly || env.fillReadOnly;
       editorBox.disabled = locked;
       details.disabled = locked;
       const info = VE.updateInfo(item());

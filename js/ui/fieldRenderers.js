@@ -113,7 +113,14 @@
 
   /** With permissions enforced the decision buttons are disabled for a user who lacks the field's position (the store would refuse the save anyway). @param {Object} env @param {string|null} entryKey go/no-go role */
   function blockedFor(env, entryKey) {
+    const access = env.ctx.access;
+    if (env.lockDecisions && access && env.doc) return !(entryKey ? access.canVote(env.doc(), env.item(), entryKey) : access.canApprove(env.doc(), env.item()));
     return !!env.fillReadOnly || (!!env.lockDecisions && !root.VT.fieldTypes.canDecide(env.item(), env.ctx.user, entryKey || undefined));
+  }
+
+  /** @param {Object} env @param {{kind:'user'|'position', id:string}} entry @returns {string} the name of the user, or of the position, an approvers row stands for */
+  function approverLabel(env, entry) {
+    return entry.kind === 'user' ? root.VT.ui.versionOptions.userName(env.ctx, entry.id) : SET.roleName(env.ctx.settings, entry.id);
   }
 
   function approval(item, env) {
@@ -125,14 +132,17 @@
         badge: decision === 'approved' ? 'badge-ok' : decision === 'rejected' ? 'badge-rejected' : '', tone: decision === 'approved' ? 'ok' : decision === 'rejected' ? 'danger' : 'muted'
       };
     };
-    const role = cfgOf(item).role ? SET.roleName(env.ctx.settings, cfgOf(item).role) : '';
+    const approvers = root.VT.accessLists.accessOf(item).approvers.map((e) => approverLabel(env, e)).join(', ');
     return decisionBox(stateOf, [{ label: 'אשר', value: 'approved', tone: 'ok' }, { label: 'דחה', value: 'rejected', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }],
-      role, (decision, comment) => env.decide({ decision, comment }), { hint: role ? 'נדרש תפקיד: ' + role : '', blocked: () => blockedFor(env, null) });
+      approvers, (decision, comment) => env.decide({ decision, comment }), { hint: approvers ? 'מאשרים: ' + approvers : 'לא הוגדרו מאשרים', blocked: () => blockedFor(env, null) });
   }
 
   function gonogo(item, env) {
     const wrap = h('div', { class: 'gonogo' });
-    (cfgOf(item).roles || []).forEach((role) => {
+    const AL = root.VT.accessLists;
+    const keys = AL.voteKeys(item);
+    if (!keys.length) wrap.appendChild(h('div', { class: 'muted' }, 'לא הוגדרו מאשרים'));
+    keys.forEach((role) => {
       const stateOf = () => {
         const d = entryData(env.item(), role);
         const vote = d.vote || 'pending';
@@ -141,7 +151,7 @@
           badge: vote === 'go' ? 'badge-ok' : vote === 'no_go' ? 'badge-rejected' : '', tone: vote === 'go' ? 'ok' : vote === 'no_go' ? 'danger' : 'muted'
         };
       };
-      const label = SET.roleName(env.ctx.settings, role);
+      const label = approverLabel(env, AL.parseVoteKey(role));
       wrap.appendChild(h('div', { class: 'list-row' }, h('strong', null, label),
         decisionBox(stateOf, [{ label: 'Go', value: 'go', tone: 'ok' }, { label: 'No-Go', value: 'no_go', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }], label,
           (vote, comment) => env.decide({ entryKey: role, vote, comment }), { flat: true, blocked: () => blockedFor(env, role) })));

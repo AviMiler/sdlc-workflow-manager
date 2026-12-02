@@ -95,7 +95,7 @@ test('role matrix: choose a role, untick an object, save: only that role changes
   assert.ok(matrix, 'the matrix card names the role');
   const t = textOf(matrix);
   assert.ok(t.indexOf('גירסאות') !== -1 && t.indexOf('הרשאות') !== -1, 'grouped like the catalog');
-  assert.ok(t.indexOf('עריכת תבניות') !== -1 && t.indexOf('מילוי ערכי שדות') !== -1, 'with the object labels and descriptions');
+  assert.ok(t.indexOf('עריכת תבניות') !== -1 && t.indexOf('מילוי שדות') !== -1, 'with the object labels and descriptions');
   setChecked(checkboxOf(matrix, 'יצירת תבניות'), false);
   click(saveBtn(app, 'שמירת הרשאות'));
   await flush();
@@ -206,7 +206,7 @@ test('users: positions and direct roles are edited in a dialog and saved; the ef
   click(saveBtn(app, 'שמירת משתמשים'));
   await flush();
   const rec = users(app).usr_sys00001;
-  assert.deepStrictEqual(rec.positions, ['qa', 'dev']);
+  assert.deepStrictEqual(rec.positions, ['tester', 'dev']);
   assert.deepStrictEqual(rec.directRoles, ['lead']);
   assert.strictEqual(rec.roles, undefined);
   assert.deepStrictEqual(app.errorToasts(), []);
@@ -222,39 +222,13 @@ test('users: hiding the only permissions.manage holder is refused on save', asyn
   assert.ok(app.errorToasts().join(' ').indexOf('האחרון') !== -1);
 });
 
-test('memberships by system: add a member and remove one (hidden, never deleted), saved immediately', async () => {
+test('memberships card: text only, pointing to the version tab and the settings screen; no member editing here any more', async () => {
   const app = await bossApp();
-  const section = () => card(app, 'חברויות');
-  const sysSection = findAll(section(), (n) => n.tag === 'div' && /(^| )membership-system( |$)/.test(n.className) && textOf(n).indexOf('גבייה') !== -1)[0];
-  setSelect(selects(sysSection)[0], 'usr_none0001');
-  click(byText(sysSection, 'button', 'הוספת חבר'));
-  await flush();
-  assert.strictEqual(perms(app).memberships[W.PRD_A + ':usr_none0001'].hidden, false);
-  const again = () => findAll(card(app, 'חברויות'), (n) => n.tag === 'div' && /(^| )membership-system( |$)/.test(n.className) && textOf(n).indexOf('גבייה') !== -1)[0];
-  click(byText(rowIn(again(), 'משתמש מערכת'), 'button', 'הסרה'));
-  await flush();
-  assert.strictEqual(perms(app).memberships[W.PRD_A + ':usr_sys00001'].hidden, true);
-  assert.deepStrictEqual(app.errorToasts(), []);
+  const c = card(app, 'חברויות');
+  assert.ok(c);
+  assert.ok(textOf(c).indexOf('אחריות וחברים') !== -1 && textOf(c).indexOf('הגדרות') !== -1);
+  assert.strictEqual(findAll(c, (n) => n.tag === 'button' || n.tag === 'select').length, 0);
 });
-
-test('memberships by version: pick a version, add and remove a member in its file', async () => {
-  const w = W.world();
-  const app = await bootAs(BOSS, { world: w });
-  await open(app);
-  const byVersion = () => findAll(card(app, 'חברויות'), (n) => n.tag === 'div' && /(^| )membership-version( |$)/.test(n.className))[0];
-  setSelect(selects(byVersion())[0], w.files.b1);
-  await flush();
-  assert.ok(textOf(byVersion()).indexOf('משתמש גירסה') !== -1, 'the existing member is listed');
-  setSelect(selects(byVersion())[1], 'usr_none0001');
-  click(byText(byVersion(), 'button', 'הוספת חבר'));
-  await flush();
-  assert.strictEqual(app.mem.peek('versions/' + w.files.b1).members.usr_none0001.via, 'manual');
-  click(byText(rowIn(byVersion(), 'משתמש גירסה'), 'button', 'הסרה'));
-  await flush();
-  assert.strictEqual(app.mem.peek('versions/' + w.files.b1).members.usr_vers0001.hidden, true);
-  assert.deepStrictEqual(app.errorToasts(), []);
-});
-
 test('the permissions tab lists the pending join requests the signed-in holder may decide', async () => {
   const w = W.world();
   w.perms.roles.list.find((r) => r.id === 'boss').objects = w.perms.roles.list.find((r) => r.id === 'boss').objects.filter((o) => o !== 'members.manage');
@@ -290,23 +264,3 @@ test('a corrupt permissions file is reported as locked and offers no initializat
   assert.strictEqual(byText(app.$('view'), 'button', 'הפעל ניהול הרשאות'), undefined);
 });
 
-test('the members editor explains, and offers no add/remove, where the actor holds neither members.manage in that scope nor permissions.manage', async () => {
-  const w = W.world();
-  const app = await bootAs(BOSS, { world: w });
-  const ctx = app.VT.ui.app.ctx;
-  const realCan = ctx.access.can;
-  ctx.access.can = (object, scope) => (object === 'members.manage' || object === 'permissions.manage' ? false : realCan(object, scope));
-  const env = { ctx, state: { selectedVersion: w.files.b1, usersFilter: 'all', selectedRole: null }, draw() {} };
-  env.permsSession = app.VT.session.createSession(app.mem.peek('config/permissions.json'), { actor: ctx.user, now: ctx.now });
-  env.usersSession = app.VT.session.createSession(app.mem.peek('config/users.json'), { actor: ctx.user, now: ctx.now });
-  env.perms = () => env.permsSession.working;
-  env.users = () => env.usersSession.working;
-  const el = await app.VT.ui.permissionsMembers.membersCard(env);
-  const text = textOf(el);
-  assert.ok(text.indexOf('אין לך הרשאת ניהול חברות') !== -1, 'explains why');
-  assert.strictEqual(findAll(el, (n) => n.tag === 'button' && (textOf(n) === 'הוספת חבר' || textOf(n) === 'הסרה')).length, 0);
-  ctx.access.can = realCan;
-  const allowed = await app.VT.ui.permissionsMembers.membersCard(env);
-  assert.ok(findAll(allowed, (n) => n.tag === 'button' && textOf(n) === 'הוספת חבר').length > 0);
-  assert.ok(textOf(allowed).indexOf('אין לך הרשאת ניהול חברות') === -1);
-});

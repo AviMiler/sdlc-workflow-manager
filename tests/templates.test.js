@@ -26,7 +26,7 @@ test('newTemplate: tpl_ id, rev 1, default rules, no stages, valid shape', () =>
 });
 
 test('newStage and newItem build elements with defaults from the field-type catalog', () => {
-  const st = T.newStage({ title: 'בדיקות', ownerRole: 'qa', order: 40 }, DANA, T0);
+  const st = T.newStage({ title: 'בדיקות', order: 40 }, DANA, T0);
   assert.ok(ids.isId(st.id, 'stg'));
   assert.deepStrictEqual(st.items, []);
   assert.deepStrictEqual([st.def.title, st.def.order, st.def.hidden, st.def.dependsOn], ['בדיקות', 40, false, []]);
@@ -123,4 +123,35 @@ test('editing a template through a session and saving bumps the file rev; hiding
   assert.strictEqual(r.doc.def.name, 'ב');
   assert.strictEqual(r.doc.stages[0].def.hidden, true);
   assert.strictEqual(r.doc.stages[0].items.length, 1);
+});
+
+test('newTemplate is schemaVersion 2; newStage and newItem write no ownerRole', () => {
+  assert.strictEqual(T.newTemplate({ name: 'x' }, DANA, T0).schemaVersion, 2);
+  const st = T.newStage({ title: 'א', ownerRole: 'qa' }, DANA, T0);
+  const it = T.newItem('task', { label: 'x', ownerRole: 'qa' }, DANA, T0);
+  assert.strictEqual('ownerRole' in st.def, false);
+  assert.strictEqual('ownerRole' in it.def, false);
+  assert.strictEqual(st.access, undefined, 'no access element unless given');
+  assert.strictEqual(it.access, undefined);
+});
+
+test('newStage and newItem turn props.access into their own rev-1 access element, never part of def; display-only fields take none', () => {
+  const access = { responsible: [{ kind: 'position', id: 'qa' }] };
+  const st = T.newStage({ title: 'א', access }, DANA, T0);
+  assert.deepStrictEqual([st.access.rev, st.access.responsible, st.access.by], [1, access.responsible, DANA]);
+  assert.strictEqual('access' in st.def, false);
+  const it = T.newItem('approval', { label: 'x', access: { responsible: [], approvers: [{ kind: 'position', id: 'dba' }] } }, DANA, T0);
+  assert.deepStrictEqual(it.access.approvers, [{ kind: 'position', id: 'dba' }]);
+  assert.strictEqual(T.newItem('heading', { label: 'h', access }, DANA, T0).access, undefined);
+});
+
+test('cloneTemplate carries the access lists to the copy as fresh elements', () => {
+  const src = D.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_hotfix').doc;
+  const copy = T.cloneTemplate(src, DANA, T1);
+  copy.stages.forEach((s, i) => {
+    assert.deepStrictEqual(s.access.responsible, src.stages[i].access.responsible);
+    assert.deepStrictEqual([s.access.rev, s.access.at], [1, T1]);
+    s.items.forEach((it, j) => assert.deepStrictEqual(it.access.responsible, src.stages[i].items[j].access.responsible));
+  });
+  assert.deepStrictEqual(copy.stages[1].items[2].access.approvers, [{ kind: 'position', id: 'qa' }]);
 });

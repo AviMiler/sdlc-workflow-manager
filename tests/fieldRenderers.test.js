@@ -14,6 +14,9 @@ async function setup(type, config, data, entries, envOver) {
   const app = await boot();
   const VT = app.VT;
   const item = { id: 'itm_x', def: { type, label: 'L', config: config || {} }, value: { data: data || {}, entries: entries || {}, na: null } };
+  // who approves lives in the access element; the old config keys of these fixtures (role / roles) are mapped the way the schema upgrade would
+  const approvers = (config && config.role ? [config.role] : (config && config.roles) || []).map((id) => ({ kind: 'position', id }));
+  if (approvers.length) item.access = { rev: 1, responsible: [], approvers };
   const calls = [];
   const env = Object.assign({
     ctx: { settings: { roles: { list: [{ id: 'qa', name: 'QA' }, { id: 'dba', name: 'DBA' }] } }, usersDoc: { users: {} } },

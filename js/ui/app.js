@@ -23,7 +23,7 @@
    * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json (and the permissions file) into ctx
    * @property {Object|null} perms permissions document (config/permissions.json), null when missing or unusable
    * @property {'ok'|'missing'|'corrupt'|'unreadable'|'newer'} permsState how reading the permissions file went (missing = permissions not set up, everything allowed)
-   * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), visible(list, object).
+   * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), isManager(doc), isOwner(productId), ownsAny(), isMember(doc), canFill/canApprove/canVote, mine(list).
    *   The real enforcement is the authorizer inside ctx.store; this only lets screens hide or disable what would be refused.
    * @property {()=>Promise<void>} reloadAccess re-read the permissions file and rebuild ctx.access
    */
@@ -39,7 +39,7 @@
   ctx.save = (path, session, extra) => VT.saveFlow.runSave(Object.assign({ store: ctx.store, path, session, actor: ctx.user }, extra || {}));
   /** Rebuilds ctx.access from what ctx currently holds (no file reads). */
   function buildAccess() {
-    ctx.access = VT.permissions.createAccess({ perms: ctx.perms, permsState: ctx.permsState, usersDoc: ctx.usersDoc, userId: ctx.user ? ctx.user.id : null });
+    ctx.access = VT.permissions.createAccess({ perms: ctx.perms, permsState: ctx.permsState, usersDoc: ctx.usersDoc, userId: ctx.user ? ctx.user.id : null, settings: ctx.settings });
   }
   buildAccess();
 
@@ -49,7 +49,7 @@
     ctx.permsState = r.state;
     buildAccess();
   };
-  ctx.setSettings = (doc) => { ctx.settings = doc; };
+  ctx.setSettings = (doc) => { ctx.settings = doc; buildAccess(); };
   ctx.setUsersDoc = (doc) => { ctx.usersDoc = doc; buildAccess(); };
   ctx.setUser = (user) => { ctx.user = user; buildAccess(); VT.ui.topbar.render(ctx, state.name, state.params); };
 

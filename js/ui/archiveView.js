@@ -18,8 +18,7 @@
   /** @param {Object} doc @param {Object} ctx @returns {string} lower-cased text the search runs over */
   function searchText(doc, ctx) {
     const m = (k) => (doc.meta[k] ? doc.meta[k].value : '') || '';
-    const manager = VT.ui.dashboard.rowContext(ctx).userName(m('releaseManager'));
-    return [m('name'), m('versionNumber'), VT.settings.productName(ctx.settings, m('productId')), manager, m('notes')].join('\n').toLowerCase();
+    return [m('name'), m('versionNumber'), VT.settings.productName(ctx.settings, m('productId')), m('notes')].join('\n').toLowerCase();
   }
 
   /** Asks for the status a restored version should get. @returns {Promise<string|null>} status id, null when cancelled */
@@ -67,7 +66,7 @@
 
     function draw() {
       const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const allowed = VT.ui.access.filterVersions(ctx, entries, 'version.archive');
+      const allowed = entries; // viewing the archive is open to everyone; restoring is checked by the authorizer (version.archive in the version)
       const good = allowed.filter((e) => e.state === 'ok' && D.isVersionDoc(e.doc));
       const bad = allowed.filter((e) => !good.includes(e));
       const shown = good.filter((e) => { const t = searchText(e.doc, ctx); return words.every((w) => t.indexOf(w) !== -1); });

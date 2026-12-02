@@ -121,9 +121,6 @@ test('template editing end to end: add stage and field in the builder, inline va
   assert.match(errorText(), /יש להזין שם לשדה/);
   typeInto(inputs(rowByLabel(insp(), 'שם השדה'))[0], 'אישור QA');
   click(H.btnNamed(insp(), 'הוספה'));
-  assert.match(errorText(), /יש לבחור תפקיד מאשר/);
-  setSelect(findAll(rowByLabel(insp(), 'תפקיד מאשר'), (n) => n.tag === 'select')[0], 'qa');
-  click(H.btnNamed(insp(), 'הוספה'));
   await flush();
   assert.ok(H.fieldCard(app, 'אישור QA'));
 
@@ -134,7 +131,7 @@ test('template editing end to end: add stage and field in the builder, inline va
   const newStage = saved.stages.find((s) => s.def.title === 'שלב בדיקה');
   assert.strictEqual(newStage.items[0].def.label, 'אישור QA');
   assert.strictEqual(newStage.items[0].def.type, 'approval');
-  assert.strictEqual(newStage.items[0].def.config.role, 'qa');
+  assert.strictEqual(newStage.items[0].def.type, 'approval');
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
   assert.deepStrictEqual(app.errorToasts(), []);
 
@@ -219,7 +216,7 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   assert.match(app.errorToasts()[0], /הסתרה/);
   assert.ok(rowOf('qa'), 'the role in use is still listed');
 
-  typeInto(inputs(view).find((n) => n.attrs.placeholder === 'מזהה (למשל release_manager)'), 'legal');
+  typeInto(inputs(view).find((n) => n.attrs.placeholder === 'מזהה (למשל team_lead)'), 'legal');
   typeInto(inputs(view).find((n) => n.attrs.placeholder === 'שם תפקיד'), 'משפטי');
   click(byText(findAll(view, (n) => n.tag === 'div' && String(n.className).indexOf('list-row') !== -1).pop(), 'button', '+ הוספה'));
   await flush();

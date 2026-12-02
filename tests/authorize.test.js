@@ -40,7 +40,8 @@ function world(o) {
   });
   if (x.perms !== false) fs.put('config/permissions.json', JSON.stringify(x.perms || perms));
   fs.put('config/users.json', JSON.stringify(x.users || users));
-  fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30 }));
+  fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30, owners: x.owners || { [PRD + ':' + EDITOR.id]: el({ hidden: false }) } }));
+  fs.put('templates/tpl_test0001.json', JSON.stringify({ schemaVersion: 2, id: 'tpl_test0001', rev: 1, def: el({ name: 'ת', description: '', versionType: 'minor', hidden: false }), rules: el({}), stages: [] }));
   const version = x.version || makeVersion({ [EDITOR.id]: 'creator' });
   fs.put(VFILE, JSON.stringify(version));
   const store = createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() });
@@ -100,12 +101,12 @@ test('a scope.all holder acts in a version of a system they are not a member of'
   assert.strictEqual((await saveAs(w, ADMIN, 'meta.notes', NOTES)).status, 'saved');
 });
 
-test('approval decisions also need the position; a go/no-go vote needs the entry role', async () => {
+test('approval decisions need a place in the approvers list; a go/no-go vote needs its own slot', async () => {
   const w = world();
   const approve = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
   const withoutPosition = await saveAs(w, EDITOR, 'item:itm_appr0001.value', approve);
   assert.strictEqual(withoutPosition.status, 'forbidden');
-  assert.deepStrictEqual(withoutPosition.denied.map((d) => d.reason), ['position']);
+  assert.deepStrictEqual(withoutPosition.denied.map((d) => d.reason), ['not-listed']);
   const users = makeUsers({ [EDITOR.id]: { positions: ['ed', 'qa'] } });
   const w2 = world({ users });
   assert.strictEqual((await saveAs(w2, EDITOR, 'item:itm_appr0001.value', approve)).status, 'saved');
@@ -122,28 +123,60 @@ test('releasing under the warn gate needs gate.override as well', async () => {
   assert.deepStrictEqual(r.denied.map((d) => d.objects), [['version.gate.override']]);
 });
 
-test('createDocument of a version needs version.create in its system, authored by the actor', async () => {
+/** A well-formed new version document: schema 2, its creator the only member (via creator) and the only manager, from the template tpl_test0001. */
+function newVersionDoc(productId, by, over) {
+  const d = makeVersion({ [by.id]: 'creator' }, productId);
+  d.schemaVersion = 2;
+  d.meta.status = el({ value: 'planning' });
+  d.stages = []; // the stand-in template tpl_test0001 has no stages, and a new version may only hold the template's
+  d.origin.createdBy = by;
+  d.managers = { [by.id]: el({ hidden: false }) };
+  d.id = 'ver_' + Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+  return Object.assign(d, over || {});
+}
+
+test('createDocument of a version needs ownership of its system, authored by the actor, from an existing template', async () => {
   const w = world();
-  const doc = (productId, by) => { const d = makeVersion({}, productId); d.origin.createdBy = by; d.id = 'ver_' + Math.random().toString(36).slice(2, 10).padEnd(8, '0'); return d; };
-  const mine = await w.store.createDocument('versions/mine.json', doc(PRD, { id: EDITOR.id, name: 'x' }), { actor: EDITOR });
+  const me = { id: EDITOR.id, name: 'x' };
+  const mine = await w.store.createDocument('versions/mine.json', newVersionDoc(PRD, me), { actor: EDITOR });
   assert.strictEqual(mine.status, 'created');
-  const other = await w.store.createDocument('versions/other.json', doc(PRD2, { id: EDITOR.id, name: 'x' }), { actor: EDITOR });
-  assert.strictEqual(other.status, 'forbidden');
+  const other = await w.store.createDocument('versions/other.json', newVersionDoc(PRD2, me), { actor: EDITOR });
+  assert.strictEqual(other.status, 'forbidden', 'EDITOR owns PRD, not PRD2');
   assert.strictEqual(await w.fs.exists('versions/other.json'), false);
-  const forged = await w.store.createDocument('versions/forged.json', doc(PRD, { id: DANA.id, name: 'x' }), { actor: EDITOR });
+  const forged = await w.store.createDocument('versions/forged.json', newVersionDoc(PRD, { id: DANA.id, name: 'x' }), { actor: EDITOR });
   assert.strictEqual(forged.status, 'forbidden', 'createdBy must be the actor');
-  const anon = await w.store.createDocument('versions/anon.json', doc(PRD, { id: EDITOR.id, name: 'x' }));
+  const anon = await w.store.createDocument('versions/anon.json', newVersionDoc(PRD, me));
   assert.strictEqual(anon.status, 'forbidden');
+  const noTemplate = await w.store.createDocument('versions/notpl.json', newVersionDoc(PRD, me, { origin: { templateId: 'tpl_nonexist', templateRev: 1, createdAt: NOW, createdBy: me } }), { actor: EDITOR });
+  assert.strictEqual(noTemplate.status, 'forbidden', 'a version needs a template that exists');
+  w.fs.put('templates/tpl_hidden01.json', JSON.stringify({ schemaVersion: 2, id: 'tpl_hidden01', rev: 1, def: el({ name: 'ת', hidden: true }), rules: el({}), stages: [] }));
+  const hiddenTpl = await w.store.createDocument('versions/hid.json', newVersionDoc(PRD, me, { origin: { templateId: 'tpl_hidden01', templateRev: 1, createdAt: NOW, createdBy: me } }), { actor: EDITOR });
+  assert.strictEqual(hiddenTpl.status, 'forbidden', 'a hidden template is not offered');
 });
 
-test('versions created with members (creator + release manager) pass; an extra member does not', async () => {
+test('only the owner of a system opens versions in it: a plain member, a manager elsewhere and a hidden owner element are refused; scope.all passes', async () => {
+  const w = world({ owners: { [PRD + ':' + EDITOR.id]: el({ hidden: true }) } });
+  const me = { id: EDITOR.id, name: 'x' };
+  assert.strictEqual((await w.store.createDocument('versions/a.json', newVersionDoc(PRD, me), { actor: EDITOR })).status, 'forbidden', 'a hidden owner element');
+  const admin = { id: ADMIN.id, name: 'x' };
+  assert.strictEqual((await w.store.createDocument('versions/b.json', newVersionDoc(PRD, admin), { actor: ADMIN })).status, 'created', 'scope.all opens versions anywhere');
+  const w2 = world({ owners: { [PRD2 + ':' + EDITOR.id]: el({ hidden: false }) } });
+  assert.strictEqual((await w2.store.createDocument('versions/c.json', newVersionDoc(PRD, me), { actor: EDITOR })).status, 'forbidden', 'owner of another system');
+});
+
+test('versions created from a template pass; an extra member that is not picked into a list does not; one picked via a field does', async () => {
   const w = world();
   const tpl = DEF.buildDefaultTemplates(NOW)[0].doc;
-  const doc = VER.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '1.0', productId: PRD, releaseManager: OUTSIDER.id }, EDITOR, NOW, { withMembers: true });
-  assert.deepStrictEqual(Object.keys(doc.members).sort(), [EDITOR.id, OUTSIDER.id].sort());
+  w.fs.put('templates/' + tpl.id + '.json', JSON.stringify(tpl));
+  const doc = VER.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '1.0', productId: PRD }, EDITOR, NOW);
+  assert.deepStrictEqual(Object.keys(doc.members), [EDITOR.id]);
   assert.strictEqual((await w.store.createDocument('versions/ok.json', doc, { actor: EDITOR })).status, 'created');
   doc.members.usr_friend001 = el({ via: 'manual', hidden: false });
   assert.strictEqual((await w.store.createDocument('versions/bad.json', doc, { actor: EDITOR })).status, 'forbidden');
+  doc.members.usr_friend001 = el({ via: 'field', hidden: false });
+  assert.strictEqual((await w.store.createDocument('versions/bad2.json', doc, { actor: EDITOR })).status, 'forbidden', 'via field but in no list');
+  doc.stages[0].items[0].access = el({ responsible: [{ kind: 'user', id: 'usr_friend001' }] });
+  assert.strictEqual((await w.store.createDocument('versions/ok2.json', doc, { actor: EDITOR })).status, 'created');
 });
 
 test('templates: the default install is exempt with enforcement on; a user template needs template.create', async () => {
@@ -364,17 +397,42 @@ test('a path-traversal file name in a request scope is never read', async () => 
   assert.strictEqual(reads.filter((p) => p.indexOf('..') !== -1).length, 0);
 });
 
-test('members: adding one needs members.manage; the release manager joining alongside a manager change is exempt', async () => {
+test('members: adding one needs the manager tier or members.manage in the version; the old release-manager exemption is gone', async () => {
   const w = world();
   const member = { via: 'manual', hidden: false };
   assert.strictEqual((await saveAs(w, VIEWER, 'member:usr_x0000001', member)).status, 'forbidden');
-  assert.strictEqual((await saveAs(w, EDITOR, 'member:usr_x0000001', member)).status, 'saved');
+  assert.strictEqual((await saveAs(w, EDITOR, 'member:usr_x0000001', member)).status, 'saved', 'a version member holding members.manage');
   const d = {};
-  M.markDirty(d, w.version, 'meta.releaseManager', { value: OUTSIDER.id }, 'הערה');
   M.markDirty(d, w.version, 'member:' + OUTSIDER.id, { via: 'releaseManager', hidden: false }, '');
-  const r = await w.store.save(VFILE, { base: w.version, dirty: d, actor: EDITOR });
-  assert.strictEqual(r.status, 'saved');
-  assert.strictEqual(w.fs.peek(VFILE).members[OUTSIDER.id].via, 'releaseManager');
+  const r = await w.store.save(VFILE, { base: w.version, dirty: d, actor: VIEWER });
+  assert.strictEqual(r.status, 'forbidden', 'a release-manager member add by a non-manager is a plain member add');
+});
+
+test('a version manager (and only they) adds members and edits a field list; the manager needs no object from layer A', async () => {
+  const withManager = makeVersion({ [VIEWER.id]: 'manual' });
+  withManager.managers = { [VIEWER.id]: el({ hidden: false }) };
+  const w = world({ version: withManager });
+  assert.strictEqual((await saveAs(w, VIEWER, 'member:usr_x0000001', { via: 'manual', hidden: false })).status, 'saved', 'the viewer role holds no members.manage; the manager tier is enough');
+  assert.strictEqual((await saveAs(w, VIEWER, 'item:itm_text0001.access', { responsible: [{ kind: 'user', id: EDITOR.id }] })).status, 'saved');
+  const w2 = world({ version: makeVersion({ [VIEWER.id]: 'manual', [EDITOR.id]: 'manual' }) });
+  assert.strictEqual((await saveAs(w2, VIEWER, 'item:itm_text0001.access', { responsible: [{ kind: 'user', id: EDITOR.id }] })).status, 'forbidden', 'a plain member is no manager');
+});
+
+test('a system owner and a scope.all holder manage the lists of every version of their system without being members or listed managers', async () => {
+  const w = world({ version: makeVersion({}) });
+  assert.strictEqual((await saveAs(w, EDITOR, 'item:itm_text0001.access', { responsible: [{ kind: 'position', id: 'qa' }] })).status, 'saved', 'EDITOR owns PRD (the fixture settings)');
+  assert.strictEqual((await saveAs(w, ADMIN, 'stage:stg_aaaaaaaa.access', { responsible: [{ kind: 'position', id: 'qa' }] })).status, 'saved', 'scope.all');
+  const w2 = world({ version: makeVersion({}), owners: {} });
+  assert.strictEqual((await saveAs(w2, EDITOR, 'item:itm_text0001.access', { responsible: [{ kind: 'position', id: 'qa' }] })).status, 'forbidden', 'no owner element: not a manager');
+});
+
+test('unreadable or corrupt settings mean no owners (fail closed): an owner-based manager is refused, a listed manager still works', async () => {
+  const w = world({ version: makeVersion({}) });
+  w.fs.put('config/settings.json', '{broken');
+  assert.strictEqual((await saveAs(w, EDITOR, 'item:itm_text0001.access', { responsible: [{ kind: 'position', id: 'qa' }] })).status, 'forbidden');
+  const w2 = world({ version: Object.assign(makeVersion({ [EDITOR.id]: 'manual' }), { managers: { [EDITOR.id]: el({ hidden: false }) } }) });
+  w2.fs.put('config/settings.json', '{broken');
+  assert.strictEqual((await saveAs(w2, EDITOR, 'item:itm_text0001.access', { responsible: [{ kind: 'position', id: 'qa' }] })).status, 'saved');
 });
 
 test('paths that make no sense for the file are refused with unknown-path', async () => {
@@ -419,8 +477,8 @@ test('initialize creates permissions.json (enforcement off, seeded), upgrades se
   assert.strictEqual(perms.enforcement, 'off');
   assert.strictEqual(perms.roles.list.length, 4);
   assert.strictEqual(fs.peek('config/settings.json').schemaVersion, 2);
-  assert.strictEqual(fs.peek('config/settings.json').positions.list.length, 9);
-  assert.strictEqual(fs.peek('config/settings.json').roles.list.length, 9, 'frozen legacy mirror stays for old clients');
+  assert.strictEqual(fs.peek('config/settings.json').positions.list.length, 8);
+  assert.strictEqual(fs.peek('config/settings.json').roles.list.length, 8, 'frozen legacy mirror stays for old clients');
   assert.deepStrictEqual(fs.peek('config/users.json').users[DANA.id].positions, ['qa']);
   assert.strictEqual(SCH.validateShape('permissions', perms).ok, true);
   const again = await AUTH.initialize(store, DANA, NOW);

@@ -256,7 +256,7 @@ test('registerView contract: a later registration replaces the placeholder, gets
   assert.strictEqual(calls[0].user, 'דנה כהן');
   assert.deepStrictEqual(calls[0].params, { filter: 'x' });
   assert.strictEqual(calls[0].hasStore, 'function');
-  assert.strictEqual(calls[0].roles, 9);
+  assert.strictEqual(calls[0].roles, 8);
   ['nav', 'save', 'trackSession', 'untrackSession', 'now', 'reloadConfig', 'setSettings', 'setUsersDoc', 'setUser', 'toast'].forEach((k) => assert.ok(calls[0].keys.indexOf(k) !== -1, 'ctx.' + k));
   click(tab(app, 'ארכיון'));
   await flush();

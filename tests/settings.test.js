@@ -8,13 +8,13 @@ const S = require('../js/core/session.js');
 const SYS = { id: 'usr_sys00001', name: 'מערכת' };
 const NOW = '2026-11-30T10:00:00.000Z';
 
-test('defaultSettings matches DATA_MODEL §3: empty products, 9 roles, 30/30', () => {
+test('defaultSettings matches DATA_MODEL §3: empty products, 8 roles, 30/30', () => {
   const d = ST.defaultSettings(SYS, NOW);
   assert.strictEqual(d.schemaVersion, 1);
   assert.deepStrictEqual(d.products.list, []);
   assert.strictEqual(d.products.rev, 1);
-  assert.deepStrictEqual(d.roles.list.map((r) => r.id), ['release_manager', 'dev', 'qa', 'dba', 'noc', 'security', 'cab', 'docs', 'support']);
-  assert.strictEqual(d.roles.list[0].name, 'מנהל שחרור');
+  assert.deepStrictEqual(d.roles.list.map((r) => r.id), ['dev', 'qa', 'dba', 'noc', 'security', 'cab', 'docs', 'support']);
+  assert.strictEqual(d.roles.list[0].name, 'פיתוח');
   assert.strictEqual(d.archiveAfterDays, 30);
   assert.strictEqual(d.refreshSeconds, 30);
   assert.deepStrictEqual(d.roles.by, SYS);
@@ -82,11 +82,11 @@ test('renameRole and setRoleHidden keep the id; hidden roles leave activeRoles b
   const renamed = ST.renameRole(d, 'qa', ' בקרת איכות ');
   assert.strictEqual(renamed.ok, true);
   assert.deepStrictEqual(renamed.content.list.find((r) => r.id === 'qa'), { id: 'qa', name: 'בקרת איכות' });
-  assert.strictEqual(renamed.content.list.length, 9);
+  assert.strictEqual(renamed.content.list.length, 8);
   const hidden = ST.setRoleHidden(d, 'dba', true);
   const after = { roles: { list: hidden.content.list } };
   assert.strictEqual(ST.activeRoles(after).some((r) => r.id === 'dba'), false);
-  assert.strictEqual(ST.activeRoles(after).length, 8);
+  assert.strictEqual(ST.activeRoles(after).length, 7);
   assert.strictEqual(ST.roleName(after, 'dba'), 'DBA');
   assert.strictEqual(ST.setRoleHidden({ roles: { list: hidden.content.list } }, 'dba', false).content.list.find((r) => r.id === 'dba').hidden, false);
 });
@@ -112,34 +112,36 @@ test('deleteRole removes only the named role, does not mutate the input, and rej
   const before = JSON.stringify(d);
   const r = ST.deleteRole(d, 'qa');
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.content.list.length, 8);
+  assert.strictEqual(r.content.list.length, 7);
   assert.strictEqual(r.content.list.some((x) => x.id === 'qa'), false);
   assert.strictEqual(ST.deleteRole(d, 'qa', { users: 0, templates: 0 }).ok, true);
   assert.deepStrictEqual(ST.deleteRole(d, 'nope'), { ok: false, error: 'unknown' });
   assert.strictEqual(JSON.stringify(d), before);
   r.content.list[0].name = 'changed';
-  assert.strictEqual(d.roles.list[0].name, 'מנהל שחרור');
+  assert.strictEqual(d.roles.list[0].name, 'פיתוח');
 });
 
 test('deleteRole is blocked as in_use when any usage count is above zero', () => {
   const d = ST.defaultSettings(SYS, NOW);
   assert.deepStrictEqual(ST.deleteRole(d, 'dev', { users: 1, templates: 0 }), { ok: false, error: 'in_use' });
   assert.deepStrictEqual(ST.deleteRole(d, 'dev', { users: 0, templates: 2, versions: 0 }), { ok: false, error: 'in_use' });
-  assert.strictEqual(d.roles.list.length, 9);
+  assert.strictEqual(d.roles.list.length, 8);
 });
 
 test('roleUsage counts visible users and the templates / versions whose visible stages and fields use the role', () => {
-  const el = (def) => ({ def });
-  const doc = (stageDef, items) => ({ stages: [{ id: 's', def: stageDef, items: items.map((d) => el(d)) }] });
+  const rows = (ids) => (ids || []).map((id) => ({ kind: 'position', id }));
+  const el = (d) => ({ def: { type: d.type, hidden: d.hidden }, access: Object.assign({ responsible: rows(d.responsible), approvers: rows(d.approvers) }, d.restrict ? { restrict: d.restrict } : {}) });
+  const doc = (stageDef, items) => ({ stages: [{ id: 's', def: { hidden: stageDef.hidden }, access: { responsible: rows(stageDef.responsible) }, items: items.map((d) => el(d)) }] });
   const usersDoc = { users: { u1: { roles: ['qa'] }, u2: { roles: ['qa'], hidden: true }, u3: { roles: ['dev'] } } };
   const templates = [
-    doc({ ownerRole: 'qa' }, []),
-    doc({ ownerRole: 'dev' }, [{ ownerRole: 'dba' }, { type: 'approval', config: { role: 'qa' } }]),
-    doc({ ownerRole: 'dev', hidden: true }, [{ ownerRole: 'qa' }]),
-    doc({ ownerRole: 'dev' }, [{ ownerRole: 'qa', hidden: true }]),
-    doc({ ownerRole: 'dev' }, [{ type: 'gonogo', config: { roles: ['cab', 'qa'] } }])
+    doc({ responsible: ['qa'] }, []),
+    doc({ responsible: ['dev'] }, [{ responsible: ['dba'] }, { type: 'approval', approvers: ['qa'] }]),
+    doc({ responsible: ['dev'], hidden: true }, [{ responsible: ['qa'] }]),
+    doc({ responsible: ['dev'] }, [{ responsible: ['qa'], hidden: true }]),
+    doc({ responsible: ['dev'] }, [{ type: 'gonogo', approvers: ['cab', 'qa'] }]),
+    doc({ responsible: ['dev'] }, [{ responsible: [], restrict: { responsible: ['qa'] } }])
   ];
   const u = ST.roleUsage('qa', { usersDoc, templates, versions: [templates[0]] });
-  assert.deepStrictEqual(u, { users: 1, templates: 3, versions: 1 });
+  assert.deepStrictEqual(u, { users: 1, templates: 4, versions: 1 }, 'a stage row, an approvers row, a go/no-go row and a restrict position count; hidden stages and fields do not');
   assert.deepStrictEqual(ST.roleUsage('zzz', {}), { users: 0, templates: 0, versions: 0 });
 });

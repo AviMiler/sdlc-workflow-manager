@@ -41,13 +41,13 @@
   }
 
   /**
-   * Chips of a field card: requirement, owner role, due offset (templates), dependencies, N/A allowed, hidden.
-   * @param {Object} def item def @param {Object} settings app settings (role names) @param {'template'|'version'} kind @returns {HTMLElement[]}
+   * Chips of a field card: requirement, who fills / approves (the access lists), due offset (templates), dependencies, N/A allowed, hidden.
+   * @param {Object} def item def @param {Object} settings app settings (role names) @param {'template'|'version'} kind @param {Object} [lists] AL.accessOf of the field @returns {HTMLElement[]}
    */
-  function fieldChips(def, settings, kind) {
+  function fieldChips(def, settings, kind, lists) {
     const out = [];
     if (!F.isDisplayOnly(def.type)) out.push(C.chip(REQ_TEXT[def.requirement] || def.requirement, REQ_TONE[def.requirement]));
-    if (def.ownerRole) out.push(C.chip(SET.roleName(settings, def.ownerRole), 'info'));
+    if (lists) lists.responsible.concat(lists.approvers).filter((e) => e.kind === 'position').forEach((e) => out.push(C.chip(SET.roleName(settings, e.id), 'info')));
     if (kind === 'template' && typeof def.dueOffsetDays === 'number') out.push(C.chip('יעד: ' + dueText(def.dueOffsetDays), 'neutral'));
     if ((def.dependsOn || []).length) out.push(C.chip('תלוי ב-' + def.dependsOn.length + ' שדות', 'primary'));
     if (def.allowNA) out.push(C.chip('"לא רלוונטי" מותר', 'neutral'));
@@ -55,10 +55,10 @@
     return out;
   }
 
-  /** @param {Object} def stage def @param {Object} settings @returns {HTMLElement[]} owner role, dependencies, hidden */
-  function stageChips(def, settings) {
+  /** @param {Object} def stage def @param {Object} settings @param {Object} [lists] AL.accessOf of the stage @returns {HTMLElement[]} responsible positions, dependencies, hidden */
+  function stageChips(def, settings, lists) {
     const out = [];
-    if (def.ownerRole) out.push(C.chip(SET.roleName(settings, def.ownerRole), 'info'));
+    if (lists) lists.responsible.filter((e) => e.kind === 'position').forEach((e) => out.push(C.chip(SET.roleName(settings, e.id), 'info')));
     if ((def.dependsOn || []).length) out.push(C.chip('תלוי ב-' + def.dependsOn.length + ' שלבים', 'primary'));
     if (def.hidden) out.push(C.chip('מוסתר', 'warn'));
     return out;

@@ -7,9 +7,11 @@
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const RQ = isNode ? require('./permissionsRequired.js') : root.VT.permissionsRequired;
   const ARC = isNode ? require('./archive.js') : root.VT.archive;
+  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
 
   const PERMS_PATH = 'config/permissions.json';
   const USERS_PATH = 'config/users.json';
+  const SETTINGS_PATH = 'config/settings.json';
   const OK = { ok: true };
   const isPlainFile = (name) => typeof name === 'string' && /^[^/\\]+\.json$/.test(name) && name.indexOf('..') === -1;
 
@@ -37,7 +39,7 @@
     return 'Permission denied: ' + denied.map((d) => d.path + ' (' + (d.objects.length ? 'needs ' + d.objects.join(' or ') : d.reason) + ')').join('; ');
   }
 
-  /** Replaces {ref:'version'} scopes by the real scope of the version file they name; an unreadable or oddly named file drops that alternative. */
+  /** Replaces {ref:'version'} scopes by the real scope of the version file they name (every other field of the alternative is kept); an unreadable or oddly named file drops that alternative. */
   async function resolveRefs(required, io) {
     const cache = {};
     const scopeFor = async (file) => {
@@ -53,7 +55,7 @@
       for (const a of req.anyOf) {
         if (!(a.scope && a.scope.ref === 'version')) { kept.push(a); continue; }
         const scope = await scopeFor(a.scope.file);
-        if (scope) kept.push({ object: a.object, scope });
+        if (scope) kept.push(Object.assign({}, a, { scope }));
       }
       req.anyOf = kept;
     }
@@ -63,6 +65,24 @@
   function equalExceptStatus(archived, doc) {
     const strip = (d) => { const c = E.deepClone(d); if (c && c.meta) delete c.meta.status; return c; };
     return E.contentEquals(strip(archived), strip(doc));
+  }
+
+  /** @param {{readJson:Function}} io @returns {Promise<Object|null>} config/settings.json when it reads fine (it holds the system owners), else null: no owners, fail closed */
+  async function readSettings(io) {
+    const r = await io.readJson(SETTINGS_PATH);
+    return r.state === 'ok' ? r.doc : null;
+  }
+
+  /** @param {Object} tpl a (read, upgraded) template document @returns {{stages:Object, items:Object}} per stage / field id, the POSITION ids its responsible and approvers lists name */
+  function templateLists(tpl) {
+    const positions = (rows) => rows.filter((e) => e.kind === 'position').map((e) => e.id);
+    const out = { stages: {}, items: {} };
+    const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    (Array.isArray(tpl.stages) ? tpl.stages : []).filter(plain).forEach((s) => {
+      out.stages[s.id] = { responsible: positions(AL.accessOf(s).responsible), approvers: [] };
+      (Array.isArray(s.items) ? s.items : []).filter(plain).forEach((i) => { const a = AL.accessOf(i); out.items[i.id] = { responsible: positions(a.responsible), approvers: positions(a.approvers) }; });
+    });
+    return out;
   }
 
   /** What the other copy of a version on disk says, for the archive/restore moves (the document an actor hands in is never trusted for scope). @returns {Promise<Object>} see permissionsRequired.requiredForDocument facts */
@@ -78,6 +98,13 @@
         const live = await io.readJson('versions/' + file);
         facts.liveCopyMatchesArchive = live.state === 'ok' && !!doc && equalExceptStatus(doc, live.doc);
       } else if (op === 'create' && kind === 'version') {
+        facts.templateExists = false; // fail closed: only a readable, matching, visible template clears it
+        const origin = doc && doc.origin && typeof doc.origin.templateId === 'string' ? doc.origin.templateId : '';
+        if (/^[A-Za-z0-9_-]+$/.test(origin)) {
+          const tpl = await io.readJson('templates/' + origin + '.json');
+          facts.templateExists = tpl.state === 'ok' && tpl.doc.id === origin && !!tpl.doc.def && !tpl.doc.def.hidden;
+          if (facts.templateExists) facts.templateLists = templateLists(tpl.doc);
+        }
         facts.archiveNameTaken = true; // fail closed: only a complete scan clears it (a listing error leaves it true)
         let dirs = [];
         try { dirs = await io.list('archive'); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
@@ -106,7 +133,8 @@
   /**
    * The authorizer storage installs (SPEC 5.2א): decides each write from the document on disk, the actor and the permissions files; the UI only mirrors it.
    * Hooks follow storage.Authorizer. check: no permissions file or enforcement off -> allowed; a locked state (corrupt/newer/misshapen file) or unmet requirements -> refused,
-   * except writes that are exempt by shape (self-registration, claim, own name, own join request, release-manager membership, archive moves, bootstrap).
+   * except writes that are exempt by shape (self-registration, claim, own name, own join request, archive moves, bootstrap). The version managers come from the version file, the
+   * system owners from config/settings.json (read fresh each time), the lists of fields from the stored (fresh) version.
    * finalize: the lockout guard on the merged permissions/users document.
    * @returns {{check:Function, finalize:Function}}
    */
@@ -123,9 +151,12 @@
       if (mode === 'locked') return { ok: false, reason: 'locked', denied: [], error: 'Permissions are locked: config/permissions.json is ' + (perms.state === 'ok' ? 'invalid' : perms.state) };
       const usersDoc = req.path === USERS_PATH && req.op === 'save' ? req.fresh : (await io.readJson(USERS_PATH)).doc || null;
       const user = PERM.userRecord(usersDoc, req.actor && req.actor.id);
+      const settings = req.path === SETTINGS_PATH && req.op === 'save' ? req.fresh : await readSettings(io);
       await resolveRefs(required, io);
-      const verdict = RQ.evaluate(required, user, { perms: perms.doc, enforcement: mode });
+      const verdict = RQ.evaluate(required, user, { perms: perms.doc, enforcement: mode, settings, usersDoc });
       if (verdict.ok) return OK;
+      // say WHY when the cause is not the user: the owners could not be read, so no manager/owner tier can be confirmed
+      if (settings === null) verdict.denied.forEach((d) => { if (d.objects.some((o) => o === '@manager' || o === '@owner')) d.cause = 'settings-unreadable'; });
       const reason = verdict.denied.some((d) => d.reason === 'unknown-path') ? 'unknown-path' : 'forbidden';
       return { ok: false, reason, denied: verdict.denied, error: describe(verdict.denied) };
     }

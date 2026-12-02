@@ -21,7 +21,7 @@
   function newTemplate(props, actor, now, opts) {
     const o = opts || {};
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: o.id || IDS.newId('tpl', o.rng),
       rev: 1,
       def: E.newElement({ name: props.name, description: props.description || '', versionType: props.versionType || 'minor', hidden: false }, actor, now),
@@ -31,23 +31,26 @@
   }
 
   /**
-   * @param {{title:string, order?:number, ownerRole?:string|null, description?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean}} props
+   * @param {{title:string, order?:number, description?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean, access?:{responsible:Object[]}}} props
+   *   access = the content of the stage's own `access` element (who is responsible for the stage); omitted = no element (an empty list)
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string}} [opts]
    * @returns {Stage} a new stage with no items
    */
   function newStage(props, actor, now, opts) {
     const o = opts || {};
     const def = {
-      title: props.title, order: props.order === undefined ? 10 : props.order, ownerRole: props.ownerRole || null,
+      title: props.title, order: props.order === undefined ? 10 : props.order,
       description: props.description || '', dependsOn: props.dependsOn || [], hidden: !!props.hidden
     };
-    return { id: o.id || IDS.newId('stg', o.rng), def: E.newElement(def, actor, now), items: [] };
+    const stage = { id: o.id || IDS.newId('stg', o.rng), def: E.newElement(def, actor, now), items: [] };
+    if (props.access) stage.access = E.newElement(props.access, actor, now);
+    return stage;
   }
 
   /**
    * A new field. Config starts from the type's defaults (props.config overrides keys). With opts.withValue (versions) a
    * value element is created, except for display-only types.
-   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, ownerRole, dueOffsetDays, dependsOn, order, config, hidden
+   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, dueOffsetDays, dependsOn, order, config, hidden, access (content of the field's own `access` element: responsible, approvers; ignored for display-only types)
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string, withValue?:boolean}} [opts]
    * @returns {Item}
    * @throws {Error} for an unknown type
@@ -58,11 +61,12 @@
     const display = F.isDisplayOnly(type);
     const def = {
       type, label: props.label || '', help: props.help || '', requirement: display ? 'optional' : props.requirement || 'warn',
-      allowNA: !!props.allowNA, ownerRole: props.ownerRole || null, dueOffsetDays: props.dueOffsetDays === undefined ? null : props.dueOffsetDays,
+      allowNA: !!props.allowNA, dueOffsetDays: props.dueOffsetDays === undefined ? null : props.dueOffsetDays,
       dependsOn: props.dependsOn || [], order: props.order === undefined ? 10 : props.order,
       config: Object.assign(F.defaultConfig(type), props.config || {}), hidden: !!props.hidden
     };
     const item = { id: o.id || IDS.newId('itm', o.rng), def: E.newElement(def, actor, now) };
+    if (props.access && !display) item.access = E.newElement(props.access, actor, now);
     if (o.withValue && !display) item.value = E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, actor, now);
     return item;
   }
@@ -86,14 +90,15 @@
     const remap = (deps, key) => (deps || []).map((d) => Object.assign({}, d, { [key]: map[d[key]] || d[key] }));
     const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description, versionType: src.def.versionType }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
-    copy.stages = src.stages.map((s) => ({
+    const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});
+    copy.stages = src.stages.map((s) => Object.assign({
       id: map[s.id],
       def: E.newElement(Object.assign(E.contentOf(s.def), { dependsOn: remap(s.def.dependsOn, 'stageId') }), actor, now),
-      items: s.items.map((i) => ({
+      items: s.items.map((i) => Object.assign({
         id: map[i.id],
         def: E.newElement(Object.assign(E.contentOf(i.def), { dependsOn: remap(i.def.dependsOn, 'itemId') }), actor, now)
-      }))
-    }));
+      }, fresh(i.access)))
+    }, fresh(s.access)));
     return copy;
   }
 

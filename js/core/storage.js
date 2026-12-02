@@ -65,7 +65,7 @@
     const authorizer = o.authorizer || null;
 
     /**
-     * Reads and classifies a JSON file (settings/users may be at schemaVersion 2, see schema.maxVersionFor). Never throws.
+     * Reads and classifies a JSON file (settings/users/versions/templates may be at schemaVersion 2, see schema.maxVersionFor; a v1 version/template comes back upgraded to v2 in memory, see schema.upgradeStructure). Never throws.
      * @param {string} path
      * @returns {Promise<{state:'ok'|'newer'|'corrupt'|'missing'|'unreadable', doc?:Object, error?:string}>}
      */
@@ -76,7 +76,9 @@
       } catch (e) {
         return isNotFound(e) ? { state: 'missing' } : { state: 'unreadable', error: messageOf(e) };
       }
-      return S.classify(text, S.maxVersionFor(path));
+      const r = S.classify(text, S.maxVersionFor(path));
+      if (r.state === 'ok') r.doc = S.upgradeStructure(path, r.doc) || r.doc; // a v1 version/template is handed on as v2 (in memory only); a user save persists it
+      return r;
     }
 
     /** Raw access handed to the authorizer: it reads and lists on its own, unauthorized (it is the authorizer). */
@@ -95,7 +97,7 @@
         return { ok: false, error: messageOf(e) };
       }
       const back = await readJson(path);
-      if (back.state === 'ok' && E.contentEquals(back.doc, doc)) return { ok: true };
+      if (back.state === 'ok' && E.contentEquals(back.doc, S.upgradeStructure(path, doc) || doc)) return { ok: true }; // the read-back of a v1 document is its v2 upgrade
       return { ok: false, state: back.state, error: 'Verification failed: content on disk differs from what was written' };
     }
 

@@ -9,7 +9,7 @@
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
 
-  /** @typedef {{title:string, description:string, ownerRole:string|null, dependsOn:Object[]}} StageDraft */
+  /** @typedef {{title:string, description:string, responsible:string[], dependsOn:Object[]}} StageDraft responsible = position ids (template builder) */
 
   /**
    * @param {Object} b builder @param {Object|null} sel selection
@@ -19,11 +19,11 @@
     if (!sel) return null;
     if (sel.kind === 'new-item' && !P.findStage(b.session.working, sel.stageId)) return null;
     if (sel.kind === 'item' || sel.kind === 'new-item') return root.VT.ui.builderFieldInspector.makeDraft(b, sel);
-    if (sel.kind === 'new-stage') return { title: '', description: '', ownerRole: null, dependsOn: [] };
+    if (sel.kind === 'new-stage') return { title: '', description: '', responsible: [], dependsOn: [] };
     const stage = P.findStage(b.session.working, sel.id);
     if (!stage) return null;
     const def = E.contentOf(stage.def);
-    return { title: def.title || '', description: def.description || '', ownerRole: def.ownerRole || null, dependsOn: E.deepClone(def.dependsOn || []) };
+    return { title: def.title || '', description: def.description || '', responsible: root.VT.accessLists.accessOf(stage).responsible.filter((e) => e.kind === 'position').map((e) => e.id), dependsOn: E.deepClone(def.dependsOn || []) };
   }
 
   /** Stage add/edit panel. */
@@ -34,9 +34,19 @@
     const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
     function apply() {
       if (!d.title.trim()) { errorBox.textContent = 'יש להזין שם לשלב'; errorBox.hidden = false; return; }
-      const props = { title: d.title.trim(), description: d.description, ownerRole: d.ownerRole, dependsOn: d.dependsOn };
-      if (adding) b.commit({ kind: 'stage', id: ST.addStage(b.session, props, b.ctx.user, b.ctx.now()) });
-      else { ST.patchDef(b.session, 'stage', sel.id, props); b.commit(sel); }
+      const props = { title: d.title.trim(), description: d.description, dependsOn: d.dependsOn };
+      const rows = d.responsible.map((id) => ({ kind: 'position', id }));
+      if (adding) {
+        if (b.kind === 'template' && rows.length) props.access = { responsible: rows };
+        b.commit({ kind: 'stage', id: ST.addStage(b.session, props, b.ctx.user, b.ctx.now()) });
+      } else {
+        ST.patchDef(b.session, 'stage', sel.id, props);
+        if (b.kind === 'template') {
+          const now = root.VT.accessLists.accessOf(P.findStage(b.session.working, sel.id)).responsible.filter((e) => e.kind === 'position').map((e) => ({ kind: e.kind, id: e.id }));
+          if (!E.contentEquals(now, rows)) b.session.set('stage:' + sel.id + '.access', { responsible: rows });
+        }
+        b.commit(sel);
+      }
     }
     const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השלב עודכן בינתיים על ידי אחר — בדקו לפני החלה. ',
       h('button', { type: 'button', class: 'btn btn-small', onClick: () => b.reload() }, 'טען מחדש')) : null;
@@ -51,7 +61,9 @@
       h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
         C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA' })),
         C.row('תיאור', C.textarea(d.description, (v) => { d.description = v; }, { rows: '2' })),
-        C.row('תפקיד אחראי', C.roleSelect(root.VT.settings.positionsOf(b.ctx.settings).list, d.ownerRole, (v) => { d.ownerRole = v; }, '(ללא)')),
+        b.kind === 'template'
+          ? C.row('תפקידים אחראים', root.VT.ui.accessChips.positionChecks(b.ctx, d.responsible), 'אחראים על השלב (תצוגה בלבד, אינם קובעים מי ממלא)')
+          : C.row('אחראים', root.VT.ui.accessChips.chips(b.ctx, stage ? root.VT.accessLists.accessOf(stage).responsible : [], { readOnly: true, emptyText: 'לא הוגדרו אחראים' }), 'מנוהל בטאב "אחריות וחברים"'),
         root.VT.ui.depsEditor.render({
           candidates: ST.stageCandidates(b.session.working, adding ? '__new__' : sel.id), deps: d.dependsOn, key: 'stageId', title: 'תלות בשלבים קודמים',
           onChange: (deps) => { d.dependsOn = deps; }

@@ -37,7 +37,7 @@ async function boot() {
 function addVersion(app, over) {
   const o = over || {};
   const tpl = DEF.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_regular').doc;
-  const meta = Object.assign({ name: 'גבייה 4.2', versionNumber: '4.2.0', productId: PRODUCT, plannedRelease: '2026-12-20', releaseManager: app.store.get('vt.userId'), status: 'development' }, o.meta);
+  const meta = Object.assign({ name: 'גבייה 4.2', versionNumber: '4.2.0', productId: PRODUCT, plannedRelease: '2026-12-20', status: 'development' }, o.meta);
   const doc = V.createVersionFromTemplate(tpl, meta, DANA, T1);
   if (o.statusAt) doc.meta.status.at = o.statusAt;
   const file = V.versionFileName(PRODUCT, meta.versionNumber);
@@ -50,13 +50,13 @@ const trs = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.cl
 const labelStarting = (app, text) => findAll(app.$('view'), (n) => n.tag === 'label' && textOf(n).trim().indexOf(text) === 0)[0];
 const filterInput = (app, label) => inputs(labelStarting(app, label))[0];
 
-test('dashboard: table shows product, version, status, manager, progress and a colored cell per stage with tooltip', async () => {
+test('dashboard: table shows product, version, status, progress and a colored cell per stage with tooltip', async () => {
   const app = await boot();
   addVersion(app);
   await open(app, 'דשבורד');
   assert.strictEqual(trs(app).length, 1);
   const text = textOf(trs(app)[0]);
-  ['גבייה', '4.2.0', 'פיתוח', '20/12/2026', 'דנה כהן', '0%'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
+  ['גבייה', '4.2.0', 'פיתוח', '20/12/2026', '0%'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
   const cells = findAll(trs(app)[0], (n) => / ?stage-cell /.test(' ' + n.className + ' '));
   assert.ok(cells.length >= 3);
   assert.match(cells[0].attrs.title, /לא התחיל/);
@@ -192,7 +192,7 @@ test('my tasks: open fields of my role are grouped by version, highlighted when 
   const app = await boot();
   const file = addVersion(app, { meta: { name: 'גרסת משימות', plannedRelease: '2026-12-05' } });
   const doc = app.mem.peek('versions/' + file);
-  const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.def.ownerRole === 'qa');
+  const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.access && i.access.responsible.some((r) => r.id === 'qa'));
   assert.ok(item, 'template has a QA-owned field');
   item.value.dueDate = '2026-11-20';
   app.mem.put('versions/' + file, JSON.stringify(doc));

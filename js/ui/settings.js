@@ -96,7 +96,7 @@
     }
 
     function roleForm() {
-      const id = C.text('', () => {}, { placeholder: 'מזהה (למשל release_manager)', class: 'ltr' });
+      const id = C.text('', () => {}, { placeholder: 'מזהה (למשל team_lead)', class: 'ltr' });
       const name = C.text('', () => {}, { placeholder: 'שם תפקיד' });
       const add = () => { if (applyResult(session, SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
       return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
@@ -135,11 +135,32 @@
     }
     const discard = () => { session.accept(session.base); };
 
+    /** "אחראי מערכת": per system the owners (chips with remove) and a picker to add one; edits are owner:<prd>:<usr> elements saved with the rest of the settings. */
+    function ownersCard() {
+      const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
+      const nameOf = (id) => (users[id] ? users[id].name : id);
+      const active = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active');
+      const rows = SET.activeProducts(settings()).map((p) => {
+        const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
+        const select = C.select([{ id: '', label: 'בחרו משתמש' }].concat(active.filter((id) => owners.indexOf(id) === -1).map((id) => ({ id, label: nameOf(id) }))), '', () => {});
+        const set = (id, hidden) => { session.set(SET.ownerPath(p.id, id), SET.ownerContent(hidden)); draw(); };
+        return h('tr', null, h('td', null, p.name),
+          h('td', null, owners.length ? owners.map((id) => h('span', { class: 'chip chip-primary' }, nameOf(id), productsReadOnly ? null : h('button', { type: 'button', class: 'link-btn', onClick: () => set(id, true) }, 'הסרה'))) : h('span', { class: 'muted' }, 'אין אחראי')),
+          productsReadOnly ? null : h('td', null, select, h('button', { type: 'button', class: 'btn btn-small', onClick: () => { if (select.value) set(select.value, false); } }, 'הוספת אחראי')));
+      });
+      const skipped = root.VT.versionAccess.malformedOwners(settings());
+      return h('div', { class: 'card' }, h('h3', null, 'אחראי מערכת'),
+        skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
+        h('p', { class: 'muted' }, 'אחראי מערכת פותח גירסאות במערכת ומנהל את כל גירסאותיה. מינוי מוסיף ולא מחליף.'),
+        rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, h('th', null, 'מערכת'), h('th', null, 'אחראי מערכת'), productsReadOnly ? null : h('th', null, 'הוספה'))), h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'));
+    }
+
     function draw() {
       root.VT.dom.mount(container,
         h('div', { class: 'view-header' }, h('h2', null, 'הגדרות'), status, h('span', { class: 'topbar-spacer' }),
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
+        ownersCard(),
         listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
         paramsCard(),
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },

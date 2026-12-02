@@ -78,3 +78,11 @@ test('describeContent of a screen shows name, url and "הוסתר", but never th
   const hidden = F.describeContent({ hidden: true, order: 10, name: 'קופה', url: 'https://a.b' });
   assert.strictEqual(hidden, 'הוסתר\nשם: קופה\nקישור: https://a.b');
 });
+
+test('pathLabel names the access, manager and owner paths', () => {
+  const doc = require('./helpers/fixtures.js').makeVersionDoc();
+  assert.ok(F.pathLabel(doc, 'item:itm_text0001.access').indexOf('אחראים ומאשרים') !== -1);
+  assert.ok(F.pathLabel(doc, 'stage:stg_aaaaaaaa.access').indexOf('אחראים') !== -1);
+  assert.ok(F.pathLabel(doc, 'manager:usr_a').indexOf('מנהל גירסה') !== -1);
+  assert.ok(F.pathLabel({}, 'owner:prd_a:usr_a').indexOf('אחראי מערכת') !== -1);
+});

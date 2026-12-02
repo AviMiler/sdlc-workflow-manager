@@ -35,7 +35,9 @@ function world() {
     memberships: [PRD + ':' + BOTH.id, PRD + ':' + BOTHQA.id, PRD + ':' + FILLER.id, PRD + ':' + BUILDER.id, PRD + ':' + ARCH.id, PRD + ':' + ARCHST.id, PRD2 + ':' + MAKER.id]
   })));
   fs.put('config/users.json', JSON.stringify(makeUsers({ [BOTH.id]: { positions: ['both'] }, [BOTHQA.id]: { positions: ['both', 'qa'] }, [FILLER.id]: { positions: ['dev'] }, [BUILDER.id]: { positions: ['bld'] }, [ARCH.id]: { positions: ['arch'] }, [ARCHST.id]: { positions: ['archst'] }, [MAKER.id]: { positions: ['maker'] }, [BOSS.id]: { positions: ['boss'] }, [OUT.id]: { positions: [] } })));
-  const v = makeVersion({});
+  const v = makeVersion({ [BOTH.id]: 'manual', [BOTHQA.id]: 'manual', [FILLER.id]: 'manual', [BUILDER.id]: 'manual', [ARCH.id]: 'manual', [ARCHST.id]: 'manual' });
+  v.managers = { [BOTHQA.id]: el({ hidden: false }) };
+  v.stages[0].access = el({ responsible: [] }); // no stage list, so a new field has no suggestion to be listed by
   fs.put(VF, JSON.stringify(v));
   return { fs, v, store: createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() }) };
 }
@@ -111,22 +113,27 @@ test('adding a field and filling it in the same session (the value folds into th
   only.set('item:' + id2 + '.value', { data: { text: 'x' }, na: null, dueDate: null, assignee: null });
   const denied = await store.save(VF, { base: only.base, dirty: only.dirty, actor: BUILDER, requireNoteOnOverride: false });
   assert.strictEqual(denied.status, 'forbidden', 'structure.edit alone may not fill');
-  assert.ok(denied.denied.some((d) => d.objects.indexOf('version.fill') !== -1));
+  assert.ok(denied.denied.some((d) => d.objects.indexOf('@fill') !== -1 && d.reason === 'not-listed'));
 });
 
-test('a folded approval decision without the position is refused; with it (and fill + structure.edit) it saves', async () => {
+test('a folded approval decision needs the approvers list of the add: a non-manager cannot list approvers, a manager who is listed can add and decide', async () => {
   const { store, v } = world();
-  const build = (who) => {
+  const build = (who, approvers) => {
     const session = S.createSession(v, { actor: who, now: () => NOW });
-    const id = ST.addField(session, 'stg_aaaaaaaa', 'approval', { label: 'אישור חדש', requirement: 'warn', config: { role: 'qa' } }, who, NOW);
+    const id = ST.addField(session, 'stg_aaaaaaaa', 'approval', { label: 'אישור חדש', requirement: 'warn', access: { responsible: [], approvers } }, who, NOW);
     session.set('item:' + id + '.value', { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null });
     return session;
   };
-  const s1 = build(BOTH);
+  const qaRow = [{ kind: 'position', id: 'qa' }];
+  const s1 = build(BOTH, qaRow);
   const refused = await store.save(VF, { base: s1.base, dirty: s1.dirty, actor: BOTH, requireNoteOnOverride: false });
   assert.strictEqual(refused.status, 'forbidden');
-  assert.deepStrictEqual(refused.denied.map((d) => d.reason), ['position']);
-  const s2 = build(BOTHQA);
+  assert.deepStrictEqual(refused.denied.map((d) => d.objects).sort(), [['@approve'], ['@manager']], 'listing approvers needs the manager tier, and BOTH is not on the list');
+  const s0 = build(BOTH, []);
+  const nobody = await store.save(VF, { base: s0.base, dirty: s0.dirty, actor: BOTH, requireNoteOnOverride: false });
+  assert.strictEqual(nobody.status, 'forbidden', 'no approvers: nobody can decide (D3)');
+  assert.ok(nobody.denied.every((d) => d.reason === 'not-listed'));
+  const s2 = build(BOTHQA, qaRow);
   const ok = await store.save(VF, { base: s2.base, dirty: s2.dirty, actor: BOTHQA, requireNoteOnOverride: false });
   assert.strictEqual(ok.status, 'saved', JSON.stringify(ok.denied));
 });
@@ -147,7 +154,7 @@ test('replacing an existing item by an EMPTY copy through its whole path is refu
 test('what the builder really sends still saves: add a field, duplicate a field, duplicate a stage (empty values)', async () => {
   const { fs, store, v } = world();
   const session = S.createSession(v, { actor: BUILDER, now: () => NOW });
-  ST.addField(session, 'stg_aaaaaaaa', 'approval', { label: 'חדש', requirement: 'warn', config: { role: 'qa' } }, BUILDER, NOW);
+  ST.addField(session, 'stg_aaaaaaaa', 'approval', { label: 'חדש', requirement: 'warn' }, BUILDER, NOW);
   ST.duplicateField(session, 'itm_text0001', BUILDER, NOW);
   ST.duplicateStage(session, 'stg_bbbbbbbb', BUILDER, NOW);
   ST.addStage(session, { title: 'שלב חדש' }, BUILDER, NOW);

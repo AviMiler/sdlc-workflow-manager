@@ -20,7 +20,6 @@
   function tabAllowed(ctx, tabId) {
     const A = root.VT.ui.access;
     if (tabId === 'templates') return A.canAnywhere(ctx, 'template.view');
-    if (tabId === 'archive') return A.canAnywhere(ctx, 'version.archive');
     if (tabId === 'settings') return A.canAnywhere(ctx, 'products.manage') || A.canAnywhere(ctx, 'settings.manage');
     if (tabId === 'permissions') return A.can(ctx, 'permissions.manage');
     return true;

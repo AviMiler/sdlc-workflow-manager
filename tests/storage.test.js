@@ -187,7 +187,7 @@ test('a corrupt file is never overwritten by save', async () => {
 
 test('a file with a newer schemaVersion is read-only for save', async () => {
   const { fs, store } = setup();
-  const newer = Object.assign(makeVersionDoc(), { schemaVersion: 2 });
+  const newer = Object.assign(makeVersionDoc(), { schemaVersion: 3 });
   fs.put(PATH, JSON.stringify(newer));
   const r = await store.save(PATH, { base: makeVersionDoc(), dirty: statusDirty('testing', ''), actor: DANA });
   assert.strictEqual(r.status, 'readonly');

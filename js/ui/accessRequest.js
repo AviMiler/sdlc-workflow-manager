@@ -1,4 +1,4 @@
-// Join requests (SPEC 5.2א): the no-access screen with "request access", the waiting screen of a pending registration, the approvers' queue view, deciding a request, and the top-bar badge count.
+// Join requests (SPEC 5.2א): the join banner of a version the user is not a member of (viewing is open), the waiting screen of a pending registration, the approvers' queue view, deciding a request, and the top-bar badge count.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -12,12 +12,12 @@
   const PERMS_PATH = 'config/permissions.json';
   const versionPath = (file) => 'versions/' + file;
 
-  /** @param {Object[]} entries loaded version entries @returns {Object<string,{file:string, productId:string, memberIds:string[]}>} version id -> what routing a request needs to know */
+  /** @param {Object[]} entries loaded version entries @returns {Object<string,{file:string, productId:string, memberIds:string[], managerIds:string[]}>} version id -> what routing a request needs to know */
   function versionIndex(entries) {
     const index = {};
     entries.filter((e) => e.state === 'ok' && e.doc && e.doc.meta && e.doc.meta.productId).forEach((e) => {
       const scope = VT.permissions.scopeOfVersion(e.doc);
-      index[e.doc.id] = { file: e.file, productId: scope.productId, memberIds: scope.memberIds, name: e.doc.meta.name && e.doc.meta.name.value, number: e.doc.meta.versionNumber && e.doc.meta.versionNumber.value };
+      index[e.doc.id] = { file: e.file, productId: scope.productId, memberIds: scope.memberIds, managerIds: scope.managerIds, name: e.doc.meta.name && e.doc.meta.name.value, number: e.doc.meta.versionNumber && e.doc.meta.versionNumber.value };
     });
     return index;
   }
@@ -59,30 +59,22 @@
   }
 
   /**
-   * The screen shown instead of a version the user may not open: only the system name, never any version content.
-   * @param {HTMLElement} container @param {Object} ctx @param {{file:string, doc:Object, archived?:boolean}} info
-   * @returns {void}
+   * The banner of a version the user is not a member of: viewing and exporting stay open, editing does not. Offers "בקשת הצטרפות" (a join request for this version) and redraws itself
+   * as "waiting" once one is pending. Only version requests are offered here (system membership requests still in the data can be decided in the queue).
+   * @param {Object} ctx @param {{file:string, doc:Object}} info @returns {HTMLElement}
    */
-  function renderNoAccess(container, ctx, info) {
-    const productId = info.doc.meta.productId.value;
-    const product = SET.productName(ctx.settings, productId);
-    const pending = ownPending(ctx);
-    const forVersion = !info.archived && pending.some((r) => r.scopeType === 'version' && r.scopeId === info.doc.id);
-    const forProduct = pending.some((r) => r.scopeType === 'product' && r.scopeId === productId);
-    let message = '';
-    const send = (input) => () => {
-      submitRequest(ctx, Object.assign({ message, productId }, input)).then((ok) => { if (ok) renderNoAccess(container, ctx, info); }).catch((e) => toast.reportError('שליחת בקשה', e));
+  function joinBanner(ctx, info) {
+    const box = h('div', { class: 'join-banner no-print' });
+    const draw = () => {
+      const waiting = ownPending(ctx).some((r) => r.scopeType === 'version' && r.scopeId === info.doc.id);
+      const send = () => {
+        submitRequest(ctx, { scopeType: 'version', scopeId: info.doc.id, productId: info.doc.meta.productId.value, file: info.file, message: '' }).then((ok) => { if (ok) draw(); }).catch((e) => toast.reportError('שליחת בקשה', e));
+      };
+      VT.dom.mount(box, h('div', { class: 'banner banner-readonly', role: 'status' }, 'אינך חבר בגירסה הזו. אפשר לצפות ולייצא, אבל לא לערוך. ',
+        waiting ? h('strong', null, 'בקשת ההצטרפות שלך ממתינה לאישור.') : h('button', { type: 'button', class: 'btn btn-small', onClick: send }, 'בקשת הצטרפות')));
     };
-    VT.dom.mount(container,
-      h('div', { class: 'view-header' }, h('button', { type: 'button', class: 'btn btn-command', onClick: () => ctx.nav(info.archived ? 'archive' : 'dashboard') }, 'חזרה')),
-      h('div', { class: 'card no-access' },
-        h('h3', null, 'אין לך גישה לגירסה הזו'),
-        h('p', null, 'הגירסה שייכת למערכת "' + product + '". כדי לראות אותה צריך להיות חבר בגירסה או במערכת.'),
-        forVersion || forProduct ? h('p', { class: 'banner banner-readonly' }, 'בקשת הגישה שלך ממתינה לאישור.') : null,
-        forVersion && forProduct ? null : C.row('הודעה למאשר (לא חובה)', C.textarea('', (v) => { message = v; })),
-        h('div', { class: 'form-actions' },
-          info.archived || forVersion ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: send({ scopeType: 'version', scopeId: info.doc.id, file: info.file }) }, 'בקש גישה לגירסה'),
-          forProduct ? null : h('button', { type: 'button', class: 'btn', onClick: send({ scopeType: 'product', scopeId: productId }) }, 'בקש חברות במערכת ' + product))));
+    draw();
+    return box;
   }
 
   /**
@@ -152,7 +144,7 @@
    */
   async function queueEl(ctx, onChange) {
     const index = await loadIndex(ctx);
-    const list = ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, index);
+    const list = ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, index, ctx.settings);
     const body = h('div', { class: 'request-queue' });
     if (!list.length) return h('div', { class: 'card' }, h('h3', null, 'בקשות הצטרפות'), h('p', { class: 'muted' }, 'אין בקשות הממתינות להחלטה.'));
     list.forEach((req) => {
@@ -185,10 +177,10 @@
   async function refreshBadge(ctx) {
     const requests = (ctx.perms && ctx.perms.requests) || {};
     const any = Object.keys(requests).some((id) => requests[id].status === 'pending');
-    const count = any && ctx.user ? ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, await loadIndex(ctx)).length : 0;
+    const count = any && ctx.user ? ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, await loadIndex(ctx), ctx.settings).length : 0;
     VT.ui.topbar.setRequestCount(count);
   }
 
-  VT.ui.accessRequest = { renderNoAccess, renderPending, decide, queueEl, refreshBadge, submitRequest, savePermissions, versionIndex };
+  VT.ui.accessRequest = { joinBanner, renderPending, decide, queueEl, refreshBadge, submitRequest, savePermissions, versionIndex };
   VT.ui.registerView('accessRequests', (container, ctx) => renderQueueView(container, ctx));
 })(window);

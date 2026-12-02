@@ -6,18 +6,20 @@
   const V = isNode ? require('./versions.js') : root.VT.versions;
   const A = isNode ? require('./archive.js') : root.VT.archive;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
+  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const FILTER_KEYS = ['product', 'status', 'type', 'manager', 'assignee', 'from', 'to', 'text', 'kpi'];
+  const FILTER_KEYS = ['product', 'status', 'type', 'assignee', 'from', 'to', 'text', 'kpi', 'scope'];
+  const SCOPES = ['mine', 'all'];
   /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
   const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
   const SOON_DAYS = 7;
   const DATE_KEYS = ['from', 'to'];
-  const REQUIRED_META = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'releaseManager', 'status'];
+  const REQUIRED_META = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, type:string, manager:string, assignee:string, from:string, to:string, text:string, kpi:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS
+   * @typedef {{product:string, status:string, type:string, assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -66,9 +68,10 @@
   }
 
   /**
-   * Dashboard rows for loaded entries: versions.summarize plus the fields filters need (file, productId, releaseManagerId, notes, assigneeIds)
+   * Dashboard rows for loaded entries: versions.summarize plus the fields filters need (file, productId, notes, assigneeIds, isMine)
    * and alertList (see alerts). Entries that cannot be summarized become warnings; summarize is never called on them.
-   * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string}} ctx @param {Date|string|number} now
+   * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string, isMine?:(doc:Object)=>boolean}} ctx isMine marks the versions of the signed-in user (member or manager); absent = all mine
+   * @param {Date|string|number} now
    * @returns {{rows:Object[], docs:Object[], warnings:Warning[]}} docs are the version documents behind rows (same order), for myTasks
    */
   function buildDashboard(entries, ctx, now) {
@@ -78,8 +81,8 @@
       try {
         const m = (k) => doc.meta[k].value;
         const row = Object.assign(V.summarize(doc, ctx, now), {
-          file, productId: m('productId'), releaseManagerId: m('releaseManager'), notes: doc.meta.notes && doc.meta.notes.value ? String(doc.meta.notes.value) : '',
-          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now)
+          file, productId: m('productId'), notes: doc.meta.notes && doc.meta.notes.value ? String(doc.meta.notes.value) : '',
+          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now), isMine: ctx.isMine ? !!ctx.isMine(doc) : true
         });
         out.rows.push(row);
         out.docs.push(doc);
@@ -109,6 +112,7 @@
       const s = v.trim().slice(0, TEXT_LIMIT);
       if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
       else if (k === 'kpi' && KPIS.indexOf(s) === -1) f[k] = '';
+      else if (k === 'scope' && SCOPES.indexOf(s) === -1) f[k] = '';
       else f[k] = s;
     });
     return f;
@@ -131,12 +135,13 @@
 
   /** @param {Object} row @param {string[]} keys @returns {string} lower-cased text of the given row fields */
   const haystack = (row, keys) => keys.map((k) => (row[k] === undefined || row[k] === null ? '' : String(row[k]))).join('\n').toLowerCase();
-  const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'releaseManagerName', 'notes'];
+  const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'notes'];
 
   /**
-   * Filters dashboard rows (all given criteria must hold). Product and manager compare to the row's productId/releaseManagerId, falling back to the display name.
+   * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. scope "mine" keeps rows with isMine !== false, except
+   * while a text search is set (searching shows everything).
    * Date range is inclusive on plannedRelease; rows without a date are excluded while a range is set. Text: every whitespace-separated word must occur,
-   * case-insensitively, in name, version number, product, manager or notes.
+   * case-insensitively, in name, version number, product or notes.
    * kpi: see matchesKpi.
    * @param {Object[]} rows @param {Partial<Filters>|null} filters @param {Date|string|number} [now] today's date for the "soon" KPI
    * @returns {Object[]} new array, input untouched
@@ -146,7 +151,7 @@
     const words = f.text === '' ? [] : f.text.toLowerCase().split(/\s+/);
     return (rows || []).filter((r) => {
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
-      if (f.manager && (r.releaseManagerId !== undefined ? r.releaseManagerId : r.releaseManagerName) !== f.manager) return false;
+      if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
       if (f.status && r.status !== f.status) return false;
       if (f.type && r.versionType !== f.type) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
@@ -251,27 +256,38 @@
 
   // ---------- my tasks ----------
 
-  /** @param {Object} item @returns {string[]} roles responsible for the field: ownerRole, plus the approval role / go-no-go roles from its config */
-  function itemRoles(item) {
-    const d = item.def;
-    const cfg = d.config || {};
-    const roles = [d.ownerRole];
-    if (d.type === 'approval') roles.push(cfg.role);
-    if (d.type === 'gonogo' && Array.isArray(cfg.roles)) cfg.roles.forEach((r) => roles.push(r));
-    return roles.filter(nonBlank);
+  /**
+   * Why a field is mine through its lists, or null: a user named in a non-empty responsible list ("named"), a held position in it ("role"), or a decision field whose approvers list has me
+   * and whose slot is still open. An empty responsible list gives nobody a task (it means "every member", which is not a person).
+   * @param {Object} item @param {{id:string, positions?:string[], roles?:string[]}} me @returns {'named'|'role'|null}
+   */
+  function listReason(item, me) {
+    const lists = AL.accessOf(item);
+    const held = Array.isArray(me.positions) ? me.positions : Array.isArray(me.roles) ? me.roles : [];
+    const byName = lists.responsible.some((e) => e.kind === 'user' && e.id === me.id);
+    if (byName) return 'named';
+    if (lists.responsible.some((e) => e.kind === 'position' && held.indexOf(e.id) !== -1)) return 'role';
+    const entries = (item.value && item.value.entries) || {};
+    const voted = (k) => !!entries[k] && !!entries[k].data && ['go', 'no_go'].indexOf(entries[k].data.vote) !== -1;
+    if (item.def.type === 'approval' && AL.matches(me, lists.approvers)) return lists.approvers.some((e) => e.kind === 'user' && e.id === me.id) ? 'named' : 'role';
+    if (item.def.type === 'gonogo') {
+      const open = AL.voteKeys(item).filter((k) => AL.matches(me, [AL.parseVoteKey(k)]) && !voted(k));
+      if (open.length) return open.some((k) => AL.parseVoteKey(k).kind === 'user') ? 'named' : 'role';
+    }
+    return null;
   }
 
   /**
-   * Open fields of active versions that are mine: the field's role is one of my roles, or I am its assignee (SPEC §5.7). In addition every open counted row of a
+   * Open fields of active versions that are mine: I am its assignee, I am named in or hold a position of its responsible list, or it is a decision field whose approvers list has me and my slot is open.
+   * (An empty list is nobody's task.) In addition every open counted row of a
    * list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date), placed before the field's own entry.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
-   * @param {Object[]} docs version documents @param {{id:string, roles?:string[]}|null} user @param {Date|string|number} now
+   * @param {Object[]} docs version documents @param {{id:string, positions?:string[], roles?:string[]}|null} user @param {Date|string|number} now
    * @returns {{kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
-   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'role', rowId?:string, rowTitle?:string}[]} in document order
+   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'named'|'role', rowId?:string, rowTitle?:string}[]} in document order
    */
   function myTasks(docs, user, now) {
     if (!user) return [];
-    const myRoles = Array.isArray(user.roles) ? user.roles : [];
     const out = [];
     (docs || []).forEach((doc) => {
       if (!isVersionDoc(doc) || !C.isActiveStatus(doc.meta.status.value)) return;
@@ -285,10 +301,11 @@
         if (C.isItemComplete(item)) return;
         const assignee = item.value && nonBlank(item.value.assignee) ? item.value.assignee : null;
         const mine = assignee !== null && assignee === user.id;
-        if (!mine && !itemRoles(item).some((r) => myRoles.indexOf(r) !== -1)) return;
+        const reason = mine ? 'assignee' : listReason(item, user);
+        if (!reason) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
-          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason: mine ? 'assignee' : 'role'
+          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason
         });
       }));
     });
@@ -299,13 +316,13 @@
 
   /**
    * Narrows (filtered) dashboard rows to exactly what csv.dashboardCsv reads, with safe defaults; extra row fields (doc, notes, ...) never leak into the file.
-   * @param {Object[]} rows @returns {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,releaseManagerName:string,progressPercent:number,alerts:string[]}[]}
+   * @param {Object[]} rows @returns {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,progressPercent:number,alerts:string[]}[]}
    */
   function dashboardCsvRows(rows) {
     const s = (v) => (v === undefined || v === null ? '' : v);
     return (rows || []).map((r) => ({
       productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), versionType: s(r.versionType), status: s(r.status),
-      plannedRelease: s(r.plannedRelease), releaseManagerName: s(r.releaseManagerName), progressPercent: typeof r.progressPercent === 'number' ? r.progressPercent : 0,
+      plannedRelease: s(r.plannedRelease), progressPercent: typeof r.progressPercent === 'number' ? r.progressPercent : 0,
       alerts: Array.isArray(r.alerts) ? r.alerts.slice() : []
     }));
   }

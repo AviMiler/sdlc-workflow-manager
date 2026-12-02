@@ -26,8 +26,8 @@ test('messageFor lists each alternative once when several paths need the same ob
 });
 
 test('messageFor distinguishes a position refusal, a blocked gate, a lockout, a locked permissions file and an unknown path', () => {
-  const position = SF.messageFor(forbidden({ denied: [{ path: 'item:itm_x.value', objects: [], reason: 'position' }] }));
-  assert.ok(position.indexOf('התפקיד') !== -1);
+  const position = SF.messageFor(forbidden({ denied: [{ path: 'item:itm_x.value', objects: ['@fill'], reason: 'not-listed' }] }));
+  assert.ok(position.indexOf('אינך ברשימת האחראים או המאשרים') !== -1);
   const gate = SF.messageFor(forbidden({ denied: [{ path: 'meta.status', objects: [], reason: 'gate-blocked' }] }));
   assert.ok(gate.indexOf('שער') !== -1);
   const last = SF.messageFor({ status: 'forbidden', reason: 'lockout', error: 'x', denied: [{ path: 'config/permissions.json', objects: ['permissions.manage'], reason: 'last-holder' }] });
@@ -65,4 +65,13 @@ test('pathLabel reads the permission path kinds and tells the permissions roles 
   assert.notStrictEqual(F.pathLabel({}, 'positions'), undefined);
   assert.strictEqual(F.pathLabel({ enforcement: 'off' }, 'roles'), 'רולים');
   assert.strictEqual(F.pathLabel({ products: {} }, 'roles'), 'תפקידים');
+});
+
+test('messageFor names the cause when it is not the user: unreadable settings, a missing template', () => {
+  const settings = SF.messageFor(forbidden({ denied: [{ path: 'member:usr_a', objects: ['@manager'], reason: 'forbidden', cause: 'settings-unreadable' }] }));
+  assert.ok(settings.indexOf('לא ניתן לקרוא את קובץ ההגדרות') !== -1);
+  const tpl = SF.messageFor(forbidden({ denied: [{ path: 'versions/x.json', objects: [], reason: 'forbidden-document', cause: 'template-missing' }] }));
+  assert.ok(tpl.indexOf('התבנית לא נמצאה') !== -1);
+  const generic = SF.messageFor(forbidden({ denied: [{ path: 'member:usr_a', objects: ['@manager'], reason: 'forbidden' }] }));
+  assert.ok(generic.indexOf('לא ניתן לקרוא את קובץ ההגדרות') === -1);
 });

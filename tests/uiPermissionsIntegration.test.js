@@ -1,4 +1,4 @@
-// UI tests for the permission-aware write paths: new version (members, authorization), new template, release-manager change adds the member, settings positions on schema 2.
+// UI tests for the permission-aware write paths: new version (owner, creator as member and manager, authorization), new template, no release-manager editing, settings positions on schema 2.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -12,42 +12,42 @@ const NONE = 'usr_none0001';
 const EDITOR = 'usr_edit0001';
 const listFiles = (app, dir) => Array.from(app.mem.files.keys()).filter((k) => k.startsWith(dir + '/'));
 
-async function createVersion(app, name, number, manager) {
+async function createVersion(app, name, number) {
   await app.VT.ui.app.ctx.nav('versionNew');
   await flush();
   const view = app.$('view');
   typeInto(inputs(rowByLabel(view, 'שם הגירסה'))[0], name);
   typeInto(inputs(rowByLabel(view, 'מספר גירסה'))[0], number);
-  if (manager) setSelect(selects(rowByLabel(view, 'מנהל שחרור'))[0], manager);
   click(byText(view, 'button', 'צור גירסה'));
   await flush();
 }
 
-test('creating a version with permissions set up adds the creator and the chosen release manager as members and authorizes the write', async () => {
+test('creating a version with permissions set up (as a system owner) makes the creator its member and its only manager, and authorizes the write', async () => {
   const app = await bootAs(LEAD, { world: W.world() });
   const before = listFiles(app, 'versions').length;
-  await createVersion(app, 'חדשה', '7.0.0', 'usr_sys00001');
+  await createVersion(app, 'חדשה', '7.0.0');
   const created = listFiles(app, 'versions').filter((f) => app.mem.peek(f).meta.versionNumber.value === '7.0.0');
   assert.strictEqual(created.length, 1);
   assert.strictEqual(listFiles(app, 'versions').length, before + 1);
   const doc = app.mem.peek(created[0]);
-  assert.deepStrictEqual(Object.keys(doc.members).sort(), [LEAD, 'usr_sys00001'].sort());
+  assert.deepStrictEqual(Object.keys(doc.members), [LEAD]);
   assert.strictEqual(doc.members[LEAD].via, 'creator');
-  assert.strictEqual(doc.members.usr_sys00001.via, 'releaseManager');
+  assert.deepStrictEqual(Object.keys(doc.managers), [LEAD]);
+  assert.strictEqual(doc.schemaVersion, 2);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
-test('a user without version.create in any system gets no creation form, only the explanation, and nothing is written', async () => {
+test('a user who owns no system gets no creation form, only the explanation, and nothing is written', async () => {
   const app = await bootAs(NONE, { world: W.world() });
   const before = listFiles(app, 'versions').length;
   await app.VT.ui.app.ctx.nav('versionNew');
   await flush();
-  assert.ok(viewText(app).indexOf('אין לך הרשאה ליצור גירסה באף מערכת') !== -1);
+  assert.ok(viewText(app).indexOf('אינך אחראי של אף מערכת') !== -1);
   assert.strictEqual(byText(app.$('view'), 'button', 'צור גירסה'), undefined);
   assert.strictEqual(listFiles(app, 'versions').length, before);
 });
 
-test('a version written through the store without version.create is refused even though the UI was bypassed', async () => {
+test('a version written through the store by a non-owner is refused even though the UI was bypassed', async () => {
   const app = await bootAs(NONE, { world: W.world() });
   const ctx = app.VT.ui.app.ctx;
   const doc = W.makeVersion(W.PRD_A, '8.0.0', {}).doc;
@@ -57,13 +57,14 @@ test('a version written through the store without version.create is refused even
   assert.strictEqual(await app.mem.exists('versions/forced.json'), false);
 });
 
-test('without a permissions file a new version has no members map (unchanged behaviour)', async () => {
+test('without a permissions file a new version still records its creator as member and manager (nothing is enforced, the lists are just data)', async () => {
   const w = W.world();
   delete w.perms;
   const app = await bootAs(LEAD, { world: w });
-  await createVersion(app, 'ישנה', '6.0.0', '');
+  await createVersion(app, 'ישנה', '6.0.0');
   const created = listFiles(app, 'versions').filter((f) => app.mem.peek(f).meta.versionNumber.value === '6.0.0');
-  assert.strictEqual(app.mem.peek(created[0]).members, undefined);
+  assert.deepStrictEqual(Object.keys(app.mem.peek(created[0]).members), [LEAD]);
+  assert.deepStrictEqual(Object.keys(app.mem.peek(created[0]).managers), [LEAD]);
 });
 
 test('a new template needs template.create: no card for a viewer, created for a lead', async () => {
@@ -84,38 +85,11 @@ test('a new template needs template.create: no card for a viewer, created for a 
   assert.deepStrictEqual(lead.errorToasts(), []);
 });
 
-function editorWorld() {
-  const w = W.world({ extraRoles: { editor: ['version.view', 'version.meta.edit'] }, extraUsers: { [EDITOR]: { name: 'עורך', positions: [], directRoles: ['editor'] } }, extraMemberships: [W.PRD_A + ':' + EDITOR] });
-  Object.keys(w.versions).forEach((f) => { w.versions[f].rules.requireNoteOnOverride = false; });
-  return w;
-}
-
-test('changing the release manager adds that user as a member in the same save, even for an editor who may not manage members', async () => {
-  const w = editorWorld();
-  const app = await bootAs(EDITOR, { world: w, hash: '#/version?file=' + encodeURIComponent(w.files.a1) });
-  const view = app.$('view');
-  setSelect(selects(rowByLabel(view, 'מנהל שחרור'))[0], 'usr_sys00001');
-  assert.ok(app.VT.ui.app.ctx, 'the form is open');
-  click(byText(app.$('view'), 'button', 'שמור'));
-  await flush();
-  const doc = app.mem.peek('versions/' + w.files.a1);
-  assert.strictEqual(doc.meta.releaseManager.value, 'usr_sys00001');
-  assert.strictEqual(doc.members.usr_sys00001.via, 'releaseManager');
-  assert.deepStrictEqual(app.errorToasts(), []);
-});
-
-test('changing the release manager twice before saving leaves only the last one as an automatic member', async () => {
-  const w = editorWorld();
-  const app = await bootAs(EDITOR, { world: w, hash: '#/version?file=' + encodeURIComponent(w.files.a1) });
-  const sel = selects(rowByLabel(app.$('view'), 'מנהל שחרור'))[0];
-  setSelect(sel, 'usr_sys00001');
-  setSelect(sel, 'usr_boss0001');
-  click(byText(app.$('view'), 'button', 'שמור'));
-  await flush();
-  const doc = app.mem.peek('versions/' + w.files.a1);
-  assert.strictEqual(doc.members.usr_sys00001, undefined);
-  assert.strictEqual(doc.members.usr_boss0001.via, 'releaseManager');
-  assert.deepStrictEqual(app.errorToasts(), []);
+test('the version header no longer offers a release manager (nobody is a release manager any more)', async () => {
+  const w = W.world();
+  const app = await bootAs(LEAD, { world: w, hash: '#/version?file=' + encodeURIComponent(w.files.a1) });
+  assert.strictEqual(rowByLabel(app.$('view'), 'מנהל שחרור'), undefined);
+  assert.ok(rowByLabel(app.$('view'), 'שם'), 'the other detail inputs are still there');
 });
 
 test('the settings screen edits the positions list of a schema-2 file (positions key; the legacy roles mirror stays frozen)', async () => {

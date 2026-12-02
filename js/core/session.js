@@ -57,8 +57,8 @@
     function foldIntoPendingAdd(path) {
       const p = P.parsePath(path);
       let owner = null;
-      if (p.kind === 'stageDef') owner = 'stage:' + p.stageId;
-      else if (p.kind === 'itemDef' || p.kind === 'itemValue' || p.kind === 'entry') owner = 'item:' + p.itemId;
+      if (p.kind === 'stageDef' || p.kind === 'stageAccess') owner = 'stage:' + p.stageId;
+      else if (p.kind === 'itemDef' || p.kind === 'itemAccess' || p.kind === 'itemValue' || p.kind === 'entry') owner = 'item:' + p.itemId;
       else if (p.kind === 'user') owner = path;
       const pending = owner && s.dirty[owner] && s.dirty[owner].baseRev === null ? s.dirty[owner] : null;
       if (!pending) return false;
@@ -96,7 +96,9 @@
         const p = P.parsePath(path);
         const holder = p.kind === 'entry' ? P.getAt(s.working, 'item:' + p.itemId + '.value') : null;
         const slot = P.mapSlot(path);
+        const accessHolder = p.kind === 'stageAccess' ? P.getAt(s.working, 'stage:' + p.stageId) : p.kind === 'itemAccess' ? P.getAt(s.working, 'item:' + p.itemId) : null;
         if (holder && holder.entries) delete holder.entries[p.key];
+        else if (accessHolder) delete accessHolder.access;
         else if (slot && s.working[slot.map]) delete s.working[slot.map][slot.key];
       }
       foldIntoPendingAdd(path);

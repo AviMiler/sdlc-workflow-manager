@@ -8,8 +8,9 @@
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const R = isNode ? require('./rules.js') : root.VT.rules;
+  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
 
-  const META_FIELDS = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'releaseManager', 'jiraLink', 'notes', 'status'];
+  const META_FIELDS = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'jiraLink', 'notes', 'status'];
 
   /** @param {{id:string,name:string}} a @returns {{id:string,name:string}} only id and name (never other user fields) */
   const ref = (a) => ({ id: a.id, name: a.name });
@@ -20,54 +21,100 @@
     return C.addDays(planned, def.dueOffsetDays);
   }
 
-  /** Copies a template item into version form: fresh def element, origin link, empty value element (except display-only). */
-  function itemFromTemplate(tplItem, planned, actor, now) {
+  /**
+   * The content of the access element a version copy starts with: the template's position rows plus, for each of those positions, the users picked for it at creation (user rows, once each).
+   * A field's list that the template restricted to positions records them in `restrict` (set here, never changed afterwards); a stage has none.
+   * @param {Object} node a template stage or field @param {Object<string,string[]>} [picks] position id -> user ids
+   * @returns {{responsible:Object[], approvers?:Object[], restrict?:Object}}
+   */
+  function templateAccessContent(node, picks) {
+    const a = AL.accessOf(node);
+    const isStage = Array.isArray(node.items);
+    const build = (rows) => {
+      const out = rows.map((e) => ({ kind: e.kind, id: e.id }));
+      const seen = {};
+      out.forEach((e) => { seen[e.kind + ':' + e.id] = true; });
+      rows.filter((e) => e.kind === 'position').forEach((e) => ((picks && picks[e.id]) || []).forEach((uid) => {
+        if (!seen['user:' + uid]) { seen['user:' + uid] = true; out.push({ kind: 'user', id: uid }); }
+      }));
+      return out;
+    };
+    const out = { responsible: build(a.responsible) };
+    if (!isStage && (node.def.type === 'approval' || node.def.type === 'gonogo' || a.approvers.length)) out.approvers = build(a.approvers);
+    if (!isStage) {
+      const restrict = {};
+      [['responsible', a.responsible], ['approvers', a.approvers]].forEach(([list, rows]) => {
+        const ids = rows.filter((e) => e.kind === 'position').map((e) => e.id);
+        if (ids.length && (list === 'responsible' || out.approvers)) restrict[list] = ids;
+      });
+      if (Object.keys(restrict).length) out.restrict = restrict;
+    }
+    return out;
+  }
+
+  /** @param {Object} content access content @returns {string[]} the user ids named in its lists */
+  function usersIn(content) {
+    const ids = [];
+    ['responsible', 'approvers'].forEach((k) => (content[k] || []).forEach((e) => { if (e.kind === 'user' && ids.indexOf(e.id) === -1) ids.push(e.id); }));
+    return ids;
+  }
+
+  /**
+   * Copies a template item into version form: fresh def element, origin link, empty value element (except display-only), and the access element when `access` is given.
+   * @param {Object} tplItem @param {string} planned @param {{id:string,name:string}} actor @param {string} now @param {{responsible:Object[], approvers?:Object[]}} [access] its content (ignored for display-only fields)
+   */
+  function itemFromTemplate(tplItem, planned, actor, now, access) {
     const item = { id: tplItem.id, origin: { templateItemId: tplItem.id }, def: E.newElement(E.contentOf(tplItem.def), actor, now) };
+    if (access && AL.carriesAccess(tplItem)) item.access = E.newElement(access, actor, now);
     if (!F.isDisplayOnly(tplItem.def.type)) {
       item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned), assignee: null }, actor, now);
     }
     return item;
   }
 
-  /** Copies a template stage (def only, no items) into version form. */
-  function stageFromTemplate(tplStage, actor, now) {
-    return { id: tplStage.id, origin: { templateStageId: tplStage.id }, def: E.newElement(E.contentOf(tplStage.def), actor, now), items: [] };
+  /** Copies a template stage (def and, when `access` is given, its access element; no items) into version form. */
+  function stageFromTemplate(tplStage, actor, now, access) {
+    const stage = { id: tplStage.id, origin: { templateStageId: tplStage.id }, def: E.newElement(E.contentOf(tplStage.def), actor, now), items: [] };
+    if (access) stage.access = E.newElement(access, actor, now);
+    return stage;
   }
 
   /**
-   * Builds a new version document from a template: full copy of structure and rules, all elements at rev 1 by the creator,
-   * dueDate computed from dueOffsetDays + planned release. The template is not modified.
+   * Builds a new version document from a template: full copy of structure, rules and the template's responsible/approvers lists (once, from then on independent), all elements at rev 1
+   * by the creator, dueDate computed from dueOffsetDays + planned release. The template is not modified. schemaVersion 2.
    * @param {Object} tpl template document
-   * @param {{name:string,versionNumber:string,productId:string,versionType?:string,plannedRelease?:string,releaseManager?:string,jiraLink?:string,notes?:string,status?:string}} meta
+   * @param {{name:string,versionNumber:string,productId:string,versionType?:string,plannedRelease?:string,jiraLink?:string,notes?:string,status?:string}} meta
    * @param {{id:string,name:string}} actor creator (only id and name are stored)
    * @param {string} now ISO timestamp
-   * @param {{rng?:()=>number, withMembers?:boolean}} [opts] withMembers (permissions on): the creator and the chosen release manager become members of the version (`members`, via 'creator' / 'releaseManager')
+   * @param {{rng?:()=>number, picks?:Object<string,string[]>}} [opts] picks: position id -> user ids chosen at creation; they join every list that names the position and become members (via 'field').
+   *   The creator is always a member (via 'creator') and the version's only manager.
    * @returns {Object} version document (not yet written; see storage.createDocument and versionFileName)
    */
   function createVersionFromTemplate(tpl, meta, actor, now, opts) {
     const by = ref(actor);
-    const values = Object.assign({ versionType: tpl.def.versionType, plannedRelease: '', releaseManager: '', jiraLink: '', notes: '', status: 'planning' }, meta);
+    const values = Object.assign({ versionType: tpl.def.versionType, plannedRelease: '', jiraLink: '', notes: '', status: 'planning' }, meta);
     const metaEls = {};
     META_FIELDS.forEach((k) => { metaEls[k] = E.newElement({ value: values[k] === undefined ? '' : values[k] }, by, now); });
     const planned = values.plannedRelease;
+    const picks = (opts && opts.picks) || {};
     const doc = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: IDS.newId('ver', opts && opts.rng),
       origin: { templateId: tpl.id, templateRev: tpl.rev, createdAt: now, createdBy: by },
       meta: metaEls,
       rules: E.newElement(E.contentOf(tpl.rules), by, now),
       stages: tpl.stages.map((s) => {
-        const stage = stageFromTemplate(s, by, now);
-        stage.items = s.items.map((i) => itemFromTemplate(i, planned, by, now));
+        const stage = stageFromTemplate(s, by, now, templateAccessContent(s, picks));
+        stage.items = s.items.map((i) => itemFromTemplate(i, planned, by, now, templateAccessContent(i, picks)));
         return stage;
       }),
-      linkedScreens: {}
+      linkedScreens: {},
+      members: { [by.id]: E.newElement({ via: 'creator', hidden: false }, by, now) },
+      managers: { [by.id]: E.newElement({ hidden: false }, by, now) }
     };
-    if (opts && opts.withMembers) {
-      doc.members = { [by.id]: E.newElement({ via: 'creator', hidden: false }, by, now) };
-      const manager = values.releaseManager;
-      if (manager && manager !== by.id) doc.members[manager] = E.newElement({ via: 'releaseManager', hidden: false }, by, now);
-    }
+    const picked = [];
+    doc.stages.forEach((s) => [s].concat(s.items).forEach((n) => { if (n.access) usersIn(n.access).forEach((id) => { if (picked.indexOf(id) === -1) picked.push(id); }); }));
+    picked.filter((id) => id !== by.id).forEach((id) => { doc.members[id] = E.newElement({ via: 'field', hidden: false }, by, now); });
     return doc;
   }
 
@@ -103,10 +150,10 @@
   }
 
   /**
-   * Records an approval decision or a go/no-go vote, enforcing the role check (SPEC 5.2). Nothing is changed on refusal.
+   * Records an approval decision or a go/no-go vote, enforcing the approvers list of the field (design 3.2). Nothing is changed on refusal.
    * @param {Object} session
    * @param {string} itemId
-   * @param {{id:string,name:string,roles:string[]}} user
+   * @param {{id:string,name:string,positions?:string[],roles?:string[]}} user
    * @param {{decision?:'approved'|'rejected'|'pending', entryKey?:string, vote?:'go'|'no_go'|'pending', comment?:string}} input
    * @returns {{ok:true} | {ok:false, reason:'unknown'|'not-decision'|'role'|'invalid'|'comment'}}
    */
@@ -176,23 +223,25 @@
     const diff = pullDiff(session.working, tplDoc, { includeHidden: true });
     const res = { addedStages: [], addedItems: [], skipped: [] };
 
+    // pulled fields start with the suggestion of their version stage (design 4.1, owner decision D4), never with the template lists; a pulled stage starts with an empty list
+    const suggestion = (stageNode) => { const s = AL.suggestResponsible(AL.accessOf(stageNode)); return { responsible: s.responsible }; };
     diff.stages.forEach(({ stage, items }) => {
       if (stageIds.indexOf(stage.id) === -1) {
         items.filter((i) => itemIds && itemIds.indexOf(i.id) !== -1).forEach((i) => res.skipped.push({ id: i.id, reason: 'stage-not-selected' }));
         return;
       }
-      session.addStage(stageFromTemplate(stage, by, now));
+      session.addStage(stageFromTemplate(stage, by, now, { responsible: [] }));
       res.addedStages.push(stage.id);
       items
         .filter((i) => (itemIds ? itemIds.indexOf(i.id) !== -1 : !i.def.hidden))
         .forEach((i) => {
-          session.addItem(stage.id, itemFromTemplate(i, planned, by, now));
+          session.addItem(stage.id, itemFromTemplate(i, planned, by, now, { responsible: [] }));
           res.addedItems.push(i.id);
         });
     });
     diff.items.forEach(({ versionStageId, item }) => {
       if (!itemIds || itemIds.indexOf(item.id) === -1) return;
-      session.addItem(versionStageId, itemFromTemplate(item, planned, by, now));
+      session.addItem(versionStageId, itemFromTemplate(item, planned, by, now, suggestion(P.findStage(session.working, versionStageId))));
       res.addedItems.push(item.id);
     });
     return res;
@@ -201,7 +250,7 @@
   /**
    * One dashboard row for a version.
    * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string}} ctx @param {Date|string|number} now
-   * @returns {{id:string, productName:string, name:string, versionNumber:string, versionType:string, status:string, plannedRelease:string, releaseManagerName:string,
+   * @returns {{id:string, productName:string, name:string, versionNumber:string, versionType:string, status:string, plannedRelease:string,
    *   progressPercent:number, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean}}
    */
   function summarize(doc, ctx, now) {
@@ -213,7 +262,7 @@
     if (st.pastDue) alerts.push('תאריך יעד עבר');
     return {
       id: doc.id, productName: ctx.productName(m('productId')), name: m('name'), versionNumber: m('versionNumber'), versionType: m('versionType'),
-      status: m('status'), plannedRelease: m('plannedRelease'), releaseManagerName: m('releaseManager') ? ctx.userName(m('releaseManager')) : '',
+      status: m('status'), plannedRelease: m('plannedRelease'),
       progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue
     };
   }

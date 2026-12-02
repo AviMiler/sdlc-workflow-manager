@@ -5,12 +5,13 @@
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const U = isNode ? require('./users.js') : root.VT.users;
+  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
 
   const DEFAULT_ARCHIVE_AFTER_DAYS = 30;
   const DEFAULT_REFRESH_SECONDS = 30;
   const MIN_REFRESH_SECONDS = 5;
   const DEFAULT_ROLES = [
-    { id: 'release_manager', name: 'מנהל שחרור' }, { id: 'dev', name: 'פיתוח' }, { id: 'qa', name: 'QA' },
+    { id: 'dev', name: 'פיתוח' }, { id: 'qa', name: 'QA' },
     { id: 'dba', name: 'DBA' }, { id: 'noc', name: 'NOC' }, { id: 'security', name: 'אבטחת מידע' },
     { id: 'cab', name: 'CAB' }, { id: 'docs', name: 'תיעוד' }, { id: 'support', name: 'תמיכה' }
   ];
@@ -69,6 +70,12 @@
     return editProduct(settings, id, { hidden: !!hidden });
   }
 
+  /** @param {string} productId @param {string} userId @returns {string} the path of a system-owner element in settings.json */
+  const ownerPath = (productId, userId) => 'owner:' + productId + ':' + userId;
+
+  /** @param {boolean} hidden @returns {{hidden:boolean}} content of an owner element (owners are hidden, never deleted) */
+  const ownerContent = (hidden) => ({ hidden: !!hidden });
+
   /** @param {Object} settings @returns {{id:string,name:string,hidden:boolean}[]} non-hidden products */
   function activeProducts(settings) {
     return settings.products.list.filter((p) => !p.hidden);
@@ -122,13 +129,16 @@
   const isVisible = (x) => !!x && !x.hidden;
   const defOf = (x) => (x && x.def) || {};
 
-  /** @param {Object} doc template or version document @param {string} id @returns {boolean} a visible stage owner role, field owner role, approval role or go/no-go role equals id */
+  /** @param {Object} node a stage or field @param {string} id @returns {boolean} the position is a row of its responsible or approvers list, or one of its restrict positions */
+  function nodeUsesRole(node, id) {
+    const lists = AL.accessOf(node);
+    return lists.responsible.concat(lists.approvers).some((e) => e.kind === 'position' && e.id === id)
+      || ['responsible', 'approvers'].some((k) => Array.isArray(lists.restrict[k]) && lists.restrict[k].indexOf(id) !== -1);
+  }
+
+  /** @param {Object} doc template or version document @param {string} id @returns {boolean} a visible stage or field lists the position (responsible, approvers or restrict) */
   function docUsesRole(doc, id) {
-    return (doc.stages || []).some((st) => isVisible(defOf(st)) && (defOf(st).ownerRole === id || (st.items || []).some((it) => {
-      const d = defOf(it);
-      const cfg = d.config || {};
-      return isVisible(d) && (d.ownerRole === id || cfg.role === id || (Array.isArray(cfg.roles) && cfg.roles.indexOf(id) !== -1));
-    })));
+    return (doc.stages || []).some((st) => isVisible(defOf(st)) && (nodeUsesRole(st, id) || (st.items || []).some((it) => isVisible(defOf(it)) && nodeUsesRole(it, id))));
   }
 
   /**
@@ -136,7 +146,7 @@
    * Archived versions are not scanned.
    * @param {string} id role id
    * @param {{usersDoc?:Object|null, templates?:Object[], versions?:Object[]}} sources documents already loaded
-   * @returns {{users:number, templates:number, versions:number}} users with the role; templates / active versions that use it in a visible stage owner, field owner, approval role or go/no-go roles
+   * @returns {{users:number, templates:number, versions:number}} users with the role; templates / active versions whose visible stages or fields list it (responsible, approvers, restrict)
    */
   function roleUsage(id, sources) {
     const src = sources || {};
@@ -185,7 +195,7 @@
   }
 
   const api = {
-    DEFAULT_ROLES, MIN_REFRESH_SECONDS, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
+    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
     positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };
   const VT = (root.VT = root.VT || {});

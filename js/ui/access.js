@@ -1,4 +1,4 @@
-// UI permission helper (VT.ui.access): thin wrappers over ctx.access so every screen asks the same way; everything is allowed when ctx.access is absent. Enforcement itself lives in the storage authorizer.
+// UI permission helper (VT.ui.access): thin wrappers over ctx.access so every screen asks the same way; everything is allowed when ctx.access is absent. Viewing and exporting are open to everyone (no gate). Enforcement itself lives in the storage authorizer.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -19,9 +19,14 @@
     return PERM.scopeOfVersion(doc);
   }
 
-  /** @param {Object} ctx @param {Object[]} entries version documents or loaded entries @param {string} [object] default 'version.view' @returns {Object[]} the ones the user may see */
-  function filterVersions(ctx, entries, object) {
-    return ctx.access ? ctx.access.visible(entries, object || 'version.view') : entries;
+  /** @param {Object} ctx @returns {boolean} may the user open versions somewhere (an owner of a system, or scope.all)? Everything is allowed when ctx.access is absent */
+  function ownsAny(ctx) {
+    return ctx.access ? ctx.access.ownsAny() : true;
+  }
+
+  /** @param {Object} ctx @param {string} productId @returns {boolean} owns that system (or holds scope.all) */
+  function isOwner(ctx, productId) {
+    return ctx.access ? ctx.access.isOwner(productId) : true;
   }
 
   /** @param {Object} ctx @param {string} object @param {Object|null} scope @param {Node|null} node @returns {Node|null} the node when allowed, else null (for use as an h() child) */
@@ -29,7 +34,7 @@
     return can(ctx, object, scope) ? node : null;
   }
 
-  const api = { can, canAnywhere, versionScope, filterVersions, onlyIf };
+  const api = { can, canAnywhere, versionScope, ownsAny, isOwner, onlyIf };
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
   VT.ui.access = api;

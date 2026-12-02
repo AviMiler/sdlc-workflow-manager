@@ -323,3 +323,13 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .screens-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
 .screens-form-actions { display: flex; gap: var(--sp-2); }
 .screens-viewer { flex: 1 1 320px; display: flex; flex-direction: column; min-height: 320px; }
+
+/* ---------- access tab (Layer B): who manages, who is a member, who fills / approves what ---------- */
+.access-tab { display: grid; gap: var(--sp-4); }
+.access-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--c-border); }
+.access-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.access-chips .chip.is-suggested { border: 1px dashed var(--c-border); }
+.access-stage-row th, .access-stage-row td { background: var(--c-surface); font-weight: var(--fw-semibold); }
+.access-item-label { font-weight: normal; font-size: var(--fs-sm); }
+.field-owners { font-size: var(--fs-sm); color: var(--c-muted); }
+.join-banner { margin-bottom: var(--sp-3); }

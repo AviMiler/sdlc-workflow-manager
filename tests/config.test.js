@@ -16,7 +16,7 @@ test('ensureConfig creates settings.json (default roles, no products) and an emp
   const s = fs.peek('config/settings.json');
   assert.strictEqual(s.schemaVersion, 1);
   assert.deepStrictEqual(s.products.list, []);
-  assert.strictEqual(s.roles.list.length, 9);
+  assert.strictEqual(s.roles.list.length, 8);
   assert.deepStrictEqual(fs.peek('config/users.json'), { schemaVersion: 1, users: {} });
 });
 

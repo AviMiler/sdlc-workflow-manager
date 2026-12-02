@@ -36,7 +36,7 @@
     let locked = false;
     const toggle = h('button', { type: 'button', class: 'stage-toggle', 'aria-label': 'הצגה או הסתרה של השלב "' + stage.def.title + '"' }, icon('chevron'));
     const el = h('section', { class: 'stage' },
-      h('div', { class: 'stage-header' }, toggle, h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title), pill, h('span', { class: 'topbar-spacer' }), count), note,
+      h('div', { class: 'stage-header' }, toggle, h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title), root.VT.ui.accessChips.chips(rowOptions.ctx, root.VT.accessLists.accessOf(stage).responsible, { readOnly: true }), pill, h('span', { class: 'topbar-spacer' }), count), note,
       h('div', { class: 'stage-body' }, rows.length ? rows.map((r) => r.el) : h('p', { class: 'muted' }, 'אין שדות בשלב')));
     const setClass = () => {
       el.className = 'stage' + (locked ? ' is-locked' : '') + (collapsed[stage.id] ? ' is-collapsed' : '');
@@ -85,10 +85,6 @@
       return undefined;
     }
     const archived = !!(params && params.archived);
-    if (!root.VT.ui.access.can(ctx, archived ? 'version.archive' : 'version.view', root.VT.ui.access.versionScope(r.doc))) {
-      root.VT.ui.accessRequest.renderNoAccess(container, ctx, { file: params.file, doc: r.doc, archived });
-      return undefined;
-    }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session);
@@ -98,12 +94,12 @@
       const can = (object) => root.VT.ui.access.can(ctx, object, scope);
       return {
         meta: can('version.meta.edit'), status: can('version.status.set'), release: can('version.release'), gateOverride: can('version.gate.override'), fill: can('version.fill'),
-        screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: can('version.export')
+        screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: true // viewing and exporting are open to everyone
       };
     };
     const first = perm();
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
-      screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null };
+      screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null, accessTab: null };
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
@@ -117,7 +113,7 @@
       const dirty = session.isDirty();
       view.status.textContent = dirty ? '● שינויים שלא נשמרו' : '';
       view.saveBtn.disabled = !dirty || readOnly;
-      if (view.savebar) view.savebar.hidden = !dirty || readOnly || view.tab !== 'form';
+      if (view.savebar) view.savebar.hidden = !dirty || readOnly || (view.tab !== 'form' && view.tab !== 'access');
     }
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
@@ -149,18 +145,23 @@
     }
 
     const setTab = (tab) => () => { view.tab = tab; if (tab === 'structure') editor.refresh(); draw(); };
+    /** Everyone sees the access tab; only a manager of this version (incl. a system owner, or scope.all) edits it. */
+    /** Enforced, not a member, and not holding scope.all (who acts everywhere): the join-request banner is shown (design 3.2א). */
+    const notMember = () => !archived && !!ctx.access && ctx.access.enforcement === 'on' && !ctx.access.isMember(session.working) && ctx.access.objects.indexOf('scope.all') === -1;
+    const canManage = () => !ctx.access || ctx.access.isManager(session.working);
 
     /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch). */
     function draw() {
       root.VT.ui.embedFrame.closeAll();
       const p = perm();
-      Object.assign(rowOptions, { fillReadOnly: !p.fill, screensReadOnly: !p.screens, lockDecisions: !!(ctx.access && ctx.access.enforcement === 'on') });
+      Object.assign(rowOptions, { fillReadOnly: !p.fill, canFill: (item) => (ctx.access ? ctx.access.canFill(session.working, item) : true), screensReadOnly: !p.screens, lockDecisions: !!(ctx.access && ctx.access.enforcement === 'on') });
       view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, perm: p, onChange: () => updateAll(), screensOpen: () => view.screens.open,
         onScreens: () => { view.screensPanel.toggle(); view.header.update(); }
       });
       view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
+      view.accessTab = root.VT.ui.versionAccessTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
       view.stepper = root.VT.ui.stageStepper.create({ session, onPick: (id) => { const card = view.stages.find((s) => s.id === id); if (card) card.reveal(); } });
       view.stepper.el.hidden = view.tab !== 'form';
       view.saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, icon('save'), 'שמור');
@@ -177,12 +178,14 @@
             p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV') : null)),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
+        notMember() ? root.VT.ui.accessRequest.joinBanner(ctx, { file: params.file, doc: session.working }) : null,
         view.header.el,
-        h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה')),
+        h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('access', 'אחריות וחברים')),
         view.stepper.el,
         view.formArea,
         view.screensPanel.el,
         h('div', { hidden: view.tab !== 'structure' }, editor.el),
+        h('div', { hidden: view.tab !== 'access' }, view.accessTab.el),
         view.savebar);
       updateAll();
     }

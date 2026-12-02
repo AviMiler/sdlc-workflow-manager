@@ -30,12 +30,12 @@ function setupVersion(authorizer, opts) {
   return { fs, store, dirty };
 }
 
-test('readJson accepts schemaVersion 2 for settings and users, and still marks it newer for other files', async () => {
+test('readJson accepts schemaVersion 2 for settings and users, and marks a version file above 2 as newer', async () => {
   const fs = createFakeFs();
   const store = createStorage(fs);
   fs.put('config/users.json', JSON.stringify({ schemaVersion: 2, users: {} }));
   fs.put('config/settings.json', JSON.stringify({ schemaVersion: 3, products: {}, roles: {} }));
-  fs.put('versions/v.json', JSON.stringify(Object.assign(makeVersionDoc(), { schemaVersion: 2 })));
+  fs.put('versions/v.json', JSON.stringify(Object.assign(makeVersionDoc(), { schemaVersion: 3 })));
   assert.strictEqual((await store.readJson('config/users.json')).state, 'ok');
   assert.strictEqual((await store.readJson('config/settings.json')).state, 'newer');
   assert.strictEqual((await store.readJson('versions/v.json')).state, 'newer');

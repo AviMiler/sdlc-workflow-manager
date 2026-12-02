@@ -1,4 +1,4 @@
-// Table-driven UI enforcement tests (PERMISSIONS_DESIGN §5, blueprint 5.1): each control is hidden or disabled for a user whose only role lacks its object, and present with it; a bypassed UI is still refused by the store.
+// Table-driven UI enforcement tests (PERMISSIONS_DESIGN §5, Layer B): each control is hidden or disabled for a user whose only role lacks its object (or who is not a member / not on the field list), and present with it; a bypassed UI is still refused by the store.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -6,15 +6,21 @@ const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const W = require('./helpers/permWorld.js');
 const { item } = require('./helpers/fixtures.js');
+const { el } = require('./helpers/permFixtures.js');
 
 const { bootAs, flush, click, typeInto, setSelect, inputs, selects, rowByLabel, tab, modalBtn } = H;
 const ONE = 'usr_one00001';
-const BASE = ['version.view', 'template.view'];
+const BASE = ['template.view'];
 
-/** Boots as a user whose only role holds exactly `objects` (member of system A). opts: positions, hash, mutate(world), extraMemberships, enforcement. */
+/**
+ * Boots as a user whose only role holds exactly `objects`, a member of version A1 (and of system A). Every field of A1 except the decision fields is opened to all members, so only the objects decide.
+ * opts: positions, hash, mutate(world), extraMemberships, enforcement, owner (the user owns system A), notMember (not a member of A1).
+ */
 async function as(objects, opts) {
   const o = opts || {};
-  const w = W.world({ enforcement: o.enforcement, extraRoles: { one: objects }, extraUsers: { [ONE]: { name: 'יחיד', positions: o.positions || [], directRoles: ['one'] } }, extraMemberships: [W.PRD_A + ':' + ONE].concat(o.extraMemberships || []) });
+  const w = W.world({ enforcement: o.enforcement, extraRoles: { one: objects }, extraUsers: { [ONE]: { name: 'יחיד', positions: o.positions || [], directRoles: ['one'] } }, extraMemberships: [W.PRD_A + ':' + ONE].concat(o.extraMemberships || []), extraOwners: o.owner ? [W.PRD_A + ':' + ONE] : [] });
+  if (!o.notMember) w.docs.a1.members[ONE] = el({ via: 'manual', hidden: false });
+  w.docs.a1.stages.forEach((s) => s.items.forEach((i) => { if (i.access && ['approval', 'gonogo'].indexOf(i.def.type) === -1) i.access = el({ responsible: [] }); }));
   if (o.mutate) o.mutate(w);
   const app = await bootAs(ONE, { world: w, hash: o.hash });
   app.w = w;
@@ -31,65 +37,67 @@ const optionsOf = (sel) => findAll(sel, (n) => n.tag === 'option').map((o) => o.
 
 // ---- topbar tabs -------------------------------------------------------------------------------------------------------------
 const TAB_ROWS = [
-  ['תבניות', ['template.view'], []], ['ארכיון', ['version.archive'], []], ['הגדרות', ['products.manage'], []], ['הגדרות', ['settings.manage'], []], ['הרשאות', ['permissions.manage'], []]
+  ['תבניות', ['template.view'], []], ['הגדרות', ['products.manage'], []], ['הגדרות', ['settings.manage'], []], ['הרשאות', ['permissions.manage'], []]
 ];
-test('tabs: each tab appears only for the object that opens it; dashboard and my tasks are always there', async () => {
-  const bare = await as(['version.view']);
-  assert.deepStrictEqual(tabs(bare), ['דשבורד', 'המשימות שלי']);
+test('tabs: each tab appears only for the object that opens it; dashboard, my tasks and the archive (open viewing) are always there', async () => {
+  const bare = await as(['version.fill']);
+  assert.deepStrictEqual(tabs(bare), ['דשבורד', 'המשימות שלי', 'ארכיון']);
   for (const [label, objects] of TAB_ROWS) {
-    const app = await as(['version.view'].concat(objects));
+    const app = await as(['version.fill'].concat(objects));
     assert.ok(tabs(app).indexOf(label) !== -1, label + ' with ' + objects.join());
   }
 });
 
 // ---- dashboard ---------------------------------------------------------------------------------------------------------------
-test('dashboard: "new version" and CSV export need version.create / version.export; the empty-state action needs version.create', async () => {
+test('dashboard: "new version" and its empty-state action appear for a system owner only; CSV export is open to everyone', async () => {
   const none = await as(BASE);
   assert.ok(!buttonText(none, 'גירסה חדשה'));
-  assert.ok(!buttonText(none, 'ייצוא CSV'));
-  const full = await as(BASE.concat(['version.create', 'version.export']));
-  assert.ok(buttonText(full, 'גירסה חדשה') && buttonText(full, 'ייצוא CSV'));
+  assert.ok(buttonText(none, 'ייצוא CSV'), 'export needs no object');
+  const owner = await as(BASE, { owner: true });
+  assert.ok(buttonText(owner, 'גירסה חדשה') && buttonText(owner, 'ייצוא CSV'));
   const emptyNo = await as(BASE, { mutate: (w) => { w.versions = {}; } });
   assert.ok(!buttonText(emptyNo, 'יצירת גירסה חדשה'));
-  const emptyYes = await as(BASE.concat(['version.create']), { mutate: (w) => { w.versions = {}; } });
+  const emptyYes = await as(BASE, { owner: true, mutate: (w) => { w.versions = {}; } });
   assert.ok(buttonText(emptyYes, 'יצירת גירסה חדשה'));
 });
 
 // ---- new version -------------------------------------------------------------------------------------------------------------
-test('new version: the system picker lists only systems where the user may create; none -> a banner', async () => {
-  const some = await as(BASE.concat(['version.create']));
+test('new version: the system picker lists only the systems the user owns; none -> a banner', async () => {
+  const some = await as(BASE, { owner: true });
   await some.VT.ui.app.ctx.nav('versionNew');
   await flush();
   assert.deepStrictEqual(optionsOf(selects(rowByLabel(some.$('view'), 'מערכת'))[0]), [W.PRD_A], 'system B is not offered');
-  const off = await as(BASE.concat(['version.create']), { enforcement: 'off' });
+  const off = await as(BASE, { enforcement: 'off' });
   await off.VT.ui.app.ctx.nav('versionNew');
   await flush();
   assert.deepStrictEqual(optionsOf(selects(rowByLabel(off.$('view'), 'מערכת'))[0]), [W.PRD_A, W.PRD_B], 'with enforcement off every system is offered');
   const none = await as(BASE);
   await none.VT.ui.app.ctx.nav('versionNew');
   await flush();
-  assert.ok(textOf(none.$('view')).indexOf('אין לך הרשאה ליצור גירסה באף מערכת') !== -1);
+  assert.ok(textOf(none.$('view')).indexOf('אינך אחראי של אף מערכת') !== -1);
   assert.ok(!buttonText(none, 'צור גירסה'));
 });
 
 // ---- version header ----------------------------------------------------------------------------------------------------------
-test('version header: the detail inputs are disabled without version.meta.edit', async () => {
-  const no = await openA1(['version.view']);
+test('version header: the detail inputs are disabled without version.meta.edit, and for a non-member even with it', async () => {
+  const notMember = await openA1(['version.meta.edit'], { notMember: true });
+  assert.ok(inputs(rowByLabel(notMember.$('view'), 'שם'))[0].disabled, 'a non-member only reads');
+  const no = await openA1(['version.fill']);
   const name = () => inputs(rowByLabel(no.$('view'), 'שם'))[0];
   assert.ok(name().disabled);
   assert.ok(selects(rowByLabel(no.$('view'), 'סוג'))[0].disabled);
-  const yes = await openA1(['version.view', 'version.meta.edit']);
+  const yes = await openA1(['version.fill', 'version.meta.edit']);
   assert.ok(on(inputs(rowByLabel(yes.$('view'), 'שם'))[0]));
 });
 
 test('status select: disabled without status.set/release; "released" is offered only with version.release', async () => {
   const sel = (app) => selects(rowByLabel(app.$('view'), 'סטטוס'))[0];
-  const none = await openA1(['version.view']);
+  const none = await openA1(['version.fill']);
   assert.ok(sel(none).disabled);
-  const set = await openA1(['version.view', 'version.status.set']);
+  const set = await openA1(['version.fill', 'version.status.set']);
   assert.ok(on(sel(set)));
   assert.ok(optionsOf(sel(set)).indexOf('released') === -1 && optionsOf(sel(set)).indexOf('testing') !== -1);
-  const rel = await openA1(['version.view', 'version.release']);
+  const rel = await openA1(['version.fill', 'version.release']);
   assert.ok(on(sel(rel)));
   assert.ok(optionsOf(sel(rel)).indexOf('released') !== -1);
   assert.ok(optionsOf(sel(rel)).indexOf('testing') === -1, 'release alone does not allow other status changes');
@@ -97,7 +105,7 @@ test('status select: disabled without status.set/release; "released" is offered 
 
 test('release gate: without version.gate.override a warning gate is a blocking message; with it the confirmation is offered', async () => {
   const warn = (w) => { w.docs.a1.rules.releaseGate = 'warn'; };
-  const blocked = await openA1(['version.view', 'version.release'], { mutate: warn });
+  const blocked = await openA1(['version.fill', 'version.release'], { mutate: warn });
   setSelect(selects(rowByLabel(blocked.$('view'), 'סטטוס'))[0], 'released');
   await flush();
   assert.ok(textOf(blocked.$('modal-root')).indexOf('לא ניתן לעבור') !== -1);
@@ -105,7 +113,7 @@ test('release gate: without version.gate.override a warning gate is a blocking m
   click(modalBtn(blocked, 'סגור'));
   await flush();
   assert.strictEqual(blocked.VT.ui.router.hasUnsaved(), false, 'nothing was changed');
-  const allowed = await openA1(['version.view', 'version.release', 'version.gate.override'], { mutate: warn });
+  const allowed = await openA1(['version.fill', 'version.release', 'version.gate.override'], { mutate: warn });
   setSelect(selects(rowByLabel(allowed.$('view'), 'סטטוס'))[0], 'released');
   await flush();
   assert.ok(textOf(allowed.$('modal-root')).indexOf('שדות שלא הושלמו') !== -1);
@@ -113,28 +121,46 @@ test('release gate: without version.gate.override a warning gate is a blocking m
 });
 
 // ---- fields ------------------------------------------------------------------------------------------------------------------
-test('field rows: the value editors and the due/assignee details are disabled without version.fill', async () => {
-  const no = await openA1(['version.view']);
+test('field rows: the value editors and the due/assignee details are disabled without version.fill, and for a non-member', async () => {
+  const notMember = await openA1(['version.fill'], { notMember: true });
+  assert.ok(editorOf(fieldRow(notMember, 'Branch')).disabled, 'an open field needs membership');
+  const no = await openA1(['template.view']);
   assert.ok(editorOf(fieldRow(no, 'Branch')).disabled);
   assert.ok(findAll(fieldRow(no, 'Branch'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0].disabled);
-  const yes = await openA1(['version.view', 'version.fill']);
+  const yes = await openA1(['version.fill']);
   assert.ok(on(editorOf(fieldRow(yes, 'Branch'))));
 });
 
-test('approval and go/no-go buttons need version.fill AND the field position when permissions are enforced', async () => {
-  const noPos = await openA1(['version.view', 'version.fill']);
+test('a field with a responsible list is editable only for the listed (by name or by position), not for a plain member', async () => {
+  const listFor = (rows) => (w) => { w.docs.a1.stages[1].items.find((i) => i.def.label === 'Branch').access = el({ responsible: rows }); };
+  const plain = await openA1(['version.fill'], { mutate: listFor([{ kind: 'position', id: 'qa' }]) });
+  assert.ok(editorOf(fieldRow(plain, 'Branch')).disabled);
+  assert.ok(on(editorOf(fieldRow(plain, 'Code Review הושלם'))), 'an open field next to it stays editable for a member');
+  const holder = await openA1(['version.fill'], { mutate: listFor([{ kind: 'position', id: 'qa' }]), positions: ['qa'] });
+  assert.ok(on(editorOf(fieldRow(holder, 'Branch'))));
+  const byName = await openA1(['version.fill'], { mutate: listFor([{ kind: 'user', id: ONE }]) });
+  assert.ok(on(editorOf(fieldRow(byName, 'Branch'))));
+});
+
+test('approval and go/no-go buttons need version.fill AND a place in the approvers list when permissions are enforced', async () => {
+  const noPos = await openA1(['version.fill']);
   assert.ok(byText(fieldRow(noPos, 'אישור QA'), 'button', 'אשר').disabled, 'filling is not enough: the position qa is missing');
-  const withPos = await openA1(['version.view', 'version.fill'], { positions: ['qa'] });
+  const withPos = await openA1(['version.fill'], { positions: ['qa'] });
   assert.ok(on(byText(fieldRow(withPos, 'אישור QA'), 'button', 'אשר')));
   assert.ok(byText(fieldRow(withPos, 'אישור CAB'), 'button', 'אשר').disabled, 'but only that position');
   const gonogo = findAll(fieldRow(withPos, 'החלטת Go/No-Go'), (n) => n.tag === 'button' && textOf(n) === 'Go');
   assert.ok(gonogo.some((b) => !b.disabled) && gonogo.some((b) => b.disabled));
-  const noFill = await openA1(['version.view'], { positions: ['qa'] });
+  const noFill = await openA1(['template.view'], { positions: ['qa'] });
   assert.ok(byText(fieldRow(noFill, 'אישור QA'), 'button', 'אשר').disabled);
+  const byName = await openA1(['version.fill'], { mutate: (w) => { w.docs.a1.stages[2].items.find((i) => i.def.label === 'אישור QA').access = el({ responsible: [], approvers: [{ kind: 'user', id: ONE }] }); } });
+  assert.ok(on(byText(fieldRow(byName, 'אישור QA'), 'button', 'אשר')), 'a user named in the approvers list may approve without the position');
+  const empty = await openA1(['version.fill'], { positions: ['qa'], mutate: (w) => { w.docs.a1.stages[2].items.find((i) => i.def.label === 'אישור QA').access = el({ responsible: [], approvers: [] }); } });
+  assert.ok(byText(fieldRow(empty, 'אישור QA'), 'button', 'אשר').disabled, 'no approvers: nobody (D3)');
+  assert.ok(textOf(fieldRow(empty, 'אישור QA')).indexOf('לא הוגדרו מאשרים') !== -1);
 });
 
 test('with enforcement off the approval buttons stay enabled and are refused on click, as before', async () => {
-  const app = await openA1(['version.view'], { enforcement: 'off' });
+  const app = await openA1(['template.view'], { enforcement: 'off' });
   const btn = byText(fieldRow(app, 'אישור CAB'), 'button', 'אשר');
   assert.ok(on(btn));
   click(btn);
@@ -145,11 +171,11 @@ test('with enforcement off the approval buttons stay enabled and are refused on 
 const withEmbed = (w) => { w.docs.a1.stages[0].items.push(item('itm_embd0001', 'embed', 'לוח בקרה', { config: { url: 'https://example.com/board' } })); };
 
 test('embed "שנה כתובת" and the linked-screens panel editing need version.screens.edit', async () => {
-  const no = await openA1(['version.view'], { mutate: withEmbed });
+  const no = await openA1(['version.fill'], { mutate: withEmbed });
   assert.strictEqual(byText(fieldRow(no, 'לוח בקרה'), 'button', 'שנה כתובת'), undefined);
   click(byText(no.$('view'), 'button', 'מסכים מקושרים (0)'));
   assert.ok(findAll(no.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').every((b) => b.hidden));
-  const yes = await openA1(['version.view', 'version.screens.edit'], { mutate: withEmbed });
+  const yes = await openA1(['version.fill', 'version.screens.edit'], { mutate: withEmbed });
   assert.ok(byText(fieldRow(yes, 'לוח בקרה'), 'button', 'שנה כתובת'));
   click(byText(yes.$('view'), 'button', 'מסכים מקושרים (0)'));
   assert.ok(findAll(yes.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').some((b) => !b.hidden));
@@ -158,26 +184,25 @@ test('embed "שנה כתובת" and the linked-screens panel editing need versio
 test('structure tab: read-only without version.structure.edit; rules editor follows version.rules.edit on its own; pull needs structure.edit', async () => {
   const openStructure = async (objects) => { const app = await openA1(objects); click(byText(app.$('view'), 'button', 'מבנה')); await flush(); return app; };
   const rulesSelect = (app) => selects(rowByLabel(app.$('view'), 'שער שחרור (מעבר לסטטוס released)'))[0];
-  const none = await openStructure(['version.view']);
+  const none = await openStructure(['version.fill']);
   assert.ok(textOf(none.$('view')).indexOf('לקריאה בלבד') !== -1);
   assert.ok(!buttonText(none, '+ שלב'));
   assert.ok(rulesSelect(none).disabled);
   assert.ok(!buttonText(none, 'משוך שדות חדשים מהתבנית'));
-  const structure = await openStructure(['version.view', 'version.structure.edit']);
+  const structure = await openStructure(['version.fill', 'version.structure.edit']);
   assert.ok(buttonText(structure, '+ שלב'));
   assert.ok(rulesSelect(structure).disabled, 'structure.edit does not include the rules');
   assert.ok(buttonText(structure, 'משוך שדות חדשים מהתבנית'));
-  const rules = await openStructure(['version.view', 'version.rules.edit']);
+  const rules = await openStructure(['version.fill', 'version.rules.edit']);
   assert.ok(!buttonText(rules, '+ שלב'), 'builder stays read-only');
   assert.ok(on(rulesSelect(rules)));
 });
 
-test('print and CSV of a version need version.export', async () => {
-  const no = await openA1(['version.view']);
-  assert.ok(!buttonText(no, 'הדפסה'));
-  assert.ok(!buttonText(no, 'ייצוא CSV'));
-  const yes = await openA1(['version.view', 'version.export']);
-  assert.ok(buttonText(yes, 'הדפסה') && buttonText(yes, 'ייצוא CSV'));
+test('print and CSV of a version are open to everyone, member or not', async () => {
+  for (const opts of [{}, { notMember: true }]) {
+    const app = await openA1(['template.view'], opts);
+    assert.ok(buttonText(app, 'הדפסה') && buttonText(app, 'ייצוא CSV'), JSON.stringify(opts));
+  }
 });
 
 // ---- templates ---------------------------------------------------------------------------------------------------------------
@@ -205,14 +230,14 @@ test('template builder is read-only without template.edit, and the route is refu
   assert.ok(!buttonText(ro, '+ שלב'));
   const rw = await as(['template.view', 'template.edit'], { hash });
   assert.ok(buttonText(rw, '+ שלב'));
-  const denied = await as(['version.view'], { hash });
+  const denied = await as(['version.fill'], { hash });
   assert.ok(textOf(denied.$('view')).indexOf('אין לך הרשאה לצפות בתבניות') !== -1);
   assert.ok(!buttonText(denied, '+ שלב'));
 });
 
 // ---- settings ----------------------------------------------------------------------------------------------------------------
 test('settings: the systems card follows products.manage; the positions card and parameters follow settings.manage', async () => {
-  const open = async (objects) => { const app = await as(['version.view'].concat(objects)); click(tab(app, 'הגדרות')); await flush(); return app; };
+  const open = async (objects) => { const app = await as(['version.fill'].concat(objects)); click(tab(app, 'הגדרות')); await flush(); return app; };
   const addButtons = (app, title) => findAll(W.cardOf(app, title), (n) => n.tag === 'button' && textOf(n) === '+ הוספה');
   const products = await open(['products.manage']);
   assert.strictEqual(addButtons(products, 'מערכות').length, 1);
@@ -238,22 +263,22 @@ test('"my positions" is read-only under enforcement unless the user holds permis
 
 // ---- bypass ------------------------------------------------------------------------------------------------------------------
 test('a stale or bypassed UI is still refused: a save without the object shows the refusal and keeps the edit', async () => {
-  const app = await openA1(['version.view', 'version.fill']);
+  const app = await openA1(['version.fill']);
   const row = fieldRow(app, 'Branch');
   const perms = app.mem.peek('config/permissions.json');
-  perms.roles.list.find((r) => r.id === 'one').objects = ['version.view'];
+  perms.roles.list.find((r) => r.id === 'one').objects = ['template.view'];
   app.mem.put('config/permissions.json', JSON.stringify(perms));
   typeInto(inputs(editorOf(row))[0], 'main');
   click(buttonText(app, 'שמור'));
   await flush();
   const text = app.errorToasts().join(' ');
-  assert.ok(text.indexOf('מילוי שדות') !== -1, 'the message names the missing permission');
+  assert.ok(text.indexOf('אינך ברשימת האחראים או המאשרים') !== -1, 'the message says the user is not listed');
   assert.ok(app.VT.ui.router.hasUnsaved(), 'the edit is still in the form');
   assert.strictEqual(itemByLabel(app.mem.peek('versions/' + W.world().files.a1), 'Branch').value.data.text, undefined);
 });
 
 test('with enforcement on, what the form really sends (text, task tick, due date) is accepted by the authorizer', async () => {
-  const app = await openA1(['version.view', 'version.fill']);
+  const app = await openA1(['version.fill']);
   typeInto(inputs(editorOf(fieldRow(app, 'Branch')))[0], 'main');
   const tick = inputs(editorOf(fieldRow(app, 'Code Review הושלם')))[0];
   tick.checked = true;

@@ -2,18 +2,19 @@
 
 נקודת פתיחה בלבד. הכלי יטען אותן בהפעלה הראשונה (אם `templates/` ריקה), ומשם הכול ניתן לעריכה בממשק.
 מקרא: **דרישה**: B = `block`, W = `warn`, O = `optional`. **NA** = מותר "לא רלוונטי".
+**הרשאות (שכבה ב, 2026-12-02):** עמודת "תפקיד" היא רשימת `responsible` של השדה (תפקיד אחד; "—" = רשימה ריקה = כל חברי הגירסה), וכותרת השלב בסוגריים היא ה־`responsible` של השלב. בשדות approval/gonogo הערך `role:` / `roles:` הוא רשימת `approvers` (שורות תפקיד). **התפקיד `release_manager` הוסר** מרשימת ברירת המחדל ומהתבניות (שדות שהיו בבעלותו, ושורתו ב־Go/No-Go, ללא תפקיד); ראו SPEC §5.2ב.
 ברירות מחדל לכל התבניות: תלות כל שלב בשלב הקודם במצב `warn`, `releaseGate: warn`, `requireNoteOnOverride: true`.
 
 ## 1. שחרור רגיל (`versionType: minor/major`)
 
-### 1. תכנון ופתיחה (release_manager)
+### 1. תכנון ופתיחה (ללא תפקיד אחראי)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
-| קישור Epic / Jira | link | W | | release_manager | |
-| תכולת הגירסה | textarea | W | | release_manager | |
-| מערכות מושפעות | multiselect | O | | release_manager | אפשרויות לפי ארגון |
-| אחראי פיתוח | person | W | | release_manager | role: dev |
-| אחראי QA | person | W | | release_manager | role: qa |
+| קישור Epic / Jira | link | W | | — | |
+| תכולת הגירסה | textarea | W | | — | |
+| מערכות מושפעות | multiselect | O | | — | אפשרויות לפי ארגון |
+| אחראי פיתוח | person | W | | — | role: dev |
+| אחראי QA | person | W | | — | role: qa |
 
 ### 2. פיתוח (dev)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
@@ -56,16 +57,16 @@
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
 | חלון התקנה | datetime | B | | noc | |
-| NOC עודכן על השחרור | task | B | | release_manager | |
+| NOC עודכן על השחרור | task | B | | — | |
 | עדכון ניטור / התראות | task | W | ✓ | noc | |
 | בדיקת NOC לפני התקנה | approval | B | | noc | role: noc |
 
 ### 7. Change Management / CAB (cab)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
-| בקשת שינוי (CR) | link | B | | release_manager | |
+| בקשת שינוי (CR) | link | B | | — | |
 | תוכנית Rollback | link | B | | dev | |
-| הערכת סיכון | select | W | | release_manager | נמוך / בינוני / גבוה |
+| הערכת סיכון | select | W | | — | נמוך / בינוני / גבוה |
 | אישור CAB | approval | B | | cab | role: cab |
 
 ### 8. תיעוד, הדרכה ותקשורת (docs)
@@ -74,24 +75,24 @@
 | Release Notes | link | W | | docs | |
 | עדכון תיעוד משתמש | task | W | ✓ | docs | |
 | תדרוך צוות תמיכה | task | W | ✓ | support | |
-| הודעה ללקוחות / גורמים | task | O | ✓ | release_manager | |
+| הודעה ללקוחות / גורמים | task | O | ✓ | — | |
 
-### 9. שחרור לייצור (release_manager)
+### 9. שחרור לייצור (ללא תפקיד אחראי)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
-| החלטת Go/No-Go | gonogo | B | | release_manager | roles: release_manager, qa, dba, noc |
+| החלטת Go/No-Go | gonogo | B | | — | approvers: qa, dba, noc |
 | מועד התקנה בפועל | datetime | B | | noc | |
 | הותקן על ידי | person | W | | noc | |
 | בדיקות Smoke בייצור | checklist | B | | qa | entries: כניסה למערכת, תהליך מרכזי, ממשקים, לוגים |
 | בדיקת NOC אחרי התקנה | approval | B | | noc | role: noc |
 
-### 10. אחרי שחרור (release_manager)
+### 10. אחרי שחרור (ללא תפקיד אחראי)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
 | ניטור 24 שעות | status | W | | noc | |
-| בעיות שנמצאו | textarea | O | | release_manager | |
-| נדרש Rollback? | select | W | | release_manager | כן/לא |
-| סגירת גירסה | task | W | | release_manager | |
+| בעיות שנמצאו | textarea | O | | — | |
+| נדרש Rollback? | select | W | | — | כן/לא |
+| סגירת גירסה | task | W | | — | |
 
 ## 2. Hotfix (`versionType: hotfix`)
 | שלב | שדות |
@@ -100,7 +101,7 @@
 | 2. בדיקות ממוקדות | בדיקת התיקון (status, B) · רגרסיה מצומצמת (status, W, NA) · אישור QA (approval qa, B) |
 | 3. DBA | יש שינויי DB? (select, B) · סקריפטים (link, B, NA) · עדכון DBA (approval dba, B, NA) |
 | 4. אישורים | בקשת שינוי (link, W) · תוכנית Rollback (link, B) · אישור CAB (approval cab, W, NA) |
-| 5. שחרור | Go/No-Go (gonogo: release_manager, qa, noc, B) · חלון התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, B) · בדיקת NOC אחרי התקנה (approval noc, B) |
+| 5. שחרור | Go/No-Go (gonogo, approvers: qa, noc, B) · חלון התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, B) · בדיקת NOC אחרי התקנה (approval noc, B) |
 | 6. סגירה | Release Notes (link, W) · סגירת גירסה (task, W) |
 
 ## 3. חירום (`versionType: emergency`)

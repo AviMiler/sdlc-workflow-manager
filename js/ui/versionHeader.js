@@ -37,8 +37,7 @@
     return [
       item('folder', 'מערכת', root.VT.settings.productName(ctx.settings, meta('productId')) || '—'),
       item('flow', 'סוג', type ? type.label : meta('versionType') || '—'),
-      item('calendar', 'שחרור', planned ? dmy(planned) : '—', due),
-      item('person', 'מנהל שחרור', O.userName(ctx, meta('releaseManager')) || '—')
+      item('calendar', 'שחרור', planned ? dmy(planned) : '—', due)
     ];
   }
 
@@ -79,15 +78,8 @@
     const { session, ctx } = o;
     const meta = (k) => session.working.meta[k].value;
     const rows = {};
-    /** With permissions set up, choosing a release manager also makes them a member of the version (a previously chosen one that was never saved is dropped again). */
-    function followReleaseManager(userId) {
-      Object.keys(session.dirty).filter((p) => /^member:/.test(p) && session.dirty[p].baseRev === null && session.dirty[p].newContent.via === 'releaseManager').forEach((p) => session.discard(p));
-      const add = root.VT.permissionsAdmin.releaseManagerMemberEdit(session.working, userId);
-      if (add) session.set(add.path, add.content);
-    }
     const setMeta = (k) => (v) => {
       session.set('meta.' + k, { value: v });
-      if (k === 'releaseManager' && ctx.perms) followReleaseManager(v);
       o.onChange();
     };
     const field = (k, label, control) => { rows[k] = C.row(label, control); return rows[k]; };
@@ -105,7 +97,6 @@
       field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
       field('versionType', 'סוג', C.select(O.VERSION_TYPES, meta('versionType'), setMeta('versionType'), dis)),
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
-      field('releaseManager', 'מנהל שחרור', C.select(O.userOptions(ctx, meta('releaseManager')), meta('releaseManager'), setMeta('releaseManager'), dis)),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('status', 'סטטוס', statusSel),
       field('notes', 'הערות', C.textarea(meta('notes'), setMeta('notes'), dis)));

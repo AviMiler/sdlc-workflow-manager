@@ -3,7 +3,7 @@
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const S = require('../js/core/schema.js');
-const { makeVersionDoc } = require('./helpers/fixtures.js');
+const { makeV1VersionDoc: makeVersionDoc } = require('./helpers/fixtures.js');
 
 test('CURRENT_SCHEMA_VERSION is 1', () => {
   assert.strictEqual(S.CURRENT_SCHEMA_VERSION, 1);

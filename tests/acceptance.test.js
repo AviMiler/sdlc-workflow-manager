@@ -72,14 +72,14 @@ test('criterion 1 (variant): checklist entries and go/no-go votes by different p
   const b = await client(w, DANA);
   const gng = item(a.session.working, 'החלטת Go/No-Go');
   const qa = { id: RINA.id, name: RINA.name, roles: ['qa'] };
-  const rm = { id: DANA.id, name: DANA.name, roles: ['release_manager'] };
+  const rm = { id: DANA.id, name: DANA.name, roles: ['dba'] };
   assert.strictEqual(V.applyDecision(a.session, gng.id, qa, { entryKey: 'qa', vote: 'go' }).ok, true);
-  assert.strictEqual(V.applyDecision(b.session, gng.id, rm, { entryKey: 'release_manager', vote: 'go' }).ok, true);
+  assert.strictEqual(V.applyDecision(b.session, gng.id, rm, { entryKey: 'dba', vote: 'go' }).ok, true);
   assert.strictEqual((await a.save()).status, 'saved');
   assert.strictEqual((await b.save()).status, 'saved');
   const votes = item(w.fs.peek(w.path), 'החלטת Go/No-Go').value.entries;
   assert.strictEqual(votes.qa.data.vote, 'go');
-  assert.strictEqual(votes.release_manager.data.vote, 'go');
+  assert.strictEqual(votes.dba.data.vote, 'go');
 });
 
 test('criterion 2: the same field edited by two users shows the second saver who/when/why and lets them choose; nothing disappears', async () => {
@@ -276,7 +276,7 @@ test('criterion 8: a corrupt file is skipped by the dashboard load, reported, an
 
 test('criterion 8 (variant): a file written by a newer app version is shown but opened read-only', async () => {
   const w = await world();
-  const newer = Object.assign(E.deepClone(w.doc), { schemaVersion: 2 });
+  const newer = Object.assign(E.deepClone(w.doc), { schemaVersion: 3 });
   w.fs.put('versions/newer.json', JSON.stringify(newer));
   const { entries } = await w.store.loadVersions();
   assert.strictEqual(entries.find((e) => e.file === 'newer.json').state, 'newer');

@@ -13,7 +13,7 @@ const ids = require('../js/core/ids.js');
 const { DANA, YOSI, T0, T1, T2 } = require('./helpers/fixtures.js');
 
 const NOW = '2026-12-01T12:00:00.000Z';
-const META = { name: 'גבייה 4.2', versionNumber: '4.2.0', productId: 'prd_a1b2c3d4', plannedRelease: '2026-12-20', releaseManager: DANA.id, jiraLink: 'https://jira/EPIC-1', notes: '' };
+const META = { name: 'גבייה 4.2', versionNumber: '4.2.0', productId: 'prd_a1b2c3d4', plannedRelease: '2026-12-20', jiraLink: 'https://jira/EPIC-1', notes: '' };
 const regular = () => D.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_regular').doc;
 const emergency = () => D.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_emergency').doc;
 const make = (tpl, meta) => V.createVersionFromTemplate(tpl || regular(), Object.assign({}, META, meta || {}), DANA, T1);
@@ -25,14 +25,14 @@ test('createVersionFromTemplate: valid shape, ver_ id, origin, meta elements at 
   const v = make(tpl);
   assert.deepStrictEqual(SCH.validateShape('version', v), { ok: true, errors: [] });
   assert.ok(ids.isId(v.id, 'ver'));
-  assert.strictEqual(v.schemaVersion, 1);
+  assert.strictEqual(v.schemaVersion, 2);
   assert.deepStrictEqual(v.origin, { templateId: 'tpl_default_regular', templateRev: 1, createdAt: T1, createdBy: DANA });
   assert.strictEqual(v.meta.name.value, 'גבייה 4.2');
   assert.strictEqual(v.meta.status.value, 'planning');
   assert.strictEqual(v.meta.versionType.value, 'minor');
   assert.strictEqual(v.meta.plannedRelease.value, '2026-12-20');
   Object.keys(v.meta).forEach((k) => { assert.strictEqual(v.meta[k].rev, 1); assert.deepStrictEqual(v.meta[k].by, DANA); });
-  assert.deepStrictEqual(Object.keys(v.meta).sort(), ['jiraLink', 'name', 'notes', 'plannedRelease', 'productId', 'releaseManager', 'status', 'versionNumber', 'versionType']);
+  assert.deepStrictEqual(Object.keys(v.meta).sort(), ['jiraLink', 'name', 'notes', 'plannedRelease', 'productId', 'status', 'versionNumber', 'versionType']);
 });
 
 test('createVersionFromTemplate copies stages, fields and rules with origin links and fresh elements', () => {
@@ -264,8 +264,8 @@ test('summarize builds the dashboard row with names, progress, stage states and 
   s.patch('item:' + label(s.working, 'Code Review הושלם').id + '.value', { data: { done: true } });
   const row = V.summarize(s.working, { productName: () => 'גבייה', userName: () => 'דנה' }, NOW);
   assert.deepStrictEqual(
-    { productName: row.productName, name: row.name, versionNumber: row.versionNumber, versionType: row.versionType, status: row.status, plannedRelease: row.plannedRelease, releaseManagerName: row.releaseManagerName },
-    { productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'planning', plannedRelease: '2026-12-20', releaseManagerName: 'דנה' }
+    { productName: row.productName, name: row.name, versionNumber: row.versionNumber, versionType: row.versionType, status: row.status, plannedRelease: row.plannedRelease },
+    { productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'planning', plannedRelease: '2026-12-20' }
   );
   assert.strictEqual(row.stageStates.length, 10);
   assert.strictEqual(row.stageStates[1].state, 'in_progress');
@@ -301,4 +301,91 @@ test('templates never carry linkedScreens, and pulling from a template leaves a 
   const { tpl: evolved, added } = evolvedTemplate();
   V.applyPull(s0, evolved, { stageIds: [], itemIds: [added.id] }, DANA, T2);
   assert.strictEqual(JSON.stringify(s0.working.linkedScreens), before);
+});
+
+test('createVersionFromTemplate copies the template lists into fresh rev-1 access elements (the template is unchanged, the copy is independent)', () => {
+  const tpl = regular();
+  const before = JSON.stringify(tpl);
+  const v = make(tpl);
+  const qa = label(v, 'אישור QA');
+  assert.deepStrictEqual([qa.access.rev, qa.access.by], [1, DANA]);
+  assert.deepStrictEqual([qa.access.responsible, qa.access.approvers], [[{ kind: 'position', id: 'qa' }], [{ kind: 'position', id: 'qa' }]]);
+  assert.deepStrictEqual(label(v, 'Code Review הושלם').access.responsible, [{ kind: 'position', id: 'dev' }]);
+  assert.strictEqual('approvers' in label(v, 'Code Review הושלם').access, false);
+  assert.deepStrictEqual(v.stages[2].access.responsible, [{ kind: 'position', id: 'qa' }], 'the stage list is copied too');
+  qa.access.responsible.push({ kind: 'user', id: 'usr_a' });
+  assert.strictEqual(JSON.stringify(tpl), before, 'editing the version never touches the template');
+});
+
+test('createVersionFromTemplate gives display-only fields no access element', () => {
+  const tpl = regular();
+  tpl.stages[0].items.push(T.newItem('heading', { label: 'כותרת', config: { text: 'x' }, access: { responsible: [] } }, DANA, T0));
+  const v = make(tpl);
+  assert.strictEqual(label(v, 'כותרת').access, undefined);
+});
+
+test('createVersionFromTemplate always makes the creator both a member (via creator) and the one manager', () => {
+  const v = make();
+  assert.deepStrictEqual(Object.keys(v.members), [DANA.id]);
+  assert.strictEqual(v.members[DANA.id].via, 'creator');
+  assert.deepStrictEqual(Object.keys(v.managers), [DANA.id]);
+  assert.strictEqual(v.managers[DANA.id].hidden, false);
+});
+
+test('picks: users chosen for a template position join every list that names it, become members via field, and the restriction is recorded; the creator keeps "creator"', () => {
+  const v = V.createVersionFromTemplate(regular(), META, DANA, T1, { picks: { qa: [YOSI.id, DANA.id], dba: ['usr_dba00001'] } });
+  const qa = label(v, 'אישור QA');
+  assert.deepStrictEqual(qa.access.responsible, [{ kind: 'position', id: 'qa' }, { kind: 'user', id: YOSI.id }, { kind: 'user', id: DANA.id }]);
+  assert.deepStrictEqual(qa.access.approvers, [{ kind: 'position', id: 'qa' }, { kind: 'user', id: YOSI.id }, { kind: 'user', id: DANA.id }]);
+  assert.deepStrictEqual(qa.access.restrict, { responsible: ['qa'], approvers: ['qa'] });
+  const gng = label(v, 'החלטת Go/No-Go');
+  assert.deepStrictEqual(gng.access.approvers.map((e) => e.kind + ':' + e.id), ['position:qa', 'position:dba', 'position:noc', 'user:' + YOSI.id, 'user:' + DANA.id, 'user:usr_dba00001']);
+  assert.deepStrictEqual(Object.keys(v.members).sort(), [DANA.id, YOSI.id, 'usr_dba00001'].sort());
+  assert.strictEqual(v.members[YOSI.id].via, 'field');
+  assert.strictEqual(v.members[DANA.id].via, 'creator');
+  assert.strictEqual(v.stages[2].access.restrict, undefined, 'a stage list has no restriction');
+  assert.deepStrictEqual(v.stages[2].access.responsible, [{ kind: 'position', id: 'qa' }, { kind: 'user', id: YOSI.id }, { kind: 'user', id: DANA.id }]);
+});
+
+test('only lists that the template filled in are restricted: a field with positions in one list only has no restriction on the other', () => {
+  const gng = label(make(), 'החלטת Go/No-Go');
+  assert.deepStrictEqual(gng.access.responsible, []);
+  assert.deepStrictEqual(gng.access.restrict, { approvers: ['qa', 'dba', 'noc'] });
+  assert.deepStrictEqual(label(make(), 'Branch').access.restrict, { responsible: ['dev'] });
+});
+
+test('applyPull gives a pulled field the suggestion of its version stage (never the template list) and a pulled stage empty lists', () => {
+  const tpl = regular();
+  const v = make(tpl);
+  v.stages[1].access = E.newElement({ responsible: [{ kind: 'user', id: YOSI.id }] }, DANA, T1);
+  const newItem = T.newItem('text', { label: 'חדש מהתבנית', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, DANA, T0);
+  tpl.stages[1].items.push(newItem);
+  const newStage = T.newStage({ title: 'שלב חדש', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, DANA, T0);
+  newStage.items.push(T.newItem('text', { label: 'בשלב חדש', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, DANA, T0));
+  tpl.stages.push(newStage);
+  const s = open(v);
+  V.applyPull(s, tpl, { stageIds: [newStage.id], itemIds: [newItem.id, newStage.items[0].id] }, DANA, T2);
+  assert.deepStrictEqual(P.findItem(s.working, newItem.id).item.access.responsible, [{ kind: 'user', id: YOSI.id, suggested: true }]);
+  assert.deepStrictEqual(P.findStage(s.working, newStage.id).access.responsible, []);
+  assert.deepStrictEqual(P.findItem(s.working, newStage.items[0].id).item.access.responsible, []);
+});
+
+test('applyDecision by name: a user named in the approvers list approves; a position holder votes the position slot; the named user votes u-<id>', () => {
+  const s = open(make());
+  const qa = label(s.working, 'אישור QA');
+  s.set('item:' + qa.id + '.access', { responsible: [], approvers: [{ kind: 'user', id: YOSI.id }] });
+  assert.strictEqual(V.applyDecision(s, qa.id, { id: YOSI.id, name: YOSI.name, positions: [] }, { decision: 'approved' }).ok, true, 'by name, no position');
+  assert.deepStrictEqual(V.applyDecision(s, qa.id, { id: 'usr_other', name: 'x', positions: ['qa'] }, { decision: 'approved' }), { ok: false, reason: 'role' }, 'the old position is no longer listed');
+  const g = label(s.working, 'החלטת Go/No-Go');
+  s.set('item:' + g.id + '.access', { responsible: [], approvers: [{ kind: 'position', id: 'qa' }, { kind: 'user', id: YOSI.id }] });
+  assert.strictEqual(V.applyDecision(s, g.id, { id: YOSI.id, name: YOSI.name, positions: [] }, { entryKey: 'u-' + YOSI.id, vote: 'go' }).ok, true);
+  assert.deepStrictEqual(V.applyDecision(s, g.id, { id: 'usr_other', name: 'x', positions: ['qa'] }, { entryKey: 'u-' + YOSI.id, vote: 'go' }), { ok: false, reason: 'role' });
+  assert.deepStrictEqual(V.applyDecision(s, g.id, { id: YOSI.id, name: YOSI.name, positions: [] }, { entryKey: 'dba', vote: 'go' }), { ok: false, reason: 'role' }, 'dba left the list');
+});
+
+test('applyDecision with an empty approvers list is refused for everyone (D3: nobody approves)', () => {
+  const s = open(make());
+  const qa = label(s.working, 'אישור QA');
+  s.set('item:' + qa.id + '.access', { responsible: [], approvers: [] });
+  assert.deepStrictEqual(V.applyDecision(s, qa.id, { id: YOSI.id, name: YOSI.name, positions: ['qa'] }, { decision: 'approved' }), { ok: false, reason: 'role' });
 });

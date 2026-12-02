@@ -118,7 +118,7 @@ test('a source removed by someone else during the move is treated as success (No
 test('corrupt or newer-schema files are never moved', async () => {
   const { fs, store } = setup(docWithStatus('released', daysAgo(40)));
   fs.put('versions/bad.json', '{"schemaVersion":1,');
-  fs.put('versions/new.json', JSON.stringify(Object.assign(docWithStatus('released', daysAgo(40)), { schemaVersion: 2 })));
+  fs.put('versions/new.json', JSON.stringify(Object.assign(docWithStatus('released', daysAgo(40)), { schemaVersion: 3 })));
   assert.strictEqual((await A.archiveVersion(store, 'bad.json', opts)).status, 'corrupt');
   assert.strictEqual((await A.archiveVersion(store, 'new.json', opts)).status, 'unsupported');
   assert.strictEqual(fs.files.has('versions/bad.json') && fs.files.has('versions/new.json'), true);

@@ -1,6 +1,8 @@
 // Shared test fixtures: actors, a hand-built version document, and small builders (no dependency on js/model).
 'use strict';
 const E = require('../../js/core/elements.js');
+const S = require('../../js/core/schema.js');
+const AL = require('../../js/core/accessLists.js');
 
 const DANA = { id: 'usr_dana0001', name: 'דנה כהן' };
 const YOSI = { id: 'usr_yosi0001', name: 'יוסי לוי' };
@@ -16,17 +18,19 @@ function item(id, type, label, over, actor, now) {
     over || {}
   );
   const it = { id, origin: { templateItemId: id }, def: E.newElement(def, actor || DANA, now || T0) };
+  // lists as a template would have given them: the owner role is the responsible row, approval/go-no-go roles are the approvers
+  if (AL.carriesAccess(it)) it.access = E.newElement(AL.legacyAccess(it, { isTemplate: true }), actor || DANA, now || T0);
   if (type !== 'heading' && type !== 'info' && type !== 'embed') it.value = E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, actor || DANA, now || T0);
   return it;
 }
 
 function stage(id, title, items, over) {
   const def = Object.assign({ title, order: 10, ownerRole: 'dev', description: '', dependsOn: [], hidden: false }, over || {});
-  return { id, origin: { templateStageId: id }, def: E.newElement(def, DANA, T0), items };
+  return { id, origin: { templateStageId: id }, def: E.newElement(def, DANA, T0), access: E.newElement(AL.legacyAccess({ def }, { isStage: true }), DANA, T0), items };
 }
 
-/** A small version document: 2 stages, 5 items. */
-function makeVersionDoc() {
+/** A small schemaVersion 1 version document (the shape of files written before Layer B): 2 stages, 5 items, ownerRole / config.role / config.roles instead of access elements. */
+function buildDoc() {
   const metaEl = (value) => E.newElement({ value }, DANA, T0);
   return {
     schemaVersion: 1,
@@ -58,4 +62,23 @@ function makeVersionDoc() {
   };
 }
 
-module.exports = { DANA, YOSI, T0, T1, T2, T3, item, stage, makeVersionDoc };
+/** A real schemaVersion 1 file: no access elements at all. */
+function makeV1VersionDoc() {
+  const d = buildDoc();
+  d.stages.forEach((st) => { delete st.access; st.items.forEach((i) => { delete i.access; }); });
+  return d;
+}
+
+/** The same document as the app sees it after reading (schemaVersion 2 with access elements, via the real upgrade). */
+function makeVersionDoc() {
+  return S.upgradeStructure('versions/ver_test0001.json', makeV1VersionDoc());
+}
+
+/** A schemaVersion 2 document whose lists follow the owner roles (the stage/field role is the responsible row, approval and go/no-go roles are the approvers), as a version made from a template has them. */
+function makeOwnedVersionDoc() {
+  const d = buildDoc();
+  d.schemaVersion = 2;
+  return d;
+}
+
+module.exports = { DANA, YOSI, T0, T1, T2, T3, item, stage, makeV1VersionDoc, makeVersionDoc, makeOwnedVersionDoc };

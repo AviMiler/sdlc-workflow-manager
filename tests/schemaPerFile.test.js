@@ -15,12 +15,12 @@ function usersV1() {
   return { schemaVersion: 1, users: { usr_dana0001: el({ name: 'דנה', nationalId: '123456782', roles: ['qa', 'dev'], hidden: false }) } };
 }
 
-test('maxVersionFor is 2 for settings and users only, 1 for everything else', () => {
+test('maxVersionFor is 2 for settings, users, versions and templates; 1 for permissions', () => {
   assert.strictEqual(S.maxVersionFor('config/settings.json'), 2);
   assert.strictEqual(S.maxVersionFor('config/users.json'), 2);
   assert.strictEqual(S.maxVersionFor('config/permissions.json'), 1);
-  assert.strictEqual(S.maxVersionFor('versions/x.json'), 1);
-  assert.strictEqual(S.maxVersionFor('templates/tpl_a.json'), 1);
+  assert.strictEqual(S.maxVersionFor('versions/x.json'), 2);
+  assert.strictEqual(S.maxVersionFor('templates/tpl_a.json'), 2);
 });
 
 test('classify honours the ceiling it is given: v2 is ok for users, newer for a version file; v3 is newer for users', () => {

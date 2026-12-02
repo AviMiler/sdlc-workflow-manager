@@ -8,7 +8,7 @@
 
   /** @param {Object} ctx @param {Object[]} entries @returns {{file:string, name:string, tasks:Object[]}[]} my tasks grouped by version, in file order */
   function groupTasks(ctx, entries) {
-    const split = D.splitEntries(VT.ui.access.filterVersions(ctx, entries, 'version.view'));
+    const split = D.splitEntries(entries);
     const fileOf = {};
     split.docs.forEach((d) => { fileOf[d.doc.id] = d.file; });
     const groups = [];
@@ -25,7 +25,7 @@
     const flags = [t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null, t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null];
     return h('tr', { class: 'clickable' + (t.overdue || t.blocked ? ' has-alert' : ''), tabindex: '0', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
       h('td', null, t.stageName), h('td', null, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('td', null, VT.ui.dashboard.dmy(t.dueDate || '')),
-      h('td', null, h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : t.reason === 'assignee' ? 'אני האחראי' : 'לפי תפקיד')), h('td', null, flags));
+      h('td', null, h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : t.reason === 'assignee' ? 'אני האחראי' : t.reason === 'named' ? 'נבחרתי בשמי' : 'לפי תפקיד')), h('td', null, flags));
   }
 
   function groupEl(ctx, group) {
@@ -47,7 +47,7 @@
 
     function draw(entries) {
       const groups = groupTasks(ctx, entries);
-      const unreadable = D.splitEntries(VT.ui.access.filterVersions(ctx, entries, 'version.view')).warnings.length;
+      const unreadable = D.splitEntries(entries).warnings.length;
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))
