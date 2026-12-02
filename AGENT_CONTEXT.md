@@ -27,6 +27,7 @@ All 7 SPEC §10 steps built (2026-11-30), plus dynamic list fields and embedded/
 ## Last Changes
 - 2026-12-01: Permissions built (authorizer in storage, admin tab, memberships, requests, gating, "מערכת" rename); Go, 985 tests.
 - 2026-12-01: Permissions design written into SPEC §5.2א, DATA_MODEL §10, docs/PERMISSIONS_DESIGN.md.
+- 2026-12-02: Layer B (in-version permissions) designed in docs/VERSION_ACCESS_DESIGN.md, ready to build in a separate session; PERMISSIONS_DESIGN body still has stale viewing text overridden by its top note; build step 7 cleans SPEC/DATA_MODEL.
 - 2026-12-01: Embedded screens (`embed` field + "מסכים מקושרים" panel) + URL guard rejecting credentials; spec updated; Go, 704 tests.
 - 2026-12-01: Dynamic list fields (8 `list_*` types); spec §5.3א; Go, 613 tests.
 - 2026-11-30: Refresh-safe navigation via URL hash; spec §5.6 updated; Go, 525 tests.

@@ -9,6 +9,7 @@ Version Tracker: single-HTML dashboard + dynamic version forms on shared drive M
 | `docs/FIELD_TYPES.md` | Field-type catalog: common properties, config, value shape, "complete" rule per type. |
 | `docs/DEFAULT_TEMPLATES.md` | Seed templates: regular release, hotfix, emergency. |
 | `docs/PERMISSIONS_DESIGN.md` | Permissions design (built 2026-12-01): positions vs roles vs the 20-object catalog, scope membership with downward inheritance, join requests, enforcement switch, data and build order, rationale. SPEC §5.2א and DATA_MODEL §10 win on conflict. |
+| `docs/VERSION_ACCESS_DESIGN.md` | Layer B permissions inside a version (designed 2026-12-02, not built): open viewing, system owners open versions from templates only, version managers manage only members + per-field fill/approve lists (user or position), template-level position restriction, closed list of automatic behaviours. Wins over PERMISSIONS_DESIGN on conflict. |
 | `docs/FEATURES_DRAFT.md` | Feature drafts A/B/C; A and C built; B's permissions part is superseded by PERMISSIONS_DESIGN. |
 | `probe/probe.html` | Phase 0 probe page (Chrome): folder pick, read-perf test, writer/verify modes, report, cleanup. |
 | `probe/probe.js` | Probe UI and File System Access logic. Writes only under `<chosen>/_probe/`. |

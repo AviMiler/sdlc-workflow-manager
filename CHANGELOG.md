@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-02: Layer B permissions design (docs only, no code): docs/VERSION_ACCESS_DESIGN.md + notes in PERMISSIONS_DESIGN and SPEC. Open viewing; system owners (`owners`) open versions from templates and manage them; version managers manage only members and per-field `responsible`/`approvers` lists; position restriction set in the template; no "release manager"; catalog 20 to 17. Not built; build is a separate session.
+
 - 2026-12-01: Fix: re-rendering a view (permissions, settings, version form, etc.) no longer jumps the page to the top; `dom.mount` restores the window scroll. Not browser-tested.
 
 - 2026-12-01: Save button now lives in the top header (compact bar anchored after the breadcrumb via CSS anchor positioning, shown only when there are unsaved changes) in version form, structure editor, settings and permissions. Tests pass; not browser-tested.
