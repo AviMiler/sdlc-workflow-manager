@@ -32,7 +32,7 @@
   /**
    * @param {{users:Object}} usersDoc
    * @param {{name:string, nationalId:string, roles:string[]}} input
-   * @param {string[]} [validRoleIds] role ids from settings; when given, unknown roles are rejected
+   * @param {string[]} [validRoleIds] active role ids from settings; when given, unknown roles are rejected, and an empty list means no role is required
    * @returns {{ok:boolean, errors:('name'|'nationalId'|'duplicate'|'roles'|'roleUnknown')[]}}
    */
   function validateRegistration(usersDoc, input, validRoleIds) {
@@ -41,7 +41,8 @@
     if (!validateNationalId(input.nationalId)) errors.push('nationalId');
     else if (findByNationalId(usersDoc, input.nationalId)) errors.push('duplicate');
     const roles = input.roles || [];
-    if (roles.length === 0) errors.push('roles');
+    const noRolesDefined = !!validRoleIds && validRoleIds.length === 0; // nothing to choose from: no role is required
+    if (roles.length === 0) { if (!noRolesDefined) errors.push('roles'); }
     else if (validRoleIds && roles.some((r) => validRoleIds.indexOf(r) === -1)) errors.push('roleUnknown');
     return { ok: errors.length === 0, errors };
   }

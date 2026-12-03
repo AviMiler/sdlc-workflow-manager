@@ -469,7 +469,9 @@ test('loadPermissions reports missing, ok, corrupt, newer and bad shape', async 
 test('initialize creates permissions.json (enforcement off, seeded), upgrades settings and users to v2, and is idempotent', async () => {
   const fs = createFakeFs();
   const store = createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() });
-  fs.put('config/settings.json', JSON.stringify(SET.defaultSettings(DEF.SYSTEM_ACTOR, NOW)));
+  const seeded = SET.defaultSettings(DEF.SYSTEM_ACTOR, NOW);
+  seeded.roles.list = ['dev', 'qa', 'dba', 'noc', 'security', 'cab', 'docs', 'support'].map((id) => ({ id, name: id }));
+  fs.put('config/settings.json', JSON.stringify(seeded));
   fs.put('config/users.json', JSON.stringify({ schemaVersion: 1, users: { [DANA.id]: el({ name: 'דנה', nationalId: '123456782', roles: ['qa'], hidden: false }) } }));
   const r = await AUTH.initialize(store, DANA, NOW);
   assert.deepStrictEqual(r, { permissions: 'created', settings: 'migrated', users: 'migrated' });

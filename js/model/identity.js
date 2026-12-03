@@ -29,11 +29,12 @@
   }
 
   /**
-   * @param {string[]} roles chosen role ids @param {string[]} validRoleIds role ids from settings
+   * @param {string[]} roles chosen role ids @param {string[]} validRoleIds role ids a selection may contain
+   * @param {string[]} [activeRoleIds] active (non-hidden) role ids; a role is required only when this is non-empty (defaults to validRoleIds)
    * @returns {('roles'|'roleUnknown')[]} error codes; empty when the selection is acceptable
    */
-  function validateRolesEdit(roles, validRoleIds) {
-    if (!roles.length) return ['roles'];
+  function validateRolesEdit(roles, validRoleIds, activeRoleIds) {
+    if (!roles.length) return (activeRoleIds || validRoleIds).length ? ['roles'] : [];
     return roles.some((r) => validRoleIds.indexOf(r) === -1) ? ['roleUnknown'] : [];
   }
 

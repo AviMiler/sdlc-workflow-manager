@@ -1,4 +1,4 @@
-// Settings (config/settings.json): default document, product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters.
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -10,15 +10,12 @@
   const DEFAULT_ARCHIVE_AFTER_DAYS = 30;
   const DEFAULT_REFRESH_SECONDS = 30;
   const MIN_REFRESH_SECONDS = 5;
-  const DEFAULT_ROLES = [
-    { id: 'dev', name: 'פיתוח' }, { id: 'qa', name: 'QA' },
-    { id: 'dba', name: 'DBA' }, { id: 'noc', name: 'NOC' }, { id: 'security', name: 'אבטחת מידע' },
-    { id: 'cab', name: 'CAB' }, { id: 'docs', name: 'תיעוד' }, { id: 'support', name: 'תמיכה' }
-  ];
+  /** A fresh folder starts with no roles: the admin defines them (SPEC 5.2). */
+  const DEFAULT_ROLES = [];
 
   /**
    * @param {{id:string,name:string}} actor @param {string} now ISO timestamp
-   * @returns {Object} a fresh settings document: empty products, default roles, 30-day archive, 30s refresh
+   * @returns {Object} a fresh settings document: empty products, empty roles, 30-day archive, 30s refresh
    */
   function defaultSettings(actor, now) {
     return {

@@ -56,7 +56,8 @@
   function registrationCard(ctx, onDone) {
     const input = { name: '', nationalId: '', roles: [] };
     const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
-    const roles = SET.activeRoles(ctx.settings).map((r) => C.checkbox(r.name, false, (on) => { input.roles = I.toggleRole(input.roles, r.id, on); }));
+    const activeRoles = SET.activeRoles(ctx.settings);
+    const roles = activeRoles.map((r) => C.checkbox(r.name, false, (on) => { input.roles = I.toggleRole(input.roles, r.id, on); }));
     const submit = () => {
       register(ctx, input).then((res) => {
         errors.hidden = !(res.errors && res.errors.length);
@@ -68,7 +69,9 @@
       C.row('שם מלא', C.text('', (v) => { input.name = v; }, { autocomplete: 'off' })),
       C.row('תעודת זהות', C.text('', (v) => { input.nationalId = v.trim(); }, { class: 'ltr', inputmode: 'numeric', maxlength: '9', autocomplete: 'off' }),
         'נשמרת בקובץ המשתמשים בתיקיית הכלי ומוצגת ממוסכת בלבד. אינה נשמרת בקבצי הגירסאות.'),
-      C.row('תפקידים (אחד או יותר)', h('div', { class: 'check-group' }, roles)),
+      activeRoles.length
+        ? C.row('תפקידים (אחד או יותר)', h('div', { class: 'check-group' }, roles))
+        : h('p', { class: 'muted' }, 'עדיין לא הוגדרו תפקידים. מנהל יוכל להגדיר תפקידים ולשייך אתכם אחר כך.'),
       errors, h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: submit }, 'הרשמה והמשך')));
   }
 
@@ -164,6 +167,7 @@
     let roles = U.positionsOf(el);
     const positions = SET.positionsOf(ctx.settings).list;
     const allIds = positions.map((r) => r.id);
+    const activeIds = SET.activeRoles(ctx.settings).map((r) => r.id);
     // under enforcement only a permissions.manage holder assigns positions (to anyone, themself included): everyone else sees theirs read-only
     const locked = !!ctx.access && ctx.access.enforcement === 'on' && !ctx.access.can('permissions.manage');
     const boxes = positions.filter((r) => !r.hidden || roles.indexOf(r.id) !== -1)
@@ -172,7 +176,7 @@
       title: 'התפקידים שלי',
       body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
       buttons: locked ? [{ label: 'סגור', value: null }] : [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
-      validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds).map(I.errorText).join('\n') || null : null)
+      validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds, activeIds).map(I.errorText).join('\n') || null : null)
     });
     if (answer !== 'ok') return;
     const session = S.createSession(usersDoc, { actor: ctx.user, now: ctx.now });

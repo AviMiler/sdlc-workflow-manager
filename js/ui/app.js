@@ -206,7 +206,7 @@
       : null);
   }
 
-  /** Creates folders/config, installs default templates, returns false (after showing why) if a config file is unusable. */
+  /** Creates folders/config (a clean folder gets no templates and no roles), returns false (after showing why) if a config file is unusable. */
   async function prepareFolder(handle) {
     ctx.fs = VT.fsAccess.createFs(handle);
     await VT.config.ensureFolders(ctx.fs);
@@ -218,9 +218,6 @@
     ctx.settings = cfg.settings.doc;
     ctx.usersDoc = cfg.users.doc;
     ctx.readOnly = cfg.readOnly;
-    const inst = await VT.defaults.installDefaults(ctx.store, ctx.now());
-    if (inst.created.length) toast.show('success', 'נוצרו תבניות ברירת מחדל: ' + inst.created.length);
-    inst.failed.forEach((f) => toast.show('error', 'יצירת תבנית ברירת מחדל נכשלה (' + f.id + '): ' + (f.error || '')));
     return true;
   }
 

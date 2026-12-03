@@ -9,14 +9,14 @@ const { createFakeFs } = require('./helpers/fakeFs.js');
 const NOW = '2026-11-30T09:00:00.000Z';
 const setup = () => { const fs = createFakeFs(); return { fs, store: createStorage(fs) }; };
 
-test('ensureConfig creates settings.json (default roles, no products) and an empty users.json on first run', async () => {
+test('ensureConfig creates settings.json (no roles, no products) and an empty users.json on first run', async () => {
   const { fs, store } = setup();
   const r = await C.ensureConfig(store, NOW);
   assert.deepStrictEqual(r, { settings: 'created', users: 'created', errors: [] });
   const s = fs.peek('config/settings.json');
   assert.strictEqual(s.schemaVersion, 1);
   assert.deepStrictEqual(s.products.list, []);
-  assert.strictEqual(s.roles.list.length, 8);
+  assert.deepStrictEqual(s.roles.list, []);
   assert.deepStrictEqual(fs.peek('config/users.json'), { schemaVersion: 1, users: {} });
 });
 

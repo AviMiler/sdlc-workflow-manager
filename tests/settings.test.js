@@ -8,13 +8,20 @@ const S = require('../js/core/session.js');
 const SYS = { id: 'usr_sys00001', name: 'מערכת' };
 const NOW = '2026-11-30T10:00:00.000Z';
 
-test('defaultSettings matches DATA_MODEL §3: empty products, 8 roles, 30/30', () => {
+/** Settings with the eight roles these tests were written against (a clean folder has none). */
+function withRoles() {
+  const d = ST.defaultSettings(SYS, NOW);
+  d.roles.list = [['dev', 'פיתוח'], ['qa', 'QA'], ['dba', 'DBA'], ['noc', 'NOC'], ['security', 'אבטחת מידע'], ['cab', 'CAB'], ['docs', 'תיעוד'], ['support', 'תמיכה']].map(([id, name]) => ({ id, name }));
+  return d;
+}
+
+test('defaultSettings matches DATA_MODEL §3: empty products, empty roles, 30/30', () => {
   const d = ST.defaultSettings(SYS, NOW);
   assert.strictEqual(d.schemaVersion, 1);
   assert.deepStrictEqual(d.products.list, []);
   assert.strictEqual(d.products.rev, 1);
-  assert.deepStrictEqual(d.roles.list.map((r) => r.id), ['dev', 'qa', 'dba', 'noc', 'security', 'cab', 'docs', 'support']);
-  assert.strictEqual(d.roles.list[0].name, 'פיתוח');
+  assert.deepStrictEqual(d.roles.list, []);
+  assert.deepStrictEqual(ST.activeRoles(d), []);
   assert.strictEqual(d.archiveAfterDays, 30);
   assert.strictEqual(d.refreshSeconds, 30);
   assert.deepStrictEqual(d.roles.by, SYS);
@@ -49,7 +56,7 @@ test('renameProduct and setProductHidden keep ids; hidden products leave activeP
 });
 
 test('addRole needs a unique slug id and a name; roleName falls back to the id', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   const r = ST.addRole(d, 'legal', 'משפטי');
   assert.strictEqual(r.ok, true);
   assert.deepStrictEqual(r.content.list[r.content.list.length - 1], { id: 'legal', name: 'משפטי' });
@@ -70,7 +77,7 @@ test('getArchiveAfterDays and getRefreshSeconds fall back to defaults on missing
 });
 
 test('scalar settings can be edited through a session', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   const s = S.createSession(d, { actor: SYS, now: () => NOW });
   s.set('archiveAfterDays', 45);
   assert.strictEqual(s.working.archiveAfterDays, 45);
@@ -78,7 +85,7 @@ test('scalar settings can be edited through a session', () => {
 });
 
 test('renameRole and setRoleHidden keep the id; hidden roles leave activeRoles but keep their name for display', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   const renamed = ST.renameRole(d, 'qa', ' בקרת איכות ');
   assert.strictEqual(renamed.ok, true);
   assert.deepStrictEqual(renamed.content.list.find((r) => r.id === 'qa'), { id: 'qa', name: 'בקרת איכות' });
@@ -92,7 +99,7 @@ test('renameRole and setRoleHidden keep the id; hidden roles leave activeRoles b
 });
 
 test('renameRole rejects a blank name and an unknown role; the input document is not changed', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   assert.deepStrictEqual(ST.renameRole(d, 'qa', '  '), { ok: false, error: 'name' });
   assert.deepStrictEqual(ST.renameRole(d, 'nope', 'x'), { ok: false, error: 'unknown' });
   assert.deepStrictEqual(ST.setRoleHidden(d, 'nope', true), { ok: false, error: 'unknown' });
@@ -108,7 +115,7 @@ test('validateParams accepts whole days >= 1 and refresh seconds >= 5, and names
 });
 
 test('deleteRole removes only the named role, does not mutate the input, and rejects unknown ids', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   const before = JSON.stringify(d);
   const r = ST.deleteRole(d, 'qa');
   assert.strictEqual(r.ok, true);
@@ -122,7 +129,7 @@ test('deleteRole removes only the named role, does not mutate the input, and rej
 });
 
 test('deleteRole is blocked as in_use when any usage count is above zero', () => {
-  const d = ST.defaultSettings(SYS, NOW);
+  const d = withRoles();
   assert.deepStrictEqual(ST.deleteRole(d, 'dev', { users: 1, templates: 0 }), { ok: false, error: 'in_use' });
   assert.deepStrictEqual(ST.deleteRole(d, 'dev', { users: 0, templates: 2, versions: 0 }), { ok: false, error: 'in_use' });
   assert.strictEqual(d.roles.list.length, 8);

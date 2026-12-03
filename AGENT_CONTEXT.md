@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, tens of active versions, up to ~10 editors per version. JSON files written via File System Access API, no server. Spec: `SPEC.md` + `docs/DATA_MODEL.md`, `docs/FIELD_TYPES.md`, `docs/DEFAULT_TEMPLATES.md`. Layout: `PROJECT_MAP.md`. Git repo: https://github.com/AviMiler/sdlc-workflow-manager (branch main).
 
 ## Current State
-All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens (2026-12-01), Layer A permissions (2026-12-01) and Layer B in-version permissions (2026-12-02, SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_ACCESS_DESIGN.md §10): `js/core`, `js/model` (pure logic), `js/ui`, `css/`. `node tests/run.js` passes 1199 tests. Verify: Go; large-tier reviews closed. Never opened in a real Chrome on M:. Draft B device-id identity and one-active-version-per-system are still draft.
+All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens (2026-12-01), Layer A permissions (2026-12-01) and Layer B in-version permissions (2026-12-02, SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_ACCESS_DESIGN.md §10): `js/core`, `js/model` (pure logic), `js/ui`, `css/`. `node tests/run.js` passes 1205 tests. A new folder starts clean: no roles, no templates (2026-12-03). Verify: Go; large-tier reviews closed. Never opened in a real Chrome on M:. Draft B device-id identity and one-active-version-per-system are still draft.
 
 ## Standing Facts
 - One JSON file per version; field-level optimistic concurrency (`rev` per element) + verify-after-write. Owner accepted the sub-second race risk.
@@ -19,6 +19,7 @@ All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens 
 - UI builds DOM only via `VT.dom.h` (no innerHTML). Views register with `VT.ui.registerView`.
 
 ## Last Changes
+- 2026-12-03: Clean DB on new folder (no default roles/templates; role required at registration only if an active role exists); 1205 tests.
 - 2026-12-02: Layer B built (owners, managers, access lists, schema v2, open viewing, "אחריות וחברים" tab); docs synced; Go, 1199 tests.
 - 2026-12-02: Layer B designed in docs/VERSION_ACCESS_DESIGN.md.
 - 2026-12-01: Permissions (Layer A) built; Go, 985 tests.
@@ -27,7 +28,7 @@ All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens 
 
 ## Next Steps
 1. First real-Chrome run from M: (folder picker, registration, template/version, two-user conflict, CSV, print, RTL, builder, list widget, iframe) including Layer B: owner opens a version, picks people, access tab, join banner, enforcement on.
-2. Layer B follow-ups: template access adds still validated with `E.contentOf` (stray `entries` => damaged template list); a partly-valid malformed `restrict` can be dropped whole by a manager; `createVersion` `exact()` strips `entries` on member/manager elements.
+2. `isGenuineDefault` exemption in permissionsRequired.js is now dead + lets a byte-identical default template skip `template.create`; consider removing (4 tests). Layer B follow-ups: template access adds still validated with `E.contentOf` (stray `entries` => damaged template list); a partly-valid malformed `restrict` can be dropped whole by a manager; `createVersion` `exact()` strips `entries` on member/manager elements.
 3. Layer B gaps: damaged lists show closed in UI even with enforcement off; no "at least one manager" invariant; access rows not checked against existing user/position ids; `createVersion` metadata (`by`/history) not checked.
 4. Layer A follow-ups: real-Chrome run of Initialize/enforcement; nested META_KEYS in a whole add can fake attribution (display only); archive move has no age/path check; `storage.migrate` is whole-file RMW. Draft B (device identity) needs the owner.
 5. Auto-refresh redraw reloads embedded iframes when someone else saves (only full screen is protected).

@@ -16,7 +16,7 @@ const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) =
 
 /**
  * Loads tracker.html's scripts into a fresh fake browser. The folder gate and fs adapter are replaced so the app runs over an in-memory fs.
- * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string}} [opts] hash = initial location.hash
+ * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string, clean?:boolean}} [opts] hash = initial location.hash; clean = start from a truly empty folder (no fixture roles/templates)
  * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object}>}
  */
 async function boot(opts) {
@@ -41,6 +41,7 @@ async function boot(opts) {
   const ctx = vm.createContext(win);
   const mem = o.fakeFs || createFakeFs();
   mem.mkdir = async () => {};
+  if (!o.clean) seedLegacyStart(mem);
   for (const src of scriptList()) {
     if (src === 'js/ui/app.js' && o.supportsPicker !== false) {
       win.VT.ui.folderGate.acquire = async () => ({});
@@ -121,6 +122,25 @@ const SET_MODEL = require('../../js/model/settings.js');
 const SCHEMA = require('../../js/core/schema.js');
 const DEFAULTS_MODEL = require('../../js/model/defaults.js');
 
+/** The eight roles older tests were written against; a clean folder now starts with none, so fixtures seed them explicitly. */
+const FIXTURE_ROLES = [
+  { id: 'dev', name: 'פיתוח' }, { id: 'qa', name: 'QA' }, { id: 'dba', name: 'DBA' }, { id: 'noc', name: 'NOC' },
+  { id: 'security', name: 'אבטחת מידע' }, { id: 'cab', name: 'CAB' }, { id: 'docs', name: 'תיעוד' }, { id: 'support', name: 'תמיכה' }
+];
+
+/** @returns {Object} default settings carrying FIXTURE_ROLES */
+function fixtureSettings() {
+  const s = SET_MODEL.defaultSettings(DEFAULTS_MODEL.SYSTEM_ACTOR, '2026-11-30T09:00:00.000Z');
+  s.roles.list = FIXTURE_ROLES.map((r) => Object.assign({}, r));
+  return s;
+}
+
+/** Pre-seeds what a folder used to get at first start (fixture roles + the three default templates), without touching files already there. @param {Object} mem fake fs */
+function seedLegacyStart(mem) {
+  if (!mem.files.has('config/settings.json')) mem.put('config/settings.json', JSON.stringify(fixtureSettings()));
+  DEFAULTS_MODEL.buildDefaultTemplates('2026-11-30T09:00:00.000Z').forEach((t) => { if (!mem.files.has(t.path)) mem.put(t.path, JSON.stringify(t.doc)); });
+}
+
 /**
  * Writes a tool folder into the in-memory fs before boot (append-only helper; nothing here is needed unless a test seeds a world).
  * @param {Object} mem fake fs (createFakeFs) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean, owners?:string[]}} [o]
@@ -134,7 +154,7 @@ function seedWorld(mem, o) {
   Object.keys(w.versions || {}).forEach((f) => mem.put('versions/' + f, JSON.stringify(w.versions[f])));
   Object.keys(w.archive || {}).forEach((f) => mem.put('archive/' + f, JSON.stringify(w.archive[f])));
   if (w.products || w.settingsV2 || w.owners) {
-    let settings = SET_MODEL.defaultSettings(DEFAULTS_MODEL.SYSTEM_ACTOR, '2026-11-30T09:00:00.000Z');
+    let settings = fixtureSettings();
     if (w.products) settings.products.list = w.products.map((p) => ({ id: p.id, name: p.name, hidden: false }));
     if (w.settingsV2) settings = SCHEMA.upgrade('config/settings.json', settings);
     if (w.owners) {
