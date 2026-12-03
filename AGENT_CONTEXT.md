@@ -29,6 +29,7 @@ All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens 
 - 2026-12-01: Permissions (Layer A) built; Go, 985 tests.
 
 ## Next Steps
+- **Pending build (owner approved 2026-12-04, build only on explicit request):** docs/VERSION_TEAM_DESIGN.md replaces Layer B (`VERSION_ACCESS_DESIGN.md`). Large tier. Many Layer B follow-ups below (2, 3, join banner in 1) become moot once it is built.
 0. Details group follow-ups: `session.rebase` whole-add guard should be limited to `stg_vdetails` (silently drops any existing-path add); builder outline row not highlighted when an existing details field is selected.
 1. First real-Chrome run from M: (folder picker, registration, template/version, two-user conflict, CSV, print, RTL, builder, list widget, iframe) including Layer B: owner opens a version, picks people, access tab, join banner, enforcement on.
 2. `isGenuineDefault` exemption in permissionsRequired.js is now dead + lets a byte-identical default template skip `template.create`; consider removing (4 tests). Layer B follow-ups: template access adds still validated with `E.contentOf` (stray `entries` => damaged template list); a partly-valid malformed `restrict` can be dropped whole by a manager; `createVersion` `exact()` strips `entries` on member/manager elements.
