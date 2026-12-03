@@ -187,6 +187,7 @@
   scroll-margin-top: calc(var(--header-height) + 88px);
   overflow: hidden;
 }
+.stage-details { border-inline-start: 3px solid var(--c-primary); }
 .stage-header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-height: 64px; padding: var(--sp-3) var(--sp-5); padding-inline-start: var(--sp-3); border-bottom: 1px solid var(--c-border); }
 .stage-header h3 { margin: 0; font-size: var(--fs-lg); line-height: 1.4; font-weight: var(--fw-semibold); }
 .stage-header > .muted { font-size: var(--fs-sm); }

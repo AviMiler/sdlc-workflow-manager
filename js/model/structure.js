@@ -1,4 +1,4 @@
-// Structure editing operations shared by the template builder and version editing: add/hide/move/duplicate/edit stages and fields, move a field to another stage, dependency candidates, field validation.
+// Structure editing operations shared by the template builder and version editing: add/hide/move/duplicate/edit stages and fields, move a field to another stage, dependency candidates, field validation, and the fixed "פרטי גירסה" details group (created by its first field, always first, never hidden/moved/duplicated).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -16,11 +16,27 @@
    * @typedef {{id:string,label:string}} Candidate
    */
 
+  /** Title of the fixed version-details group (a stage with def.kind 'details' and id ids.DETAILS_STAGE_ID). */
+  const DETAILS_TITLE = 'פרטי גירסה';
+  const DETAILS_FORBIDDEN = 'לא ניתן לבצע פעולה זו על קבוצת "' + DETAILS_TITLE + '"';
+  const DETAILS_MOVE_FORBIDDEN = 'לא ניתן להעביר שדה אל קבוצת "' + DETAILS_TITLE + '" או ממנה';
+
   const byOrder = (list, orderOf) => list.map((x, i) => ({ x, i })).sort((a, b) => orderOf(a.x) - orderOf(b.x) || a.i - b.i).map((p) => p.x);
 
-  /** @param {Object} doc template or version @returns {Object[]} all stages (hidden included) sorted by def.order */
+  /** @param {Object} doc template or version @returns {Object[]} all stages (hidden included) sorted by def.order; the details group, when there is one, is always first */
   function stagesOf(doc) {
-    return byOrder(doc.stages || [], (s) => s.def.order);
+    const sorted = byOrder(doc.stages || [], (s) => s.def.order);
+    return sorted.filter(IDS.isDetailsStage).concat(sorted.filter((s) => !IDS.isDetailsStage(s)));
+  }
+
+  /** @param {Object} doc @returns {Object[]} the ordinary stages (hidden included) by def.order, without the details group */
+  function regularStagesOf(doc) {
+    return stagesOf(doc).filter((s) => !IDS.isDetailsStage(s));
+  }
+
+  /** @param {Object} doc @returns {Object|null} the details group stage (found by def.kind), or null while no field was ever added to it */
+  function detailsStageOf(doc) {
+    return (doc.stages || []).find(IDS.isDetailsStage) || null;
   }
 
   /** @param {Object} stage @returns {Object[]} all fields of the stage (hidden included) sorted by def.order */
@@ -39,7 +55,7 @@
    * @returns {string} the new stage id
    */
   function addStage(session, props, actor, now) {
-    const order = T.nextOrder(stagesOf(session.working).map((s) => s.def));
+    const order = T.nextOrder(regularStagesOf(session.working).map((s) => s.def));
     const stage = T.newStage(Object.assign({}, props, { order }), actor, now);
     session.addStage(stage);
     return stage.id;
@@ -56,17 +72,30 @@
   }
 
   /**
+   * The details group of a document, created (a pending whole add with the fixed id, first in order, no list, no dependencies) when it does not exist yet.
+   * Two clients creating it at once agree on the id, so the second add merges as already present.
+   * @param {Object} session @param {Actor} actor @param {string} now ISO @returns {Object} the stage as in session.working
+   */
+  function ensureDetailsStage(session, actor, now) {
+    const found = detailsStageOf(session.working);
+    if (found) return found;
+    session.addStage(T.newStage({ title: DETAILS_TITLE, order: 0, kind: 'details' }, actor, now, { id: IDS.DETAILS_STAGE_ID }));
+    return P.findStage(session.working, IDS.DETAILS_STAGE_ID);
+  }
+
+  /**
    * Adds a field at the end of a stage (pending whole add). Config starts from the type's defaults; versions also get the empty value element.
+   * Naming the fixed details stage id creates that group on first use (ensureDetailsStage).
    * @param {Object} session @param {string} stageId @param {string} type field type id @param {Object} props label, help, requirement, config...
    * @param {Actor} actor @param {string} now ISO @returns {string} the new item id
    * @throws {Error} unknown type or stage
    */
   function addField(session, stageId, type, props, actor, now) {
-    const stage = P.findStage(session.working, stageId);
+    const stage = P.findStage(session.working, stageId) || (stageId === IDS.DETAILS_STAGE_ID ? ensureDetailsStage(session, actor, now) : null);
     if (!stage) throw new Error('Unknown stage: ' + stageId);
     const order = T.nextOrder(itemsOf(stage).map((i) => i.def));
     const item = T.newItem(type, Object.assign({}, props, { order }, suggestedAccess(session.working, stage, props.access)), actor, now, { withValue: isVersion(session.working) });
-    session.addItem(stageId, item);
+    session.addItem(stage.id, item);
     return item.id;
   }
 
@@ -80,6 +109,7 @@
 
   /** @param {Object} session @param {Kind} kind @param {string} id @param {boolean} hidden hide/restore: nothing is ever deleted, values stay */
   function setHidden(session, kind, id, hidden) {
+    if (kind === 'stage' && IDS.isDetailsStage(P.findStage(session.working, id))) throw new Error(DETAILS_FORBIDDEN);
     patchDef(session, kind, id, { hidden: !!hidden });
   }
 
@@ -90,8 +120,10 @@
    */
   function move(session, kind, id, direction) {
     let siblings;
-    if (kind === 'stage') siblings = stagesOf(session.working);
-    else {
+    if (kind === 'stage') {
+      if (IDS.isDetailsStage(P.findStage(session.working, id))) throw new Error(DETAILS_FORBIDDEN);
+      siblings = regularStagesOf(session.working);
+    } else {
       const f = P.findItem(session.working, id);
       siblings = f ? itemsOf(f.stage) : [];
     }
@@ -124,31 +156,44 @@
   }
 
   /**
+   * Whether a field may go to a stage: within its own stage always; between the details group and any other stage never (the group has its own fields).
+   * @param {Object} doc @param {string} itemId @param {string} stageId target stage @returns {boolean} false for an unknown field or stage too
+   */
+  function canMoveField(doc, itemId, stageId) {
+    const f = P.findItem(doc, itemId);
+    const target = P.findStage(doc, stageId);
+    if (!f || !target) return false;
+    return f.stage.id === stageId || (!IDS.isDetailsStage(f.stage) && !IDS.isDetailsStage(target));
+  }
+
+  /**
    * Moves a field to position `index` of a stage (DATA_MODEL §6). Into another stage this is a def edit that sets def.stageId
    * (the value travels with the item); within its stage it is a reorder. Fields of the target stage are renumbered.
    * @param {Object} session @param {string} itemId @param {string} stageId target stage @param {number} index position among the
    * target stage's other fields (all of them, hidden included), clamped to the end
    * @returns {boolean} false when nothing changed
-   * @throws {Error} unknown field or stage
+   * @throws {Error} unknown field or stage; a move between the details group and another stage (canMoveField)
    */
   function moveFieldToStage(session, itemId, stageId, index) {
     const f = P.findItem(session.working, itemId);
     if (!f) throw new Error('Unknown field: ' + itemId);
     const target = P.findStage(session.working, stageId);
     if (!target) throw new Error('Unknown stage: ' + stageId);
+    if (!canMoveField(session.working, itemId, stageId)) throw new Error(DETAILS_MOVE_FORBIDDEN);
     const cross = f.stage.id !== stageId;
     return renumber(session, 'item', insertAt(itemsOf(target), f.item, index), cross ? { id: itemId, partial: { stageId } } : null);
   }
 
   /**
-   * Moves a stage to position `index` among all stages (hidden included) and renumbers.
+   * Moves a stage to position `index` among the ordinary stages (hidden included, the details group not counted) and renumbers.
    * @param {Object} session @param {string} stageId @param {number} index @returns {boolean} false when nothing changed
-   * @throws {Error} unknown stage
+   * @throws {Error} unknown stage; the details group (always first)
    */
   function moveStageTo(session, stageId, index) {
     const stage = P.findStage(session.working, stageId);
     if (!stage) throw new Error('Unknown stage: ' + stageId);
-    return renumber(session, 'stage', insertAt(stagesOf(session.working), stage, index));
+    if (IDS.isDetailsStage(stage)) throw new Error(DETAILS_FORBIDDEN);
+    return renumber(session, 'stage', insertAt(regularStagesOf(session.working), stage, index));
   }
 
   /** @param {Object} def item def element @returns {Object} its content as props for a visible copy (no stageId: a copy lives where it is added) */
@@ -187,11 +232,12 @@
    * Duplicates a stage right after itself with its visible fields: new ids, rev-1 elements, no origin, no values; title + " (עותק)".
    * Field dependencies inside the stage point to the copies; dependencies outside it (and the stage's own) are kept.
    * @param {Object} session @param {string} stageId @param {Actor} actor @param {string} now ISO @returns {string} the new stage id
-   * @throws {Error} unknown stage
+   * @throws {Error} unknown stage; the details group (there is only one)
    */
   function duplicateStage(session, stageId, actor, now) {
     const src = P.findStage(session.working, stageId);
     if (!src) throw new Error('Unknown stage: ' + stageId);
+    if (IDS.isDetailsStage(src)) throw new Error(DETAILS_FORBIDDEN);
     // a copied stage in a template keeps its list; in a version it starts empty (no rule applies to a stage)
     const stageProps = Object.assign(E.contentOf(src.def), { title: src.def.title + ' (עותק)', hidden: false });
     if (!isVersion(session.working) && src.access) stageProps.access = E.contentOf(src.access);
@@ -205,7 +251,7 @@
       if (!isVersion(session.working) && i.access) props.access = E.contentOf(i.access);
       stage.items.push(T.newItem(props.type, props, actor, now, { id: map[i.id], withValue: isVersion(session.working) }));
     });
-    const seq = stagesOf(session.working);
+    const seq = regularStagesOf(session.working);
     session.addStage(stage);
     seq.splice(seq.indexOf(src) + 1, 0, P.findStage(session.working, stage.id));
     renumber(session, 'stage', seq);
@@ -222,12 +268,12 @@
   }
 
   /**
-   * Stages that may be added as a dependency of `stageId`: visible, not itself, and not (transitively) depending on it.
+   * Stages that may be added as a dependency of `stageId`: visible, not itself, not the details group, and not (transitively) depending on it.
    * @param {Object} doc @param {string} stageId @returns {Candidate[]} in stage order
    */
   function stageCandidates(doc, stageId) {
     const depsOf = (id) => { const s = P.findStage(doc, id); return s ? (s.def.dependsOn || []).map((d) => d.stageId) : []; };
-    return stagesOf(doc).filter((s) => !s.def.hidden && s.id !== stageId && !reaches(s.id, stageId, depsOf)).map((s) => ({ id: s.id, label: s.def.title }));
+    return regularStagesOf(doc).filter((s) => !s.def.hidden && s.id !== stageId && !reaches(s.id, stageId, depsOf)).map((s) => ({ id: s.id, label: s.def.title }));
   }
 
   /**
@@ -269,7 +315,7 @@
     return errors.concat(FC.validate(def.type, FC.clean(def.type, def.config || {})));
   }
 
-  const api = { stagesOf, itemsOf, isVersion, addStage, addField, patchDef, setHidden, move, moveFieldToStage, moveStageTo, duplicateField, duplicateStage, stageCandidates, itemCandidates, setDependency, validateItemDef };
+  const api = { DETAILS_TITLE, stagesOf, regularStagesOf, detailsStageOf, itemsOf, isVersion, addStage, ensureDetailsStage, addField, patchDef, setHidden, move, canMoveField, moveFieldToStage, moveStageTo, duplicateField, duplicateStage, stageCandidates, itemCandidates, setDependency, validateItemDef };
   const VT = (root.VT = root.VT || {});
   VT.structure = api;
   if (isNode) module.exports = api;

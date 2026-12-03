@@ -28,6 +28,17 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xs);
 }
+/* desktop: a fixed-height workspace; each pane scrolls on its own (below 1181px the page scrolls as one, see the rules after this block).
+   --builder-chrome = everything above the builder (page padding, view header, toolbar, host-specific tabs), tuned per host. */
+.structure-editor { --builder-chrome: 200px; }
+.structure-host { --builder-chrome: 400px; }
+@media (min-width: 1181px) {
+  .builder { height: calc(100vh - var(--header-height) - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
+  .b-outline, .b-canvas, .b-inspector, .b-preview-process {
+    position: static; height: 100%; max-height: none; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  }
+}
 @media (max-width: 1180px) {
   /* keep the inspector beside the canvas (it edits what you just clicked); the outline moves above as a full-width strip */
   .builder { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
@@ -88,6 +99,9 @@
 }
 .b-stage.is-selected { border-color: var(--c-primary-soft-border); box-shadow: var(--ring), var(--shadow-md); }
 .b-stage.is-hidden { background: var(--c-surface-2); border-style: dashed; }
+.b-stage-details { border-inline-start: 3px solid var(--c-primary); }
+.b-stage-details .b-stage-head { cursor: default; }
+.b-outline-details .b-num { background: var(--c-primary-tint); color: var(--c-primary-ink); }
 .b-stage-head {
   display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5);
   border-bottom: 1px solid var(--c-border-subtle); cursor: pointer;

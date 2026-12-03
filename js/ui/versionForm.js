@@ -1,4 +1,4 @@
-// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header + stage stepper + stages/fields + structure tab, saves, auto-refreshes, prints and exports CSV.
+// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header + stage stepper + the details group and stages/fields + structure tab, saves, auto-refreshes, prints and exports CSV.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -12,6 +12,7 @@
   const VE = root.VT.versionEdit;
   const O = root.VT.ui.versionOptions;
   const toast = root.VT.ui.toast;
+  const IDS = root.VT.ids;
 
   const STATE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
 
@@ -23,38 +24,43 @@
 
   /**
    * Collapsible stage card (number, toggle, title, state pill, completed/required count, dependency note) around its field rows; update() recomputes state and lock text,
-   * reveal() expands the card and scrolls it into view (stage stepper).
-   * @param {Object} stage @param {number} n 1-based position among the visible stages @param {Object} session @param {Object} rowOptions
+   * reveal() expands the card and scrolls it into view (stage stepper). The details group ("פרטי גירסה") is the same card without number, state pill, responsible chips and dependencies (only its count).
+   * @param {Object} stage @param {number} n 1-based position among the ordinary visible stages (ignored for the details group) @param {Object} session @param {Object} rowOptions
    * @param {Object<string,boolean>} collapsed stage id -> collapsed, kept by the view across redraws
    * @returns {{id:string, el:HTMLElement, update:()=>void, reveal:()=>void}}
    */
   function stageCard(stage, n, session, rowOptions, collapsed) {
+    const details = IDS.isDetailsStage(stage);
     const rows = ST.itemsOf(stage).filter((i) => !i.def.hidden).map((i) => root.VT.ui.fieldRow.create(Object.assign({ itemId: i.id }, rowOptions)));
     const pill = h('span', { class: 'state-pill' });
     const count = h('span', { class: 'stage-count' });
     const note = h('div', { class: 'field-note stage-note' });
     let locked = false;
-    const toggle = h('button', { type: 'button', class: 'stage-toggle', 'aria-label': 'הצגה או הסתרה של השלב "' + stage.def.title + '"' }, icon('chevron'));
-    const el = h('section', { class: 'stage' },
-      h('div', { class: 'stage-header' }, toggle, h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title), root.VT.ui.accessChips.chips(rowOptions.ctx, root.VT.accessLists.accessOf(stage).responsible, { readOnly: true }), pill, h('span', { class: 'topbar-spacer' }), count), note,
+    const cls = 'stage' + (details ? ' stage-details' : '');
+    const toggle = h('button', { type: 'button', class: 'stage-toggle', 'aria-label': 'הצגה או הסתרה של ' + (details ? 'הקבוצה' : 'השלב') + ' "' + stage.def.title + '"' }, icon('chevron'));
+    const el = h('section', { class: cls },
+      h('div', { class: 'stage-header' }, toggle, details ? null : h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title),
+        details ? null : root.VT.ui.accessChips.chips(rowOptions.ctx, root.VT.accessLists.accessOf(stage).responsible, { readOnly: true }), details ? null : pill, h('span', { class: 'topbar-spacer' }), count), note,
       h('div', { class: 'stage-body' }, rows.length ? rows.map((r) => r.el) : h('p', { class: 'muted' }, 'אין שדות בשלב')));
     const setClass = () => {
-      el.className = 'stage' + (locked ? ' is-locked' : '') + (collapsed[stage.id] ? ' is-collapsed' : '');
+      el.className = cls + (locked ? ' is-locked' : '') + (collapsed[stage.id] ? ' is-collapsed' : '');
       toggle.setAttribute('aria-expanded', collapsed[stage.id] ? 'false' : 'true');
     };
     toggle.addEventListener('click', () => { collapsed[stage.id] = !collapsed[stage.id]; setClass(); });
     function update() {
       const cur = session.working.stages.find((s) => s.id === stage.id);
-      const state = CMP.stageState(cur);
-      const progress = CMP.versionProgress({ stages: [cur] });
-      const deps = R.stageDependencies(session.working, stage.id);
-      root.VT.dom.mount(pill, h('span', { class: 'stage-cell ' + state, 'aria-hidden': 'true' }), STATE_TEXT[state] || '');
-      pill.className = 'state-pill state-' + state;
+      const progress = CMP.stageProgress(cur);
       count.textContent = progress.total ? progress.done + '/' + progress.total + ' הושלמו' : '';
-      const lines = deps.blocks.map((d) => 'נעול עד להשלמת השלב "' + d.title + '"').concat(deps.warnings.map((d) => 'אזהרה: השלב "' + d.title + '" טרם הושלם'));
-      note.textContent = lines.join(' · ');
-      note.hidden = lines.length === 0;
-      locked = deps.locked;
+      if (!details) {
+        const state = CMP.stageState(cur);
+        const deps = R.stageDependencies(session.working, stage.id);
+        root.VT.dom.mount(pill, h('span', { class: 'stage-cell ' + state, 'aria-hidden': 'true' }), STATE_TEXT[state] || '');
+        pill.className = 'state-pill state-' + state;
+        const lines = deps.blocks.map((d) => 'נעול עד להשלמת השלב "' + d.title + '"').concat(deps.warnings.map((d) => 'אזהרה: השלב "' + d.title + '" טרם הושלם'));
+        note.textContent = lines.join(' · ');
+        note.hidden = lines.length === 0;
+        locked = deps.locked;
+      } else note.hidden = true;
       setClass();
       rows.forEach((r) => r.update());
     }
@@ -118,8 +124,11 @@
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
 
+    /** The details group is shown first, and only while it has a visible field (adding one is through the "מבנה" tab); the ordinary stages are numbered without it. */
     function buildForm() {
-      const stages = ST.stagesOf(session.working).filter((s) => !s.def.hidden).map((s, i) => stageCard(s, i + 1, session, rowOptions, view.collapsed));
+      const shown = ST.stagesOf(session.working).filter((s) => !s.def.hidden && (!IDS.isDetailsStage(s) || ST.itemsOf(s).some((i) => !i.def.hidden)));
+      let n = 0;
+      const stages = shown.map((s) => stageCard(s, IDS.isDetailsStage(s) ? 0 : ++n, session, rowOptions, view.collapsed));
       view.stages = stages;
       root.VT.dom.mount(view.formArea, stages.length ? stages.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.screensPanel.printSection());
     }
@@ -184,7 +193,7 @@
         view.stepper.el,
         view.formArea,
         view.screensPanel.el,
-        h('div', { hidden: view.tab !== 'structure' }, editor.el),
+        h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
         h('div', { hidden: view.tab !== 'access' }, view.accessTab.el),
         view.savebar);
       updateAll();

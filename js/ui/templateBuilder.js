@@ -30,11 +30,12 @@
 
   /**
    * @param {Object} doc template document
-   * @returns {{stages:number, fields:number, updatedAt:string}} visible stage and field counts and the newest edit time of any element
+   * @returns {{stages:number, fields:number, updatedAt:string}} visible stage (the details group is not one) and field (its fields count) counts and the newest edit time of any element
    */
   function summary(doc) {
-    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden);
-    const fields = stages.reduce((n, s) => n + ST.itemsOf(s).filter((i) => !i.def.hidden).length, 0);
+    const visible = ST.stagesOf(doc).filter((s) => !s.def.hidden);
+    const stages = ST.regularStagesOf(doc).filter((s) => !s.def.hidden);
+    const fields = visible.reduce((n, s) => n + ST.itemsOf(s).filter((i) => !i.def.hidden).length, 0);
     const times = [doc.def.at, doc.rules && doc.rules.at];
     (doc.stages || []).forEach((s) => { times.push(s.def.at); (s.items || []).forEach((i) => times.push(i.def.at)); });
     const updatedAt = times.filter(Boolean).sort().pop() || '';

@@ -1,4 +1,4 @@
-// Process builder canvas (center column): stage cards holding field cards (type tile, label, help, chips, disabled live preview), hover actions and "⋯" menus, "+ הוספת שדה", and field drag & drop within and across stages.
+// Process builder canvas (center column): the fixed "פרטי גירסה" group on top, then stage cards holding field cards (type tile, label, help, chips, disabled live preview), hover actions and "⋯" menus, "+ הוספת שדה", and field drag & drop within and across stages.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -7,6 +7,7 @@
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
   const PV = root.VT.ui.builderPreview;
+  const IDS = root.VT.ids;
 
   /** True when a click started on a control inside a card (it must not also select the card). */
   function fromControl(e, card) {
@@ -80,7 +81,7 @@
   /** Wires a stage body as a drop zone for field cards: shows the indicator and moves the dragged field to the slot. */
   function dropZone(b, stage, body, cards, sib) {
     body.addEventListener('dragover', (e) => {
-      if (!b.state.drag || b.state.drag.kind !== 'item') return;
+      if (!b.state.drag || b.state.drag.kind !== 'item' || !ST.canMoveField(b.session.working, b.state.drag.id, stage.id)) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
       const slot = K.dropSlot(cards, e.clientY);
@@ -89,7 +90,7 @@
     body.addEventListener('dragleave', (e) => { if (!e.relatedTarget || (typeof body.contains === 'function' && !body.contains(e.relatedTarget))) K.clearDrop(); });
     body.addEventListener('drop', (e) => {
       const drag = b.state.drag;
-      if (!drag || drag.kind !== 'item') return;
+      if (!drag || drag.kind !== 'item' || !ST.canMoveField(b.session.working, drag.id, stage.id)) return;
       e.preventDefault();
       const slot = K.dropSlot(cards, e.clientY);
       b.state.drag = null;
@@ -100,11 +101,13 @@
   }
 
   /**
-   * One stage card with its field cards.
-   * @param {Object} b builder @param {Object} stage @param {number} i shown position @param {Object[]} stages shown stages @param {{all:string[], shown:string[]}} stageSib
+   * One stage card with its field cards. The details group ("פרטי גירסה", also when it does not exist yet) is the same card without number, selection, actions or a stage inspector:
+   * a fixed section with its fields and "+ הוספת שדה" (the first field creates the group).
+   * @param {Object} b builder @param {Object} stage @param {number} i shown position (ignored for the details group) @param {Object[]} stages shown ordinary stages @param {{all:string[], shown:string[]}} stageSib
    * @returns {HTMLElement}
    */
   function stageCard(b, stage, i, stages, stageSib) {
+    const details = IDS.isDetailsStage(stage);
     const d = stage.def;
     const sel = b.state.selection;
     const selected = sel && sel.kind === 'stage' && sel.id === stage.id;
@@ -112,15 +115,16 @@
     const allItems = ST.itemsOf(stage);
     const items = allItems.filter((x) => b.state.showHidden || !x.def.hidden);
     const sib = { all: allItems.map((x) => x.id), shown: items.map((x) => x.id) };
-    const cards = items.map((x) => fieldCard(b, stage, x, sib, stages));
+    const cards = items.map((x) => fieldCard(b, stage, x, sib, details ? [] : stages));
     const hiddenCount = allItems.length - allItems.filter((x) => !x.def.hidden).length;
-    const body = h('div', { class: 'b-stage-body' }, cards.length ? cards : h('div', { class: 'b-stage-empty' }, b.readOnly ? 'אין שדות בשלב' : 'אין שדות בשלב. הוסיפו שדה או גררו לכאן שדה משלב אחר.'));
+    const emptyText = details ? 'אין שדות בקבוצה. השדות שיתווספו יוצגו בראש הטופס, לפני השלבים.' : b.readOnly ? 'אין שדות בשלב' : 'אין שדות בשלב. הוסיפו שדה או גררו לכאן שדה משלב אחר.';
+    const body = h('div', { class: 'b-stage-body' }, cards.length ? cards : h('div', { class: 'b-stage-empty' }, emptyText));
     if (!b.readOnly) dropZone(b, stage, body, cards, sib);
     const act = b.act;
     const up = stepIndex(stageSib.all, stageSib.shown, stage.id, -1);
     const down = stepIndex(stageSib.all, stageSib.shown, stage.id, 1);
     const moveStage = (index) => act('סידור שלבים', () => ST.moveStageTo(b.session, stage.id, index));
-    const actions = b.readOnly ? null : h('div', { class: 'b-card-actions' },
+    const actions = b.readOnly || details ? null : h('div', { class: 'b-card-actions' },
       K.iconBtn('duplicate', 'שכפול שלב', act('שכפול שלב', () => b.selectAfter({ kind: 'stage', id: ST.duplicateStage(b.session, stage.id, b.ctx.user, b.ctx.now()) }))),
       K.iconBtn(d.hidden ? 'eye' : 'eye-off', d.hidden ? 'שחזור שלב' : 'הסתרת שלב', act('הסתרת שלב', () => ST.setHidden(b.session, 'stage', stage.id, !d.hidden))),
       C.menu({ icon: 'more', title: 'פעולות שלב' }, [
@@ -129,31 +133,41 @@
         { label: 'הזז למטה', disabled: down === null, onSelect: down === null ? () => {} : moveStage(down) }
       ]));
     const head = h('header', { class: 'b-stage-head' },
-      h('span', { class: 'b-num b-num-lg' }, String(i + 1)),
+      details ? null : h('span', { class: 'b-num b-num-lg' }, String(i + 1)),
       h('div', { class: 'b-stage-titles' },
         h('h3', { class: 'b-stage-title' }, d.title),
-        d.description ? h('p', { class: 'b-stage-desc' }, d.description) : null,
-        h('div', { class: 'b-chips' }, K.stageChips(d, b.ctx.settings, root.VT.accessLists.accessOf(stage)), hiddenCount && !b.state.showHidden ? C.chip(hiddenCount + ' מוסתרים', 'neutral') : null)),
+        details ? h('p', { class: 'b-stage-desc' }, 'קבוצה קבועה בראש הטופס, מחוץ לשלבים') : d.description ? h('p', { class: 'b-stage-desc' }, d.description) : null,
+        h('div', { class: 'b-chips' }, details ? [] : K.stageChips(d, b.ctx.settings, root.VT.accessLists.accessOf(stage)), hiddenCount && !b.state.showHidden ? C.chip(hiddenCount + ' מוסתרים', 'neutral') : null)),
       dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null,
       actions);
-    head.addEventListener('click', (e) => { if (!fromControl(e, head)) b.select({ kind: 'stage', id: stage.id }); });
+    if (!details) head.addEventListener('click', (e) => { if (!fromControl(e, head)) b.select({ kind: 'stage', id: stage.id }); });
     const el = h('section', {
-      class: 'b-stage' + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : ''), dataset: { stageId: stage.id }, 'aria-label': 'שלב ' + (i + 1) + ': ' + d.title
+      class: 'b-stage' + (details ? ' b-stage-details' : '') + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : ''), dataset: { stageId: stage.id },
+      'aria-label': details ? d.title : 'שלב ' + (i + 1) + ': ' + d.title
     }, head, body,
     b.readOnly ? null : h('footer', { class: 'b-stage-foot' }, h('button', { type: 'button', class: 'btn btn-ghost b-add-field', onClick: () => b.addField(stage.id) }, '+ הוספת שדה')));
     b.stageEls[stage.id] = el;
     return el;
   }
 
+  /** @param {Object} b builder @returns {Object|null} the details group to draw: the stored one, or (editing, nothing added yet) an unsaved stand-in; null when there is nothing to show */
+  function detailsOf(b) {
+    const stored = ST.detailsStageOf(b.session.working);
+    if (stored) return stored.def.hidden && !b.state.showHidden ? null : b.readOnly && !ST.itemsOf(stored).some((x) => b.state.showHidden || !x.def.hidden) ? null : stored;
+    return b.readOnly ? null : { id: IDS.DETAILS_STAGE_ID, def: { title: ST.DETAILS_TITLE, order: 0, kind: 'details', hidden: false, dependsOn: [] }, items: [] };
+  }
+
   /**
-   * @param {Object} b builder @returns {HTMLElement} the canvas with every shown stage
+   * @param {Object} b builder @returns {HTMLElement} the canvas: the details group, then every shown ordinary stage
    */
   function render(b) {
-    const all = ST.stagesOf(b.session.working);
+    const all = ST.regularStagesOf(b.session.working);
     const stages = all.filter((s) => b.state.showHidden || !s.def.hidden);
     const stageSib = { all: all.map((s) => s.id), shown: stages.map((s) => s.id) };
+    const details = detailsOf(b);
     b.stageEls = {};
     return h('div', { class: 'b-canvas' },
+      details ? stageCard(b, details, 0, stages, stageSib) : null,
       stages.length ? stages.map((s, i) => stageCard(b, s, i, stages, stageSib))
         : C.emptyState({ icon: 'templates', title: 'אין עדיין שלבים', text: 'תהליך בנוי משלבים, ובכל שלב שדות למילוי. התחילו בהוספת השלב הראשון.',
           action: b.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: () => b.select({ kind: 'new-stage' }) }, '+ שלב ראשון') }));

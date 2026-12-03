@@ -1,4 +1,4 @@
-// Template/structure builders shared by templates and versions: new template/stage/field, clone, listing, reorder patches.
+// Template/structure builders shared by templates and versions: new template/stage/field (a stage may be the details group), clone (the group keeps its fixed id), listing, reorder patches.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -31,7 +31,8 @@
   }
 
   /**
-   * @param {{title:string, order?:number, description?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean, access?:{responsible:Object[]}}} props
+   * @param {{title:string, order?:number, description?:string, kind?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean, access?:{responsible:Object[]}}} props
+   *   kind = def.kind: only 'details' is used (the fixed "פרטי גירסה" group, see ids.DETAILS_STAGE_ID); omitted for an ordinary stage
    *   access = the content of the stage's own `access` element (who is responsible for the stage); omitted = no element (an empty list)
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string}} [opts]
    * @returns {Stage} a new stage with no items
@@ -42,6 +43,7 @@
       title: props.title, order: props.order === undefined ? 10 : props.order,
       description: props.description || '', dependsOn: props.dependsOn || [], hidden: !!props.hidden
     };
+    if (props.kind) def.kind = props.kind;
     const stage = { id: o.id || IDS.newId('stg', o.rng), def: E.newElement(def, actor, now), items: [] };
     if (props.access) stage.access = E.newElement(props.access, actor, now);
     return stage;
@@ -77,14 +79,14 @@
   }
 
   /**
-   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements, name + " (עותק)".
+   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements, name + " (עותק)". The details group keeps its fixed id.
    * @param {Object} src @param {Actor} actor @param {string} now @param {() => number} [rng]
    * @returns {Object}
    */
   function cloneTemplate(src, actor, now, rng) {
     const map = {};
     src.stages.forEach((s) => {
-      map[s.id] = IDS.newId('stg', rng);
+      map[s.id] = IDS.isDetailsStage(s) ? s.id : IDS.newId('stg', rng);
       s.items.forEach((i) => { map[i.id] = IDS.newId('itm', rng); });
     });
     const remap = (deps, key) => (deps || []).map((d) => Object.assign({}, d, { [key]: map[d[key]] || d[key] }));

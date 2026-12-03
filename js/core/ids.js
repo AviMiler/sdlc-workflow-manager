@@ -1,4 +1,4 @@
-// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, rol_, req_) and the 4-char file-name suffix.
+// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, rol_, req_), the 4-char file-name suffix, and the fixed id of the version-details group stage.
 (function (root) {
   'use strict';
 
@@ -35,7 +35,15 @@
     return randomChars(4, rng || Math.random);
   }
 
-  const api = { PREFIXES, newId, isId, rand4 };
+  /** The fixed id of the "פרטי גירסה" group (a stage with def.kind 'details'): deterministic so two clients creating it lazily at once agree on one element. Matches `stg_` + 8 base36. */
+  const DETAILS_STAGE_ID = 'stg_vdetails';
+
+  /** @param {{def?:{kind?:string}}|null|undefined} stage @returns {boolean} true for the version-details group (def.kind 'details') */
+  function isDetailsStage(stage) {
+    return !!stage && !!stage.def && stage.def.kind === 'details';
+  }
+
+  const api = { PREFIXES, DETAILS_STAGE_ID, newId, isId, rand4, isDetailsStage };
   const VT = (root.VT = root.VT || {});
   VT.ids = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

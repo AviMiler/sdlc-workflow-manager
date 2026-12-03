@@ -7,6 +7,7 @@
   const VA = VT.versionAccess;
   const CH = VT.ui.accessChips;
   const ST = VT.structure;
+  const IDS = VT.ids;
 
   const VIA_TEXT = { creator: 'יוצר הגירסה', field: 'נבחר לשדה', manual: 'הוספה ידנית', approved: 'אושר בבקשה', releaseManager: 'מנהל שחרור (ישן)' };
   const DECISION = ['approval', 'gonogo'];
@@ -139,12 +140,14 @@
     function responsibilitySection() {
       const rows = [];
       const damagedLabels = [];
-      ST.stagesOf(doc()).forEach((s) => { if (AL.accessOf(s).damaged) damagedLabels.push(s.def.title); ST.itemsOf(s).forEach((i) => { if (AL.carriesAccess(i) && AL.accessOf(i).damaged) damagedLabels.push(i.def.label); }); });
+      ST.stagesOf(doc()).forEach((s) => { if (!IDS.isDetailsStage(s) && AL.accessOf(s).damaged) damagedLabels.push(s.def.title); ST.itemsOf(s).forEach((i) => { if (AL.carriesAccess(i) && AL.accessOf(i).damaged) damagedLabels.push(i.def.label); }); });
       ST.stagesOf(doc()).filter((s) => !s.def.hidden).forEach((stage) => {
+        // the details group has no stage-level list: its row is a heading, who fills what is per field
+        const details = IDS.isDetailsStage(stage);
         rows.push(h('tr', { class: 'access-stage-row' },
           h('th', { scope: 'row' }, stage.def.title),
-          h('td', null, listCell(stage, 'responsible', 'לא הוגדרו אחראים'),
-            edit ? h('button', { type: 'button', class: 'btn btn-small', onClick: () => applyStage(stage) }, 'החל על כל שדות השלב') : null),
+          h('td', null, details ? h('span', { class: 'muted' }, 'קבוצה קבועה בראש הטופס: אחראים לפי שדה') : listCell(stage, 'responsible', 'לא הוגדרו אחראים'),
+            edit && !details ? h('button', { type: 'button', class: 'btn btn-small', onClick: () => applyStage(stage) }, 'החל על כל שדות השלב') : null),
           h('td', null)));
         ST.itemsOf(stage).filter((i) => !i.def.hidden && AL.carriesAccess(i)).forEach((item) => {
           rows.push(h('tr', { class: 'access-item-row' },

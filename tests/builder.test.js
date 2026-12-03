@@ -28,7 +28,7 @@ async function save(app) {
 
 test('builder layout: the outline numbers the stages with title and field count; cards show type tile, chips and a disabled preview; no selection shows process settings', async () => {
   const app = await openBuilder();
-  const outline = ofClass(app.$('view'), 'b-outline-item').map((n) => textOf(n));
+  const outline = ofClass(app.$('view'), 'b-outline-item').filter((n) => !has(n, 'b-outline-details')).map((n) => textOf(n)); // the fixed "פרטי גירסה" row is tested in detailsGroupUi.test.js
   assert.strictEqual(outline.length, 3);
   assert.match(outline[0], /1/);
   assert.match(outline[0], /אירוע ותיקון/);
@@ -162,13 +162,13 @@ test('drag and drop: a field dropped on another stage lands at its end; a stage 
   assert.deepStrictEqual(fieldLabels(stageCard(app, 'התקנה')), ['מועד התקנה', 'NOC עודכן', 'Smoke', 'מה תוקן']);
   assert.strictEqual(ofClass(app.$('view'), 'b-drop-indicator').length, 0);
 
-  const first = ofClass(app.$('view'), 'b-outline-item')[0];
+  const first = ofClass(app.$('view'), 'b-outline-item').filter((n) => !has(n, 'b-outline-details'))[0];
   fire(first, 'dragstart', fakeDrag());
   const list = ofClass(app.$('view'), 'b-outline-list')[0];
   fire(list, 'dragover', fakeDrag());
   fire(list, 'drop', fakeDrag());
   await flush();
-  assert.deepStrictEqual(ofClass(app.$('view'), 'b-stage').map((s) => titleOf(s, 'b-stage-title')), ['התקנה', 'בדיעבד (תוך 48 שעות)', 'אירוע ותיקון']);
+  assert.deepStrictEqual(ofClass(app.$('view'), 'b-stage').map((s) => titleOf(s, 'b-stage-title')), ['פרטי גירסה', 'התקנה', 'בדיעבד (תוך 48 שעות)', 'אירוע ותיקון']);
   await save(app);
   assert.strictEqual(diskItem(app, 'מה תוקן').stage.def.title, 'התקנה');
   assert.ok(diskStage(app, 'אירוע ותיקון').def.order > diskStage(app, 'בדיעבד (תוך 48 שעות)').def.order);
@@ -185,7 +185,7 @@ test('stages: "+ שלב" opens the stage inspector in add mode with a required t
   typeInto(inputs(rowByLabel(insp, 'שם השלב'))[0], 'אימות');
   click(btn(insp, 'הוספה'));
   await flush();
-  assert.strictEqual(ofClass(app.$('view'), 'b-outline-item').length, 4);
+  assert.strictEqual(ofClass(app.$('view'), 'b-outline-item').length, 5, 'the details row and four stages');
   assert.ok(stageCard(app, 'אימות'));
   insp = inspector(app);
   assert.strictEqual(inputs(rowByLabel(insp, 'שם השלב'))[0].value, 'אימות');

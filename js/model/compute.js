@@ -1,9 +1,10 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, plus small date helpers.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, plus small date helpers. The details group ("פרטי גירסה") is left out of the progress percentage and the stage list, but its fields still raise blocked/overdue alerts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
+  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
 
   /**
    * @typedef {{id:string, def:Object, value?:Object}} Item
@@ -95,16 +96,26 @@
     return 'not_started';
   }
 
-  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed */
-  function versionProgress(doc) {
+  /** @param {Stage[]} stages @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed in these stages */
+  function progressOf(stages) {
     let done = 0;
     let total = 0;
-    visibleStages(doc).forEach((s) => (s.items || []).filter(isCounted).forEach((i) => { total++; if (isItemComplete(i)) done++; }));
+    stages.forEach((s) => (s.items || []).filter(isCounted).forEach((i) => { total++; if (isItemComplete(i)) done++; }));
     return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
   }
 
+  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the ordinary stages (the details group is not counted) */
+  function versionProgress(doc) {
+    return progressOf(visibleStages(doc).filter((s) => !IDS.isDetailsStage(s)));
+  }
+
+  /** @param {Stage} stage @returns {{done:number,total:number,percent:number}} the same share for one stage, including the details group (its own count) */
+  function stageProgress(stage) {
+    return progressOf([stage]);
+  }
+
   /**
-   * Everything the dashboard needs about one version.
+   * Everything the dashboard needs about one version. `stages` lists the ordinary stages only; blocked/overdue fields of the details group are included in the item lists.
    * @param {Object} doc version document
    * @param {Date|string|number} now
    * @returns {{progress:Object, stages:{id:string,title:string,state:StageState}[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, hasAlert:boolean}}
@@ -121,8 +132,8 @@
           if (isItemOverdue(i, now)) overdueItems.push(ref);
         });
       }
-      return { id: s.id, title: s.def.title, state };
-    });
+      return IDS.isDetailsStage(s) ? null : { id: s.id, title: s.def.title, state };
+    }).filter(Boolean);
     const planned = doc.meta && doc.meta.plannedRelease && doc.meta.plannedRelease.value;
     const status = doc.meta && doc.meta.status && doc.meta.status.value;
     const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status);
@@ -134,7 +145,7 @@
 
   const api = {
     todayStr, addDays, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
-    visibleStages, visibleValueItems, stageState, versionProgress, versionState
+    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;
