@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-04: Builder panes (outline/canvas/inspector) scroll independently on desktop (>1180px): fixed-height workspace via `--builder-chrome`, scroll position kept across re-render, reveal scrolls the canvas. UI only. 1239 tests; not browser-tested, chrome heights (200px/400px) untuned.
+
 - 2026-12-04: Fixed "פרטי גירסה" field group on the version itself (SPEC §5.3, acceptance 34, DATA_MODEL §6): special stage `stg_vdetails` (`def.kind:'details'`), lazy-created, first in form/CSV/print, not in progress/stepper/stage state, but its requirement still drives gate and alerts; pull merges by kind. Go, 1248 tests; not browser-tested.
 
 - 2026-12-03: "הרשאות" screen UX redesign (presentation only, SPEC §5.2א bullet): 5 tabs (סקירה/משתמשים/רולים/תפקידים לרולים/בקשות), status header, user search+filters, roles master-detail, positions grid, provision dialog; join-request data cached per screen. Go, 1213 tests; browser-viewed in Chromium, not real Chrome on M:.

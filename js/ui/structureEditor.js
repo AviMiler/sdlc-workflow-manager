@@ -117,7 +117,12 @@
     };
     b.reveal = (stageId) => {
       const card = b.stageEls[stageId];
-      if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!card) return;
+      const canvas = card.closest('.b-canvas');
+      if (canvas && canvas.scrollHeight > canvas.clientHeight) { // desktop: the canvas is its own scroll pane, move only it (not the page)
+        const top = canvas.scrollTop + card.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
+        canvas.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
+      } else if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
     const saveText = h('span', { class: 'savebar-text', role: 'status' });
@@ -153,6 +158,11 @@
     function render() {
       reconcile();
       const preview = b.state.mode === 'preview';
+      const panes = ['.b-outline', '.b-canvas', '.b-inspector'];
+      const saved = panes.map((s) => { const p = el.querySelector(s); return p ? p.scrollTop : 0; });
+      const prevPreview = el.querySelector('.b-preview-process');
+      const savedPreview = prevPreview ? prevPreview.scrollTop : 0;
+      const selBefore = JSON.stringify(b.state.selection);
       root.VT.dom.mount(el,
         toolbar(),
         h('div', { class: 'builder' + (preview ? ' is-preview' : '') },
@@ -160,6 +170,11 @@
           preview ? root.VT.ui.builderPreview.processPreview(session.working, o.ctx) : root.VT.ui.builderCanvas.render(b),
           preview ? null : INS.render(b)),
         savebar);
+      // each pane scrolls on its own: keep every position across the re-mount; a new selection starts the inspector at the top
+      const selChanged = JSON.stringify(b.state.selection) !== selBefore;
+      panes.forEach((s, i) => { const p = el.querySelector(s); if (p && !(selChanged && s === '.b-inspector')) p.scrollTop = saved[i]; });
+      const pv = el.querySelector('.b-preview-process');
+      if (pv) pv.scrollTop = savedPreview;
       updateSavebar();
     }
 
