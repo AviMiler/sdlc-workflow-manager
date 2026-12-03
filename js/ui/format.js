@@ -94,7 +94,8 @@
    */
   function describeContent(content) {
     if (content === undefined) return '(לא קיים)';
-    if (content === null || typeof content !== 'object') return String(content);
+    if (content === null) return '(נמחק)'; // "mine" of a template deletion
+    if (typeof content !== 'object') return String(content);
     const keys = Object.keys(content);
     if (keys.length === 1 && keys[0] === 'value') return isEmpty(content.value) ? '(ריק)' : formatValue(content.value);
     const lines = linesOf(content);

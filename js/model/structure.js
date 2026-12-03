@@ -21,6 +21,8 @@
   const DETAILS_FORBIDDEN = 'לא ניתן לבצע פעולה זו על קבוצת "' + DETAILS_TITLE + '"';
   const DETAILS_MOVE_FORBIDDEN = 'לא ניתן להעביר שדה אל קבוצת "' + DETAILS_TITLE + '" או ממנה';
 
+  const DELETE_VERSION_FORBIDDEN = 'לא מוחקים מגירסה: אפשר רק להסתיר';
+
   const byOrder = (list, orderOf) => list.map((x, i) => ({ x, i })).sort((a, b) => orderOf(a.x) - orderOf(b.x) || a.i - b.i).map((p) => p.x);
 
   /** @param {Object} doc template or version @returns {Object[]} all stages (hidden included) sorted by def.order; the details group, when there is one, is always first */
@@ -111,6 +113,44 @@
   function setHidden(session, kind, id, hidden) {
     if (kind === 'stage' && IDS.isDetailsStage(P.findStage(session.working, id))) throw new Error(DETAILS_FORBIDDEN);
     patchDef(session, kind, id, { hidden: !!hidden });
+  }
+
+  /** Removes every dependency on the given stage / field ids from the stages and fields of the document that are not themselves going away (a normal def edit: rev + history). */
+  function dropDependencies(session, stageIds, itemIds) {
+    const gone = (d) => stageIds.indexOf(d.stageId) !== -1 || itemIds.indexOf(d.itemId) !== -1;
+    stagesOf(session.working).forEach((s) => {
+      if (stageIds.indexOf(s.id) === -1 && (s.def.dependsOn || []).some(gone)) patchDef(session, 'stage', s.id, { dependsOn: s.def.dependsOn.filter((d) => !gone(d)) });
+      if (stageIds.indexOf(s.id) !== -1) return;
+      itemsOf(s).forEach((i) => {
+        if (itemIds.indexOf(i.id) === -1 && (i.def.dependsOn || []).some(gone)) patchDef(session, 'item', i.id, { dependsOn: i.def.dependsOn.filter((d) => !gone(d)) });
+      });
+    });
+  }
+
+  /**
+   * Permanently deletes a field from a TEMPLATE (versions only hide). Dependencies on it are removed from the other fields and stages.
+   * @param {Object} session over a template @param {string} itemId @throws {Error} unknown field; a version document
+   */
+  function deleteField(session, itemId) {
+    if (isVersion(session.working)) throw new Error(DELETE_VERSION_FORBIDDEN);
+    if (!P.findItem(session.working, itemId)) throw new Error('Unknown field: ' + itemId);
+    dropDependencies(session, [], [itemId]);
+    session.remove('item:' + itemId);
+  }
+
+  /**
+   * Permanently deletes a stage and all its fields from a TEMPLATE. Dependencies on the stage and on its fields are removed from the others.
+   * @param {Object} session over a template @param {string} stageId @throws {Error} unknown stage; the details group; a version document
+   */
+  function deleteStage(session, stageId) {
+    if (isVersion(session.working)) throw new Error(DELETE_VERSION_FORBIDDEN);
+    const stage = P.findStage(session.working, stageId);
+    if (!stage) throw new Error('Unknown stage: ' + stageId);
+    if (IDS.isDetailsStage(stage)) throw new Error(DETAILS_FORBIDDEN);
+    const itemIds = (stage.items || []).map((i) => i.id);
+    dropDependencies(session, [stageId], itemIds);
+    itemIds.forEach((id) => session.remove('item:' + id));
+    session.remove('stage:' + stageId);
   }
 
   /**
@@ -315,7 +355,7 @@
     return errors.concat(FC.validate(def.type, FC.clean(def.type, def.config || {})));
   }
 
-  const api = { DETAILS_TITLE, stagesOf, regularStagesOf, detailsStageOf, itemsOf, isVersion, addStage, ensureDetailsStage, addField, patchDef, setHidden, move, canMoveField, moveFieldToStage, moveStageTo, duplicateField, duplicateStage, stageCandidates, itemCandidates, setDependency, validateItemDef };
+  const api = { DETAILS_TITLE, stagesOf, regularStagesOf, detailsStageOf, itemsOf, isVersion, addStage, ensureDetailsStage, addField, patchDef, setHidden, deleteField, deleteStage, move, canMoveField, moveFieldToStage, moveStageTo, duplicateField, duplicateStage, stageCandidates, itemCandidates, setDependency, validateItemDef };
   const VT = (root.VT = root.VT || {});
   VT.structure = api;
   if (isNode) module.exports = api;

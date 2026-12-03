@@ -64,7 +64,9 @@
     const merged = E.deepClone(fresh);
     const resolutions = ctx.resolutions || {};
     const out = { merged, applied: [], conflicts: [], needsNote: [], alreadyApplied: [], dropped: [], editPaths: [] };
-    const paths = Object.keys(dirty).sort((a, b) => rank(a) - rank(b));
+    // deletions go first, a field before its stage, so a stage is only removed once the fields the user deleted with it are gone
+    const order = (path) => (dirty[path] && dirty[path].deleted ? (path.indexOf('item:') === 0 ? -2 : -1) : rank(path));
+    const paths = Object.keys(dirty).sort((a, b) => order(a) - order(b));
 
     const conflictFor = (path, entry, existing, orphan) => ({
       path, mine: entry.newContent, baseRev: entry.baseRev, orphan: !!orphan,
@@ -73,9 +75,33 @@
       by: existing ? existing.by : null, at: existing ? existing.at : null, note: existing ? existing.note : ''
     });
 
+    /**
+     * A deletion entry `{baseRev:<def rev>, deleted:true, newContent:null}` on a whole template stage/item path (DATA_MODEL §7): absent = already gone;
+     * the element's def rev must still be baseRev (else the usual theirs/mine choice); a stage is removed with whatever fields it holds.
+     * A stage that still holds fields the user did not delete (added by someone else) is a conflict as well. Never for a version document.
+     */
+    function mergeDeletion(path, p, entry) {
+      if (merged.meta || (p.kind !== 'stage' && p.kind !== 'item') || typeof entry.baseRev !== 'number') throw new Error('Deletion is only allowed for a template stage or field: ' + path);
+      const node = P.getAt(merged, path);
+      if (!node) { out.alreadyApplied.push(path); out.applied.push({ path, deleted: true, already: true }); return; }
+      const unseen = p.kind === 'stage' && (node.items || []).some((i) => !(dirty['item:' + i.id] && dirty['item:' + i.id].deleted));
+      const blocked = p.kind === 'stage' && !unseen && (node.items || []).length > 0; // its own fields could not be deleted (conflict, kept): the stage stays
+      if (blocked) return;
+      if (node.def.rev !== entry.baseRev || unseen) {
+        const res = resolutions[path];
+        if (!res || res.rev !== node.def.rev) { out.conflicts.push(conflictFor(path, entry, node.def, false)); return; }
+        if (res.choice === 'theirs') { out.dropped.push(path); return; }
+        if (res.choice === 'edit') { out.editPaths.push(path); return; }
+      }
+      P.removeWhole(merged, path);
+      out.applied.push({ path, deleted: true });
+    }
+
     for (const path of paths) {
       const entry = dirty[path];
       const p = P.parsePath(path);
+
+      if (entry.deleted) { mergeDeletion(path, p, entry); continue; }
 
       if (p.kind === 'scalar') {
         merged[p.name] = entry.newContent;
@@ -147,6 +173,7 @@
         continue;
       }
       const el = P.getAt(doc, a.path);
+      if (a.deleted) { if (el) missing.push(a.path); continue; } // a deletion is verified by the element's absence
       if (!el) { missing.push(a.path); continue; }
       if (a.whole) continue;
       if (el.rev !== a.rev || !el.by || el.by.id !== actor.id) missing.push(a.path);

@@ -98,6 +98,7 @@
       try {
         const entry = dirty[path];
         const p = P.parsePath(path);
+        if (entry.deleted) return; // deletions are template-only and never reach the version gate preview
         if (p.kind === 'scalar') { doc[p.name] = entry.newContent; return; }
         if (p.whole && entry.baseRev === null) { P.addWhole(doc, path, E.deepClone(entry.newContent), entry.parent); return; }
         const existing = P.getAt(doc, path);
@@ -331,6 +332,13 @@
       let p;
       try { p = P.parsePath(path); } catch (e) { res.invalid.push({ path, reason: 'unknown-path' }); return; }
       const entry = dirty[path];
+      if (has(entry, 'deleted')) {
+        // a deletion exists for template stages/fields only (template.edit); in any other file, on any other path or without a base rev it is never allowed
+        const ok = kind === 'template' && entry.deleted === true && path !== 'stage:stg_vdetails' && (p.kind === 'stage' || p.kind === 'item') && typeof entry.baseRev === 'number';
+        if (ok) res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
+        else res.invalid.push({ path, reason: 'forbidden-content' });
+        return;
+      }
       if (!p.whole && p.kind !== 'scalar' && hasForbiddenKeys(entry.newContent)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
       if (kind === 'version') versionPath(res, path, p, entry, fresh, dirty, ctx, V);
       else if (kind === 'template') templatePath(res, path, p, entry, fresh, dirty);

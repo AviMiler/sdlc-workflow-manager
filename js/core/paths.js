@@ -212,7 +212,29 @@
     return false;
   }
 
-  const api = { parsePath, mapSlot, findStage, findItem, getAt, setAt, ensureItemValue, addWhole };
+  /**
+   * Removes a whole stage (with its fields) or a whole item from a document. Only used for template deletions (merge, session).
+   * @param {Object} doc mutated in place @param {string} path "stage:<id>" | "item:<id>"
+   * @returns {boolean} false if the element is not there or the path is not a stage/item path
+   */
+  function removeWhole(doc, path) {
+    const p = parsePath(path);
+    if (p.kind === 'stage') {
+      const i = (doc.stages || []).findIndex((s) => s.id === p.stageId);
+      if (i === -1) return false;
+      doc.stages.splice(i, 1);
+      return true;
+    }
+    if (p.kind === 'item') {
+      const f = findItem(doc, p.itemId);
+      if (!f) return false;
+      f.stage.items.splice(f.stage.items.indexOf(f.item), 1);
+      return true;
+    }
+    return false;
+  }
+
+  const api = { parsePath, mapSlot, findStage, findItem, getAt, setAt, ensureItemValue, addWhole, removeWhole };
   const VT = (root.VT = root.VT || {});
   VT.paths = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-04: Permanent delete of stages and fields from templates only (SPEC §5.3, acceptance 35, DATA_MODEL §7): confirm dialog, inbound dependencies stripped, rev-checked deletion entry in merge (conflict on change), `template.edit`, rejected for versions and the details group. Go, 1255 tests; not browser-tested.
+
 - 2026-12-04: Builder panes (outline/canvas/inspector) scroll independently on desktop (>1180px): fixed-height workspace via `--builder-chrome`, scroll position kept across re-render, reveal scrolls the canvas. UI only. 1239 tests; not browser-tested, chrome heights (200px/400px) untuned.
 
 - 2026-12-04: Fixed "פרטי גירסה" field group on the version itself (SPEC §5.3, acceptance 34, DATA_MODEL §6): special stage `stg_vdetails` (`def.kind:'details'`), lazy-created, first in form/CSV/print, not in progress/stepper/stage state, but its requirement still drives gate and alerts; pull merges by kind. Go, 1248 tests; not browser-tested.
