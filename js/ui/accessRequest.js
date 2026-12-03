@@ -139,14 +139,23 @@
   }
 
   /**
-   * The queue of pending requests the signed-in user may decide, with a comment box and approve/reject per request.
-   * @param {Object} ctx @param {()=>void} [onChange] called after a decision @returns {Promise<HTMLElement>}
+   * The pending requests the signed-in user may decide, with the version index they were routed by (one versions-folder listing).
+   * @param {Object} ctx @returns {Promise<{list:Object[], index:Object}>} list = requests with their id; index = versionIndex result
    */
-  async function queueEl(ctx, onChange) {
+  async function pendingFor(ctx) {
     const index = await loadIndex(ctx);
-    const list = ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, index, ctx.settings);
+    return { list: ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, index, ctx.settings), index };
+  }
+
+  /**
+   * The queue of pending requests the signed-in user may decide, with a comment box and approve/reject per request.
+   * @param {Object} ctx @param {()=>void} [onChange] called after a decision @param {{list:Object[], index:Object}} [pre] an earlier pendingFor result (skips the versions-folder listing)
+   * @returns {Promise<HTMLElement>}
+   */
+  async function queueEl(ctx, onChange, pre) {
+    const { list, index } = pre || await pendingFor(ctx);
     const body = h('div', { class: 'request-queue' });
-    if (!list.length) return h('div', { class: 'card' }, h('h3', null, 'בקשות הצטרפות'), h('p', { class: 'muted' }, 'אין בקשות הממתינות להחלטה.'));
+    if (!list.length) return h('div', { class: 'card' }, h('h3', null, 'בקשות הצטרפות'), C.emptyState({ icon: 'requests', title: 'אין בקשות הממתינות להחלטה' }));
     list.forEach((req) => {
       let note = '';
       const who = (ctx.usersDoc.users[req.userId] || {}).name || req.userId;
@@ -177,10 +186,10 @@
   async function refreshBadge(ctx) {
     const requests = (ctx.perms && ctx.perms.requests) || {};
     const any = Object.keys(requests).some((id) => requests[id].status === 'pending');
-    const count = any && ctx.user ? ADM.pendingRequestsFor(ctx.user.id, ctx.perms, ctx.usersDoc, await loadIndex(ctx), ctx.settings).length : 0;
+    const count = any && ctx.user ? (await pendingFor(ctx)).list.length : 0;
     VT.ui.topbar.setRequestCount(count);
   }
 
-  VT.ui.accessRequest = { joinBanner, renderPending, decide, queueEl, refreshBadge, submitRequest, savePermissions, versionIndex };
+  VT.ui.accessRequest = { joinBanner, renderPending, decide, queueEl, pendingFor, refreshBadge, submitRequest, savePermissions, versionIndex };
   VT.ui.registerView('accessRequests', (container, ctx) => renderQueueView(container, ctx));
 })(window);

@@ -1,7 +1,7 @@
 // Minimal fake DOM (document + nodes + SVG namespace + focus tracking + document listeners + event firing + tree search helpers) for testing the js/ui files in node without a browser.
 'use strict';
 
-/** @returns {Object} a fake document: createElement(NS)/createTextNode/getElementById/register, nodes record attributes, listeners and children; doc.focused is the last node focus() was called on */
+/** @returns {Object} a fake document: createElement(NS)/createTextNode/getElementById/register, nodes record attributes, listeners and children; doc.focused (also doc.activeElement) is the last node focus() was called on */
 function createFakeDocument() {
   function node(kind, extra) {
     const n = Object.assign({
@@ -29,6 +29,7 @@ function createFakeDocument() {
   const byId = {};
   const doc = {
     focused: null,
+    get activeElement() { return doc.focused; },
     listeners: {},
     createElement: (tag) => node(1, { tag }),
     createElementNS: (ns, tag) => node(1, { tag, namespaceURI: ns }),

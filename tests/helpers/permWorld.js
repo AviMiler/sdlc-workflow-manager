@@ -59,5 +59,11 @@ const rows = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.c
 const rowTexts = (app) => rows(app).map(textOf);
 const cardOf = (app, title) => findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => (h.tag === 'h3' || h.tag === 'h4') && textOf(h).trim() === title).length > 0)[0];
 const btn = (root, label) => byText(root, 'button', label);
+/** @returns {Object|undefined} the permissions screen tab button with that id (overview|users|roles|positions|requests) */
+const permTab = (app, id) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && n.dataset.tab === id)[0];
+/** @returns {Object|undefined} the role list entry of a role id (roles tab) */
+const roleItem = (app, id) => findAll(app.$('view'), (n) => n.tag === 'button' && /(^| )role-item( |$)/.test(n.className) && n.dataset.role === id)[0];
+/** @returns {Object|undefined} the row of a position id inside the positions card */
+const posRow = (card, id) => findAll(card, (n) => n.tag === 'tr' && n.dataset.position === id)[0];
 
-module.exports = { PRD_A, PRD_B, NOW, T0, PRODUCTS, makeVersion, world, rows, rowTexts, cardOf, btn, E };
+module.exports = { PRD_A, PRD_B, NOW, T0, PRODUCTS, makeVersion, world, rows, rowTexts, cardOf, btn, permTab, roleItem, posRow, E };

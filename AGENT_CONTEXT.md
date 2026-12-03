@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, tens of active versions, up to ~10 editors per version. JSON files written via File System Access API, no server. Spec: `SPEC.md` + `docs/DATA_MODEL.md`, `docs/FIELD_TYPES.md`, `docs/DEFAULT_TEMPLATES.md`. Layout: `PROJECT_MAP.md`. Git repo: https://github.com/AviMiler/sdlc-workflow-manager (branch main).
 
 ## Current State
-All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens (2026-12-01), Layer A permissions (2026-12-01) and Layer B in-version permissions (2026-12-02, SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_ACCESS_DESIGN.md §10): `js/core`, `js/model` (pure logic), `js/ui`, `css/`. `node tests/run.js` passes 1205 tests. A new folder starts clean: no roles, no templates (2026-12-03). Verify: Go; large-tier reviews closed. Never opened in a real Chrome on M:. Draft B device-id identity and one-active-version-per-system are still draft.
+All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens (2026-12-01), Layer A permissions (2026-12-01) and Layer B in-version permissions (2026-12-02, SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_ACCESS_DESIGN.md §10): `js/core`, `js/model` (pure logic), `js/ui`, `css/`. `node tests/run.js` passes 1213 tests. A new folder starts clean: no roles, no templates (2026-12-03). Verify: Go; large-tier reviews closed. Never opened in a real Chrome on M:. Draft B device-id identity and one-active-version-per-system are still draft.
 
 ## Standing Facts
 - One JSON file per version; field-level optimistic concurrency (`rev` per element) + verify-after-write. Owner accepted the sub-second race risk.
@@ -19,12 +19,11 @@ All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens 
 - UI builds DOM only via `VT.dom.h` (no innerHTML). Views register with `VT.ui.registerView`.
 
 ## Last Changes
+- 2026-12-03: "הרשאות" screen UX redesign: 5 tabs, presentation only (new permissionsKit/Overview/Positions.js, css/permissions.css); Go, 1213 tests.
 - 2026-12-03: Clean DB on new folder (no default roles/templates; role required at registration only if an active role exists); 1205 tests.
 - 2026-12-02: Layer B built (owners, managers, access lists, schema v2, open viewing, "אחריות וחברים" tab); docs synced; Go, 1199 tests.
 - 2026-12-02: Layer B designed in docs/VERSION_ACCESS_DESIGN.md.
 - 2026-12-01: Permissions (Layer A) built; Go, 985 tests.
-- 2026-12-01: Embedded screens (`embed` + "מסכים מקושרים") + URL guard.
-- 2026-12-01: Dynamic list fields (8 `list_*` types).
 
 ## Next Steps
 1. First real-Chrome run from M: (folder picker, registration, template/version, two-user conflict, CSV, print, RTL, builder, list widget, iframe) including Layer B: owner opens a version, picks people, access tab, join banner, enforcement on.
@@ -33,4 +32,5 @@ All 7 SPEC §10 steps built (2026-11-30), plus list fields and embedded screens 
 4. Layer A follow-ups: real-Chrome run of Initialize/enforcement; nested META_KEYS in a whole add can fake attribution (display only); archive move has no age/path check; `storage.migrate` is whole-file RMW. Draft B (device identity) needs the owner.
 5. Auto-refresh redraw reloads embedded iframes when someone else saves (only full screen is protected).
 6. Dashboard search doesn't cover list row content; hiding a `list_table` column drops rows that only had it; conflict dialog shows raw cell JSON/ids.
-7. Older js/ large-tier reviews pending; `versionForm.refreshOnce` ignores a non-ok re-read; hash routing untested on real file://.
+7. Permissions screen UX (viewed in Chromium only): users table has no horizontal scroll on narrow windows (wrapper overflow:visible for the menu); requests decided by others show only after a tab switch; active tab not in URL hash.
+8. Older js/ large-tier reviews pending; `versionForm.refreshOnce` ignores a non-ok re-read; hash routing untested on real file://.

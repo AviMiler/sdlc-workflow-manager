@@ -1,4 +1,4 @@
-// Permissions screen, users part: the users table (status filter, approve/reject pending, edit positions and direct roles, hide), effective-permission summary and pre-provisioning of a user.
+// Permissions screen, "משתמשים" tab: the users card (search, status filter with counts, rows with chips, approve/reject, "more" menu for editing positions and direct roles, hide) and the pre-provisioning dialog.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -9,11 +9,13 @@
   const E = VT.elements;
   const I = VT.identity;
   const C = VT.ui.controls;
+  const K = VT.ui.permissionsKit;
   const modal = VT.ui.modal;
   const toast = VT.ui.toast;
 
-  const STATUS_TEXT = { active: 'פעיל', pending: 'ממתין לאישור', provisioned: 'הוקם מראש' };
   const FILTERS = [{ id: 'all', label: 'הכול' }, { id: 'active', label: 'פעילים' }, { id: 'pending', label: 'ממתינים לאישור' }, { id: 'provisioned', label: 'הוקמו מראש' }, { id: 'hidden', label: 'מוסתרים' }];
+  const HEAD = ['משתמש', 'ת״ז', 'סטטוס', 'תפקידים', 'רולים ישירים', 'הרשאות אפקטיביות', ''];
+  const matches = (filter, u) => (filter === 'hidden' ? u.hidden : !u.hidden && (filter === 'all' || u.status === filter));
 
   /** @param {Object} env @returns {boolean} true when the users file is at schema 2 (positions key) */
   const modern = (env) => (env.users().schemaVersion || 1) >= 2;
@@ -26,6 +28,26 @@
     })));
   }
 
+  /** The "set up a user in advance" dialog (name, national id, positions); stays open with the validation message until the input is valid, then adds the user to the users session. */
+  async function provision(env, positions) {
+    const input = { name: '', nationalId: '', positions: [] };
+    const check = () => U.validateRegistration(env.users(), { name: input.name, nationalId: input.nationalId, roles: input.positions }, positions.map((p) => p.id));
+    const form = h('div', { class: 'provision-form' },
+      h('p', { class: 'muted' }, 'האדם יזין את תעודת הזהות בכניסה הראשונה ויקושר לרשומה.'),
+      C.row('שם מלא', C.text('', (v) => { input.name = v; }, { placeholder: 'שם מלא' })),
+      C.row('תעודת זהות', C.text('', (v) => { input.nationalId = v.trim(); }, { class: 'ltr', inputmode: 'numeric', maxlength: '9', autocomplete: 'off', placeholder: 'תעודת זהות' })),
+      C.row('תפקידים', checkGroup(positions, input.positions)));
+    const ok = await modal.open({ title: 'הקמת משתמש מראש', body: form, buttons: [{ label: 'הקמה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      validate: (v) => { const r = v === 'ok' ? check() : { ok: true }; return r.ok ? null : r.errors.map((c) => I.errorText(c)).join(' · '); } });
+    if (ok !== 'ok') return;
+    const built = U.buildProvisionedUser({ name: input.name, nationalId: input.nationalId, positions: input.positions }, env.ctx.user, env.ctx.now());
+    env.usersSession.addUser(built.id, built.element);
+  }
+
+  /**
+   * @param {Object} env permissions screen environment (ctx, usersSession, users(), perms(), state, nodes, draw)
+   * @returns {HTMLElement} the users card
+   */
   function usersCard(env) {
     const { ctx } = env;
     const positions = SET.positionsOf(ctx.settings).list.filter((p) => !p.hidden);
@@ -57,51 +79,40 @@
     };
     const hide = (id, on) => setUser(id, Object.assign(E.contentOf(elOf(id)), { hidden: on }));
 
+    const all = U.listUsers(env.users(), { includeHidden: true });
     const filter = env.state.usersFilter || 'all';
-    const list = U.listUsers(env.users(), { includeHidden: true }).filter((u) => (filter === 'hidden' ? u.hidden : !u.hidden && (filter === 'all' || u.status === filter)));
+    const chips = (names, variant) => names.map((n) => C.chip(n, variant));
     const row = (u) => {
       const el = elOf(u.id);
       const objects = PERM.effectiveObjects(PERM.userRecord(env.users(), u.id), env.perms());
-      const requested = u.status === 'pending' ? (el.requestedPositions || []).map(nameOfPosition).join(', ') : '';
-      return h('tr', { class: u.hidden ? 'is-hidden' : '' },
-        h('td', { class: 'settings-name' }, u.name), h('td', { class: 'ltr' }, u.maskedId),
-        h('td', null, STATUS_TEXT[u.status] || u.status),
-        h('td', null, u.roles.map(nameOfPosition).join(', '), requested ? ' (ביקש: ' + requested + ')' : ''),
-        h('td', null, (el.directRoles || []).map(nameOfRole).join(', ')),
+      const requested = u.status === 'pending' ? (el.requestedPositions || []).map(nameOfPosition) : [];
+      const direct = (el.directRoles || []).map(nameOfRole);
+      const pending = u.status === 'pending' && !u.hidden;
+      return h('tr', { class: u.hidden ? 'is-hidden' : '', dataset: { search: u.name + ' ' + u.maskedId } },
+        h('td', null, K.person(u.name)), h('td', { class: 'ltr perm-id' }, u.maskedId), h('td', null, K.statusChip(u.status, u.hidden)),
+        h('td', null, h('div', { class: 'perm-chips' }, chips(u.roles.map(nameOfPosition), 'neutral'), requested.map((n) => h('span', { class: 'chip chip-requested' }, 'ביקש: ' + n)), u.roles.length || requested.length ? null : h('span', { class: 'muted' }, '—'))),
+        h('td', null, h('div', { class: 'perm-chips' }, direct.length ? chips(direct, 'primary') : h('span', { class: 'muted' }, '—'))),
         h('td', { title: objects.map((o) => PERM.CATALOG_BY_ID[o].label).join(', ') }, objects.length + ' הרשאות'),
-        h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
-          u.status === 'pending' && !u.hidden ? [h('button', { type: 'button', class: 'btn btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור'),
-            h('button', { type: 'button', class: 'btn btn-small', onClick: run('דחיית משתמש', () => hide(u.id, true)) }, 'דחייה')] : null,
-          h('button', { type: 'button', class: 'btn btn-small', onClick: run('עריכת תפקידים', () => edit(u.id)) }, 'עריכת תפקידים'),
-          h('button', { type: 'button', class: 'btn btn-small', onClick: run('הסתרת משתמש', () => hide(u.id, !u.hidden)) }, u.hidden ? 'שחזור' : 'הסתרה'))));
+        h('td', { class: 'perm-actions' }, h('div', { class: 'perm-row-actions' },
+          pending ? [h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור'),
+            h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => hide(u.id, true)) }, 'דחייה')] : null,
+          C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
+            { label: 'עריכת תפקידים', icon: 'edit', onSelect: run('עריכת תפקידים', () => edit(u.id)) },
+            { label: u.hidden ? 'שחזור' : 'הסתרה', icon: u.hidden ? 'eye' : 'hide', onSelect: run('הסתרת משתמש', () => hide(u.id, !u.hidden)) }]))));
     };
-    const head = ['שם', 'ת״ז', 'סטטוס', 'תפקידים', 'רולים ישירים', 'הרשאות אפקטיביות', 'פעולות'];
+    const shown = all.filter((u) => matches(filter, u));
+    const rows = shown.map(row);
+    const miss = h('tr', { class: 'perm-miss', hidden: true }, h('td', { colspan: String(HEAD.length) }, h('span', { class: 'muted' }, 'לא נמצאו משתמשים התואמים לחיפוש')));
+    const search = K.searchBox(env, 'users-search', 'חיפוש משתמש', env.state.usersQuery, (v) => { env.state.usersQuery = v; K.filterRows(rows, v, miss); });
+    const options = FILTERS.map((f) => ({ id: f.id, label: f.label + ' (' + all.filter((u) => matches(f.id, u)).length + ')' }));
+    const seg = C.seg(options, filter, (v) => { env.state.usersFilter = v; env.redraw(); }, { label: 'סינון לפי סטטוס' });
+    Array.from(seg.children).forEach((b) => K.focusKey(env, 'ufilter:' + b.dataset.value, b));
+    K.filterRows(rows, env.state.usersQuery, miss);
+    const add = h('button', { type: 'button', class: 'btn btn-primary', onClick: run('הקמת משתמש מראש', () => provision(env, positions)) }, C.icon('add'), 'הקמת משתמש מראש');
     return h('div', { class: 'card' }, h('h3', null, 'משתמשים'),
-      C.row('סינון', C.select(FILTERS, filter, (v) => { env.state.usersFilter = v; env.draw(); })),
-      list.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table' }, h('thead', null, h('tr', null, head.map((t) => h('th', null, t)))), h('tbody', null, list.map(row))))
-        : h('p', { class: 'muted' }, 'אין משתמשים להצגה.'),
-      provisionForm(env, positions));
-  }
-
-  /** The "set up a user in advance" form (name, national id, positions). */
-  function provisionForm(env, positions) {
-    const input = { name: '', nationalId: '', positions: [] };
-    const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
-    const submit = () => {
-      const v = U.validateRegistration(env.users(), { name: input.name, nationalId: input.nationalId, roles: input.positions }, positions.map((p) => p.id));
-      errors.hidden = v.ok;
-      VT.dom.mount(errors, v.errors.map((c) => h('div', null, I.errorText(c))));
-      if (!v.ok) return;
-      const built = U.buildProvisionedUser({ name: input.name, nationalId: input.nationalId, positions: input.positions }, env.ctx.user, env.ctx.now());
-      env.usersSession.addUser(built.id, built.element);
-      env.draw();
-    };
-    return h('div', { class: 'provision-form' }, h('h4', null, 'הקמת משתמש מראש'),
-      h('p', { class: 'muted' }, 'האדם יזין את תעודת הזהות בכניסה הראשונה ויקושר לרשומה.'),
-      C.row('שם מלא', C.text('', (v) => { input.name = v; }, { placeholder: 'שם מלא' })),
-      C.row('תעודת זהות', C.text('', (v) => { input.nationalId = v.trim(); }, { class: 'ltr', inputmode: 'numeric', maxlength: '9', autocomplete: 'off', placeholder: 'תעודת זהות' })),
-      C.row('תפקידים', checkGroup(positions, input.positions)),
-      errors, h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: submit }, 'הקמה')));
+      h('div', { class: 'perm-toolbar' }, search, seg, h('span', { class: 'perm-toolbar-gap' }), add),
+      shown.length ? h('div', { class: 'table-wrap perm-table-wrap' }, h('table', { class: 'data perm-users' }, h('thead', null, h('tr', null, HEAD.map((t) => h('th', null, t)))), h('tbody', null, rows, miss)))
+        : C.emptyState({ icon: 'person', title: 'אין משתמשים להצגה', text: 'אין משתמשים במצב שנבחר.' }));
   }
 
   VT.ui.permissionsUsers = { usersCard };

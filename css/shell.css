@@ -334,9 +334,5 @@ body:has(#topbar:empty) { background: radial-gradient(1200px 600px at 50% -10%, 
 .permissions-bars .savebar { position: static; translate: none; }
 .save-anchor { anchor-name: --save-anchor; flex: none; width: 0; height: 0; }
 .savebar[hidden] { display: none; }
-.matrix-group { margin-bottom: var(--sp-4); }
-.matrix-row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: var(--sp-3); align-items: center; padding: var(--sp-1) 0; border-bottom: 1px solid var(--c-border); }
-.membership-system, .membership-version, .provision-form { margin-top: var(--sp-4); }
-.request-item { padding: var(--sp-3) 0; border-bottom: 1px solid var(--c-border); }
 .no-access { max-width: 640px; }
 .perm-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius-lg); }

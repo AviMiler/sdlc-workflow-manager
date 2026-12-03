@@ -1,12 +1,12 @@
-// Permissions screen, roles part: the roles table (add, rename, hide, guarded delete), the object matrix of the selected role, and the position-to-roles mapping card.
+// Permissions screen, "רולים" tab: a searchable role list (add, select) beside the selected role's detail (rename, hide, guarded delete, catalog objects by group with select/clear all).
 (function (root) {
   'use strict';
   const VT = root.VT;
   const h = VT.dom.h;
   const PERM = VT.permissions;
   const ADM = VT.permissionsAdmin;
-  const SET = VT.settings;
   const C = VT.ui.controls;
+  const K = VT.ui.permissionsKit;
   const modal = VT.ui.modal;
   const toast = VT.ui.toast;
 
@@ -20,82 +20,98 @@
     return true;
   }
 
-  /**
-   * @param {Object} env permissions screen environment (ctx, permsSession, users(), perms(), state, draw)
-   * @returns {HTMLElement} the roles card
-   */
-  function rolesCard(env) {
-    const roles = env.perms().roles.list;
-    const run = (label, fn) => () => Promise.resolve().then(fn).then(env.draw).catch((e) => toast.reportError(label, e));
-    const rename = async (r) => {
-      const name = await modal.prompt('שינוי שם רול', 'שם הרול', { initial: r.name });
-      if (name) apply(env, ADM.renameRole(env.perms(), r.id, name));
+  /** @returns {Object|null} the selected role: the stored choice, else the first visible role, else any role (also stored in env.state.selectedRole) */
+  function selectedRole(env, roles) {
+    const role = roles.find((r) => r.id === env.state.selectedRole) || roles.find((r) => !r.hidden) || roles[0] || null;
+    env.state.selectedRole = role ? role.id : null;
+    return role;
+  }
+
+  /** The list card: search, one button per role, and the "new role" row. */
+  function listCard(env, roles, selected, run) {
+    const usage = (r) => ADM.roleUsage(r.id, env.perms(), env.users());
+    const items = roles.map((r) => {
+      const u = usage(r);
+      const on = !!selected && selected.id === r.id;
+      return K.focusKey(env, 'role:' + r.id, h('button', {
+        type: 'button', class: 'role-item' + (on ? ' is-selected' : '') + (r.hidden ? ' is-hidden' : ''), dataset: { role: r.id, search: roleName(r) + ' ' + r.id }, 'aria-current': on ? 'true' : null,
+        onClick: run('בחירת רול', () => { env.state.selectedRole = r.id; })
+      }, h('span', { class: 'role-item-top' }, h('strong', { class: 'role-item-name' }, roleName(r)), r.hidden ? C.chip('מוסתר', 'neutral') : null),
+      h('code', { class: 'role-item-id' }, r.id),
+      h('span', { class: 'role-item-meta' }, (r.objects || []).length + ' אובייקטים · ' + u.positions + ' תפקידים · ' + u.users + ' משתמשים')));
+    });
+    const miss = h('p', { class: 'muted perm-miss', hidden: true }, 'לא נמצאו רולים');
+    const search = K.searchBox(env, 'roles-search', 'חיפוש רול', env.state.rolesQuery, (v) => { env.state.rolesQuery = v; K.filterRows(items, v, miss); });
+    const add = run('הוספת רול', () => {
+      const built = ADM.addRole(env.perms(), env.state.newRoleName);
+      if (apply(env, built)) { env.state.selectedRole = built.id; env.state.newRoleName = ''; env.state.rolesQuery = ''; }
+    });
+    const draft = K.focusKey(env, 'role-new', C.text(env.state.newRoleName, (v) => { env.state.newRoleName = v; }, { placeholder: 'שם רול חדש', 'aria-label': 'שם רול חדש', autocomplete: 'off' }));
+    draft.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    K.filterRows(items, env.state.rolesQuery, miss);
+    return h('div', { class: 'card perm-roles-list' }, h('h3', null, 'רולים'),
+      roles.length ? [search, h('div', { class: 'role-list' }, items), miss]
+        : C.emptyState({ icon: 'permissions', title: 'אין עדיין רולים', text: 'רול הוא חבילת הרשאות. הוסיפו את הרול הראשון כדי להגדיר לו אובייקטים.' }),
+      h('div', { class: 'perm-add-row' }, draft, h('button', { type: 'button', class: 'btn btn-small', onClick: add }, '+ הוספה')));
+  }
+
+  /** The detail card of one role: counter, rename/hide/delete, and its catalog objects grouped like the catalog. */
+  function detailCard(env, role, run) {
+    const rename = async () => {
+      const name = await modal.prompt('שינוי שם רול', 'שם הרול', { initial: role.name });
+      if (name) apply(env, ADM.renameRole(env.perms(), role.id, name));
     };
-    const remove = async (r) => {
-      const usage = ADM.roleUsage(r.id, env.perms(), env.users());
-      const blocked = ADM.deleteRole(env.perms(), r.id, usage);
+    const remove = async () => {
+      const usage = ADM.roleUsage(role.id, env.perms(), env.users());
+      const blocked = ADM.deleteRole(env.perms(), role.id, usage);
       if (!blocked.ok) {
         const parts = [usage.positions ? usage.positions + ' תפקידים' : '', usage.users ? usage.users + ' משתמשים' : ''].filter(Boolean);
         toast.show('error', (ROLE_ERRORS[blocked.error] || blocked.error) + (parts.length ? ' בשימוש אצל: ' + parts.join(', ') + '.' : ''));
         return;
       }
-      if (await modal.confirm('מחיקת רול', 'למחוק את הרול "' + roleName(r) + '"?\nהמחיקה סופית. הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true })) {
-        if (env.state.selectedRole === r.id) env.state.selectedRole = null;
-        apply(env, blocked);
+      if (await modal.confirm('מחיקת רול', 'למחוק את הרול "' + roleName(role) + '"?\nהמחיקה סופית. הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true })) {
+        if (apply(env, blocked)) env.state.selectedRole = null;
       }
     };
-    const row = (r) => h('tr', { class: r.hidden ? 'is-hidden' : '' },
-      h('td', { class: 'settings-name' }, roleName(r), ' ', h('code', null, r.id)),
-      h('td', null, String((r.objects || []).length) + ' אובייקטים', r.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
-      h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
-        h('button', { type: 'button', class: 'btn btn-small', onClick: run('בחירת רול', () => { env.state.selectedRole = r.id; }) }, 'עריכת אובייקטים'),
-        h('button', { type: 'button', class: 'btn btn-small', onClick: run('שינוי שם רול', () => rename(r)) }, 'שינוי שם'),
-        h('button', { type: 'button', class: 'btn btn-small', onClick: run('הסתרת רול', () => { apply(env, ADM.setRoleHidden(env.perms(), r.id, !r.hidden)); }) }, r.hidden ? 'שחזור' : 'הסתרה'),
-        h('button', { type: 'button', class: 'btn btn-small settings-delete', onClick: run('מחיקת רול', () => remove(r)) }, 'מחיקה'))));
-    const input = C.text('', () => {}, { placeholder: 'שם רול חדש' });
-    const add = () => { if (apply(env, ADM.addRole(env.perms(), input.value))) input.value = ''; };
-    return h('div', { class: 'card' }, h('h3', null, 'רולים'),
-      h('p', { class: 'muted' }, 'רול הוא חבילת הרשאות. הוא גלובלי, והחברות במערכת או בגירסה קובעת איפה ההרשאות תקפות.'),
-      h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table' }, h('tbody', null, roles.map(row)))),
-      h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: run('הוספת רול', add) }, '+ הוספה')));
-  }
-
-  /** @param {Object} env @returns {HTMLElement|null} the object matrix of the selected role (checkboxes grouped like the catalog, each with its description), or null when none is selected */
-  function matrixCard(env) {
-    const role = env.perms().roles.list.find((r) => r.id === env.state.selectedRole);
-    if (!role) return null;
-    const toggle = (objectId) => (on) => {
-      const current = (env.perms().roles.list.find((r) => r.id === role.id).objects || []).slice();
-      const next = on ? current.concat([objectId]) : current.filter((o) => o !== objectId);
-      apply(env, ADM.setRoleObjects(env.perms(), role.id, next));
-      env.draw();
-    };
-    const groups = PERM.GROUPS.map((g) => h('div', { class: 'matrix-group' }, h('h4', null, g),
-      PERM.CATALOG.filter((o) => o.group === g).map((o) => h('div', { class: 'matrix-row' },
-        C.checkbox(o.label, (role.objects || []).indexOf(o.id) !== -1, toggle(o.id)), h('div', { class: 'muted' }, o.description)))));
-    return h('div', { class: 'card' }, h('h3', null, 'אובייקטי הרול: ' + roleName(role)), groups);
-  }
-
-  /** @param {Object} env @returns {HTMLElement} one row per position with a checkbox per visible role (writes positionRole:<position>) */
-  function positionsCard(env) {
-    const roles = env.perms().roles.list.filter((r) => !r.hidden);
-    const positions = SET.positionsOf(env.ctx.settings).list.filter((p) => !p.hidden && /^[a-z][a-z0-9_]*$/.test(p.id));
-    const mapped = (id) => {
-      const el = env.perms().positionRoles && env.perms().positionRoles[id];
-      return el && Array.isArray(el.roleIds) ? el.roleIds : [];
-    };
-    const rows = positions.map((p) => {
-      const current = mapped(p.id);
-      const boxes = roles.map((r) => C.checkbox(roleName(r), current.indexOf(r.id) !== -1, (on) => {
-        const now = mapped(p.id);
-        env.permsSession.set('positionRole:' + p.id, ADM.positionRolesContent(on ? now.concat([r.id]) : now.filter((x) => x !== r.id)));
-        env.draw();
-      }));
-      return C.row(p.name, h('div', { class: 'check-group' }, boxes));
+    const current = () => (env.perms().roles.list.find((r) => r.id === role.id).objects || []).slice();
+    const setObjects = (next) => { apply(env, ADM.setRoleObjects(env.perms(), role.id, next)); env.redraw(); };
+    const chosen = (role.objects || []).filter((o) => PERM.CATALOG_BY_ID[o]).length;
+    const groups = PERM.GROUPS.map((g) => {
+      const inGroup = PERM.CATALOG.filter((o) => o.group === g);
+      const ids = inGroup.map((o) => o.id);
+      const k = ids.filter((id) => (role.objects || []).indexOf(id) !== -1).length;
+      const all = k === ids.length;
+      const bulk = () => setObjects(all ? current().filter((o) => ids.indexOf(o) === -1) : current().concat(ids.filter((o) => current().indexOf(o) === -1)));
+      return h('div', { class: 'obj-group' },
+        h('div', { class: 'obj-group-head' }, h('h4', null, g), h('span', { class: 'obj-group-count' }, k + '/' + ids.length),
+          K.focusKey(env, 'bulk:' + g, h('button', { type: 'button', class: 'link-btn', onClick: bulk }, all ? 'ניקוי הכול' : 'בחירת הכול'))),
+        inGroup.map((o) => {
+          const box = C.checkbox(o.label, (role.objects || []).indexOf(o.id) !== -1, (on) => setObjects(on ? current().concat([o.id]) : current().filter((x) => x !== o.id)));
+          K.focusKey(env, 'obj:' + o.id, box.children[0]);
+          return h('div', { class: 'obj-row' }, box, h('div', { class: 'muted obj-desc' }, o.description), K.scopeTag(o.scope));
+        }));
     });
-    return h('div', { class: 'card' }, h('h3', null, 'תפקידים לרולים'),
-      h('p', { class: 'muted' }, 'כל מי שמחזיק בתפקיד מקבל את כל הרולים שסומנו לו. שינוי כאן משפיע על כל המחזיקים בתפקיד.'), rows);
+    return h('div', { class: 'card perm-role-detail' },
+      h('div', { class: 'role-detail-head' },
+        h('h3', null, 'אובייקטי הרול: ' + roleName(role)), C.chip(chosen + '/' + PERM.CATALOG.length, 'primary'), role.hidden ? C.chip('מוסתר', 'neutral') : null,
+        h('div', { class: 'role-detail-actions' },
+          K.focusKey(env, 'rd:rename:' + role.id, h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('שינוי שם רול', rename) }, 'שינוי שם')),
+          K.focusKey(env, 'rd:hide:' + role.id, h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('הסתרת רול', () => { apply(env, ADM.setRoleHidden(env.perms(), role.id, !role.hidden)); }) }, role.hidden ? 'שחזור' : 'הסתרה')),
+          K.focusKey(env, 'rd:delete:' + role.id, h('button', { type: 'button', class: 'btn btn-ghost btn-small settings-delete', onClick: run('מחיקת רול', remove) }, 'מחיקה')))),
+      h('p', { class: 'muted' }, 'רול הוא חבילת הרשאות. הוא גלובלי, והחברות במערכת או בגירסה קובעת איפה ההרשאות תקפות.'),
+      groups);
   }
 
-  VT.ui.permissionsRoles = { rolesCard, matrixCard, positionsCard };
+  /**
+   * @param {Object} env permissions screen environment (ctx, permsSession, users(), perms(), state, nodes, draw)
+   * @returns {HTMLElement} the roles tab content: list card and detail card side by side
+   */
+  function rolesPanel(env) {
+    const roles = env.perms().roles.list;
+    const run = (label, fn) => () => Promise.resolve().then(fn).then(env.draw).catch((e) => toast.reportError(label, e));
+    const selected = selectedRole(env, roles);
+    return h('div', { class: 'perm-split' + (selected ? '' : ' is-single') }, listCard(env, roles, selected, run), selected ? detailCard(env, selected, run) : null);
+  }
+
+  VT.ui.permissionsRoles = { rolesPanel };
 })(window);

@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-03: "הרשאות" screen UX redesign (presentation only, SPEC §5.2א bullet): 5 tabs (סקירה/משתמשים/רולים/תפקידים לרולים/בקשות), status header, user search+filters, roles master-detail, positions grid, provision dialog; join-request data cached per screen. Go, 1213 tests; browser-viewed in Chromium, not real Chrome on M:.
+
 - 2026-12-03: Clean DB on a new folder (SPEC §4/§5.1/§10): no default roles, no default templates installed; registration and "my roles" need a role only if an active role exists. Old folders unchanged; `defaults.js` kept as library/fixtures. Go, 1205 tests; not browser-tested.
 
 - 2026-12-02: Layer B built (SPEC §5.2ב, DATA_MODEL §11): system owners, version managers, per-field `responsible`/`approvers` lists (separate `access` elements), "אחריות וחברים" tab, open viewing, version/template schema v2 with read-time upgrade; catalog 20 to 17, no release manager. Deviations: empty approvers = nobody (D3), go/no-go vote per approvers row (D1). Go, 1199 tests; not browser-tested.

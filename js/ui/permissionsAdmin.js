@@ -1,12 +1,11 @@
-// Permissions screen (view 'permissions', SPEC 5.2א): initialization of permissions, then the admin cards (roles + matrix, positions to roles, users, memberships, join requests, enforcement) with a save bar for permissions and one for users.
+// Permissions screen (view 'permissions', SPEC 5.2א): initialization of permissions, then the tabbed admin screen (overview, users, roles, positions to roles, join requests) with a save bar for permissions and one for users.
 (function (root) {
   'use strict';
   const VT = root.VT;
   const h = VT.dom.h;
   const S = VT.session;
-  const PERM = VT.permissions;
-  const C = VT.ui.controls;
   const toast = VT.ui.toast;
+  const K = VT.ui.permissionsKit;
 
   const PERMS_PATH = 'config/permissions.json';
   const USERS_PATH = 'config/users.json';
@@ -30,19 +29,6 @@
       h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: run }, 'הפעל ניהול הרשאות')));
   }
 
-  /** The enforcement switch (refused without an active permissions.manage holder) and who holds scope.all. */
-  function generalCard(env) {
-    const on = env.perms().enforcement === 'on';
-    const holders = PERM.activeHolders(env.perms(), env.users());
-    const blocked = !on && holders.length === 0;
-    const wide = PERM.activeHolders(env.perms(), env.users(), 'scope.all').map((id) => (env.users().users[id] || {}).name || id);
-    return h('div', { class: 'card' }, h('h3', null, 'הגדרה כללית'),
-      C.switch('אכיפת הרשאות', on, (v) => { env.permsSession.set('enforcement', v ? 'on' : 'off'); env.draw(); }, blocked),
-      blocked ? h('p', { class: 'form-error' }, 'אין משתמש פעיל עם ניהול הרשאות. תנו לעצמכם רול עם ניהול הרשאות (בכרטיס "תפקידים לרולים" או "משתמשים"), שמרו, ואז אפשר להפעיל.') : null,
-      h('p', { class: 'muted' }, on ? 'האכיפה פועלת: כל שמירה נבדקת מול ההרשאות.' : 'האכיפה כבויה: הכלי פועל כרגיל ואינו בודק הרשאות.'),
-      h('p', null, 'גישה לכל המערכות והגירסאות: ' + (wide.length ? wide.join(', ') : 'אין')));
-  }
-
   /** A save bar: dirty marker, save, discard. */
   function bar(label, session, save, discard) {
     const dirty = session.isDirty();
@@ -56,7 +42,7 @@
     const perms = await ctx.store.readJson(PERMS_PATH);
     const users = await ctx.store.readJson(USERS_PATH);
     if (perms.state !== 'ok' || (users.state !== 'ok' && users.state !== 'newer')) throw new Error('קובצי ההרשאות או המשתמשים אינם קריאים');
-    const env = { ctx, state: { selectedRole: null, usersFilter: 'all', selectedVersion: '' } };
+    const env = { ctx, nodes: {}, requests: { list: [], index: {} }, state: { tab: 'overview', selectedRole: null, usersFilter: 'all', usersQuery: '', rolesQuery: '', newRoleName: '' } };
     env.permsSession = S.createSession(perms.doc, { actor: ctx.user, now: ctx.now });
     env.usersSession = S.createSession(users.doc, { actor: ctx.user, now: ctx.now });
     env.perms = () => env.permsSession.working;
@@ -67,35 +53,58 @@
     let closed = false;
 
     const refreshCtx = async () => { await ctx.reloadAccess(); ctx.setUser(ctx.user); };
+    env.reloadRequests = async () => { env.requests = await VT.ui.accessRequest.pendingFor(ctx); };
     const savePerms = async () => {
-      const out = await ctx.save(PERMS_PATH, env.permsSession);
-      if (out.status === 'saved') await refreshCtx();
-      await env.draw();
+      try {
+        const out = await ctx.save(PERMS_PATH, env.permsSession);
+        if (out.status === 'saved') { await refreshCtx(); await env.reloadRequests(); }
+      } finally { await env.draw(); }
     };
     const saveUsers = async () => {
-      const out = await ctx.save(USERS_PATH, env.usersSession);
-      if (out.status === 'saved') {
-        ctx.setUsersDoc(env.usersSession.base);
-        ctx.setUser(VT.identity.currentUser(env.usersSession.base, ctx.user.id) || ctx.user);
-        await refreshCtx();
-      }
-      await env.draw();
+      try {
+        const out = await ctx.save(USERS_PATH, env.usersSession);
+        if (out.status === 'saved') {
+          ctx.setUsersDoc(env.usersSession.base);
+          ctx.setUser(VT.identity.currentUser(env.usersSession.base, ctx.user.id) || ctx.user);
+          await refreshCtx();
+          await env.reloadRequests();
+        }
+      } finally { await env.draw(); }
     };
     const guard = (label, fn) => () => Promise.resolve().then(fn).catch((e) => toast.reportError(label, e));
-    const discard = (session) => () => { session.accept(session.base); env.draw(); };
+    const discard = (session) => () => { session.accept(session.base); env.redraw(); };
+
+    const afterDecision = () => env.reloadRequests().then(env.draw).catch((e) => toast.reportError('רענון בקשות', e));
+    const panelFor = async (summary) => {
+      switch (env.state.tab) {
+        case 'users': return K.panel('users', VT.ui.permissionsUsers.usersCard(env));
+        case 'roles': return K.panel('roles', VT.ui.permissionsRoles.rolesPanel(env));
+        case 'positions': return K.panel('positions', VT.ui.permissionsPositions.positionsCard(env));
+        case 'requests': return K.panel('requests', await VT.ui.accessRequest.queueEl(ctx, afterDecision, env.requests));
+        default: return VT.ui.permissionsOverview.overviewPanel(env, summary);
+      }
+    };
 
     env.draw = async function draw() {
       const mine = ++token;
-      const roles = VT.ui.permissionsRoles;
-      const members = await VT.ui.permissionsMembers.membersCard(env);
-      const queue = await VT.ui.accessRequest.queueEl(ctx, draw);
+      const focus = K.captureFocus();
+      env.nodes = {};
+      const summary = VT.ui.permissionsOverview.summarize(env);
+      const panel = await panelFor(summary);
       if (closed || mine !== token) return;
-      VT.dom.mount(container,
-        h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'הרשאות'), h('p', { class: 'view-subtitle' }, 'רולים, תפקידים, משתמשים וחברויות'))),
-        generalCard(env), roles.rolesCard(env), roles.matrixCard(env), roles.positionsCard(env), VT.ui.permissionsUsers.usersCard(env), members, queue,
+      VT.dom.mount(container, VT.ui.permissionsOverview.header(env, summary), K.tabBar(env, { users: summary.pending, requests: summary.requests }), panel,
         h('div', { class: 'permissions-bars' }, bar('הרשאות', env.permsSession, guard('שמירת הרשאות', savePerms), discard(env.permsSession)),
           bar('משתמשים', env.usersSession, guard('שמירת משתמשים', saveUsers), discard(env.usersSession))));
+      K.restoreFocus(env, focus);
     };
+    env.redraw = () => env.draw().catch((e) => toast.reportError('רענון מסך הרשאות', e));
+    // switches tab; the requests list and the overview counts are re-read first, so they never show an old queue
+    env.show = (tab) => {
+      env.state.tab = tab;
+      const fresh = tab === 'requests' || tab === 'overview' ? env.reloadRequests() : Promise.resolve();
+      return fresh.catch((e) => toast.reportError('רענון בקשות', e)).then(() => env.redraw());
+    };
+    await env.reloadRequests();
     await env.draw();
     return () => { closed = true; ctx.untrackSession(env.permsSession); ctx.untrackSession(env.usersSession); };
   }
