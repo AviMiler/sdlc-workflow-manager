@@ -135,20 +135,23 @@ test('deleteRole is blocked as in_use when any usage count is above zero', () =>
   assert.strictEqual(d.roles.list.length, 8);
 });
 
-test('roleUsage counts visible users and the templates / versions whose visible stages and fields use the role', () => {
-  const rows = (ids) => (ids || []).map((id) => ({ kind: 'position', id }));
-  const el = (d) => ({ def: { type: d.type, hidden: d.hidden }, access: Object.assign({ responsible: rows(d.responsible), approvers: rows(d.approvers) }, d.restrict ? { restrict: d.restrict } : {}) });
-  const doc = (stageDef, items) => ({ stages: [{ id: 's', def: { hidden: stageDef.hidden }, access: { responsible: rows(stageDef.responsible) }, items: items.map((d) => el(d)) }] });
+test('roleUsage counts visible users and the templates / versions whose visible fields name the role as a performer, or whose team has someone in it', () => {
+  const field = (performers, hidden, type) => ({ def: { type: type || 'task', hidden: !!hidden }, access: { performers } });
+  const doc = (stageHidden, items, team) => Object.assign({ stages: [{ id: 's', def: { hidden: !!stageHidden }, items }] }, team ? { team } : {});
   const usersDoc = { users: { u1: { roles: ['qa'] }, u2: { roles: ['qa'], hidden: true }, u3: { roles: ['dev'] } } };
   const templates = [
-    doc({ responsible: ['qa'] }, []),
-    doc({ responsible: ['dev'] }, [{ responsible: ['dba'] }, { type: 'approval', approvers: ['qa'] }]),
-    doc({ responsible: ['dev'], hidden: true }, [{ responsible: ['qa'] }]),
-    doc({ responsible: ['dev'] }, [{ responsible: ['qa'], hidden: true }]),
-    doc({ responsible: ['dev'] }, [{ type: 'gonogo', approvers: ['cab', 'qa'] }]),
-    doc({ responsible: ['dev'] }, [{ responsible: [], restrict: { responsible: ['qa'] } }])
+    doc(false, [field(['qa'])]),
+    doc(false, [field(['dba']), field(['qa'], false, 'approval')]),
+    doc(true, [field(['qa'])]),
+    doc(false, [field(['qa'], true)]),
+    doc(false, [field(['cab', 'qa'], false, 'gonogo')]),
+    doc(false, [field('all')]),
+    doc(false, [field('garbage')])
   ];
   const u = ST.roleUsage('qa', { usersDoc, templates, versions: [templates[0]] });
-  assert.deepStrictEqual(u, { users: 1, templates: 4, versions: 1 }, 'a stage row, an approvers row, a go/no-go row and a restrict position count; hidden stages and fields do not');
+  assert.deepStrictEqual(u, { users: 1, templates: 3, versions: 1 }, 'a performer, an approval and a go/no-go count; hidden stages and fields, "all" and damaged performers do not');
+  const withTeam = doc(false, [], { 'qa:usr_aaaa0001': { hidden: false }, 'dev:usr_bbbb0001': { hidden: true } });
+  assert.strictEqual(ST.roleUsage('qa', { versions: [withTeam] }).versions, 1, 'someone assigned to the position');
+  assert.strictEqual(ST.roleUsage('dev', { versions: [withTeam] }).versions, 0, 'a removed (hidden) team entry does not count');
   assert.deepStrictEqual(ST.roleUsage('zzz', {}), { users: 0, templates: 0, versions: 0 });
 });

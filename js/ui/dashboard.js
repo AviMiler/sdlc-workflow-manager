@@ -9,7 +9,7 @@
   const toast = VT.ui.toast;
 
   const STAGE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם', hidden: 'מוסתר' };
-  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר' };
+  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר', unstaffed: 'עמדות ללא משובץ' };
   /** KPI tiles in display order (keys = dashboard.KPIS): label, icon (css/shell.css) and color tone (css/grid.css). */
   const KPI_TILES = [
     { key: 'active', label: 'פעילות', hint: 'לא שוחררו ולא בוטלו', icon: 'flow', tone: 'primary' },
@@ -64,8 +64,9 @@
   }
 
   function warningEls(warnings) {
+    const NOTE = { newer: 'גירסה מסכמה חדשה יותר, אינה מוצגת: ' };
     return warnings.map((w) => h('div', { class: w.kind === 'newer' ? 'banner banner-warn' : 'banner banner-error', role: 'alert' },
-      (w.kind === 'newer' ? 'גירסה מסכמה חדשה יותר, אינה מוצגת: ' : 'קובץ פגום או לא קריא, מדולג (לא נדרס): ') + w.file + (w.error ? ' - ' + w.error : '')));
+      (NOTE[w.kind] || 'קובץ פגום או לא קריא, מדולג (לא נדרס): ') + w.file + (w.error ? ' - ' + w.error : '')));
   }
 
   function alertBadges(row) {

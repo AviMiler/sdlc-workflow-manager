@@ -1,14 +1,12 @@
-// File schema handling: schemaVersion check with a per-file ceiling, classification of raw file text (ok / corrupt / newer), the settings/users and version/template v1->v2 upgrades, minimal shape validation per file kind.
+// File schema handling: schemaVersion check with a per-file ceiling, classification of raw file text (ok / corrupt / newer), the settings/users v1->v2 upgrade, minimal shape validation per file kind.
 (function (root) {
   'use strict';
-  const isNode = typeof module !== 'undefined' && module.exports;
-  const AL = isNode ? require('./accessLists.js') : root.VT.accessLists;
-
   const CURRENT_SCHEMA_VERSION = 1;
 
   /** The settings and users files may be at schemaVersion 2 (permissions feature); every other file stays at CURRENT_SCHEMA_VERSION, except version and template files (below). */
   const CONFIG_V2_PATHS = ['config/settings.json', 'config/users.json'];
-  /** Version files (live and archived) and template files are at schemaVersion 2 since Layer B (access elements on stages and fields). */
+  /** Version files (live and archived) and template files are at schemaVersion 3 (performers on fields, the version team). */
+  const STRUCTURE_VERSION = 3;
   const STRUCTURE_PATH = /^(versions\/[^/]+|archive\/\d{4}\/[^/]+|templates\/[^/]+)\.json$/;
 
   /** @param {*} v @returns {boolean} */
@@ -18,12 +16,13 @@
 
   /** @param {string} path file path relative to the tool folder @returns {number} highest schemaVersion this code may edit at that path */
   function maxVersionFor(path) {
-    return CONFIG_V2_PATHS.indexOf(path) !== -1 || STRUCTURE_PATH.test(path) ? 2 : CURRENT_SCHEMA_VERSION;
+    if (STRUCTURE_PATH.test(path)) return STRUCTURE_VERSION;
+    return CONFIG_V2_PATHS.indexOf(path) !== -1 ? 2 : CURRENT_SCHEMA_VERSION;
   }
 
   /**
    * Parses raw file text and decides whether the app may edit it.
-   * ok = schemaVersion up to maxVersion; newer = above it (open read-only); corrupt = unparsable or not a document.
+   * ok = schemaVersion up to maxVersion; newer = above it (opens read-only, the document is handed back untouched); corrupt = unparsable or not a document.
    * @param {string} text @param {number} [maxVersion] highest editable schemaVersion (default CURRENT_SCHEMA_VERSION; see maxVersionFor)
    * @returns {{state:'ok'|'corrupt'|'newer', doc?:Object, error?:string}}
    */
@@ -47,7 +46,7 @@
       if (!Array.isArray(d.stages)) err.push('stages must be an array');
       if (typeof d.id !== 'string') err.push('id must be a string');
       if (d.linkedScreens !== undefined && !isObject(d.linkedScreens)) err.push('linkedScreens must be an object');
-      if (d.members !== undefined && !isObject(d.members)) err.push('members must be an object');
+      if (d.team !== undefined && !isObject(d.team)) err.push('team must be an object');
       if (d.managers !== undefined && !isObject(d.managers)) err.push('managers must be an object');
     },
     template: (d, err) => {
@@ -68,7 +67,7 @@
     permissions: (d, err) => {
       if (d.enforcement !== 'on' && d.enforcement !== 'off') err.push('enforcement must be "on" or "off"');
       if (!isObject(d.roles) || !Array.isArray(d.roles.list)) err.push('roles must be an element with a list');
-      ['positionRoles', 'memberships', 'requests'].forEach((k) => { if (d[k] !== undefined && !isObject(d[k])) err.push(k + ' must be an object'); });
+      ['positionRoles', 'memberships'].forEach((k) => { if (d[k] !== undefined && !isObject(d[k])) err.push(k + ' must be an object'); });
     }
   };
 
@@ -112,34 +111,7 @@
     return out;
   }
 
-  /** An access element nobody authored: rev 1, no real author (so a later edit is never an "override" needing a note), stamped with the definition's own time so the upgrade is deterministic. */
-  const accessElement = (content, def) => Object.assign({ rev: 1, by: { id: '', name: '' }, at: (def && def.at) || '', note: '', history: [] }, content);
-
-  /**
-   * The fixed schema upgrade of a version, archived version or template to schemaVersion 2 (Layer B): every stage and value-carrying field gets an `access` element
-   * built from the old ownerRole / config.role / config.roles by AL.legacyAccess (owner decision D2). Nothing else changes; the old keys stay in the file, unread.
-   * Deterministic (two runs give identical documents) and pure; the input is not mutated.
-   * @param {string} path file path, e.g. "versions/x.json" | "archive/2026/x.json" | "templates/tpl_x.json"
-   * @param {Object} doc parsed document
-   * @returns {Object|null} the upgraded copy, or null when nothing to do (already v2, or not a structure file)
-   */
-  function upgradeStructure(path, doc) {
-    if (!STRUCTURE_PATH.test(path) || !isObject(doc) || !(doc.schemaVersion < 2)) return null;
-    const out = deepCopy(doc);
-    out.schemaVersion = 2;
-    const isTemplate = path.indexOf('templates/') === 0;
-    (Array.isArray(out.stages) ? out.stages : []).forEach((stage) => {
-      if (!isObject(stage)) return;
-      if (stage.access === undefined) stage.access = accessElement(AL.legacyAccess(stage, { isStage: true }), stage.def); // a present but malformed element is kept (it reads as damaged)
-      (Array.isArray(stage.items) ? stage.items : []).forEach((item) => {
-        if (!isObject(item) || !isObject(item.def) || !AL.carriesAccess(item) || item.access !== undefined) return;
-        item.access = accessElement(AL.legacyAccess(item, { isTemplate }), item.def);
-      });
-    });
-    return out;
-  }
-
-  const api = { CURRENT_SCHEMA_VERSION, maxVersionFor, classify, upgrade, upgradeStructure, validateShape };
+  const api = { CURRENT_SCHEMA_VERSION, maxVersionFor, classify, upgrade, validateShape };
   const VT = (root.VT = root.VT || {});
   VT.schema = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

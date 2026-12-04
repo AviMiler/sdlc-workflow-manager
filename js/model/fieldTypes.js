@@ -1,15 +1,15 @@
-// Field-type registry (FIELD_TYPES.md): per type defaults, "complete", "blocked", "filled", approval role check, CSV text. Single place to add a type.
+// Field-type registry (FIELD_TYPES.md): per type defaults, "complete", "blocked", "filled" (approval kinds and per-position go/no-go slots), CSV text. Single place to add a type.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   const REQUIREMENTS = ['block', 'warn', 'optional'];
 
   /**
    * @typedef {{id?:string, def:{type:string, config?:Object, label?:string}, value?:{data?:Object, entries?:Object, na?:Object|null}}} Item
-   * @typedef {{userName:(id:string)=>string, roleName:(id:string)=>string}} CsvCtx
+   * @typedef {{userName:(id:string)=>string, roleName:(id:string)=>string}} CsvCtx roleName names a position (the slot of a go/no-go or "all" approval field)
    */
 
   /** @param {Item} item @returns {{cfg:Object, data:Object, entries:Object, item:Item}} item is passed along for the dynamic list types (they read noContent and row elements) */
@@ -28,14 +28,12 @@
     try { return new RegExp(pattern).test(text); } catch (e) { return true; }
   }
 
-  /** @param {string} key a vote key @param {CsvCtx} ctx @returns {string} the name of the user or position a vote slot stands for */
-  function voteLabel(key, ctx) {
-    const e = AL.parseVoteKey(key);
-    return e.kind === 'user' ? ctx.userName(e.id) : ctx.roleName(e.id);
-  }
-
   const STATUS_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
   const DECISION_TEXT = { pending: 'ממתין', approved: 'אושר', rejected: 'נדחה' };
+  const decisionOf = (entries, key) => entryData(entries, key).decision;
+
+  /** Approval kind "any" keeps one decision in value.data; kind "all" keeps one entry per position (TEAM.slotKeys) in value.entries. */
+  const isAllKind = (item) => TEAM.approvalModeOf(item) === 'all';
 
   /** Registry entry of a dynamic list type: complete/blocked/filled/csv delegate to listTypes (whole item in p.item). */
   function listType(label, description, type) {
@@ -61,16 +59,20 @@
       complete: (p) => { const shown = (p.cfg.entries || []).filter((e) => !e.hidden); return shown.length > 0 && shown.every((e) => entryData(p.entries, e.id).checked === true); },
       filled: (p) => Object.keys(p.entries).some((k) => entryData(p.entries, k).checked === true),
       csv: (p) => (p.cfg.entries || []).map((e) => e.label + ': ' + (entryData(p.entries, e.id).checked === true ? 'כן' : 'לא')).join('; ') },
-    approval: { label: 'אישור', group: 'approval', description: 'אישור או דחייה של מאשר מוגדר (משתמש או תפקיד)', defaultConfig: () => ({ requireCommentOnReject: true }),
-      complete: (p) => p.data.decision === 'approved', blocked: (p) => p.data.decision === 'rejected',
-      filled: (p) => p.data.decision === 'approved' || p.data.decision === 'rejected',
-      csv: (p) => (DECISION_TEXT[p.data.decision || 'pending'] || String(p.data.decision)) + (nonBlank(p.data.comment) ? ': ' + p.data.comment : '') },
-    gonogo: { label: 'Go / No-Go', group: 'approval', description: 'החלטת Go / No-Go של כמה מאשרים (משתמשים או תפקידים)', hasEntries: true, defaultConfig: () => ({ rule: 'all' }),
-      // one vote slot per approvers row (AL.voteKeys); no approvers = no slot = never complete (owner decision D3)
-      complete: (p) => { const keys = AL.voteKeys(p.item); return keys.length > 0 && keys.every((k) => entryData(p.entries, k).vote === 'go'); },
-      blocked: (p) => AL.voteKeys(p.item).some((k) => entryData(p.entries, k).vote === 'no_go'),
-      filled: (p) => AL.voteKeys(p.item).some((k) => ['go', 'no_go'].indexOf(entryData(p.entries, k).vote) !== -1),
-      csv: (p, ctx) => AL.voteKeys(p.item).map((k) => voteLabel(k, ctx) + ': ' + (entryData(p.entries, k).vote || 'pending')).join('; ') },
+    approval: { label: 'אישור', group: 'approval', description: 'אישור של מבצע אחד, או של כל התפקידים', hasEntries: true, defaultConfig: () => ({ requireCommentOnReject: true }), // approvalMode (any|all) is set by the builder; missing = "any"
+      complete: (p) => TEAM.isApproved(p.item), blocked: (p) => TEAM.isRejected(p.item),
+      filled: (p) => (isAllKind(p.item)
+        ? TEAM.slotKeys(p.item).some((k) => ['approved', 'rejected'].indexOf(decisionOf(p.entries, k)) !== -1)
+        : p.data.decision === 'approved' || p.data.decision === 'rejected'),
+      csv: (p, ctx) => (isAllKind(p.item)
+        ? TEAM.slotKeys(p.item).map((k) => ctx.roleName(k) + ': ' + (DECISION_TEXT[decisionOf(p.entries, k) || 'pending'] || String(decisionOf(p.entries, k)))).join('; ')
+        : (DECISION_TEXT[p.data.decision || 'pending'] || String(p.data.decision)) + (nonBlank(p.data.comment) ? ': ' + p.data.comment : '')) },
+    gonogo: { label: 'Go / No-Go', group: 'approval', description: 'החלטת Go / No-Go: קול אחד לכל תפקיד בשדה', hasEntries: true, defaultConfig: () => ({ rule: 'all' }),
+      // one vote slot per position of the field (TEAM.slotKeys); no valid positions = no slot = never complete
+      complete: (p) => { const keys = TEAM.slotKeys(p.item); return keys.length > 0 && keys.every((k) => entryData(p.entries, k).vote === 'go'); },
+      blocked: (p) => TEAM.slotKeys(p.item).some((k) => entryData(p.entries, k).vote === 'no_go'),
+      filled: (p) => TEAM.slotKeys(p.item).some((k) => ['go', 'no_go'].indexOf(entryData(p.entries, k).vote) !== -1),
+      csv: (p, ctx) => TEAM.slotKeys(p.item).map((k) => ctx.roleName(k) + ': ' + (entryData(p.entries, k).vote || 'pending')).join('; ') },
     text: { label: 'טקסט', group: 'data', description: 'שורת טקסט קצרה, כמו שם ענף או מספר build', defaultConfig: () => ({ placeholder: '', pattern: '' }),
       complete: (p) => nonBlank(p.data.text) && matchesPattern(p.cfg.pattern, p.data.text), filled: (p) => nonBlank(p.data.text),
       csv: (p) => p.data.text || '' },
@@ -124,7 +126,7 @@
   const isKnown = (type) => Object.prototype.hasOwnProperty.call(TYPES, type);
   /** @param {string} type @returns {boolean} true for heading/info/embed (no value, never counted) */
   const isDisplayOnly = (type) => isKnown(type) && !!TYPES[type].displayOnly;
-  /** @param {string} type @returns {boolean} true for types whose value has per-key entries (checklist, gonogo) */
+  /** @param {string} type @returns {boolean} true for types whose value has per-key entries (checklist, gonogo, approval of kind "all") */
   const hasEntries = (type) => isKnown(type) && !!TYPES[type].hasEntries;
 
   /** @param {Item} item @returns {boolean} type-level "complete" (NA is handled by compute.isItemComplete) */
@@ -143,24 +145,6 @@
   function isFilled(item) {
     const t = TYPES[item.def.type];
     return !!t && !t.displayOnly && !!t.filled(parts(item));
-  }
-
-  /**
-   * Approvers check for approval-like fields (design 3.2): the user is named in, or holds a position of, the field's approvers list; an empty list means nobody (owner decision D3).
-   * Go/no-go: the vote key must be a slot of that list and belong to this user (their own "u-<id>" slot, or a position they hold). Other types have no restriction.
-   * @param {Item} item
-   * @param {{id?:string, positions?:string[], roles?:string[]}|null} user
-   * @param {string} [entryKey] vote key of the gonogo slot being voted (see AL.voteKey)
-   * @returns {boolean}
-   */
-  function canDecide(item, user, entryKey) {
-    const type = item.def.type;
-    if (type !== 'approval' && type !== 'gonogo') return true;
-    if (!user) return false;
-    const approvers = AL.accessOf(item).approvers;
-    if (type === 'approval') return AL.matches(user, approvers);
-    if (!entryKey || !AL.isVoteKeyFor(approvers, entryKey)) return false;
-    return AL.matches(user, [AL.parseVoteKey(entryKey)]);
   }
 
   /** @param {Item} item @param {CsvCtx} ctx @returns {string} the value rendered as text for CSV export (empty for display-only) */
@@ -193,7 +177,7 @@
   /** @param {Item} item @returns {{closed:number,total:number}|null} closed/total counted rows of a list field with row status; null otherwise */
   const rowProgress = (item) => (item && item.def && L.isList(item.def.type) ? L.rowProgress(item) : null);
 
-  const api = { REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, isBlocked, isFilled, canDecide, csvValue, defaultConfig, validateDef, catalog };
+  const api = { REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, isBlocked, isFilled, csvValue, defaultConfig, validateDef, catalog };
   const VT = (root.VT = root.VT || {});
   VT.fieldTypes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

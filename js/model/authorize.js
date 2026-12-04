@@ -7,7 +7,7 @@
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const RQ = isNode ? require('./permissionsRequired.js') : root.VT.permissionsRequired;
   const ARC = isNode ? require('./archive.js') : root.VT.archive;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   const PERMS_PATH = 'config/permissions.json';
   const USERS_PATH = 'config/users.json';
@@ -73,14 +73,22 @@
     return r.state === 'ok' ? r.doc : null;
   }
 
-  /** @param {Object} tpl a (read, upgraded) template document @returns {{stages:Object, items:Object}} per stage / field id, the POSITION ids its responsible and approvers lists name */
-  function templateLists(tpl) {
-    const positions = (rows) => rows.filter((e) => e.kind === 'position').map((e) => e.id);
-    const out = { stages: {}, items: {} };
+  /**
+   * @param {Object} tpl a (read) template document
+   * @returns {{stages:Object, items:Object, stageDefs:Object, itemDefs:Object}} stages: id -> true; items: id -> {performers} (the template's performers as "all" or a position list), null for a display-only field,
+   *   {damaged:true} for a field whose performers are unreadable (a version cannot be created from it); stageDefs / itemDefs: id -> the content of the template's def (a new version must carry exactly it)
+   */
+  function templatePerformers(tpl) {
+    const out = { stages: {}, items: {}, stageDefs: {}, itemDefs: {} };
     const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     (Array.isArray(tpl.stages) ? tpl.stages : []).filter(plain).forEach((s) => {
-      out.stages[s.id] = { responsible: positions(AL.accessOf(s).responsible), approvers: [] };
-      (Array.isArray(s.items) ? s.items : []).filter(plain).forEach((i) => { const a = AL.accessOf(i); out.items[i.id] = { responsible: positions(a.responsible), approvers: positions(a.approvers) }; });
+      out.stages[s.id] = true;
+      out.stageDefs[s.id] = plain(s.def) ? E.contentOf(s.def) : null;
+      (Array.isArray(s.items) ? s.items : []).filter(plain).forEach((i) => {
+        out.itemDefs[i.id] = plain(i.def) ? E.contentOf(i.def) : null;
+        const spec = TEAM.performersSpec(i);
+        out.items[i.id] = spec.damaged ? { damaged: true } : spec.mode === 'none' ? null : { performers: spec.mode === 'all' ? 'all' : spec.positions };
+      });
     });
     return out;
   }
@@ -103,7 +111,7 @@
         if (/^[A-Za-z0-9_-]+$/.test(origin)) {
           const tpl = await io.readJson('templates/' + origin + '.json');
           facts.templateExists = tpl.state === 'ok' && tpl.doc.id === origin && !!tpl.doc.def && !tpl.doc.def.hidden;
-          if (facts.templateExists) facts.templateLists = templateLists(tpl.doc);
+          if (facts.templateExists) facts.templatePerformers = templatePerformers(tpl.doc);
         }
         facts.archiveNameTaken = true; // fail closed: only a complete scan clears it (a listing error leaves it true)
         let dirs = [];
@@ -133,8 +141,8 @@
   /**
    * The authorizer storage installs (SPEC 5.2א): decides each write from the document on disk, the actor and the permissions files; the UI only mirrors it.
    * Hooks follow storage.Authorizer. check: no permissions file or enforcement off -> allowed; a locked state (corrupt/newer/misshapen file) or unmet requirements -> refused,
-   * except writes that are exempt by shape (self-registration, claim, own name, own join request, archive moves, bootstrap). The version managers come from the version file, the
-   * system owners from config/settings.json (read fresh each time), the lists of fields from the stored (fresh) version.
+   * except writes that are exempt by shape (self-registration, claim, own name, archive moves, bootstrap). The version managers come from the version file, the
+   * system owners from config/settings.json (read fresh each time), the performers of fields and the team from the stored (fresh) version.
    * finalize: the lockout guard on the merged permissions/users document.
    * @returns {{check:Function, finalize:Function}}
    */

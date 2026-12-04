@@ -42,7 +42,7 @@
   /**
    * Creates the builder. Every edit goes through the session (structure.js operations); saving is the host's saveFlow call.
    * @param {StructureEditorOptions} o
-   * @returns {{el:HTMLElement, refresh:()=>void}} refresh() re-renders from session.working (call after the session was rebased/accepted)
+   * @returns {{el:HTMLElement, refresh:()=>void, markInvalid:(itemIds:string[])=>void}} refresh() re-renders from session.working (call after the session was rebased/accepted); markInvalid flags fields that block a save
    */
   function create(o) {
     const session = o.session;
@@ -50,7 +50,7 @@
     const INS = root.VT.ui.builderInspector;
     const b = {
       session, kind: o.kind, ctx: o.ctx, readOnly: !!o.readOnly, rulesReadOnly: o.rulesReadOnly === undefined ? !!o.readOnly : !!o.rulesReadOnly, stageEls: {}, processExtras: o.processExtras || null,
-      state: { selection: null, draft: null, draftBase: '', stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null }
+      state: { selection: null, draft: null, draftBase: '', stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null, invalid: [] }
     };
 
     const draftDirty = () => !!b.state.draft && JSON.stringify(b.state.draft) !== b.state.draftBase;
@@ -118,7 +118,7 @@
     b.reveal = (stageId) => {
       const card = b.stageEls[stageId];
       if (!card) return;
-      const canvas = card.closest('.b-canvas');
+      const canvas = typeof card.closest === 'function' ? card.closest('.b-canvas') : null;
       if (canvas && canvas.scrollHeight > canvas.clientHeight) { // desktop: the canvas is its own scroll pane, move only it (not the page)
         const top = canvas.scrollTop + card.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
         canvas.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
@@ -178,8 +178,19 @@
       updateSavebar();
     }
 
+    /**
+     * Highlights fields that block a save (e.g. no performers): they are listed in state.invalid (drawn "is-flagged" while still invalid) and the canvas scrolls to the first one.
+     * @param {string[]} itemIds
+     */
+    function markInvalid(itemIds) {
+      b.state.invalid = itemIds.slice();
+      render();
+      const f = itemIds.length ? root.VT.paths.findItem(session.working, itemIds[0]) : null;
+      if (f) b.reveal(f.stage.id);
+    }
+
     render();
-    return { el, refresh: render };
+    return { el, refresh: render, markInvalid };
   }
 
   const VT = (root.VT = root.VT || {});

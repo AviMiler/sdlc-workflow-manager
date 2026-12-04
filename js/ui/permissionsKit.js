@@ -6,7 +6,7 @@
   const C = VT.ui.controls;
   const SET = VT.settings;
 
-  const TABS = [{ id: 'overview', label: 'סקירה' }, { id: 'users', label: 'משתמשים' }, { id: 'roles', label: 'רולים' }, { id: 'positions', label: 'תפקידים לרולים' }, { id: 'requests', label: 'בקשות הצטרפות' }];
+  const TABS = [{ id: 'overview', label: 'סקירה' }, { id: 'users', label: 'משתמשים' }, { id: 'roles', label: 'רולים' }, { id: 'positions', label: 'תפקידים לרולים' }];
   const STATUS = { active: ['ok', 'פעיל'], pending: ['warn', 'ממתין לאישור'], provisioned: ['info', 'הוקם מראש'] };
   const SCOPES = { G: ['כללי', 'חל על כל הכלי'], V: ['גירסה', 'חל על גירסה שהמשתמש חבר בה'], P: ['מערכת', 'חל על מערכת'], PV: ['מערכת/גירסה', 'חל על מערכת או על גירסה'] };
 
@@ -39,7 +39,7 @@
 
   /**
    * The tablist. Arrow keys move between tabs (the app is RTL: ArrowLeft goes to the next one), Home/End jump; a tab change goes through env.show (redraws the screen) and keeps the focus on the tab.
-   * @param {Object} env permissions screen environment (state.tab, nodes, show) @param {{users?:number, requests?:number}} counts badge numbers (hidden at 0)
+   * @param {Object} env permissions screen environment (state.tab, nodes, show) @param {{users?:number}} counts badge numbers (hidden at 0)
    * @returns {HTMLElement}
    */
   function tabBar(env, counts) {

@@ -1,19 +1,16 @@
-// Tests for js/model/fieldTypes.js: per-type "complete", "blocked", "filled", approvers checks (access lists), CSV text, catalog metadata.
+// Tests for js/model/fieldTypes.js: per-type "complete", "blocked", "filled" (incl. the two approval kinds and per-position go/no-go slots), CSV text, catalog metadata.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const F = require('../js/model/fieldTypes.js');
 
-/** Plain item for registry tests: type, config, data, entries, and (4th/5th) the access element content: {responsible?, approvers?}. */
-const mk = (type, config, data, entries, access) => {
+/** Plain item for registry tests: type, config, data, entries, and (5th) the field's performers ("all" or position ids; missing = no access element at all). */
+const mk = (type, config, data, entries, performers) => {
   const it = { id: 'itm_x', def: { type, config: config || {}, label: 'L' }, value: { data: data || {}, entries: entries || undefined, na: null } };
-  if (access) it.access = Object.assign({ rev: 1, responsible: [] }, access);
+  if (performers !== undefined) it.access = { rev: 1, performers };
   return it;
 };
 const entry = (data) => ({ data });
-const pos = (id) => ({ kind: 'position', id });
-const usr = (id) => ({ kind: 'user', id });
-const approvedBy = (...rows) => ({ approvers: rows });
 
 test('catalog lists every type from FIELD_TYPES and marks display-only types', () => {
   ['task', 'status', 'checklist', 'approval', 'gonogo', 'text', 'textarea', 'number', 'date', 'datetime', 'select', 'multiselect', 'person', 'link', 'testResults', 'heading', 'info']
@@ -23,7 +20,7 @@ test('catalog lists every type from FIELD_TYPES and marks display-only types', (
   assert.strictEqual(F.isDisplayOnly('task'), false);
   assert.strictEqual(F.hasEntries('checklist'), true);
   assert.strictEqual(F.hasEntries('gonogo'), true);
-  assert.strictEqual(F.hasEntries('approval'), false);
+  assert.strictEqual(F.hasEntries('approval'), true, 'an approval of kind "all" keeps one entry per position');
   assert.strictEqual(F.isKnown('bogus'), false);
 });
 
@@ -56,35 +53,54 @@ test('approval: complete when approved, blocked when rejected, filled when decid
   assert.strictEqual(F.isFilled(mk('approval', {}, { decision: 'rejected' })), true);
 });
 
-test('gonogo: complete when every approvers row voted go, blocked when any voted no_go', () => {
-  const acc = approvedBy(pos('qa'), pos('dba'));
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'go' }) }, acc)), true);
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, acc)), false);
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'pending' }) }, acc)), false);
-  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) }, acc)), true);
-  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, acc)), false);
-  assert.strictEqual(F.isFilled(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, acc)), true);
+test('gonogo: complete when every position of the field voted go, blocked when any voted no_go, filled when any voted', () => {
+  const pos = ['qa', 'dba'];
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'go' }) }, pos)), true);
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, pos)), false);
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'pending' }) }, pos)), false);
+  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) }, pos)), true);
+  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, pos)), false);
+  assert.strictEqual(F.isFilled(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, pos)), true);
+  assert.strictEqual(F.isFilled(mk('gonogo', {}, {}, { qa: entry({ vote: 'pending' }) }, pos)), false);
 });
 
-test('gonogo with a named user: that user has their own slot u-<id>, and it must be voted go too', () => {
-  const acc = approvedBy(pos('qa'), usr('usr_a'));
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), 'u-usr_a': entry({ vote: 'go' }) }, acc)), true);
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, acc)), false);
-  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { 'u-usr_a': entry({ vote: 'no_go' }) }, acc)), true);
-});
-
-test('gonogo with NO approvers is never complete, never blocked and never filled (D3: nobody approves)', () => {
+test('gonogo with no valid positions (damaged, "all", or no access element) is never complete, never blocked and never filled', () => {
   const votes = { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) };
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes, approvedBy())), false);
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes)), false, 'no access element at all');
-  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, votes, approvedBy())), false, 'a vote of a slot that is not (or no longer) in the list does not count');
-  assert.strictEqual(F.isFilled(mk('gonogo', {}, {}, votes, approvedBy())), false);
+  [undefined, 'all', [], 'garbage'].forEach((perf) => {
+    assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes, perf)), false, String(perf));
+    assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, votes, perf)), false, String(perf));
+    assert.strictEqual(F.isFilled(mk('gonogo', {}, {}, votes, perf)), false, String(perf));
+  });
 });
 
-test('gonogo ignores votes of slots that left the approvers list (only the current keys count)', () => {
-  const acc = approvedBy(pos('qa'));
-  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) }, acc)), true);
-  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) }, acc)), false);
+test('gonogo ignores votes of positions that left the field (only the current positions count)', () => {
+  const votes = { qa: entry({ vote: 'go' }), dba: entry({ vote: 'no_go' }) };
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes, ['qa'])), true);
+  assert.strictEqual(F.isBlocked(mk('gonogo', {}, {}, votes, ['qa'])), false);
+});
+
+test('a position added to a go/no-go field makes it incomplete until that position votes go', () => {
+  const votes = { qa: entry({ vote: 'go' }), dba: entry({ vote: 'go' }) };
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes, ['qa', 'dba'])), true);
+  assert.strictEqual(F.isComplete(mk('gonogo', {}, {}, votes, ['qa', 'dba', 'noc'])), false);
+});
+
+test('approval of kind "all": complete only when every position approved; one rejection blocks; one decision is "filled"', () => {
+  const cfg = { approvalMode: 'all' };
+  const ok = { qa: entry({ decision: 'approved' }), dev: entry({ decision: 'approved' }) };
+  assert.strictEqual(F.isComplete(mk('approval', cfg, {}, ok, ['qa', 'dev'])), true);
+  assert.strictEqual(F.isComplete(mk('approval', cfg, {}, { qa: ok.qa }, ['qa', 'dev'])), false);
+  assert.strictEqual(F.isComplete(mk('approval', cfg, {}, ok, ['qa', 'dev', 'sec'])), false, 'a new position makes it incomplete again');
+  assert.strictEqual(F.isBlocked(mk('approval', cfg, {}, { qa: ok.qa, dev: entry({ decision: 'rejected' }) }, ['qa', 'dev'])), true);
+  assert.strictEqual(F.isBlocked(mk('approval', cfg, {}, { qa: ok.qa }, ['qa', 'dev'])), false);
+  assert.strictEqual(F.isFilled(mk('approval', cfg, {}, { qa: ok.qa }, ['qa', 'dev'])), true);
+  assert.strictEqual(F.isFilled(mk('approval', cfg, {}, { qa: entry({ decision: 'pending' }) }, ['qa', 'dev'])), false);
+  assert.strictEqual(F.isComplete(mk('approval', cfg, { decision: 'approved' }, undefined, ['qa', 'dev'])), false, 'the single decision of the "any" kind means nothing here');
+});
+
+test('approval of kind "any" ignores per-position entries and needs no performers to read its decision', () => {
+  assert.strictEqual(F.isComplete(mk('approval', { approvalMode: 'any' }, {}, { qa: entry({ decision: 'approved' }) }, ['qa'])), false);
+  assert.strictEqual(F.isComplete(mk('approval', {}, { decision: 'approved' })), true);
 });
 
 test('text and textarea are complete when non-blank; pattern must match when configured', () => {
@@ -161,36 +177,13 @@ test('isFilled is false for an untouched item and true once something is entered
   assert.strictEqual(F.isFilled(mk('number', {}, { number: 0 })), true);
 });
 
-test('canDecide: approval needs a match in the approvers list (named, or a held position); an empty list is nobody', () => {
-  const item = mk('approval', {}, {}, undefined, approvedBy(pos('dba'), usr('usr_n')));
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['dba', 'dev'] }), true);
-  assert.strictEqual(F.canDecide(item, { id: 'usr_n', positions: [] }), true, 'by name');
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['dev'] }), false);
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: [] }), false);
-  assert.strictEqual(F.canDecide(item, null), false);
-  assert.strictEqual(F.canDecide(mk('approval', {}, {}, undefined, approvedBy()), { id: 'u', positions: ['dba'] }), false, 'D3');
-});
-
-test('canDecide: gonogo needs the vote key to be a slot of the list and to belong to the user', () => {
-  const item = mk('gonogo', {}, {}, undefined, approvedBy(pos('qa'), pos('dba'), usr('usr_n')));
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['qa'] }, 'qa'), true);
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['qa'] }, 'dba'), false, 'a slot of another position');
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['noc'] }, 'noc'), false, 'a position that is not in the list');
-  assert.strictEqual(F.canDecide(item, { id: 'u', positions: ['qa'] }), false, 'no key');
-  assert.strictEqual(F.canDecide(item, { id: 'usr_n', positions: [] }, 'u-usr_n'), true, 'own named slot');
-  assert.strictEqual(F.canDecide(item, { id: 'usr_other', positions: ['qa'] }, 'u-usr_n'), false, "someone else's named slot");
-});
-
-test('canDecide is true for non-approval types (no role restriction)', () => {
-  assert.strictEqual(F.canDecide(mk('task', {}, {}), { id: 'u', roles: [] }), true);
-});
-
 test('csvValue renders each type as readable Hebrew/plain text', () => {
   const ctx = { userName: (id) => (id === 'usr_a' ? 'דנה' : id), roleName: (id) => id.toUpperCase() };
   assert.strictEqual(F.csvValue(mk('task', {}, { done: true }), ctx), 'בוצע');
   assert.strictEqual(F.csvValue(mk('task', {}, {}), ctx), 'לא בוצע');
   assert.strictEqual(F.csvValue(mk('status', {}, { status: 'blocked' }), ctx), 'חסום');
   assert.strictEqual(F.csvValue(mk('approval', {}, { decision: 'approved', comment: 'ok' }), ctx), 'אושר: ok');
+  assert.strictEqual(F.csvValue(mk('approval', { approvalMode: 'all' }, {}, { qa: entry({ decision: 'approved' }), dev: entry({ decision: 'rejected' }) }, ['qa', 'dev', 'sec']), ctx), 'QA: אושר; DEV: נדחה; SEC: ממתין');
   assert.strictEqual(F.csvValue(mk('text', {}, { text: 'main' }), ctx), 'main');
   assert.strictEqual(F.csvValue(mk('number', { unit: 'ms' }, { number: 5 }), ctx), '5 ms');
   assert.strictEqual(F.csvValue(mk('person', {}, { userId: 'usr_a' }), ctx), 'דנה');
@@ -203,8 +196,8 @@ test('csvValue renders each type as readable Hebrew/plain text', () => {
     'A: כן; B: לא'
   );
   assert.strictEqual(
-    F.csvValue(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, approvedBy(pos('qa'), pos('dba'), usr('usr_a'))), ctx),
-    'QA: go; DBA: pending; דנה: pending'
+    F.csvValue(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, ['qa', 'dba']), ctx),
+    'QA: go; DBA: pending'
   );
 });
 

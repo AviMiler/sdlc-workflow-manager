@@ -13,7 +13,7 @@
     { id: 'permissions', label: 'הרשאות' }
   ];
   /** Breadcrumb labels for views that are not tabs (shown under the last highlighted tab). */
-  const SUB_VIEWS = { version: 'גירסה', versionNew: 'גירסה חדשה', accessRequests: 'בקשות הצטרפות' };
+  const SUB_VIEWS = { version: 'גירסה', versionNew: 'גירסה חדשה' };
   const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'מערכת', icon: 'monitor' }];
 
   /** @param {Object} ctx @param {string} tabId @returns {boolean} whether the signed-in user may use the tab (a tab whose screen would only refuse is not offered) */
@@ -29,9 +29,6 @@
   /** The open user menu ({wrap, close}) so one document listener can close it on an outside click or Escape. */
   let openMenu = null;
   let docListening = false;
-  /** Pending join requests the signed-in user may decide (set by accessRequest.refreshBadge) and the button that shows them. */
-  let requestCount = 0;
-  let requestsBtn = null;
 
   /** @param {string} cls icon modifier (css/shell.css) @returns {HTMLElement} decorative 16px line icon */
   const icon = (cls) => h('span', { class: 'icon icon-' + cls, 'aria-hidden': 'true' });
@@ -104,8 +101,6 @@
     const shown = TABS.filter((t) => tabAllowed(ctx, t.id));
     const main = shown.filter((t) => t.id !== 'settings' && t.id !== 'permissions');
     const settings = shown.filter((t) => t.id === 'settings' || t.id === 'permissions');
-    requestsBtn = h('button', { type: 'button', class: 'btn btn-command topbar-requests', onClick: () => ctx.nav('accessRequests') });
-    paintRequests();
     root.VT.dom.mount(root.document.getElementById('topbar'),
       h('div', { class: 'app-header' },
         h('div', { class: 'app-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
@@ -113,24 +108,11 @@
         h('span', { class: 'topbar-spacer' }),
         h('span', { class: 'save-anchor', 'aria-hidden': 'true' }),
         ctx.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
-        ctx.user ? requestsBtn : null,
         ctx.user ? userMenu(ctx, safe) : null),
       h('nav', { class: 'side-nav', 'aria-label': 'ניווט ראשי' },
         h('div', { class: 'tabs' }, main.map(tabBtn)),
         h('span', { class: 'topbar-spacer' }),
         h('div', { class: 'tabs tabs-footer' }, settings.map(tabBtn))));
-  }
-
-  function paintRequests() {
-    if (!requestsBtn) return;
-    root.VT.dom.mount(requestsBtn, icon('requests'), 'בקשות (' + requestCount + ')');
-    requestsBtn.hidden = requestCount === 0;
-  }
-
-  /** @param {number} n pending join requests waiting for the signed-in user; shows or hides the "requests (N)" button in the header @returns {void} */
-  function setRequestCount(n) {
-    requestCount = n;
-    paintRequests();
   }
 
   /** Clears the bar (used while the identity or folder screen is shown). @returns {void} */
@@ -141,5 +123,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.topbar = { TABS, render, clear, initials, setRequestCount };
+  VT.ui.topbar = { TABS, render, clear, initials };
 })(window);

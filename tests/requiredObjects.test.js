@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const RQ = require('../js/model/permissionsRequired.js');
 const E = require('../js/core/elements.js');
+const TEAM = require('../js/core/team.js');
 const { item } = require('./helpers/fixtures.js');
 const { el, makePerms, makeUsers, makeVersion, PRD, PRD2, DANA, YOSI, T0 } = require('./helpers/permFixtures.js');
 
@@ -12,7 +13,10 @@ const added = (content) => d(content, null);
 const VFILE = 'versions/' + PRD + '__4.2.0__ab12.json';
 const V = { productId: PRD, versionId: 'ver_test0001', memberIds: [DANA.id], managerIds: [] };
 const pos = (id) => ({ kind: 'position', id });
-const fresh = () => makeVersion({ [DANA.id]: 'creator' });
+/** The fixtures version with Dana assigned to every position it uses (dev, qa, dba), so memberIds is [Dana]. */
+const fresh = () => makeVersion(['dev:' + DANA.id, 'qa:' + DANA.id, 'dba:' + DANA.id]);
+const TI = () => TEAM.teamIndex(fresh());
+const spec = (positions) => ({ mode: 'positions', positions, damaged: false });
 const run = (dirty, doc, file, actor) => RQ.requiredObjects(dirty, doc || fresh(), { file: file || VFILE, actor: actor || DANA });
 const one = (res, path) => res.requirements.filter((r) => r.path === path);
 const objectsOf = (r) => r.anyOf.map((a) => a.object);
@@ -92,7 +96,7 @@ test('releasing under an enforce gate with blockers is blocked outright; the pre
 test('rules, structure and field-definition edits need their version objects', () => {
   const res = run({
     rules: d({ releaseGate: 'off', requireNoteOnOverride: true }), 'stage:stg_aaaaaaaa.def': d({ title: 'x' }), 'stage:stg_aaaaaaaa': added({ def: {}, items: [] }),
-    'item:itm_task0001': added({ def: {} }), 'item:itm_task0001.def': d({ label: 'y' })
+    'item:itm_task0001': added({ def: { type: 'text', label: 'x' }, access: el({ performers: ['dev'] }) }), 'item:itm_task0001.def': d({ label: 'y' })
   });
   assert.deepStrictEqual(only(res, 'rules').anyOf, [{ object: 'version.rules.edit', scope: V }]);
   ['stage:stg_aaaaaaaa.def', 'stage:stg_aaaaaaaa', 'item:itm_task0001', 'item:itm_task0001.def'].forEach((p) => {
@@ -119,87 +123,68 @@ test('linked screens need version.screens.edit', () => {
   assert.deepStrictEqual(only(res, 'screen:scr_aaaaaaaa').anyOf, [{ object: 'version.screens.edit', scope: V }]);
 });
 
-test('filling a field value or a list row needs the fill tier on the STORED responsible list of the field (empty = any member)', () => {
+test('filling a field value or a list row needs the perform tier on the STORED performers and the STORED team of the version', () => {
   const res = run({ 'item:itm_task0001.value': d({ data: { done: true } }), 'item:itm_chk00001.value.entries.ent_login001': d({ data: { checked: true } }) });
-  assert.deepStrictEqual(only(res, 'item:itm_task0001.value').anyOf, [{ tier: 'fill', scope: V, list: [] }]);
-  assert.deepStrictEqual(only(res, 'item:itm_chk00001.value.entries.ent_login001').anyOf, [{ tier: 'fill', scope: V, list: [] }]);
+  assert.deepStrictEqual(only(res, 'item:itm_task0001.value').anyOf, [{ tier: 'perform', spec: spec(['dev']), team: TI() }]);
+  assert.deepStrictEqual(only(res, 'item:itm_chk00001.value.entries.ent_login001').anyOf, [{ tier: 'perform', spec: spec(['dev']), team: TI() }]);
+  const everyone = fresh();
+  everyone.stages[0].items[0].access = el({ performers: 'all' });
+  assert.deepStrictEqual(only(run({ 'item:itm_task0001.value': d({ data: { done: true } }) }, everyone), 'item:itm_task0001.value').anyOf, [{ tier: 'perform', spec: { mode: 'all', positions: [], damaged: false }, team: TI() }]);
+});
+
+test('a save that edits the performers of a field cannot loosen the perform check of that same field: the stored performers decide', () => {
   const listed = fresh();
-  listed.stages[0].items[0].access = el({ responsible: [pos('qa'), { kind: 'user', id: YOSI.id }] });
-  assert.deepStrictEqual(only(run({ 'item:itm_task0001.value': d({ data: { done: true } }) }, listed), 'item:itm_task0001.value').anyOf, [{ tier: 'fill', scope: V, list: [pos('qa'), { kind: 'user', id: YOSI.id }] }]);
+  listed.stages[0].items[0].access = el({ performers: ['qa'] });
+  const res = run({ 'item:itm_task0001.access': d({ performers: ['dev'] }), 'item:itm_task0001.value': d({ data: { done: true } }) }, listed);
+  assert.deepStrictEqual(only(res, 'item:itm_task0001.value').anyOf, [{ tier: 'perform', spec: spec(['qa']), team: TI() }]);
 });
 
-test('a save that edits the list of a field cannot loosen the fill check of that same field: the stored list decides', () => {
-  const listed = fresh();
-  listed.stages[0].items[0].access = el({ responsible: [pos('qa')] });
-  const res = run({ 'item:itm_task0001.access': d({ responsible: [] }), 'item:itm_task0001.value': d({ data: { done: true } }) }, listed);
-  assert.deepStrictEqual(only(res, 'item:itm_task0001.value').anyOf, [{ tier: 'fill', scope: V, list: [pos('qa')] }]);
+test('a team change in the same save never grants: the perform tier carries the STORED team (adding yourself and filling in one save is refused by evaluate)', () => {
+  const doc = makeVersion(['qa:' + DANA.id]);
+  const res = run({ 'team:dev:usr_yosi0001': added({ hidden: false }), 'item:itm_task0001.value': d({ data: { done: true } }) }, doc);
+  assert.deepStrictEqual(only(res, 'item:itm_task0001.value').anyOf, [{ tier: 'perform', spec: spec(['dev']), team: TEAM.teamIndex(doc) }]);
+  assert.deepStrictEqual(TEAM.teamIndex(doc).byPosition, { qa: [DANA.id] });
 });
 
-test('changing an approval decision needs the approve tier on the stored approvers list; a comment-only edit is a plain fill', () => {
-  const doc = fresh();
-  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }) }, doc);
-  assert.deepStrictEqual(only(decide, 'item:itm_appr0001.value').anyOf, [{ tier: 'approve', scope: V, list: [pos('qa')] }]);
-  const decided = fresh();
-  decided.stages[0].items[2].value = el({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null });
-  const comment = only(run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: 'ok' }, na: null, dueDate: null, assignee: null }) }, decided), 'item:itm_appr0001.value');
-  assert.deepStrictEqual(comment.anyOf, [{ tier: 'fill', scope: V, list: [] }]);
-  const clear = only(run({ 'item:itm_appr0001.value': d({ data: { comment: 'x' }, na: null, dueDate: null, assignee: null }) }, decided), 'item:itm_appr0001.value');
-  assert.strictEqual(clear.anyOf[0].tier, 'approve', 'removing a decision is a decision change');
+test('an approval decision (kind "any") is a perform of the field, a comment edit too', () => {
+  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }) });
+  assert.deepStrictEqual(only(decide, 'item:itm_appr0001.value').anyOf, [{ tier: 'perform', spec: spec(['qa']), team: TI() }]);
 });
 
-test('an approval with an empty approvers list still maps to the approve tier (which nobody satisfies: D3), never to a plain fill', () => {
-  const doc = fresh();
-  doc.stages[0].items[2].access = el({ responsible: [], approvers: [] });
-  const r = only(run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }) }, doc), 'item:itm_appr0001.value');
-  assert.deepStrictEqual(r.anyOf, [{ tier: 'approve', scope: V, list: [] }]);
-});
-
-test('a go/no-go vote needs the vote tier for its slot; a slot that is not a row of the approvers list is invalid', () => {
+test('a go/no-go vote needs the slot tier of its own position; a position the field does not list is invalid', () => {
   const vote = run({ 'item:itm_gng00001.value.entries.qa': d({ data: { vote: 'go', comment: '' } }) });
-  assert.deepStrictEqual(only(vote, 'item:itm_gng00001.value.entries.qa').anyOf, [{ tier: 'vote', scope: V, list: [pos('qa'), pos('dba')], key: 'qa' }]);
+  assert.deepStrictEqual(only(vote, 'item:itm_gng00001.value.entries.qa').anyOf, [{ tier: 'slot', spec: spec(['qa', 'dba']), team: TI(), key: 'qa' }]);
   const stranger = run({ 'item:itm_gng00001.value.entries.dev': d({ data: { vote: 'go', comment: '' } }) });
   assert.strictEqual(stranger.invalid.length, 1);
   assert.strictEqual(stranger.invalid[0].path, 'item:itm_gng00001.value.entries.dev');
   assert.strictEqual(stranger.invalid[0].reason, 'role-not-configured');
-  const named = fresh();
-  named.stages[1].items[0].access = el({ responsible: [], approvers: [pos('qa'), { kind: 'user', id: YOSI.id }] });
-  assert.strictEqual(only(run({ ['item:itm_gng00001.value.entries.u-' + YOSI.id]: d({ data: { vote: 'go', comment: '' } }) }, named), 'item:itm_gng00001.value.entries.u-' + YOSI.id).anyOf[0].key, 'u-' + YOSI.id);
+  const legacyKey = run({ ['item:itm_gng00001.value.entries.u-' + YOSI.id]: d({ data: { vote: 'go', comment: '' } }) });
+  assert.strictEqual(legacyKey.invalid[0].reason, 'role-not-configured', 'a per-user slot does not exist any more');
   const sameVote = fresh();
   sameVote.stages[1].items[0].value = el({ data: {}, na: null, dueDate: null, assignee: null });
   sameVote.stages[1].items[0].value.entries = { qa: el({ data: { vote: 'go', comment: '' } }) };
-  assert.strictEqual(only(run({ 'item:itm_gng00001.value.entries.qa': d({ data: { vote: 'go', comment: 'later' } }) }, sameVote), 'item:itm_gng00001.value.entries.qa').anyOf[0].tier, 'vote', 'a comment-only edit of a slot belongs to whoever may vote it');
+  assert.strictEqual(only(run({ 'item:itm_gng00001.value.entries.qa': d({ data: { vote: 'go', comment: 'later' } }) }, sameVote), 'item:itm_gng00001.value.entries.qa').anyOf[0].tier, 'slot', 'a comment-only edit of a slot belongs to whoever may act for it');
 });
 
-test('adding a member needs the manager tier, members.manage in the version or permissions.manage', () => {
-  const res = run({ 'member:usr_yosi0001': added({ via: 'manual', hidden: false }) });
-  assert.deepStrictEqual(only(res, 'member:usr_yosi0001').anyOf, [{ tier: 'manager', scope: V }, { object: 'members.manage', scope: V }, { object: 'permissions.manage', scope: null }]);
+test('an approval of kind "all" works per position like a go/no-go: slot tier, one entry per position', () => {
+  const doc = fresh();
+  doc.stages[0].items[2].def.config = Object.assign({}, doc.stages[0].items[2].def.config, { approvalMode: 'all' });
+  doc.stages[0].items[2].access = el({ performers: ['qa', 'dba'] });
+  const res = run({ 'item:itm_appr0001.value.entries.dba': d({ data: { decision: 'approved', comment: '' } }), 'item:itm_appr0001.value.entries.dev': d({ data: { decision: 'approved', comment: '' } }) }, doc);
+  assert.deepStrictEqual(only(res, 'item:itm_appr0001.value.entries.dba').anyOf, [{ tier: 'slot', spec: spec(['qa', 'dba']), team: TEAM.teamIndex(doc), key: 'dba' }]);
+  assert.deepStrictEqual(res.invalid.map((i) => [i.path, i.reason]), [['item:itm_appr0001.value.entries.dev', 'role-not-configured']]);
 });
 
-test('member content must be exactly {via, hidden} with a known via; there is no release-manager exemption any more', () => {
-  ['manual', 'field', 'approved'].forEach((via) => assert.strictEqual(run({ 'member:usr_yosi0001': added({ via, hidden: false }), 'item:itm_task0001.access': d({ responsible: [{ kind: 'user', id: 'usr_yosi0001' }] }) }).invalid.length, 0, via));
-  ['creator', 'releaseManager'].forEach((via) => assert.strictEqual(run({ 'member:usr_yosi0001': added({ via, hidden: false }) }).invalid.length, 1, via + ' is not a label for a new member'));
-  assert.strictEqual(run({ 'member:usr_yosi0001': added({ via: 'friend', hidden: false }) }).invalid.length, 1);
-  assert.strictEqual(run({ 'member:usr_yosi0001': added({ via: 'manual', hidden: 'no' }) }).invalid.length, 1);
-  assert.strictEqual(run({ 'member:usr_yosi0001': added({ via: 'manual' }) }).invalid.length, 1);
-  assert.strictEqual(run({ 'member:usr_yosi0001': added({ via: 'manual', hidden: false, extra: 1 }) }).invalid.length, 1);
-  const rm = run({ 'meta.releaseManager': d({ value: 'usr_yosi0001' }), 'member:usr_yosi0001': added({ via: 'releaseManager', hidden: false }) });
-  assert.deepStrictEqual(rm.exempt, [], 'no exemption any more');
-  assert.strictEqual(rm.invalid.filter((i) => i.path === 'member:usr_yosi0001').length, 1, 'and the legacy label cannot be written on a new member');
-});
-
-test('a member "via field" is valid only when the same save puts that user in a field or stage list', () => {
-  const m = { 'member:usr_yosi0001': added({ via: 'field', hidden: false }) };
-  assert.strictEqual(run(m).invalid.length, 1, 'no list row in this save');
-  const byAccess = run(Object.assign({ 'item:itm_task0001.access': d({ responsible: [{ kind: 'user', id: 'usr_yosi0001' }] }) }, m));
-  assert.deepStrictEqual(byAccess.invalid, []);
-  const byStage = run(Object.assign({ 'stage:stg_aaaaaaaa.access': d({ responsible: [{ kind: 'user', id: 'usr_yosi0001' }] }) }, m));
-  assert.deepStrictEqual(byStage.invalid, []);
-  const otherUser = run(Object.assign({ 'item:itm_task0001.access': d({ responsible: [{ kind: 'user', id: 'usr_other0001' }] }) }, m));
-  assert.strictEqual(otherUser.invalid.length, 1, 'a different user in the list does not justify this member');
-  const byPosition = run(Object.assign({ 'item:itm_task0001.access': d({ responsible: [pos('qa')] }) }, m));
-  assert.strictEqual(byPosition.invalid.length, 1, 'a position row names no user');
-  const byNewField = run(Object.assign({ 'item:itm_new00001': added({ def: { type: 'text' }, access: E.newElement({ responsible: [{ kind: 'user', id: 'usr_yosi0001' }] }, DANA, T0) }) }, m));
-  assert.strictEqual(byNewField.invalid.filter((i) => i.path.indexOf('member:') === 0).length, 0, 'the access of a whole add counts too');
+test('changing the approval kind and writing the value or an entry of the same field in one save is invalid (the kind says where the decision lives); retyping a decision field and filling it too', () => {
+  const doc = fresh();
+  const def = E.contentOf(doc.stages[0].items[2].def);
+  const toAll = Object.assign({}, def, { config: Object.assign({}, def.config, { approvalMode: 'all' }) });
+  const mixed = run({ 'item:itm_appr0001.def': d(toAll), 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' } }) }, doc);
+  assert.deepStrictEqual(mixed.invalid.map((i) => i.path), ['item:itm_appr0001.value']);
+  const alone = run({ 'item:itm_appr0001.def': d(Object.assign({}, def, { label: 'x' })), 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' } }) }, doc);
+  assert.deepStrictEqual(alone.invalid, [], 'editing something else of the def is fine');
+  const retype = run({ 'item:itm_appr0001.def': d(Object.assign({}, def, { type: 'text', config: {} })), 'item:itm_appr0001.value': d({ data: { text: 'x' } }) }, doc);
+  assert.strictEqual(retype.invalid.length, 1);
 });
 
 test('a manager element is {hidden} only and needs the manager tier', () => {
@@ -231,11 +216,16 @@ test('paths of the wrong kind for the file, unparsable paths and unknown files a
 
 // --- templates ----------------------------------------------------------------------------------------------------------------
 test('every template edit needs template.edit (global)', () => {
-  const tpl = { schemaVersion: 1, id: 'tpl_a', rev: 1, def: {}, rules: {}, stages: [] };
+  const tpl = { schemaVersion: 3, id: 'tpl_a', rev: 1, def: {}, rules: {}, stages: [] };
   ['def', 'rules', 'stage:stg_aaaaaaaa', 'stage:stg_aaaaaaaa.def', 'item:itm_task0001', 'item:itm_task0001.def'].forEach((p) => {
-    const res = RQ.requiredObjects({ [p]: d({}) }, tpl, { file: 'templates/tpl_a.json', actor: DANA });
+    const content = p === 'item:itm_task0001' ? { def: { type: 'text', label: 'x' }, access: el({ performers: ['dev'] }) } : {};
+    const res = RQ.requiredObjects({ [p]: d(content) }, tpl, { file: 'templates/tpl_a.json', actor: DANA });
     assert.deepStrictEqual(only(res, p).anyOf, [{ object: 'template.edit', scope: null }], p);
   });
+  const performers = RQ.requiredObjects({ 'item:itm_task0001.access': d({ performers: ['qa'] }) }, { stages: [{ id: 'stg_a', items: [item('itm_task0001', 'task', 'x')] }] }, { file: 'templates/tpl_a.json', actor: DANA });
+  assert.deepStrictEqual(only(performers, 'item:itm_task0001.access').anyOf, [{ object: 'template.edit', scope: null }], 'performers of a template field');
+  const noAccess = RQ.requiredObjects({ 'item:itm_new00001': added({ def: { type: 'text', label: 'x' } }) }, tpl, { file: 'templates/tpl_a.json', actor: DANA });
+  assert.strictEqual(noAccess.invalid.length, 1, 'a template field is added with performers too');
   const res = RQ.requiredObjects({ 'item:itm_task0001.value': d({}) }, tpl, { file: 'templates/tpl_a.json', actor: DANA });
   assert.strictEqual(res.invalid.length, 1, 'templates have no values');
 });
@@ -327,7 +317,6 @@ test('users: approving, provisioning, hiding and editing positions all need perm
 
 // --- permissions file ---------------------------------------------------------------------------------------------------------
 const pctx = (actor) => ({ file: 'config/permissions.json', actor });
-const ownRequest = (over) => Object.assign({ userId: YOSI.id, scopeType: 'product', scopeId: PRD, productId: PRD, message: 'בבקשה', status: 'pending' }, over || {});
 
 test('permissions file: enforcement, roles and position-role mappings need permissions.manage', () => {
   const perms = makePerms();
@@ -342,47 +331,10 @@ test('permissions file: a system membership needs members.manage in that system 
   assert.deepStrictEqual(only(res, 'membership:' + PRD + ':usr_a').anyOf, [{ object: 'members.manage', scope: { productId: PRD } }, { object: 'permissions.manage', scope: null }]);
 });
 
-test('permissions file: your own pending join request is exempt (product and version scope)', () => {
-  const prod = RQ.requiredObjects({ 'request:req_aaaaaaaa': added(ownRequest()) }, makePerms(), pctx(YOSI));
-  assert.deepStrictEqual(prod.exempt.map((e) => e.path), ['request:req_aaaaaaaa']);
-  const ver = RQ.requiredObjects({ 'request:req_bbbbbbbb': added(ownRequest({ scopeType: 'version', scopeId: 'ver_test0001', file: 'f.json' })) }, makePerms(), pctx(YOSI));
-  assert.deepStrictEqual(ver.exempt.map((e) => e.path), ['request:req_bbbbbbbb']);
-});
-
-test('permissions file: a request for someone else, already decided, of a bad scope type or missing its version file/system needs permissions.manage', () => {
-  const cases = {
-    'for someone else': ownRequest({ userId: DANA.id }), 'already approved': ownRequest({ status: 'approved' }), 'unknown scope type': ownRequest({ scopeType: 'global' }),
-    'version without file': ownRequest({ scopeType: 'version', scopeId: 'ver_test0001' }), 'version without system': ownRequest({ scopeType: 'version', scopeId: 'ver_test0001', file: 'f.json', productId: undefined }),
-    'without scope id': ownRequest({ scopeId: undefined })
-  };
-  Object.keys(cases).forEach((label) => {
-    const res = RQ.requiredObjects({ 'request:req_aaaaaaaa': added(cases[label]) }, makePerms(), pctx(YOSI));
-    assert.strictEqual(res.exempt.length, 0, label);
-    assert.deepStrictEqual(only(res, 'request:req_aaaaaaaa').anyOf, PERMS_ONLY, label);
-  });
-});
-
-test('permissions file: deciding a pending request needs members.manage in its scope (a version scope is resolved by the authorizer) or permissions.manage', () => {
-  const perms = makePerms({ requests: {
-    req_aaaaaaaa: el(ownRequest()),
-    req_bbbbbbbb: el(ownRequest({ scopeType: 'version', scopeId: 'ver_test0001', file: 'f.json' }))
-  } });
-  const prod = RQ.requiredObjects({ 'request:req_aaaaaaaa': d(Object.assign(E.contentOf(perms.requests.req_aaaaaaaa), { status: 'approved' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(prod, 'request:req_aaaaaaaa').anyOf, [{ object: 'members.manage', scope: { productId: PRD } }, { object: 'permissions.manage', scope: null }]);
-  const ver = RQ.requiredObjects({ 'request:req_bbbbbbbb': d(Object.assign(E.contentOf(perms.requests.req_bbbbbbbb), { status: 'rejected' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(ver, 'request:req_bbbbbbbb').anyOf, [{ object: 'members.manage', scope: { ref: 'version', file: 'f.json', productId: PRD } }, { tier: 'manager', scope: { ref: 'version', file: 'f.json', productId: PRD } }, { object: 'permissions.manage', scope: null }]);
-});
-
-test('permissions file: any other change to a request (re-deciding, editing the message, another status) needs permissions.manage', () => {
-  const perms = makePerms({ requests: { req_aaaaaaaa: el(ownRequest({ status: 'approved' })), req_bbbbbbbb: el(ownRequest()) } });
-  const reDecide = RQ.requiredObjects({ 'request:req_aaaaaaaa': d(Object.assign(E.contentOf(perms.requests.req_aaaaaaaa), { status: 'rejected' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(reDecide, 'request:req_aaaaaaaa').anyOf, PERMS_ONLY);
-  const edit = RQ.requiredObjects({ 'request:req_bbbbbbbb': d(Object.assign(E.contentOf(perms.requests.req_bbbbbbbb), { message: 'שונה', status: 'approved' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(edit, 'request:req_bbbbbbbb').anyOf, PERMS_ONLY);
-  const retarget = RQ.requiredObjects({ 'request:req_bbbbbbbb': d(Object.assign(E.contentOf(perms.requests.req_bbbbbbbb), { scopeId: PRD2, status: 'approved' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(retarget, 'request:req_bbbbbbbb').anyOf, PERMS_ONLY);
-  const bogus = RQ.requiredObjects({ 'request:req_bbbbbbbb': d(Object.assign(E.contentOf(perms.requests.req_bbbbbbbb), { status: 'pending-ish' })) }, perms, pctx(DANA));
-  assert.deepStrictEqual(only(bogus, 'request:req_bbbbbbbb').anyOf, PERMS_ONLY);
+test('permissions file: a join request path is no longer known and is invalid for everyone', () => {
+  const res = RQ.requiredObjects({ 'request:req_aaaaaaaa': added({ userId: YOSI.id, status: 'pending' }) }, makePerms(), pctx(YOSI));
+  assert.strictEqual(res.invalid.length, 1);
+  assert.strictEqual(res.exempt.length, 0);
 });
 
 test('permissions file: paths that do not belong there are invalid', () => {
@@ -392,89 +344,117 @@ test('permissions file: paths that do not belong there are invalid', () => {
 
 // --- whole documents ----------------------------------------------------------------------------------------------------------
 const wctx = (actor, facts) => ({ actor, facts });
-const newVersion = (members, over) => {
-  const v = makeVersion(members || {});
-  v.schemaVersion = 2;
-  v.meta.status = el({ value: 'planning' }); // what createVersionFromTemplate writes
+/** A version as createVersionFromTemplate writes it: schema 3, planning, the creator as the only manager, `team` = "<position>:<user>" keys, performers copied from the template (the fixtures' own). */
+const newVersion = (team, over) => {
+  const v = makeVersion(team || []);
+  v.schemaVersion = 3;
+  v.meta.status = el({ value: 'planning' });
   v.managers = { [DANA.id]: el({ hidden: false }) };
-  v.stages.forEach((st) => { delete st.access; st.items.forEach((i) => { delete i.access; }); }); // the stand-in template lists nobody (see tplFacts)
   return Object.assign(v, over || {});
 };
-/** The facts the authorizer computes for a new version: its template exists and lists the positions in `lists` (item id -> {responsible?, approvers?}); every stage and field of `doc` is the template's. */
-const tplFacts = (doc, lists) => {
-  const t = { stages: {}, items: {} };
-  doc.stages.forEach((st) => { t.stages[st.id] = { responsible: [], approvers: [] }; st.items.forEach((i) => { t.items[i.id] = Object.assign({ responsible: [], approvers: [] }, (lists || {})[i.id]); }); });
-  return { templateExists: true, templateLists: t };
+/** The facts the authorizer computes for a new version: its template exists and every field of `doc` is the template's with the performers `doc` carries (override: item id -> performers fact). */
+const tplFacts = (doc, over) => {
+  const t = { stages: {}, items: {}, stageDefs: {}, itemDefs: {} };
+  doc.stages.forEach((st) => { t.stages[st.id] = true; t.stageDefs[st.id] = E.contentOf(st.def); st.items.forEach((i) => { t.items[i.id] = i.access ? { performers: E.contentOf(i.access).performers } : null; t.itemDefs[i.id] = E.contentOf(i.def); }); });
+  Object.assign(t.items, over || {});
+  return { templateExists: true, templatePerformers: t };
 };
+const create = (doc, facts, actor) => RQ.requiredForDocument('create', VFILE, doc, wctx(actor === undefined ? DANA : actor, facts || tplFacts(doc)));
 
-test('creating a version needs ownership of its system (the owner tier), authored by the actor, from an existing template', () => {
-  const doc = newVersion({ [DANA.id]: 'creator' });
-  const res = RQ.requiredForDocument('create', VFILE, doc, wctx(DANA, tplFacts(doc)));
+test('creating a version needs ownership of its system (the owner tier), authored by the actor, from an existing template; each picked team member needs a holders check of their position', () => {
+  const doc = newVersion();
+  const res = create(doc);
   assert.deepStrictEqual(res.requirements, [{ path: VFILE, anyOf: [{ tier: 'owner', productId: PRD }] }]);
   assert.deepStrictEqual(res.invalid, []);
+  const picked = newVersion(['dev:usr_yosi0001', 'dev:usr_dana0001', 'qa:usr_yosi0001']);
+  const withTeam = create(picked);
+  assert.deepStrictEqual(withTeam.invalid, []);
+  assert.deepStrictEqual(withTeam.requirements.slice(1), [
+    { path: VFILE, anyOf: [{ tier: 'holders', userIds: ['usr_yosi0001', 'usr_dana0001'], positions: ['dev'] }] },
+    { path: VFILE, anyOf: [{ tier: 'holders', userIds: ['usr_yosi0001'], positions: ['qa'] }] }
+  ]);
 });
 
-test('creating a version is invalid when any structural rule is broken: author, schema, managers, members, template', () => {
-  const bad = (doc, facts, actor) => RQ.requiredForDocument('create', VFILE, doc, wctx(actor || DANA, facts || tplFacts(doc))).invalid.length;
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator' }), undefined, YOSI), 1, 'createdBy is Dana, actor is Yosi');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator' }), undefined, undefined), 0, 'the control case is valid');
-  assert.strictEqual(RQ.requiredForDocument('create', VFILE, newVersion({ [DANA.id]: 'creator' }), wctx(undefined, tplFacts(newVersion({ [DANA.id]: 'creator' })))).invalid.length, 1, 'no actor');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator' }, { schemaVersion: 1 })), 1, 'must be schema 2');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator' }), { templateExists: false }), 1, 'the template must exist');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator' }), {}), 1, 'unknown template fact fails closed');
-  assert.strictEqual(bad(newVersion({})), 1, 'the creator must be a member');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'manual' })), 1, 'via creator');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator', usr_friend0001: 'manual' })), 1, 'an extra member that is not via field');
-  assert.strictEqual(bad(newVersion({ [DANA.id]: 'creator', usr_friend0001: 'field' })), 1, 'via field without being in a list');
-  const noManagers = newVersion({ [DANA.id]: 'creator' }); delete noManagers.managers;
+test('creating a version is invalid when any structural rule is broken: author, schema, managers, members, status, template', () => {
+  const bad = (doc, facts, actor) => create(doc, facts, actor).invalid.length;
+  assert.strictEqual(bad(newVersion(), undefined, YOSI), 1, 'createdBy is Dana, actor is Yosi');
+  assert.strictEqual(bad(newVersion()), 0, 'the control case is valid');
+  assert.strictEqual(RQ.requiredForDocument('create', VFILE, newVersion(), wctx(undefined, tplFacts(newVersion()))).invalid.length, 1, 'no actor');
+  assert.strictEqual(bad(newVersion([], { schemaVersion: 2 })), 1, 'must be schema 3');
+  assert.strictEqual(bad(newVersion(), { templateExists: false }), 1, 'the template must exist');
+  assert.strictEqual(bad(newVersion(), {}), 1, 'unknown template fact fails closed');
+  assert.strictEqual(bad(newVersion([], { members: { [DANA.id]: el({ via: 'creator', hidden: false }) } })), 1, 'there is no members list any more');
+  const noManagers = newVersion(); delete noManagers.managers;
   assert.strictEqual(bad(noManagers), 1, 'the creator is the manager');
-  const twoManagers = newVersion({ [DANA.id]: 'creator' }); twoManagers.managers.usr_friend0001 = el({ hidden: false });
+  const twoManagers = newVersion(); twoManagers.managers.usr_friend0001 = el({ hidden: false });
   assert.strictEqual(bad(twoManagers), 1, 'exactly one manager');
-  const otherManager = newVersion({ [DANA.id]: 'creator' }); otherManager.managers = { usr_friend0001: el({ hidden: false }) };
+  const otherManager = newVersion(); otherManager.managers = { usr_friend0001: el({ hidden: false }) };
   assert.strictEqual(bad(otherManager), 1, 'the manager is the actor');
-  const hiddenManager = newVersion({ [DANA.id]: 'creator' }); hiddenManager.managers[DANA.id] = el({ hidden: true });
+  const hiddenManager = newVersion(); hiddenManager.managers[DANA.id] = el({ hidden: true });
   assert.strictEqual(bad(hiddenManager), 1);
+  const active = newVersion(); active.meta.status = el({ value: 'development' });
+  assert.strictEqual(bad(active), 1, 'a new version is in planning');
 });
 
-test('creating a version validates every access element; users picked into lists join via field and, in restricted lists, must hold the restricting positions', () => {
-  const withList = (access) => { const v = newVersion({ [DANA.id]: 'creator', usr_picked0001: 'field' }); v.stages[0].items[0].access = el(access); return v; };
-  const check = (doc, lists) => RQ.requiredForDocument('create', VFILE, doc, wctx(DANA, tplFacts(doc, lists)));
-  const firstId = newVersion({}).stages[0].items[0].id;
-  const tplQa = { [firstId]: { responsible: ['qa'] } };
-  const ok = check(withList({ responsible: [{ kind: 'user', id: 'usr_picked0001' }] }));
-  assert.deepStrictEqual(ok.invalid, []);
-  assert.strictEqual(check(withList({ responsible: [{ kind: 'user', id: 'usr_picked0001' }], bogus: 1 })).invalid.length, 1, 'malformed access');
-  assert.strictEqual(check(withList({ responsible: [{ kind: 'group', id: 'x' }] })).invalid.length, 1);
-  const restricted = check(withList({ responsible: [{ kind: 'user', id: 'usr_picked0001' }], restrict: { responsible: ['qa'] } }), tplQa);
-  assert.deepStrictEqual(restricted.invalid, []);
-  assert.deepStrictEqual(restricted.requirements[1], { path: VFILE, anyOf: [{ tier: 'holders', userIds: ['usr_picked0001'], positions: ['qa'] }] });
-  assert.strictEqual(check(withList({ responsible: [{ kind: 'user', id: 'usr_picked0001' }, { kind: 'position', id: 'dev' }], restrict: { responsible: ['qa'] } }), tplQa).invalid.length, 1, 'a position outside the restriction');
-});
-
-test('creating a version: restrict must equal the template positions of each list, position rows must be the template ones, stages and fields must be the template ones', () => {
-  const withList = (access) => { const v = newVersion({ [DANA.id]: 'creator' }); v.stages[0].items[0].access = el(access); return v; };
-  const firstId = newVersion({}).stages[0].items[0].id;
-  const tplQa = { [firstId]: { responsible: ['qa'] } };
-  const bad = (doc, lists) => RQ.requiredForDocument('create', VFILE, doc, wctx(DANA, tplFacts(doc, lists))).invalid.length;
-  assert.strictEqual(bad(withList({ responsible: [{ kind: 'position', id: 'qa' }], restrict: { responsible: ['qa'] } }), tplQa), 0, 'the control');
-  assert.strictEqual(bad(withList({ responsible: [{ kind: 'position', id: 'qa' }] }), tplQa), 1, 'the restriction is missing');
-  assert.strictEqual(bad(withList({ responsible: [], restrict: { responsible: ['qa', 'dev'] } }), tplQa), 1, 'a wider restriction');
-  assert.strictEqual(bad(withList({ responsible: [], restrict: { responsible: ['qa'] } })), 1, 'a restriction the template does not have');
-  assert.strictEqual(bad(withList({ responsible: [{ kind: 'position', id: 'dev' }], restrict: { responsible: ['qa'] } }), tplQa), 1, 'a position the template does not list');
-  assert.strictEqual(bad(withList({ responsible: [{ kind: 'position', id: 'dev' }] })), 1, 'a position in a list the template left open');
-  const noAccess = newVersion({ [DANA.id]: 'creator' });
-  assert.strictEqual(bad(noAccess, tplQa), 1, 'a field without its access element cannot carry the restriction');
-  const withApprovers = withList({ responsible: [] });
-  const decisionId = withApprovers.stages[0].items[2].id;
-  withApprovers.stages[0].items[2].access = el({ responsible: [], approvers: [{ kind: 'position', id: 'qa' }], restrict: { approvers: ['qa'] } });
-  assert.strictEqual(bad(withApprovers, { [decisionId]: { approvers: ['qa'] } }), 0, 'approvers carry their own restriction');
-  assert.strictEqual(bad(withApprovers), 1);
-  const extraField = withList({ responsible: [] });
-  const facts = tplFacts(extraField);
+test('creating a version: every field is the template\'s with exactly its performers; stages carry no access; no value is filled in', () => {
+  const bad = (doc, over) => create(doc, tplFacts(doc, over)).invalid.length;
+  assert.strictEqual(bad(newVersion()), 0, 'the control');
+  const other = newVersion();
+  assert.strictEqual(bad(other, { itm_task0001: { performers: ['qa'] } }), 1, 'performers differ from the template');
+  assert.strictEqual(bad(other, { itm_task0001: { performers: 'all' } }), 1, 'the template says "all"');
+  assert.strictEqual(bad(other, { itm_task0001: null }), 1, 'the template field is display-only but the copy has performers');
+  assert.strictEqual(bad(other, { itm_task0001: { damaged: true } }), 1, 'a template field with unreadable performers cannot be copied');
+  const noAccess = newVersion(); delete noAccess.stages[0].items[0].access;
+  assert.strictEqual(create(noAccess, tplFacts(newVersion())).invalid.length, 1, 'a copy without performers');
+  const heading = newVersion(); heading.stages[0].items.push(item('itm_head0001', 'heading', 'כותרת'));
+  assert.strictEqual(bad(heading), 0, 'a display-only field with none, as in the template');
+  heading.stages[0].items[3].access = el({ performers: ['dev'] });
+  assert.strictEqual(create(heading, tplFacts(heading, { itm_head0001: null })).invalid.length, 1, 'a display-only field with performers');
+  const stageAccess = newVersion(); stageAccess.stages[0].access = el({ performers: ['dev'] });
+  assert.strictEqual(bad(stageAccess), 1, 'a stage has no list');
+  const filled = newVersion(); filled.stages[0].items[0].value = el({ data: { done: true }, na: null, dueDate: null, assignee: null });
+  assert.strictEqual(bad(filled), 1, 'a new version starts with no values');
+  const extraField = newVersion(); const facts = tplFacts(extraField);
   extraField.stages[0].items.push(Object.assign({}, extraField.stages[0].items[0], { id: 'itm_notintpl1' }));
-  assert.strictEqual(RQ.requiredForDocument('create', VFILE, extraField, wctx(DANA, facts)).invalid.length, 1, 'a field the template lacks');
-  const noLists = RQ.requiredForDocument('create', VFILE, withList({ responsible: [] }), wctx(DANA, { templateExists: true }));
-  assert.strictEqual(noLists.invalid.length, 1, 'without the template lists fact the creation fails closed');
+  assert.strictEqual(create(extraField, facts).invalid.length, 1, 'a field the template lacks');
+  assert.strictEqual(create(newVersion(), { templateExists: true }).invalid.length, 1, 'without the template performers fact the creation fails closed');
+});
+
+
+test('creating a version: every field and stage def is exactly that of the template; a creator who weakens the approval kind, the requirement or a stage title is refused', () => {
+  const doc = newVersion();
+  const appr = doc.stages[0].items.find((i) => i.id === 'itm_appr0001');
+  appr.def.config = Object.assign({}, appr.def.config, { approvalMode: 'all' });
+  const facts = tplFacts(doc);
+  assert.deepStrictEqual(create(doc, facts).invalid, [], 'the control: a copy with the own defs of the template');
+  const weaker = JSON.parse(JSON.stringify(doc));
+  weaker.stages[0].items.find((i) => i.id === 'itm_appr0001').def.config.approvalMode = 'any';
+  assert.strictEqual(create(weaker, facts).invalid.length, 1, 'approvalMode all -> any');
+  const requirement = JSON.parse(JSON.stringify(doc));
+  requirement.stages[0].items[0].def.requirement = 'optional';
+  assert.strictEqual(create(requirement, facts).invalid.length, 1, 'requirement');
+  const retyped = JSON.parse(JSON.stringify(doc));
+  retyped.stages[0].items[0].def.type = 'text';
+  assert.strictEqual(create(retyped, facts).invalid.length, 1, 'type');
+  const stage = JSON.parse(JSON.stringify(doc));
+  stage.stages[0].def.title = 'אחר';
+  assert.strictEqual(create(stage, facts).invalid.length, 1, 'stage def');
+  const noDefs = { templateExists: true, templatePerformers: { stages: facts.templatePerformers.stages, items: facts.templatePerformers.items } };
+  assert.strictEqual(create(doc, noDefs).invalid.length, 1, 'without the def facts the creation fails closed');
+});
+test('creating a version: the team holds only visible {hidden:false} elements of positions the version uses, with well-formed keys', () => {
+  const bad = (doc) => create(doc).invalid.length;
+  assert.strictEqual(bad(newVersion(['dev:usr_yosi0001'])), 0);
+  assert.strictEqual(bad(newVersion(['cab:usr_yosi0001'])), 1, 'a position no field uses');
+  assert.strictEqual(bad(newVersion(['dev:bad user'])), 1, 'a malformed key');
+  const hidden = newVersion(['dev:usr_yosi0001']); hidden.team['dev:usr_yosi0001'] = el({ hidden: true });
+  assert.strictEqual(bad(hidden), 1, 'a hidden entry');
+  const extra = newVersion(['dev:usr_yosi0001']); extra.team['dev:usr_yosi0001'] = el({ hidden: false, via: 'x' });
+  assert.strictEqual(bad(extra), 1, 'an extra key');
+  const noTeam = newVersion(); delete noTeam.team;
+  assert.strictEqual(bad(noTeam), 1, 'the team map is part of the document');
+  const notMap = newVersion(); notMap.team = [];
+  assert.strictEqual(bad(notMap), 1);
 });
 
 test('creating a template needs template.create, except the system default templates', () => {
@@ -498,19 +478,19 @@ test('creating a config file needs permissions.manage (the authorizer only asks 
 });
 
 test('writing an archive copy is exempt only for a released/cancelled version whose identical live file exists (fact supplied by the authorizer)', () => {
-  const done = makeVersion({});
+  const done = makeVersion([]);
   done.meta.status = el({ value: 'released' });
   const arch = (doc, facts) => RQ.requiredForDocument('write', 'archive/2026/a.json', doc, wctx(undefined, facts));
   assert.strictEqual(arch(done, { liveCopyEqual: true }).exempt.length, 1);
   assert.strictEqual(arch(done, { liveCopyEqual: false }).invalid.length, 1, 'a copy of something that is not the live file is a forgery');
   assert.strictEqual(arch(done, undefined).invalid.length, 1);
-  assert.strictEqual(arch(makeVersion({}), { liveCopyEqual: true }).invalid.length, 1, 'an active version is not archived');
+  assert.strictEqual(arch(makeVersion([]), { liveCopyEqual: true }).invalid.length, 1, 'an active version is not archived');
 });
 
 const GOOD_RESTORE = { archiveCopySameId: true, archiveContentMatches: true, liveExists: false, archiveStatus: 'development' };
 
 test('restoring needs version.archive in the version scope and an archived original (fact supplied by the authorizer)', () => {
-  const doc = makeVersion({ [DANA.id]: 'creator' });
+  const doc = makeVersion(['dev:' + DANA.id]);
   const ok = RQ.requiredForDocument('write', VFILE, doc, wctx(DANA, GOOD_RESTORE));
   assert.deepStrictEqual(ok.requirements, [{ path: VFILE, anyOf: [{ object: 'version.archive', scope: V }] }]);
   assert.deepStrictEqual(ok.invalid, []);
@@ -522,7 +502,7 @@ test('restoring needs version.archive in the version scope and an archived origi
 });
 
 test('a restore that changes the status also needs what a status change needs', () => {
-  const doc = makeVersion({ [DANA.id]: 'creator' });
+  const doc = makeVersion(['dev:' + DANA.id]);
   doc.meta.status = el({ value: 'testing' });
   const res = RQ.requiredForDocument('write', VFILE, doc, wctx(DANA, GOOD_RESTORE));
   assert.deepStrictEqual(res.requirements.map((r) => r.anyOf[0].object), ['version.archive', 'version.status.set']);
@@ -531,20 +511,20 @@ test('a restore that changes the status also needs what a status change needs', 
 });
 
 test('creating a live version whose file name an archived copy already has is refused', () => {
-  const doc = newVersion({ [DANA.id]: 'creator' });
+  const doc = newVersion();
   assert.strictEqual(RQ.requiredForDocument('create', VFILE, doc, wctx(DANA, Object.assign({ archiveNameTaken: true }, tplFacts(doc)))).invalid.length, 1);
   assert.strictEqual(RQ.requiredForDocument('create', VFILE, doc, wctx(DANA, Object.assign({ archiveNameTaken: false }, tplFacts(doc)))).invalid.length, 0);
 });
 
 test('restoring takes the scope from the archived original, not from the document being written (which an actor could forge)', () => {
-  const forged = makeVersion({ [DANA.id]: 'creator', usr_attacker1: 'manual' });
+  const forged = makeVersion(['dev:' + DANA.id, 'dev:usr_attacker1']);
   const trusted = { productId: PRD2, versionId: 'ver_test0001', memberIds: [], managerIds: [] };
   const res = RQ.requiredForDocument('write', VFILE, forged, wctx(YOSI, Object.assign({}, GOOD_RESTORE, { archiveScope: trusted })));
   assert.deepStrictEqual(res.requirements, [{ path: VFILE, anyOf: [{ object: 'version.archive', scope: trusted }] }]);
 });
 
 test('removing the live copy is exempt only when an identical archive copy exists; removing an archive copy only when the live file has the same version id', () => {
-  const doc = makeVersion({});
+  const doc = makeVersion([]);
   const live = (facts) => RQ.requiredForDocument('remove', VFILE, doc, wctx(undefined, facts));
   assert.strictEqual(live({ archiveCopyEqual: true }).exempt.length, 1);
   assert.strictEqual(live({ archiveCopyEqual: false }).invalid.length, 1);
@@ -564,7 +544,7 @@ test('removing or writing anything else (templates, config, unknown paths) is in
 // --- evaluate -----------------------------------------------------------------------------------------------------------------
 const evalWorld = () => {
   const perms = makePerms({
-    roles: { editor: ['version.meta.edit', 'version.fill', 'members.manage'], boss: ['permissions.manage'] },
+    roles: { editor: ['version.meta.edit', 'members.manage'], boss: ['permissions.manage'] },
     positionRoles: { qa: ['editor'], chief: ['boss'] }
   });
   const users = makeUsers({ [DANA.id]: { positions: ['qa'] }, [YOSI.id]: { positions: ['chief'] }, usr_none0001: { positions: ['qa'] } });
@@ -582,17 +562,18 @@ test('evaluate allows when every requirement is met and denies listing the unmet
   assert.deepStrictEqual(denied.denied, [{ path: 'rules', objects: ['version.rules.edit'], reason: 'forbidden' }]);
 });
 
-test('evaluate treats anyOf as OR; a tier shows as @tier in the denied objects; a refused fill/approve/vote is "not-listed"', () => {
+test('evaluate treats anyOf as OR; a tier shows as @tier in the denied objects; a refused perform tier is "not-listed"', () => {
   const { users, ctx } = evalWorld();
-  const member = run({ 'member:usr_x0000001': added({ via: 'manual', hidden: false }) });
-  assert.strictEqual(RQ.evaluate(member, rec(users, DANA.id), ctx).ok, true, 'members.manage as a member of the version');
-  assert.strictEqual(RQ.evaluate(member, rec(users, YOSI.id), ctx).ok, true, 'or permissions.manage');
-  const none = RQ.evaluate(member, rec(users, 'usr_none0001'), ctx);
-  assert.strictEqual(none.ok, false, 'has the object but is no member and lacks permissions.manage');
-  assert.deepStrictEqual(none.denied[0].objects, ['@manager', 'members.manage', 'permissions.manage']);
+  const either = { requirements: [{ path: 'x', anyOf: [{ tier: 'manager', scope: V }, { object: 'permissions.manage', scope: null }] }], exempt: [], invalid: [] };
+  assert.strictEqual(RQ.evaluate(either, rec(users, YOSI.id), ctx).ok, true, 'permissions.manage');
+  const none = RQ.evaluate(either, rec(users, DANA.id), ctx);
+  assert.strictEqual(none.ok, false, 'neither a manager of the version nor a permissions.manage holder');
+  assert.deepStrictEqual(none.denied[0].objects, ['@manager', 'permissions.manage']);
   assert.strictEqual(none.denied[0].reason, 'forbidden');
-  const fill = RQ.evaluate(run({ 'item:itm_task0001.value': d({ data: { done: true } }) }), rec(users, 'usr_none0001'), ctx);
-  assert.deepStrictEqual(fill.denied, [{ path: 'item:itm_task0001.value', objects: ['@fill'], reason: 'not-listed' }]);
+  const perform = RQ.evaluate(run({ 'item:itm_task0001.value': d({ data: { done: true } }) }), rec(users, 'usr_none0001'), ctx);
+  assert.deepStrictEqual(perform.denied, [{ path: 'item:itm_task0001.value', objects: ['@perform'], reason: 'not-listed' }]);
+  const asDana = RQ.evaluate(run({ 'item:itm_task0001.value': d({ data: { done: true } }) }), rec(users, DANA.id), ctx);
+  assert.deepStrictEqual(asDana, { ok: true, denied: [] }, 'Dana is assigned to dev');
 });
 
 test('evaluate: several requirements on one path are ANDed (productId: meta.edit passes, owning the new system does not)', () => {
@@ -604,16 +585,21 @@ test('evaluate: several requirements on one path are ANDed (productId: meta.edit
   assert.strictEqual(RQ.evaluate(run({ 'meta.productId': d({ value: PRD2 }) }), rec(users, DANA.id), owned).ok, true);
 });
 
-test('evaluate checks the approvers list of an approval decision and refuses a blocked gate and invalid paths', () => {
+test('evaluate checks the team for an approval decision, the slot of a vote, and refuses a blocked gate and invalid paths', () => {
   const { users, ctx } = evalWorld();
   const dana = rec(users, DANA.id);
   const asQa = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' } }) });
-  assert.strictEqual(RQ.evaluate(asQa, dana, ctx).ok, true, 'Dana holds position qa, a member and has version.fill');
-  const notQa = rec(users, DANA.id); notQa.positions = ['chief'];
-  const refused = RQ.evaluate(asQa, notQa, { perms: makePerms({ roles: { editor: ['version.fill'] }, positionRoles: { chief: ['editor'] } }), usersDoc: users });
-  assert.strictEqual(refused.ok, false);
-  assert.strictEqual(refused.denied[0].reason, 'not-listed');
-  const blocked = RQ.evaluate({ requirements: [{ path: 'meta.status', anyOf: [{ object: 'version.fill', scope: V }], gate: 'blocked' }], exempt: [], invalid: [] }, dana, ctx);
+  assert.strictEqual(RQ.evaluate(asQa, dana, ctx).ok, true, 'Dana is assigned to qa');
+  const outsider = RQ.evaluate(asQa, rec(users, 'usr_none0001'), ctx);
+  assert.strictEqual(outsider.ok, false);
+  assert.strictEqual(outsider.denied[0].reason, 'not-listed');
+  const unstaffed = makeVersion(['dev:' + DANA.id]);
+  assert.strictEqual(RQ.evaluate(run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' } }) }, unstaffed), dana, ctx).ok, false, 'qa has nobody: the field is locked for everyone');
+  const vote = run({ 'item:itm_gng00001.value.entries.dba': d({ data: { vote: 'go', comment: '' } }) });
+  assert.strictEqual(RQ.evaluate(vote, dana, ctx).ok, true, 'assigned to dba');
+  const qaOnly = makeVersion(['qa:' + DANA.id, 'dba:usr_none0001']);
+  assert.strictEqual(RQ.evaluate(run({ 'item:itm_gng00001.value.entries.dba': d({ data: { vote: 'go', comment: '' } }) }, qaOnly), dana, ctx).ok, false, 'a vote of another position');
+  const blocked = RQ.evaluate({ requirements: [{ path: 'meta.status', anyOf: [{ object: 'version.meta.edit', scope: V }], gate: 'blocked' }], exempt: [], invalid: [] }, dana, ctx);
   assert.strictEqual(blocked.denied[0].reason, 'gate-blocked');
   const invalid = RQ.evaluate({ requirements: [], exempt: [], invalid: [{ path: 'x', reason: 'unknown-path' }] }, dana, ctx);
   assert.deepStrictEqual(invalid, { ok: false, denied: [{ path: 'x', objects: [], reason: 'unknown-path' }] });
@@ -623,4 +609,11 @@ test('evaluate denies everything for a missing user but passes a fully exempt re
   const { ctx } = evalWorld();
   assert.strictEqual(RQ.evaluate(run({ 'meta.notes': d({ value: 'x' }) }), null, ctx).ok, false);
   assert.deepStrictEqual(RQ.evaluate({ requirements: [], exempt: [{ path: 'user:usr_a', reason: 'self-registration' }], invalid: [] }, null, ctx), { ok: true, denied: [] });
+});
+
+test('creating a version: a team key naming a reserved word as the position (constructor:user) is invalid, never a throw', () => {
+  const doc = newVersion(['dev:usr_yosi0001']);
+  doc.team['constructor:usr_yosi0001'] = el({ hidden: false });
+  assert.doesNotThrow(() => create(doc));
+  assert.strictEqual(create(doc).invalid.length, 1);
 });

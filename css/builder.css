@@ -132,6 +132,10 @@
 .b-field.is-hidden .b-field-main { opacity: .65; }
 .b-field.is-dragging { opacity: .4; transform: scale(.99); }
 .b-field.is-dirty { border-inline-start: 3px solid var(--c-dirty); }
+.b-field.is-invalid { border-color: var(--c-danger); }
+.b-field.is-flagged { box-shadow: 0 0 0 2px var(--c-danger); }
+.b-outline-invalid { color: var(--c-danger); font-weight: 600; }
+.b-performers .chip-group { margin-block-start: var(--space-2, 8px); }
 .b-handle {
   position: absolute; inset-inline-start: 2px; top: 50%; transform: translateY(-50%);
   color: var(--c-faint); cursor: grab; opacity: 0; transition: opacity var(--t-fast) var(--ease);

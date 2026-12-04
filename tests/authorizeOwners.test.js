@@ -1,4 +1,4 @@
-// Integration tests (real authorizer in storage, enforcement on) for the Layer B surfaces: system owners in settings, version managers, field lists, restrict, members via field, and the single suggestion rule.
+// Integration tests (real authorizer in storage, enforcement on) for the version-team surfaces: system owners in settings, version managers, the team, performers of fields, slots, repair of damaged performers, no bypass.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -7,48 +7,54 @@ const AUTH = require('../js/model/authorize.js');
 const ST = require('../js/model/structure.js');
 const S = require('../js/core/session.js');
 const M = require('../js/core/merge.js');
-const AL = require('../js/core/accessLists.js');
+const E = require('../js/core/elements.js');
 const { createFakeFs } = require('./helpers/fakeFs.js');
 const { el, makePerms, makeUsers, makeVersion, PRD } = require('./helpers/permFixtures.js');
-const { item: fixtureItem, makeV1VersionDoc } = require('./helpers/fixtures.js');
+const { item: fixtureItem } = require('./helpers/fixtures.js');
 
 const NOW = '2026-12-01T10:00:00.000Z';
 const a = (id) => ({ id, name: id });
 const LEAD = a('usr_lead0001'); // holds products.manage (settings)
-const MGR = a('usr_mgr00001'); // listed manager of the version, has version.fill
-const MEMBER = a('usr_member01'); // plain member with version.fill
-const QA = a('usr_qa000001'); // holds position qa, member
-const DEV = a('usr_dev00001'); // holds position dev, not a member
-const OWNER = a('usr_owner001'); // owner of PRD
-const STRUCT = a('usr_struct01'); // member with structure.edit
-const CHIEF = a('usr_chief001'); // scope.all
+const MGR = a('usr_mgr00001'); // listed manager of the version, holds dev, on the team at dev
+const MEMBER = a('usr_member01'); // holds dev, on the team at dev
+const QA = a('usr_qa000001'); // holds qa, on the team at qa
+const DBA = a('usr_dba00001'); // holds dba; on the team in some tests
+const OWNER = a('usr_owner001'); // owner of PRD, not on the team
+const STRUCT = a('usr_struct01'); // holds structure.edit (and dev), on the team at dev
+const CHIEF = a('usr_chief001'); // scope.all, not on the team
 const VF = 'versions/' + PRD + '__4.2.0__ab12.json';
-const pos = (id) => ({ kind: 'position', id });
-const usr = (id) => ({ kind: 'user', id });
+const DEFAULT_TEAM = ['dev:' + MGR.id, 'dev:' + MEMBER.id, 'qa:' + QA.id, 'dev:' + STRUCT.id];
+const TASK_VALUE = { data: { done: true }, na: null, dueDate: null, assignee: null };
+const DECIDE = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
 
 function world(over) {
   const x = over || {};
   const fs = createFakeFs();
   fs.put('config/permissions.json', JSON.stringify(makePerms({
-    roles: { lead: ['products.manage'], worker: ['version.fill'], builder: ['version.fill', 'version.structure.edit'], boss: ['scope.all', 'version.fill'] },
-    positionRoles: { lead: ['lead'], w: ['worker'], qa: ['worker'], dev: ['worker'], bld: ['builder'], chief: ['boss'] }
+    roles: { lead: ['products.manage'], builder: ['version.structure.edit'], boss: ['scope.all'] },
+    positionRoles: { lead: ['lead'], bld: ['builder'], chief: ['boss'] }
   })));
   fs.put('config/users.json', JSON.stringify(makeUsers({
-    [LEAD.id]: { positions: ['lead'] }, [MGR.id]: { positions: ['w'] }, [MEMBER.id]: { positions: ['w'] }, [QA.id]: { positions: ['qa'] }, [DEV.id]: { positions: ['dev'] },
-    [OWNER.id]: { positions: ['w'] }, [STRUCT.id]: { positions: ['bld'] }, [CHIEF.id]: { positions: ['chief'] }, usr_picked001: { positions: ['qa'] }, usr_plain0001: { positions: ['w'] }
+    [LEAD.id]: { positions: ['lead'] }, [MGR.id]: { positions: ['dev'] }, [MEMBER.id]: { positions: ['dev'] }, [QA.id]: { positions: ['qa'] }, [DBA.id]: { positions: ['dba'] },
+    [OWNER.id]: { positions: ['dev'] }, [STRUCT.id]: { positions: ['bld', 'dev'] }, [CHIEF.id]: { positions: ['chief'] }, usr_plain0001: { positions: ['dev'] },
+    usr_pend00001: { positions: ['dev'], status: 'pending' }
   })));
   fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30, owners: { [PRD + ':' + OWNER.id]: el({ hidden: false }) } }));
-  const v = x.version || makeVersion({ [MGR.id]: 'manual', [MEMBER.id]: 'manual', [QA.id]: 'manual', [STRUCT.id]: 'manual' });
+  const v = x.version || makeVersion(x.team || DEFAULT_TEAM);
   if (!x.version) v.managers = { [MGR.id]: el({ hidden: false }) };
+  if (x.mutate) x.mutate(v);
   fs.put(VF, JSON.stringify(v));
   return { fs, v, store: createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() }) };
 }
-const save = (w, who, edits) => {
-  const dirty = {};
-  Object.keys(edits).forEach((p) => M.markDirty(dirty, w.v, p, edits[p], ''));
-  return w.store.save(VF, { base: w.v, dirty, actor: who, requireNoteOnOverride: false });
-};
 const disk = (w, p) => JSON.parse(w.fs.files.get(p).text);
+/** Saves `edits` (path -> content) as `who` against the version as it is on disk now. */
+const save = (w, who, edits, base) => {
+  const b = base || disk(w, VF);
+  const dirty = {};
+  Object.keys(edits).forEach((p) => M.markDirty(dirty, b, p, edits[p], ''));
+  return w.store.save(VF, { base: b, dirty, actor: who, requireNoteOnOverride: false });
+};
+const status = async (p) => (await p).status;
 
 test('settings owners: products.manage adds and hides an owner element; anyone else is refused; the content shape is exact', async () => {
   const w = world();
@@ -64,311 +70,154 @@ test('settings owners: products.manage adds and hides an owner element; anyone e
   assert.strictEqual(disk(w, 'config/settings.json').owners[PRD + ':usr_new00001'].hidden, false);
 });
 
-test('a system owner is a manager of every version of the system: edits lists and members, without being listed', async () => {
+test('a system owner manages the team of every version of the system without being listed; but being owner, manager or scope.all never lets anybody fill a field', async () => {
   const w = world();
-  assert.strictEqual((await save(w, OWNER, { 'item:itm_text0001.access': { responsible: [pos('qa')] } })).status, 'saved');
-  assert.strictEqual((await save(w, OWNER, { 'member:usr_plain0001': { via: 'manual', hidden: false } })).status, 'saved');
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_task0001.access': { responsible: [pos('qa')] } })).status, 'forbidden', 'a plain member is no manager');
+  assert.strictEqual(await status(save(w, OWNER, { 'team:dev:usr_plain0001': { hidden: false } })), 'saved');
+  assert.strictEqual(await status(save(w, OWNER, { 'item:itm_task0001.value': TASK_VALUE })), 'forbidden', 'the owner is not on the team');
+  assert.strictEqual(await status(save(w, CHIEF, { 'item:itm_task0001.value': TASK_VALUE })), 'forbidden', 'scope.all does not perform');
+  assert.strictEqual(await status(save(w, CHIEF, { 'team:dev:usr_plain0001': { hidden: true } })), 'saved', 'scope.all manages the team');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_task0001.value': TASK_VALUE })), 'saved', 'a team member of the field position');
 });
 
-test('the manager tier is not a layer A object: a manager cannot edit structure, and a structure editor cannot edit lists', async () => {
+test('the manager tier is not a layer A object: a manager cannot change performers, and a structure editor cannot change the team', async () => {
   const w = world();
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.def': { type: 'text', label: 'שונה', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 20, config: {}, hidden: false } })).status, 'forbidden');
-  assert.strictEqual((await save(w, STRUCT, { 'item:itm_text0001.access': { responsible: [pos('qa')] } })).status, 'forbidden');
+  assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.access': { performers: ['qa'] } })), 'forbidden', 'a manager without version.structure.edit');
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_text0001.access': { performers: ['qa'] } })), 'saved');
+  assert.strictEqual(await status(save(w, STRUCT, { 'team:dev:usr_plain0001': { hidden: false } })), 'forbidden', 'a structure editor who is not a manager');
+  assert.strictEqual(await status(save(w, STRUCT, { 'stage:stg_aaaaaaaa.access': { performers: ['qa'] } })), 'forbidden', 'a stage has no list');
 });
 
-test('a listed field: only the listed fill it; the manager is not enough, and a save that empties the list cannot unlock the same save', async () => {
+test('a field is performed only by the team members of its positions; assigning and replacing a person moves every field of the position at once', async () => {
   const w = world();
-  await save(w, MGR, { 'item:itm_task0001.access': { responsible: [pos('qa')] } });
-  w.v = disk(w, VF);
-  const done = { data: { done: true }, na: null, dueDate: null, assignee: null };
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_task0001.value': done })).status, 'forbidden', 'a member who is not listed');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_task0001.value': done })).status, 'forbidden', 'the manager is not on the list');
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_task0001.access': { responsible: [] }, 'item:itm_task0001.value': done })).status, 'forbidden', 'the stored list decides');
-  assert.strictEqual((await save(w, QA, { 'item:itm_task0001.value': done })).status, 'saved', 'holder of the listed position');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_task0001.value': TASK_VALUE })), 'saved');
+  assert.strictEqual(await status(save(w, QA, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'qa does not perform a dev field');
+  const plain = a('usr_plain0001');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'not assigned yet');
+  assert.strictEqual(await status(save(w, OWNER, { ['team:dev:' + MEMBER.id]: { hidden: true }, 'team:dev:usr_plain0001': { hidden: false } })), 'saved', 'replacing the person');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_text0001.value': { data: { text: 'y' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the replaced person lost it');
 });
 
-test('a position holder who is not a member fills a field that lists their position (and a non-member is refused on an open field)', async () => {
-  const w = world();
-  await save(w, MGR, { 'item:itm_task0001.access': { responsible: [pos('dev')] } });
-  w.v = disk(w, VF);
-  const done = { data: { done: true }, na: null, dueDate: null, assignee: null };
-  assert.strictEqual((await save(w, DEV, { 'item:itm_task0001.value': done })).status, 'saved');
-  assert.strictEqual((await save(w, DEV, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })).status, 'forbidden', 'an open field needs membership');
+test('an unstaffed position locks its fields for everyone: owner, manager and scope.all included', async () => {
+  const w = world({ team: ['qa:' + QA.id] });
+  for (const who of [OWNER, CHIEF, MGR, QA, MEMBER]) assert.strictEqual(await status(save(w, who, { 'item:itm_task0001.value': TASK_VALUE })), 'forbidden', who.id);
+  assert.strictEqual(await status(save(w, OWNER, { ['team:dev:' + MEMBER.id]: { hidden: false } })), 'saved', 'staffing it unlocks');
 });
 
-test('approval: only the approvers list decides; with the list emptied by a manager nobody can, and the manager is not on the list by being manager', async () => {
+test('approval of kind "any": one assigned person of the approving position decides; others cannot', async () => {
   const w = world();
-  const approve = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_appr0001.value': approve })).status, 'forbidden', 'member without the position');
-  assert.strictEqual((await save(w, QA, { 'item:itm_appr0001.value': approve })).status, 'saved', 'the migrated approvers row is the position qa');
-  const w2 = world();
-  await save(w2, MGR, { 'item:itm_appr0001.access': { responsible: [], approvers: [] } });
-  w2.v = disk(w2, VF);
-  assert.strictEqual((await save(w2, QA, { 'item:itm_appr0001.value': approve })).status, 'forbidden', 'D3: empty approvers = nobody');
-  assert.strictEqual((await save(w2, MGR, { 'item:itm_appr0001.value': approve })).status, 'forbidden');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_appr0001.value': DECIDE })), 'forbidden');
+  assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'saved');
 });
 
-test('go/no-go: a named user votes their own u- slot only; a slot outside the list is refused', async () => {
-  const w = world();
-  await save(w, MGR, { 'item:itm_gng00001.access': { responsible: [], approvers: [pos('qa'), usr(MEMBER.id)] } });
-  w.v = disk(w, VF);
-  const go = { data: { vote: 'go', comment: '' } };
-  assert.strictEqual((await save(w, MEMBER, { ['item:itm_gng00001.value.entries.u-' + MEMBER.id]: go })).status, 'saved', 'own named slot');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, QA, { ['item:itm_gng00001.value.entries.u-' + MEMBER.id]: { data: { vote: 'no_go', comment: '' } } })).status, 'forbidden', "another user's slot");
-  assert.strictEqual((await save(w, QA, { 'item:itm_gng00001.value.entries.dba': go })).status, 'forbidden', 'dba is not listed any more');
-  assert.strictEqual((await save(w, QA, { 'item:itm_gng00001.value.entries.qa': go })).status, 'saved');
+test('go/no-go and approval of kind "all": a slot is written only by someone assigned to that very position; a position the field does not list has no slot', async () => {
+  const w = world({ team: DEFAULT_TEAM.concat(['dba:' + DBA.id]) });
+  const vote = (key) => ({ ['item:itm_gng00001.value.entries.' + key]: { data: { vote: 'go', comment: '' } } });
+  assert.strictEqual(await status(save(w, QA, vote('dba'))), 'forbidden', 'qa cannot vote the dba slot');
+  assert.strictEqual(await status(save(w, QA, vote('qa'))), 'saved');
+  assert.strictEqual(await status(save(w, DBA, vote('dba'))), 'saved');
+  const refused = await save(w, QA, vote('dev'));
+  assert.strictEqual(refused.status, 'forbidden');
+  assert.strictEqual(refused.denied[0].reason, 'role-not-configured');
+  const all = world({
+    team: DEFAULT_TEAM.concat(['dba:' + DBA.id]),
+    mutate: (v) => {
+      const it = v.stages[0].items[2];
+      it.def = E.applyChange(it.def, Object.assign({}, E.contentOf(it.def), { config: { requireCommentOnReject: true, approvalMode: 'all' } }), a('usr_x'), NOW, '');
+      it.access = el({ performers: ['qa', 'dba'] });
+    }
+  });
+  const decide = (key) => ({ ['item:itm_appr0001.value.entries.' + key]: { data: { decision: 'approved', comment: '' } } });
+  assert.strictEqual(await status(save(all, DBA, decide('qa'))), 'forbidden');
+  assert.strictEqual(await status(save(all, DBA, decide('dba'))), 'saved');
+  assert.strictEqual(await status(save(all, QA, decide('qa'))), 'saved');
 });
 
-test('restrict is immutable and enforced: a restricted list takes only the restricting positions and their holders; unrestricted lists are free', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [QA.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  v.stages[0].items[1].access = el({ responsible: [], restrict: { responsible: ['qa'] } });
-  const w = world({ version: v });
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [pos('dev')], restrict: { responsible: ['qa'] } } })).status, 'forbidden', 'a position outside the restriction');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [usr(DEV.id)], restrict: { responsible: ['qa'] } } })).status, 'forbidden', 'a user who does not hold qa');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [pos('qa'), usr('usr_picked001')], restrict: { responsible: ['qa'] } } })).status, 'saved', 'qa and a holder of qa');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [pos('qa')] } })).status, 'forbidden', 'dropping the restriction');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [pos('qa')], restrict: { responsible: ['qa', 'dev'] } } })).status, 'forbidden', 'widening it');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_task0001.access': { responsible: [pos('dev')] } })).status, 'saved', 'a field without a restriction takes anyone');
+test('team: adding a person needs the manager tier and an active holder of the position; the position must be used by a visible field; a plain member cannot add anybody or become a manager', async () => {
+  const w = world();
+  assert.strictEqual(await status(save(w, MGR, { 'team:dev:usr_plain0001': { hidden: false } })), 'saved');
+  const nonHolder = await save(w, MGR, { ['team:dev:' + QA.id]: { hidden: false } });
+  assert.strictEqual(nonHolder.status, 'forbidden', 'QA holds qa, not dev');
+  assert.ok(nonHolder.denied.some((x) => x.objects.indexOf('@holders') !== -1));
+  assert.strictEqual(await status(save(w, MGR, { 'team:dev:usr_pend00001': { hidden: false } })), 'forbidden', 'a pending user');
+  const unused = await save(w, MGR, { 'team:cab:usr_plain0001': { hidden: false } });
+  assert.strictEqual(unused.denied[0].reason, 'not-version-position');
+  assert.strictEqual(await status(save(w, MEMBER, { 'team:dev:usr_plain0001': { hidden: true } })), 'forbidden', 'a plain team member');
+  assert.strictEqual(await status(save(w, MEMBER, { ['manager:' + MEMBER.id]: { hidden: false } })), 'forbidden', 'a plain member cannot make themself a manager');
+  assert.strictEqual(await status(save(w, MGR, { ['manager:' + MEMBER.id]: { hidden: false } })), 'saved');
+  assert.throws(() => save(w, MGR, { 'member:usr_plain0001': { via: 'manual', hidden: false } }), /Unknown path/, 'no members any more');
 });
 
-test('a member "via field" is accepted only together with a list row naming them; without it even a manager cannot attach that label', async () => {
+test('adding yourself to the team and filling a field of that position in one save is refused: the team is read from the stored file', async () => {
   const w = world();
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false } })).status, 'forbidden');
-  const r = await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false }, 'item:itm_text0001.access': { responsible: [usr('usr_plain0001')] } });
-  assert.strictEqual(r.status, 'saved');
-  assert.strictEqual(disk(w, VF).members.usr_plain0001.via, 'field');
+  const r = await save(w, OWNER, { ['team:dev:' + OWNER.id]: { hidden: false }, 'item:itm_task0001.value': TASK_VALUE });
+  assert.strictEqual(r.status, 'forbidden');
+  assert.ok(r.denied.some((x) => x.reason === 'not-listed'));
 });
 
-test('a structure editor adds a field with its stage list as the "suggested" copy without being a manager; a different list needs the manager', async () => {
-  const w = world();
-  const stage = disk(w, VF).stages[0];
-  w.v = disk(w, VF);
-  await save(w, MGR, { 'stage:stg_aaaaaaaa.access': { responsible: [pos('qa'), usr(QA.id)] } });
-  w.v = disk(w, VF);
-  const suggestion = AL.suggestResponsible(AL.accessOf(w.v.stages[0]));
-  const add = (who, access) => {
-    const session = S.createSession(w.v, { actor: who, now: () => NOW });
-    ST.addField(session, 'stg_aaaaaaaa', 'text', { label: 'חדש', access }, who, NOW);
-    return w.store.save(VF, { base: session.base, dirty: session.dirty, actor: who, requireNoteOnOverride: false });
+test('a damaged performers element closes the field for everyone (manager and scope.all included); a structure editor repairs it, then it works', async () => {
+  const w = world({ mutate: (v) => { v.stages[0].items[0].access = el({ performers: 'garbage' }); } });
+  for (const who of [MEMBER, MGR, CHIEF, OWNER]) assert.strictEqual(await status(save(w, who, { 'item:itm_task0001.value': TASK_VALUE })), 'forbidden', who.id);
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_task0001.access': { performers: ['dev'] } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_task0001.value': TASK_VALUE })), 'saved');
+});
+
+test('a structure editor adds a field only with valid performers; an add without them, with "all" on a go/no-go, or a display-only field with some is refused', async () => {
+  const w = world({ mutate: (v) => { v.stages[0].items.push(fixtureItem('itm_head0001', 'heading', 'כותרת')); } });
+  const add = (type, props) => {
+    const base = disk(w, VF);
+    const s = S.createSession(base, { actor: STRUCT, now: () => NOW });
+    ST.addField(s, 'stg_aaaaaaaa', type, props, STRUCT, NOW);
+    return w.store.save(VF, { base: s.base, dirty: s.dirty, actor: STRUCT });
   };
-  assert.deepStrictEqual(stage.items.length, 3);
-  assert.strictEqual((await add(STRUCT, suggestion)).status, 'saved');
-  assert.strictEqual((await add(STRUCT, { responsible: [pos('qa'), usr(QA.id)] })).status, 'forbidden', 'the same rows without the suggested mark are a manager edit');
-  assert.strictEqual((await add(STRUCT, { responsible: [usr(DEV.id)] })).status, 'forbidden');
-  assert.strictEqual((await add(STRUCT, { responsible: [] })).status, 'saved');
+  assert.strictEqual((await add('text', { label: 'חדש', access: { performers: ['dev'] } })).status, 'saved');
+  assert.strictEqual((await add('text', { label: 'בלי' })).status, 'forbidden', 'no performers');
+  assert.strictEqual((await add('gonogo', { label: 'g', access: { performers: 'all' } })).status, 'forbidden', '"all" on a go/no-go');
+  assert.strictEqual((await add('heading', { label: 'h', access: { performers: ['dev'] } })).status, 'saved', 'ST.addField drops the access of a display-only field');
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_head0001.access': { performers: ['dev'] } })), 'forbidden', 'a heading has no performers');
 });
 
-test('no automatic changes: saving a stage change or a user position change never touches an existing list', async () => {
+test('two clients: "all" performers on an approval and switching it to kind "all" cannot both land; the second is refused on the stored performers', async () => {
   const w = world();
-  await save(w, MGR, { 'item:itm_task0001.access': { responsible: [pos('qa')] } });
-  w.v = disk(w, VF);
-  const before = JSON.stringify(w.v.stages[0].items[0].access);
-  const r = await save(w, STRUCT, { 'stage:stg_aaaaaaaa.def': { title: 'פיתוח 2', order: 10, description: '', dependsOn: [], hidden: false } });
-  assert.strictEqual(r.status, 'saved');
-  assert.strictEqual(JSON.stringify(disk(w, VF).stages[0].items[0].access), before);
+  const stale = disk(w, VF);
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_appr0001.access': { performers: 'all' } })), 'saved');
+  const def = E.contentOf(stale.stages[0].items[2].def);
+  const toAll = Object.assign({}, def, { config: Object.assign({}, def.config, { approvalMode: 'all' }) });
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_appr0001.def': toAll }, stale)), 'forbidden');
+});
+
+test('changing the approval kind and deciding in one save is refused', async () => {
+  const w = world();
+  const def = E.contentOf(w.v.stages[0].items[2].def);
+  const toAll = Object.assign({}, def, { config: Object.assign({}, def.config, { approvalMode: 'all' }) });
+  assert.strictEqual(await status(save(w, STRUCT, { 'item:itm_appr0001.def': toAll, 'item:itm_appr0001.value': DECIDE })), 'forbidden');
 });
 
 test('settings written by a newer app version (read-only state) give no owners: an owner there is not trusted', async () => {
-  const w = world({ version: makeVersion({}) });
+  const w = world();
   const settings = disk(w, 'config/settings.json');
   settings.schemaVersion = 3;
   w.fs.put('config/settings.json', JSON.stringify(settings));
-  assert.strictEqual((await save(w, OWNER, { 'item:itm_text0001.access': { responsible: [pos('qa')] } })).status, 'forbidden');
+  assert.strictEqual(await status(save(w, OWNER, { 'team:dev:usr_plain0001': { hidden: false } })), 'forbidden');
+  assert.strictEqual(await status(save(w, MGR, { 'team:dev:usr_plain0001': { hidden: false } })), 'saved', 'a listed manager still works');
 });
 
-// ---- members written by a manager: when a "via field" label needs a list row, and which labels a new member may carry --------------------
-const memberVia = (w, id) => disk(w, VF).members[id];
-
-test('a manager removes a member who joined via field (hidden:true, via unchanged) without any list row in the save', async () => {
+test('a manager may be hidden by a manager; a hidden manager loses the manager tier', async () => {
   const w = world();
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false }, 'item:itm_text0001.access': { responsible: [usr('usr_plain0001')] } })).status, 'saved');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: true } })).status, 'saved');
-  assert.strictEqual(memberVia(w, 'usr_plain0001').hidden, true, 'hidden, never deleted');
-  assert.strictEqual(memberVia(w, 'usr_plain0001').via, 'field');
+  assert.strictEqual(await status(save(w, MGR, { ['manager:' + MEMBER.id]: { hidden: false } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'team:dev:usr_plain0001': { hidden: false } })), 'saved', 'now a manager');
+  assert.strictEqual(await status(save(w, MGR, { ['manager:' + MEMBER.id]: { hidden: true } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'team:dev:usr_plain0001': { hidden: true } })), 'forbidden', 'no longer a manager');
 });
 
-test('re-adding a hidden member as "via field" needs a list row naming them in the same save; with the row it works', async () => {
-  const w = world();
-  await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false }, 'item:itm_text0001.access': { responsible: [usr('usr_plain0001')] } });
-  w.v = disk(w, VF);
-  await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: true } });
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false } })).status, 'forbidden', 'no list row');
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false }, 'item:itm_task0001.access': { responsible: [usr('usr_plain0001')] } })).status, 'saved');
-  assert.strictEqual(memberVia(w, 'usr_plain0001').hidden, false);
-});
-
-test('an existing member may be edited without a new list row when the "field" label does not change (e.g. a comment-only re-save keeps it visible)', async () => {
-  const w = world();
-  await save(w, MGR, { 'member:usr_plain0001': { via: 'field', hidden: false }, 'item:itm_text0001.access': { responsible: [usr('usr_plain0001')] } });
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'manual', hidden: false } })).status, 'saved', 'the label may only change to a manual one');
-});
-
-test('a new member may only carry manual, field or approved: "creator" and "releaseManager" are refused on a new or re-activated element', async () => {
-  const w = world();
-  for (const via of ['creator', 'releaseManager']) {
-    assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via, hidden: false } })).status, 'forbidden', via);
+test('a damaged team map ([], "x", null) closes every field; the manager repairs it by assigning someone, and that person can then save a value', async () => {
+  for (const bad of [[], 'x', null]) {
+    const label = JSON.stringify(bad);
+    const w = world({ mutate: (v) => { v.team = bad; } });
+    assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'forbidden', 'nobody is on a damaged team: ' + label);
+    assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the manager is no bypass: ' + label);
+    assert.strictEqual(await status(save(w, MGR, { ['team:qa:' + QA.id]: { hidden: false } })), 'saved', 'the manager repairs the map: ' + label);
+    assert.deepStrictEqual(Object.keys(disk(w, VF).team), ['qa:' + QA.id], label);
+    assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'saved', 'the assigned person fills: ' + label);
   }
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'approved', hidden: false } })).status, 'saved', 'approved is how accessRequest.decide writes it (in its own save)');
-});
-
-test('legacy members keep their label: a releaseManager or creator member can be hidden by a manager, but not re-activated with that label', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', usr_plain0001: 'releaseManager', [MEMBER.id]: 'creator' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  const w = world({ version: v });
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'releaseManager', hidden: true } })).status, 'saved');
-  assert.strictEqual((await save(w, MGR, { ['member:' + MEMBER.id]: { via: 'creator', hidden: true } })).status, 'saved');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MGR, { 'member:usr_plain0001': { via: 'releaseManager', hidden: false } })).status, 'forbidden');
-});
-
-// ---- fix round 2: legacy keys, unfolded decisions on new fields, damaged lists, display-only fields, manager/member self-service ------------------------------------
-const approve = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
-const addSession = (w, who) => S.createSession(w.v, { actor: who, now: () => NOW });
-const saveSession = (w, who, session) => w.store.save(VF, { base: session.base, dirty: session.dirty, actor: who, requireNoteOnOverride: false });
-const withHeading = () => { const v = makeVersion({ [MGR.id]: 'manual', [MEMBER.id]: 'manual', [QA.id]: 'manual', [STRUCT.id]: 'manual' }); v.managers = { [MGR.id]: el({ hidden: false }) }; v.stages[0].items.push(fixtureItem('itm_head0001', 'heading', 'כותרת', { config: { text: 'x' } })); return v; };
-
-test('B1: a structure editor cannot give a new approval or go/no-go field approvers through the old config keys (def.config.role / roles); the add is refused', async () => {
-  const w = world();
-  for (const [type, config] of [['approval', { role: 'qa' }], ['gonogo', { roles: ['qa'] }]]) {
-    const s = addSession(w, STRUCT);
-    ST.addField(s, 'stg_aaaaaaaa', type, { label: 'חדש ' + type, config }, STRUCT, NOW);
-    assert.strictEqual((await saveSession(w, STRUCT, s)).status, 'forbidden', type);
-  }
-  const clean = addSession(w, STRUCT);
-  const id = ST.addField(clean, 'stg_aaaaaaaa', 'approval', { label: 'נקי' }, STRUCT, NOW);
-  assert.strictEqual((await saveSession(w, STRUCT, clean)).status, 'saved', 'without the keys it is a normal structure edit');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, QA, { ['item:' + id + '.value']: approve })).status, 'forbidden', 'and nobody can approve it: its approvers list is empty');
-});
-
-test('B1: retyping a heading to an approval with config.role is refused; retyping it without the key gives an approval nobody can decide', async () => {
-  const w = world({ version: withHeading() });
-  const def = (config) => ({ type: 'approval', label: 'כותרת', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 99, config, hidden: false });
-  assert.strictEqual((await save(w, STRUCT, { 'item:itm_head0001.def': def({ role: 'qa' }) })).status, 'forbidden');
-  assert.strictEqual((await save(w, STRUCT, { 'item:itm_head0001.def': def({ requireCommentOnReject: true }) })).status, 'saved');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, QA, { 'item:itm_head0001.value': approve })).status, 'forbidden', 'no approvers, no approval (D3)');
-});
-
-test('B2: a decision or a vote on a field added in the same save, sent as its own value path, is judged by the add approvers, not by a plain fill', async () => {
-  const w = world();
-  const field = (type, id) => ({ id, def: { type, label: 'חדש', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 99, config: {}, hidden: false, stageId: 'stg_aaaaaaaa' } });
-  const addRaw = (who, dirty) => w.store.save(VF, { base: w.v, dirty, actor: who, requireNoteOnOverride: false });
-  const e = (content, parent) => Object.assign({ baseRev: null, newContent: content, note: '' }, parent ? { parent } : {});
-  const approval = await addRaw(STRUCT, { 'item:itm_new00001': e(field('approval', 'itm_new00001'), 'stg_aaaaaaaa'), 'item:itm_new00001.value': e(approve) });
-  assert.strictEqual(approval.status, 'forbidden', 'STRUCT holds fill and structure.edit, but is not an approver of the new field');
-  const gonogo = await addRaw(STRUCT, { 'item:itm_new00002': e(field('gonogo', 'itm_new00002'), 'stg_aaaaaaaa'), 'item:itm_new00002.value.entries.qa': e({ data: { vote: 'go', comment: '' } }) });
-  assert.strictEqual(gonogo.status, 'forbidden');
-  const plain = await addRaw(STRUCT, { 'item:itm_new00003': e(field('text', 'itm_new00003'), 'stg_aaaaaaaa'), 'item:itm_new00003.value': e({ data: { text: 'x' }, na: null, dueDate: null, assignee: null }) });
-  assert.strictEqual(plain.status, 'saved', 'a plain fill of a new field still works');
-});
-
-test('B3: a stored access element with a non-list responsible does not open the field: nobody fills it (scope.all included), the manager repairs it, then it works', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [MEMBER.id]: 'manual', [QA.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  v.stages[0].items[1].access = Object.assign(el({}), { responsible: 'qa' });
-  const w = world({ version: v });
-  const text = { data: { text: 'x' }, na: null, dueDate: null, assignee: null };
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_text0001.value': text })).status, 'forbidden', 'damaged lists close the field');
-  assert.strictEqual((await save(w, CHIEF, { 'item:itm_text0001.value': text })).status, 'forbidden', 'scope.all skips membership, never lists');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [] } })).status, 'saved', 'a manager can write valid lists');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_text0001.value': text })).status, 'saved');
-});
-
-test('B3: a damaged approvers list closes the approval; nothing reads it as everyone', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [QA.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  v.stages[0].items[2].access = Object.assign(el({}), { responsible: [], approvers: 'qa' });
-  const w = world({ version: v });
-  assert.strictEqual((await save(w, QA, { 'item:itm_appr0001.value': approve })).status, 'forbidden');
-});
-
-test('a plain member cannot make themself a manager, and a hidden member cannot unhide themself', async () => {
-  const w = world();
-  assert.strictEqual((await save(w, MEMBER, { ['manager:' + MEMBER.id]: { hidden: false } })).status, 'forbidden');
-  await save(w, MGR, { ['member:' + MEMBER.id]: { via: 'manual', hidden: true } });
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MEMBER, { ['member:' + MEMBER.id]: { via: 'manual', hidden: false } })).status, 'forbidden');
-  assert.strictEqual((await save(w, MGR, { ['member:' + MEMBER.id]: { via: 'manual', hidden: false } })).status, 'saved', 'the manager can');
-});
-
-test('a go/no-go with an emptied approvers list: no vote is accepted from anybody, scope.all included; a slot outside the list is refused for any change; a slot comment is a vote-tier change', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [QA.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  v.stages[1].items[0].access = el({ responsible: [], approvers: [] });
-  const w2 = world({ version: v });
-  const go = { data: { vote: 'go', comment: '' } };
-  for (const who of [QA, CHIEF, MGR]) assert.strictEqual((await save(w2, who, { 'item:itm_gng00001.value.entries.qa': go })).status, 'forbidden', who.id);
-  const w3 = world();
-  assert.strictEqual((await save(w3, QA, { 'item:itm_gng00001.value.entries.qa': go })).status, 'saved');
-  w3.v = disk(w3, VF);
-  assert.strictEqual((await save(w3, QA, { 'item:itm_gng00001.value.entries.qa': { data: { vote: 'go', comment: 'שונה' } } })).status, 'saved', 'its own slot comment: the vote tier');
-  assert.strictEqual((await save(w3, MEMBER, { 'item:itm_gng00001.value.entries.qa': { data: { vote: 'go', comment: 'זר' } } })).status, 'forbidden', 'a comment on a slot is not a plain fill');
-  assert.strictEqual((await save(w3, QA, { 'item:itm_gng00001.value.entries.xx': { data: { comment: 'x' } } })).status, 'forbidden', 'a slot outside the approvers list, any change');
-});
-
-test('display-only fields cannot carry lists: item:<id>.access on a heading is refused, and so is an add that brings one', async () => {
-  const w = world({ version: withHeading() });
-  assert.strictEqual((await save(w, MGR, { 'item:itm_head0001.access': { responsible: [pos('qa')] } })).status, 'forbidden');
-  const s = addSession(w, STRUCT);
-  const id = ST.addField(s, 'stg_aaaaaaaa', 'heading', { label: 'כותרת חדשה', config: { text: 'x' } }, STRUCT, NOW);
-  s.dirty['item:' + id].newContent.access = el({ responsible: [pos('qa')] });
-  assert.strictEqual((await saveSession(w, STRUCT, s)).status, 'forbidden');
-});
-
-test('5a: a manager hiding the system owner member entry does not stop the owner: the owner is a manager through the system', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [OWNER.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  const w = world({ version: v });
-  assert.strictEqual((await save(w, MGR, { ['member:' + OWNER.id]: { via: 'manual', hidden: true } })).status, 'saved');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, OWNER, { 'item:itm_text0001.access': { responsible: [pos('qa')] } })).status, 'saved');
-});
-
-test('v1 go/no-go file: a holder of the old role votes its slot, a non-holder is refused (the upgrade mapped config.roles to approvers)', async () => {
-  const v1 = makeV1VersionDoc();
-  v1.members = { [QA.id]: el({ via: 'manual', hidden: false }), [MEMBER.id]: el({ via: 'manual', hidden: false }) };
-  const w = world({ version: v1 });
-  const go = { data: { vote: 'go', comment: '' } };
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_gng00001.value.entries.qa': go })).status, 'forbidden');
-  assert.strictEqual((await save(w, QA, { 'item:itm_gng00001.value.entries.qa': go })).status, 'saved');
-});
-
-test('suggested marks are refused on stage rows and on approvers rows; allowed on a field responsible row', async () => {
-  const w = world();
-  const sug = (id) => Object.assign(pos(id), { suggested: true });
-  assert.strictEqual((await save(w, MGR, { 'stage:stg_aaaaaaaa.access': { responsible: [sug('qa')] } })).status, 'forbidden');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_appr0001.access': { responsible: [], approvers: [sug('qa')] } })).status, 'forbidden');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [sug('qa')] } })).status, 'saved');
-});
-
-test('round 3: a structure editor cannot plant a damaged list (an access element with entries) in an add; the add is refused', async () => {
-  const w = world();
-  const s = addSession(w, STRUCT);
-  const id = ST.addField(s, 'stg_aaaaaaaa', 'text', { label: 'מורעל' }, STRUCT, NOW);
-  s.dirty['item:' + id].newContent.access = Object.assign(el({ responsible: [] }), { entries: {} });
-  assert.strictEqual((await saveSession(w, STRUCT, s)).status, 'forbidden');
-});
-
-test('round 3: a stored null access closes the field; the manager can repair it and a malformed stored restrict can be dropped by the repair', async () => {
-  const v = makeVersion({ [MGR.id]: 'manual', [MEMBER.id]: 'manual' });
-  v.managers = { [MGR.id]: el({ hidden: false }) };
-  v.stages[0].items[1].access = null;
-  v.stages[0].items[0].access = Object.assign(el({ responsible: [] }), { restrict: 'qa' });
-  const w = world({ version: v });
-  const text = { data: { text: 'x' }, na: null, dueDate: null, assignee: null };
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_text0001.value': text })).status, 'forbidden', 'null is damage, not "no element"');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_text0001.access': { responsible: [] } })).status, 'saved');
-  assert.strictEqual((await save(w, MGR, { 'item:itm_task0001.access': { responsible: [] } })).status, 'saved', 'the broken restrict is dropped by the repair');
-  w.v = disk(w, VF);
-  assert.strictEqual((await save(w, MEMBER, { 'item:itm_text0001.value': text })).status, 'saved');
-  assert.strictEqual(disk(w, VF).stages[0].items[0].access.restrict, undefined);
 });

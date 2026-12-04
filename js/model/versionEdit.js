@@ -100,10 +100,12 @@
     return errors;
   }
 
-  /** @param {'unknown'|'not-decision'|'role'|'invalid'|'comment'} reason refusal from versions.applyDecision @param {string} [roleLabel] role needed @returns {string} Hebrew message */
+  /** @param {'unknown'|'not-decision'|'role'|'unstaffed'|'not-slot'|'invalid'|'comment'} reason refusal from versions.applyDecision @param {string} [roleLabel] role needed @returns {string} Hebrew message */
   function decisionError(reason, roleLabel) {
     switch (reason) {
-      case 'role': return 'אין לך את התפקיד הנדרש להחלטה זו' + (roleLabel ? ' (' + roleLabel + ')' : '');
+      case 'role': return 'אינך משובץ לתפקיד שמבצע את השדה' + (roleLabel ? ' (' + roleLabel + ')' : '');
+      case 'unstaffed': return 'התפקיד טרם שובץ בגירסה' + (roleLabel ? ' (' + roleLabel + ')' : '') + ', ולכן אי אפשר לרשום החלטה';
+      case 'not-slot': return 'התפקיד אינו מבצע את השדה';
       case 'comment': return 'דחייה דורשת הערה';
       case 'invalid': return 'החלטה לא חוקית';
       default: return 'לא ניתן לרשום החלטה בשדה זה';

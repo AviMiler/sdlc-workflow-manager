@@ -1,4 +1,4 @@
-// UI tests for the permission-aware write paths: new version (owner, creator as member and manager, authorization), new template, no release-manager editing, settings positions on schema 2.
+// UI tests for the permission-aware write paths: new version (owner, creator as its only manager, an empty team, authorization), new template, no release-manager editing, settings positions on schema 2.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -22,7 +22,7 @@ async function createVersion(app, name, number) {
   await flush();
 }
 
-test('creating a version with permissions set up (as a system owner) makes the creator its member and its only manager, and authorizes the write', async () => {
+test('creating a version with permissions set up (as a system owner) makes the creator its only manager, with no members list, and authorizes the write', async () => {
   const app = await bootAs(LEAD, { world: W.world() });
   const before = listFiles(app, 'versions').length;
   await createVersion(app, 'חדשה', '7.0.0');
@@ -30,10 +30,10 @@ test('creating a version with permissions set up (as a system owner) makes the c
   assert.strictEqual(created.length, 1);
   assert.strictEqual(listFiles(app, 'versions').length, before + 1);
   const doc = app.mem.peek(created[0]);
-  assert.deepStrictEqual(Object.keys(doc.members), [LEAD]);
-  assert.strictEqual(doc.members[LEAD].via, 'creator');
+  assert.strictEqual('members' in doc, false);
+  assert.deepStrictEqual(doc.team, {}, 'nobody was picked: the creator is not on the team');
   assert.deepStrictEqual(Object.keys(doc.managers), [LEAD]);
-  assert.strictEqual(doc.schemaVersion, 2);
+  assert.strictEqual(doc.schemaVersion, 3);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
@@ -57,14 +57,14 @@ test('a version written through the store by a non-owner is refused even though 
   assert.strictEqual(await app.mem.exists('versions/forced.json'), false);
 });
 
-test('without a permissions file a new version still records its creator as member and manager (nothing is enforced, the lists are just data)', async () => {
+test('without a permissions file a new version still records its creator as manager (nothing is enforced, the team is just data)', async () => {
   const w = W.world();
   delete w.perms;
   const app = await bootAs(LEAD, { world: w });
   await createVersion(app, 'ישנה', '6.0.0');
   const created = listFiles(app, 'versions').filter((f) => app.mem.peek(f).meta.versionNumber.value === '6.0.0');
-  assert.deepStrictEqual(Object.keys(app.mem.peek(created[0]).members), [LEAD]);
   assert.deepStrictEqual(Object.keys(app.mem.peek(created[0]).managers), [LEAD]);
+  assert.strictEqual('members' in app.mem.peek(created[0]), false);
 });
 
 test('a new template needs template.create: no card for a viewer, created for a lead', async () => {

@@ -125,33 +125,41 @@ test('editing a template through a session and saving bumps the file rev; hiding
   assert.strictEqual(r.doc.stages[0].items.length, 1);
 });
 
-test('newTemplate is schemaVersion 2; newStage and newItem write no ownerRole', () => {
-  assert.strictEqual(T.newTemplate({ name: 'x' }, DANA, T0).schemaVersion, 2);
+test('newTemplate is schemaVersion 3; newStage and newItem write no ownerRole', () => {
+  assert.strictEqual(T.newTemplate({ name: 'x' }, DANA, T0).schemaVersion, 3);
   const st = T.newStage({ title: 'א', ownerRole: 'qa' }, DANA, T0);
   const it = T.newItem('task', { label: 'x', ownerRole: 'qa' }, DANA, T0);
   assert.strictEqual('ownerRole' in st.def, false);
   assert.strictEqual('ownerRole' in it.def, false);
-  assert.strictEqual(st.access, undefined, 'no access element unless given');
-  assert.strictEqual(it.access, undefined);
+  assert.strictEqual(it.access, undefined, 'no performers element unless given (the builder refuses to save such a field)');
 });
 
-test('newStage and newItem turn props.access into their own rev-1 access element, never part of def; display-only fields take none', () => {
-  const access = { responsible: [{ kind: 'position', id: 'qa' }] };
-  const st = T.newStage({ title: 'א', access }, DANA, T0);
-  assert.deepStrictEqual([st.access.rev, st.access.responsible, st.access.by], [1, access.responsible, DANA]);
+test('a stage has no list of its own: newStage ignores props.access', () => {
+  const st = T.newStage({ title: 'א', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, DANA, T0);
+  assert.strictEqual(st.access, undefined);
   assert.strictEqual('access' in st.def, false);
-  const it = T.newItem('approval', { label: 'x', access: { responsible: [], approvers: [{ kind: 'position', id: 'dba' }] } }, DANA, T0);
-  assert.deepStrictEqual(it.access.approvers, [{ kind: 'position', id: 'dba' }]);
-  assert.strictEqual(T.newItem('heading', { label: 'h', access }, DANA, T0).access, undefined);
 });
 
-test('cloneTemplate carries the access lists to the copy as fresh elements', () => {
+test('newItem turns props.access into its own rev-1 performers element, never part of def; display-only fields take none', () => {
+  const it = T.newItem('approval', { label: 'x', access: { performers: ['dba'] } }, DANA, T0);
+  assert.deepStrictEqual([it.access.rev, it.access.performers, it.access.by], [1, ['dba'], DANA]);
+  assert.strictEqual('access' in it.def, false);
+  assert.strictEqual(T.newItem('task', { label: 'y', access: { performers: 'all' } }, DANA, T0).access.performers, 'all');
+  assert.strictEqual(T.newItem('heading', { label: 'h', access: { performers: 'all' } }, DANA, T0).access, undefined);
+});
+
+test('cloneTemplate carries the performers of every field to the copy as fresh elements and never a stage list', () => {
   const src = D.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_hotfix').doc;
+  src.stages[0].access = E.newElement({ responsible: [{ kind: 'position', id: 'dev' }] }, DANA, T0); // a stray legacy stage list
   const copy = T.cloneTemplate(src, DANA, T1);
   copy.stages.forEach((s, i) => {
-    assert.deepStrictEqual(s.access.responsible, src.stages[i].access.responsible);
-    assert.deepStrictEqual([s.access.rev, s.access.at], [1, T1]);
-    s.items.forEach((it, j) => assert.deepStrictEqual(it.access.responsible, src.stages[i].items[j].access.responsible));
+    assert.strictEqual(s.access, undefined, 'stage ' + i);
+    s.items.forEach((it, j) => {
+      const was = src.stages[i].items[j];
+      assert.deepStrictEqual(it.access.performers, was.access.performers);
+      assert.deepStrictEqual([it.access.rev, it.access.at], [1, T1]);
+    });
   });
-  assert.deepStrictEqual(copy.stages[1].items[2].access.approvers, [{ kind: 'position', id: 'qa' }]);
+  assert.deepStrictEqual(copy.stages[1].items[2].access.performers, ['qa']);
+  assert.notStrictEqual(copy.stages[1].items[2].access.performers, src.stages[1].items[2].access.performers, 'a copy, not a shared array');
 });

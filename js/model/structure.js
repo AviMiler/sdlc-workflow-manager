@@ -1,4 +1,4 @@
-// Structure editing operations shared by the template builder and version editing: add/hide/move/duplicate/edit stages and fields, move a field to another stage, dependency candidates, field validation, and the fixed "פרטי גירסה" details group (created by its first field, always first, never hidden/moved/duplicated).
+// Structure editing operations shared by the template builder and version editing: add/hide/move/duplicate/edit stages and fields (a field carries its performers; a stage has no list), move a field to another stage, dependency candidates, field validation, and the fixed "פרטי גירסה" details group (created by its first field, always first, never hidden/moved/duplicated).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -8,7 +8,7 @@
   const T = isNode ? require('./templates.js') : root.VT.templates;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const FC = isNode ? require('./fieldConfig.js') : root.VT.fieldConfig;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   /**
    * @typedef {{id:string,name:string}} Actor
@@ -53,7 +53,7 @@
 
   /**
    * Adds a stage after the last one (pending whole add; saved with the session).
-   * @param {Object} session @param {{title:string, description?:string, access?:Object}} props @param {Actor} actor @param {string} now ISO
+   * @param {Object} session @param {{title:string, description?:string}} props @param {Actor} actor @param {string} now ISO
    * @returns {string} the new stage id
    */
   function addStage(session, props, actor, now) {
@@ -61,16 +61,6 @@
     const stage = T.newStage(Object.assign({}, props, { order }), actor, now);
     session.addStage(stage);
     return stage.id;
-  }
-
-  /**
-   * The single suggestion rule (design 4.1): in a VERSION a new field starts with a copy of its stage list, every row marked suggested; templates have no rule. An access given by the caller wins.
-   * @returns {{access?:Object}} what to add to the field props
-   */
-  function suggestedAccess(doc, stage, given) {
-    if (given || !isVersion(doc)) return {};
-    const s = AL.suggestResponsible(AL.accessOf(stage));
-    return s.responsible.length ? { access: s } : {};
   }
 
   /**
@@ -86,7 +76,7 @@
   }
 
   /**
-   * Adds a field at the end of a stage (pending whole add). Config starts from the type's defaults; versions also get the empty value element.
+   * Adds a field at the end of a stage (pending whole add). Config starts from the type's defaults; versions also get the empty value element. props.access = {performers} (display-only fields take none).
    * Naming the fixed details stage id creates that group on first use (ensureDetailsStage).
    * @param {Object} session @param {string} stageId @param {string} type field type id @param {Object} props label, help, requirement, config...
    * @param {Actor} actor @param {string} now ISO @returns {string} the new item id
@@ -96,7 +86,7 @@
     const stage = P.findStage(session.working, stageId) || (stageId === IDS.DETAILS_STAGE_ID ? ensureDetailsStage(session, actor, now) : null);
     if (!stage) throw new Error('Unknown stage: ' + stageId);
     const order = T.nextOrder(itemsOf(stage).map((i) => i.def));
-    const item = T.newItem(type, Object.assign({}, props, { order }, suggestedAccess(session.working, stage, props.access)), actor, now, { withValue: isVersion(session.working) });
+    const item = T.newItem(type, Object.assign({}, props, { order }), actor, now, { withValue: isVersion(session.working) });
     session.addItem(stage.id, item);
     return item.id;
   }
@@ -241,10 +231,13 @@
     const props = E.contentOf(def);
     delete props.stageId;
     props.hidden = false;
-    // the old approval / go-no-go keys are mapped by the schema upgrade only; a copy must not carry them (who approves is the access lists)
+    // the old approval / go-no-go keys are never carried over: who approves is the team (the field's performers)
     if ((props.type === 'approval' || props.type === 'gonogo') && props.config) { props.config = E.deepClone(props.config); delete props.config.role; delete props.config.roles; }
     return props;
   }
+
+  /** @param {Object} item @returns {boolean} the field has readable performers of its own to copy: not display-only and not damaged */
+  const copiesAccess = (item) => !!item.access && !TEAM.performersSpec(item).damaged && !F.isDisplayOnly(item.def.type);
 
   /**
    * Duplicates a field right after itself: a new element (new id, rev 1, no origin), label + " (עותק)", visible; config and
@@ -257,9 +250,8 @@
     if (!f) throw new Error('Unknown field: ' + itemId);
     const props = copyProps(f.item.def);
     if (props.label) props.label += ' (עותק)';
-    // a copy in a template keeps the lists of the original; in a version it gets the suggestion of its stage like any new field
-    if (!isVersion(session.working) && f.item.access) props.access = E.contentOf(f.item.access);
-    const item = T.newItem(props.type, Object.assign(props, suggestedAccess(session.working, f.stage, props.access)), actor, now, { withValue: isVersion(session.working) });
+    if (copiesAccess(f.item)) props.access = E.contentOf(f.item.access); // the copy is performed by the same positions as the original (a damaged original gives nothing to copy)
+    const item = T.newItem(props.type, props, actor, now, { withValue: isVersion(session.working) });
     const seq = itemsOf(f.stage);
     session.addItem(f.stage.id, item);
     const copy = P.findItem(session.working, item.id).item;
@@ -278,17 +270,14 @@
     const src = P.findStage(session.working, stageId);
     if (!src) throw new Error('Unknown stage: ' + stageId);
     if (IDS.isDetailsStage(src)) throw new Error(DETAILS_FORBIDDEN);
-    // a copied stage in a template keeps its list; in a version it starts empty (no rule applies to a stage)
-    const stageProps = Object.assign(E.contentOf(src.def), { title: src.def.title + ' (עותק)', hidden: false });
-    if (!isVersion(session.working) && src.access) stageProps.access = E.contentOf(src.access);
-    const stage = T.newStage(stageProps, actor, now);
+    const stage = T.newStage(Object.assign(E.contentOf(src.def), { title: src.def.title + ' (עותק)', hidden: false }), actor, now);
     const visible = itemsOf(src).filter((i) => !i.def.hidden);
     const map = {};
     visible.forEach((i) => { map[i.id] = IDS.newId('itm'); });
     visible.forEach((i) => {
       const props = copyProps(i.def);
       props.dependsOn = (props.dependsOn || []).map((d) => Object.assign({}, d, { itemId: map[d.itemId] || d.itemId }));
-      if (!isVersion(session.working) && i.access) props.access = E.contentOf(i.access);
+      if (copiesAccess(i)) props.access = E.contentOf(i.access);
       stage.items.push(T.newItem(props.type, props, actor, now, { id: map[i.id], withValue: isVersion(session.working) }));
     });
     const seq = regularStagesOf(session.working);

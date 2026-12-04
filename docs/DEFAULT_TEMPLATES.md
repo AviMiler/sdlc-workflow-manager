@@ -2,7 +2,7 @@
 
 קטלוג תבניות לדוגמה בלבד. **מ־2026-12-03 הכלי לא מתקין אותן** בהפעלה ראשונה: תיקייה חדשה מתחילה בלי תבניות ובלי תפקידים (מסד נקי), והתבניות נבנות בממשק. המסמך נשאר כמקור לבנייה ידנית ולבדיקות.
 מקרא: **דרישה**: B = `block`, W = `warn`, O = `optional`. **NA** = מותר "לא רלוונטי".
-**הרשאות (שכבה ב, 2026-12-02):** עמודת "תפקיד" היא רשימת `responsible` של השדה (תפקיד אחד; "—" = רשימה ריקה = כל חברי הגירסה), וכותרת השלב בסוגריים היא ה־`responsible` של השלב. בשדות approval/gonogo הערך `role:` / `roles:` הוא רשימת `approvers` (שורות תפקיד). **התפקיד `release_manager` הוסר** מרשימת ברירת המחדל ומהתבניות (שדות שהיו בבעלותו, ושורתו ב־Go/No-Go, ללא תפקיד); ראו SPEC §5.2ב.
+**מבצעים (צוות הגירסה, 2026-12-04):** עמודת "תפקיד" היא `performers` של השדה, חובה בכל שדה (תפקיד אחד; "—" = `"all"`, כל חברי הגירסה). בשדות approval/gonogo הערך `role:` / `roles:` / `performers:` הוא ה־`performers` של השדה (תפקידים בלבד, בלי `"all"`); approval הוא `approvalMode: any`. כותרת השלב בסוגריים היא מידע בלבד: "האחראים על השלב" נגזרים מהשדות, ואין רשימה לשלב. **התפקיד `release_manager` הוסר** מרשימת ברירת המחדל ומהתבניות; ראו SPEC §5.2ב.
 ברירות מחדל לכל התבניות: תלות כל שלב בשלב הקודם במצב `warn`, `releaseGate: warn`, `requireNoteOnOverride: true`.
 
 ## 1. שחרור רגיל (`versionType: minor/major`)
@@ -80,7 +80,7 @@
 ### 9. שחרור לייצור (ללא תפקיד אחראי)
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
-| החלטת Go/No-Go | gonogo | B | | — | approvers: qa, dba, noc |
+| החלטת Go/No-Go | gonogo | B | | qa, dba, noc | performers: qa, dba, noc (קול לכל תפקיד) |
 | מועד התקנה בפועל | datetime | B | | noc | |
 | הותקן על ידי | person | W | | noc | |
 | בדיקות Smoke בייצור | checklist | B | | qa | entries: כניסה למערכת, תהליך מרכזי, ממשקים, לוגים |
@@ -101,7 +101,7 @@
 | 2. בדיקות ממוקדות | בדיקת התיקון (status, B) · רגרסיה מצומצמת (status, W, NA) · אישור QA (approval qa, B) |
 | 3. DBA | יש שינויי DB? (select, B) · סקריפטים (link, B, NA) · עדכון DBA (approval dba, B, NA) |
 | 4. אישורים | בקשת שינוי (link, W) · תוכנית Rollback (link, B) · אישור CAB (approval cab, W, NA) |
-| 5. שחרור | Go/No-Go (gonogo, approvers: qa, noc, B) · חלון התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, B) · בדיקת NOC אחרי התקנה (approval noc, B) |
+| 5. שחרור | Go/No-Go (gonogo, performers: qa, noc, B) · חלון התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, B) · בדיקת NOC אחרי התקנה (approval noc, B) |
 | 6. סגירה | Release Notes (link, W) · סגירת גירסה (task, W) |
 
 ## 3. חירום (`versionType: emergency`)

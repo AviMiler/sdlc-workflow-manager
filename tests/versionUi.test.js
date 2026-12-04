@@ -56,6 +56,12 @@ async function saveForm(app) {
   }
 }
 const OTHER = { id: 'usr_other001', name: 'משה אחר' };
+/** An openVersion edit that puts the given users on the version team: `team` = position -> user ids; the key "me" stands for the signed-in user. */
+const withTeam = (app, team, then) => (doc) => {
+  doc.team = {};
+  Object.keys(team).forEach((pos) => team[pos].forEach((u) => { doc.team[pos + ':' + (u === 'me' ? app.ctx.user.id : u)] = E.newElement({ hidden: false }, YOSI, T0); }));
+  if (then) then(doc);
+};
 
 test('every field type in the catalog has a value renderer', async () => {
   const app = await boot2b();
@@ -127,9 +133,9 @@ test('version form: editing marks the row dirty, shows computed state, save writ
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
-test('approval: a user with the role approves; a user without it is refused with a message and nothing changes', async () => {
+test('approval: a user on the team in the position of the field approves; one who is not is refused with a message and nothing changes', async () => {
   const app = await boot2b(['QA']);
-  await openVersion(app);
+  await openVersion(app, withTeam(app, { qa: ['me'], dba: ['usr_dba00001'] }));
   const appr = rowOf(app, 'אישור QA');
   click(byText(appr, 'button', 'אשר'));
   assert.match(textOf(rowOf(app, 'אישור QA')), /אושר/);
@@ -137,7 +143,7 @@ test('approval: a user with the role approves; a user without it is refused with
   const gng = rowOf(app, 'Go/No-Go');
   const dbaRow = findAll(gng, (n) => n.className === 'list-row' && textOf(n).indexOf('DBA') !== -1)[0];
   click(byText(dbaRow, 'button', 'Go'));
-  assert.match(textOf(dbaRow), /אין לך את התפקיד הנדרש/);
+  assert.match(textOf(dbaRow), /אינך משובץ לתפקיד שמבצע את השדה/);
   assert.match(textOf(dbaRow), /ממתין/);
   const qaRow = findAll(gng, (n) => n.className === 'list-row' && textOf(n).indexOf('QA') !== -1)[0];
   click(byText(qaRow, 'button', 'Go'));
@@ -146,14 +152,14 @@ test('approval: a user with the role approves; a user without it is refused with
 
 test('rejecting an approval without a comment is refused', async () => {
   const app = await boot2b(['QA']);
-  await openVersion(app);
+  await openVersion(app, withTeam(app, { qa: ['me'] }));
   click(byText(rowOf(app, 'אישור QA'), 'button', 'דחה'));
   assert.match(textOf(rowOf(app, 'אישור QA')), /דחייה דורשת הערה/);
 });
 
 test('dependencies: a warn dependency shows a warning, a block dependency locks the stage fields until it is met', async () => {
   const app = await boot2b();
-  await openVersion(app, (d) => { d.stages[1].def.dependsOn = [{ stageId: 'stg_aaaaaaaa', mode: 'block' }]; });
+  await openVersion(app, withTeam(app, { qa: ['me'] }, (d) => { d.stages[1].def.dependsOn = [{ stageId: 'stg_aaaaaaaa', mode: 'block' }]; }));
   const smoke = () => rowOf(app, 'Smoke');
   assert.match(textOf(smoke()), /נעול עד להשלמת השלב "פיתוח"/);
   assert.strictEqual(findAll(smoke(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0].disabled, true);
@@ -284,7 +290,7 @@ test('pull from template: only the chosen stages/fields are added and saved; exi
   const app = await boot2b();
   const tpl = TPL.newTemplate({ name: 'מקור' }, YOSI, T0);
   const stg = TPL.newStage({ title: 'שלב חדש', order: 30 }, YOSI, T0);
-  const it = TPL.newItem('text', { label: 'שדה חדש', order: 10 }, YOSI, T0);
+  const it = TPL.newItem('text', { label: 'שדה חדש', order: 10, access: { performers: ['dev'] } }, YOSI, T0);
   stg.items.push(it);
   tpl.stages.push(stg);
   app.mem.put('templates/' + tpl.id + '.json', JSON.stringify(tpl));

@@ -6,7 +6,9 @@
   const V = isNode ? require('./versions.js') : root.VT.versions;
   const A = isNode ? require('./archive.js') : root.VT.archive;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
+  /** versionAccess is read lazily (it needs permissions, which needs this layer's neighbours at load time) */
+  const VA = () => (isNode ? require('./versionAccess.js') : root.VT.versionAccess);
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -226,13 +228,15 @@
    * Alert list that flags a dashboard row (SPEC §5.7). Hidden stages/fields raise nothing (computed by compute.versionState).
    * @param {Object} docOrRow a version document, or a summarize row (then "rejected" cannot be told apart from "blocked")
    * @param {Date|string|number} now
-   * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string})[]}
+   * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string}|{kind:'unstaffed', count:number})[]}
+   *   unstaffed (last, only when count > 0) = how many positions of the version nobody is assigned to
    */
   function alerts(docOrRow, now) {
     let blocked;
     let overdue;
     let pastDue;
     let planned;
+    let unstaffed;
     const typeOf = {};
     if (Array.isArray(docOrRow.stages)) {
       const st = C.versionState(docOrRow, now);
@@ -240,57 +244,65 @@
       overdue = st.overdueItems;
       pastDue = st.pastDue;
       planned = docOrRow.meta.plannedRelease.value;
+      unstaffed = TEAM.unstaffedPositions(docOrRow).length;
       C.visibleStages(docOrRow).forEach((s) => C.visibleValueItems(s).forEach((i) => { typeOf[i.id] = i.def.type; }));
     } else {
       blocked = docOrRow.blockedItems || [];
       overdue = docOrRow.overdueItems || [];
       pastDue = !!docOrRow.pastDue;
       planned = docOrRow.plannedRelease;
+      unstaffed = typeof docOrRow.unstaffed === 'number' ? docOrRow.unstaffed : 0;
     }
     const out = [];
     blocked.forEach((r) => out.push({ kind: typeOf[r.itemId] === 'approval' ? 'rejected' : 'blocked', stageId: r.stageId, itemId: r.itemId, label: r.label }));
     overdue.forEach((r) => out.push({ kind: 'overdue', stageId: r.stageId, itemId: r.itemId, label: r.label }));
     if (pastDue) out.push({ kind: 'pastDue', plannedRelease: planned });
+    if (unstaffed > 0) out.push({ kind: 'unstaffed', count: unstaffed });
     return out;
   }
 
   // ---------- my tasks ----------
 
+  const slotDecided = (item, key) => {
+    const e = item.value && isObj(item.value.entries) ? item.value.entries[key] : null;
+    const d = isObj(e) && isObj(e.data) ? e.data : {};
+    return ['go', 'no_go'].indexOf(d.vote) !== -1 || ['approved', 'rejected'].indexOf(d.decision) !== -1;
+  };
+
   /**
-   * Why a field is mine through its lists, or null: a user named in a non-empty responsible list ("named"), a held position in it ("role"), or a decision field whose approvers list has me
-   * and whose slot is still open. An empty responsible list gives nobody a task (it means "every member", which is not a person).
-   * @param {Object} item @param {{id:string, positions?:string[], roles?:string[]}} me @returns {'named'|'role'|null}
+   * Why a field is mine through the version team (design 6), or null: I am assigned to one of its positions ("performer"), or to a position of a go/no-go or "all" approval whose slot is still open ("slot").
+   * No position of the field staffed, "all version members" with an empty team, and a damaged performers element give nobody a task.
+   * @param {Object} item @param {Object} idx TEAM.teamIndex of the version @param {{id:string}} me @returns {'performer'|'slot'|null}
    */
-  function listReason(item, me) {
-    const lists = AL.accessOf(item);
-    const held = Array.isArray(me.positions) ? me.positions : Array.isArray(me.roles) ? me.roles : [];
-    const byName = lists.responsible.some((e) => e.kind === 'user' && e.id === me.id);
-    if (byName) return 'named';
-    if (lists.responsible.some((e) => e.kind === 'position' && held.indexOf(e.id) !== -1)) return 'role';
-    const entries = (item.value && item.value.entries) || {};
-    const voted = (k) => !!entries[k] && !!entries[k].data && ['go', 'no_go'].indexOf(entries[k].data.vote) !== -1;
-    if (item.def.type === 'approval' && AL.matches(me, lists.approvers)) return lists.approvers.some((e) => e.kind === 'user' && e.id === me.id) ? 'named' : 'role';
-    if (item.def.type === 'gonogo') {
-      const open = AL.voteKeys(item).filter((k) => AL.matches(me, [AL.parseVoteKey(k)]) && !voted(k));
-      if (open.length) return open.some((k) => AL.parseVoteKey(k).kind === 'user') ? 'named' : 'role';
-    }
-    return null;
+  function teamReason(item, idx, me) {
+    const keys = TEAM.slotKeys(item);
+    if (keys.length) return keys.some((k) => TEAM.canActForSlot(me.id, item, k, idx) && !slotDecided(item, k)) ? 'slot' : null;
+    return TEAM.canPerform(me.id, item, idx) ? 'performer' : null;
+  }
+
+  /** @param {Object} doc @param {{id:string}} user @param {Object|null} settings @returns {boolean} a manager of the version or an owner of its system */
+  function managesVersion(doc, user, settings) {
+    const va = VA();
+    return va.managersOf(doc).indexOf(user.id) !== -1 || va.ownersOf(settings || null, doc.meta.productId.value).indexOf(user.id) !== -1;
   }
 
   /**
-   * Open fields of active versions that are mine: I am its assignee, I am named in or hold a position of its responsible list, or it is a decision field whose approvers list has me and my slot is open.
-   * (An empty list is nobody's task.) In addition every open counted row of a
-   * list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date), placed before the field's own entry.
+   * Open fields of active versions that are mine: I am its assignee, or I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open).
+   * An unstaffed field is nobody's task. In addition every open counted row of a list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date),
+   * placed before the field's own entry; and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
-   * @param {Object[]} docs version documents @param {{id:string, positions?:string[], roles?:string[]}|null} user @param {Date|string|number} now
-   * @returns {{kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
-   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'named'|'role', rowId?:string, rowTitle?:string}[]} in document order
+   * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null}} [opts] settings supply the system owners (for staff tasks)
+   * @returns {({kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'performer'|'slot', rowId?:string, rowTitle?:string}
+   *   |{kind:'staff', versionId:string, versionName:string, positionId:string, lockedCount:number, reason:'staff'})[]} in document order
    */
-  function myTasks(docs, user, now) {
-    if (!user) return [];
+  function myTasks(docs, user, now, opts) {
+    if (!user || !nonBlank(user.id)) return [];
+    const settings = opts && opts.settings ? opts.settings : null;
     const out = [];
     (docs || []).forEach((doc) => {
       if (!isVersionDoc(doc) || !C.isActiveStatus(doc.meta.status.value)) return;
+      const idx = TEAM.teamIndex(doc);
       C.visibleStages(doc).forEach((stage) => C.visibleValueItems(stage).forEach((item) => {
         if (item.def.type === 'list_tasks' && !C.hasValidNA(item)) {
           L.openTasksFor(item, user.id).forEach((t) => out.push({
@@ -300,14 +312,18 @@
         }
         if (C.isItemComplete(item)) return;
         const assignee = item.value && nonBlank(item.value.assignee) ? item.value.assignee : null;
-        const mine = assignee !== null && assignee === user.id;
-        const reason = mine ? 'assignee' : listReason(item, user);
+        const reason = assignee !== null && assignee === user.id ? 'assignee' : teamReason(item, idx, user);
         if (!reason) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
           dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason
         });
       }));
+      if (managesVersion(doc, user, settings)) {
+        TEAM.unstaffedPositions(doc, idx).forEach((p) => out.push({
+          kind: 'staff', versionId: doc.id, versionName: doc.meta.name.value, positionId: p, lockedCount: TEAM.lockedCount(doc, p, idx), reason: 'staff'
+        }));
+      }
     });
     return out;
   }

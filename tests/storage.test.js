@@ -187,7 +187,7 @@ test('a corrupt file is never overwritten by save', async () => {
 
 test('a file with a newer schemaVersion is read-only for save', async () => {
   const { fs, store } = setup();
-  const newer = Object.assign(makeVersionDoc(), { schemaVersion: 3 });
+  const newer = Object.assign(makeVersionDoc(), { schemaVersion: 4 });
   fs.put(PATH, JSON.stringify(newer));
   const r = await store.save(PATH, { base: makeVersionDoc(), dirty: statusDirty('testing', ''), actor: DANA });
   assert.strictEqual(r.status, 'readonly');
@@ -203,7 +203,7 @@ test('save on a file that disappeared (archived by someone) reports missing', as
 
 test('saving a template file bumps its root rev once per save', async () => {
   const fs = createFakeFs();
-  const tpl = { schemaVersion: 1, id: 'tpl_x0000001', rev: 7, def: E.newElement({ name: 'a' }, DANA, T0), rules: E.newElement({ releaseGate: 'warn' }, DANA, T0), stages: [] };
+  const tpl = { schemaVersion: 3, id: 'tpl_x0000001', rev: 7, def: E.newElement({ name: 'a' }, DANA, T0), rules: E.newElement({ releaseGate: 'warn' }, DANA, T0), stages: [] };
   fs.put('templates/tpl_x0000001.json', JSON.stringify(tpl));
   const store = createStorage(fs, { now: clockFor() });
   const r = await store.save('templates/tpl_x0000001.json', { base: tpl, dirty: { def: { baseRev: 1, newContent: { name: 'b' }, note: '' } }, actor: DANA });
@@ -225,10 +225,10 @@ test('createDocument writes a new file and refuses to overwrite an existing one'
 test('writeVerified writes and confirms by re-reading', async () => {
   const fs = createFakeFs();
   const store = createStorage(fs, { now: clockFor() });
-  assert.strictEqual((await store.writeVerified('archive/2026/a.json', { schemaVersion: 1, x: 1 })).ok, true);
+  assert.strictEqual((await store.writeVerified('archive/2026/a.json', { schemaVersion: 3, x: 1 })).ok, true);
   assert.strictEqual(fs.peek('archive/2026/a.json').x, 1);
-  fs.hooks.afterWrite = async (p) => fs.put(p, '{"schemaVersion":1,"x":2}');
-  const bad = await store.writeVerified('archive/2026/b.json', { schemaVersion: 1, x: 1 });
+  fs.hooks.afterWrite = async (p) => fs.put(p, '{"schemaVersion":3,"x":2}');
+  const bad = await store.writeVerified('archive/2026/b.json', { schemaVersion: 3, x: 1 });
   assert.strictEqual(bad.ok, false);
 });
 

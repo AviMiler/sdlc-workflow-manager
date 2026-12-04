@@ -1,4 +1,4 @@
-// Storage layer over an injectable fs interface: classified reads, the optimistic-concurrency save algorithm (DATA_MODEL §7), the injected authorizer hook (the single permission enforcement point), schema migration, directory loading with lastModified cache.
+// Storage layer over an injectable fs interface: classified reads, the optimistic-concurrency save algorithm (DATA_MODEL §7), the injected authorizer hook (the single permission enforcement point), settings/users schema migration, directory loading with lastModified cache.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -65,7 +65,7 @@
     const authorizer = o.authorizer || null;
 
     /**
-     * Reads and classifies a JSON file (settings/users/versions/templates may be at schemaVersion 2, see schema.maxVersionFor; a v1 version/template comes back upgraded to v2 in memory, see schema.upgradeStructure). Never throws.
+     * Reads and classifies a JSON file (settings/users may be at schemaVersion 2, versions/templates at 3, see schema.maxVersionFor). Never throws.
      * @param {string} path
      * @returns {Promise<{state:'ok'|'newer'|'corrupt'|'missing'|'unreadable', doc?:Object, error?:string}>}
      */
@@ -76,9 +76,7 @@
       } catch (e) {
         return isNotFound(e) ? { state: 'missing' } : { state: 'unreadable', error: messageOf(e) };
       }
-      const r = S.classify(text, S.maxVersionFor(path));
-      if (r.state === 'ok') r.doc = S.upgradeStructure(path, r.doc) || r.doc; // a v1 version/template is handed on as v2 (in memory only); a user save persists it
-      return r;
+      return S.classify(text, S.maxVersionFor(path));
     }
 
     /** Raw access handed to the authorizer: it reads and lists on its own, unauthorized (it is the authorizer). */
@@ -97,7 +95,7 @@
         return { ok: false, error: messageOf(e) };
       }
       const back = await readJson(path);
-      if (back.state === 'ok' && E.contentEquals(back.doc, S.upgradeStructure(path, doc) || doc)) return { ok: true }; // the read-back of a v1 document is its v2 upgrade
+      if (back.state === 'ok' && E.contentEquals(back.doc, doc)) return { ok: true };
       return { ok: false, state: back.state, error: 'Verification failed: content on disk differs from what was written' };
     }
 
@@ -130,7 +128,7 @@
     /**
      * The save algorithm: fresh read, element-level merge, write, read-back verify; up to maxAttempts.
      * Nothing is written when there are unresolved conflicts, missing notes, or an 'edit' resolution.
-     * Corrupt files are never overwritten; files with a newer schemaVersion are read-only.
+     * Corrupt files are never overwritten; files with a newer schemaVersion are read-only and never converted.
      * `dirty` is never mutated, so after any non-'saved' result the caller still holds the edits.
      * @param {string} path
      * @param {{base:Object, dirty:Object<string,Object>, actor:{id:string,name:string}, resolutions?:Object<string,Object>, requireNoteOnOverride?:boolean}} req

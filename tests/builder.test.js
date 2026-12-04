@@ -16,6 +16,9 @@ const diskItem = (app, label) => {
 };
 const fakeDrag = () => ({ dataTransfer: { setData() {}, getData: () => '', effectAllowed: '', dropEffect: '' }, clientY: 0 });
 
+/** Gives the field being edited to every team member (a new value field needs performers before "הוספה"). */
+const everyone = (app) => setChecked(H.switchNamed(inspector(app), 'כל חברי הגירסה'), true);
+
 async function openBuilder() {
   const app = await bootSignedIn();
   await openTemplate(app, TPL);
@@ -67,6 +70,9 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   assert.match(errors(insp), /יש להזין שם לשדה/);
   typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'אישור NOC');
   click(btn(inspector(app), 'הוספה'));
+  assert.match(errors(inspector(app)), /יש לבחור מי מבצע את השדה/, 'a value field needs performers');
+  setChecked(H.checkboxOf(inspector(app), 'QA'), true);
+  click(btn(inspector(app), 'הוספה'));
   await flush();
   assert.deepStrictEqual(fieldLabels(stageCard(app, 'התקנה')), ['מועד התקנה', 'NOC עודכן', 'Smoke', 'אישור NOC']);
   assert.ok(has(fieldCard(app, 'אישור NOC'), 'is-selected'));
@@ -78,7 +84,8 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   assert.strictEqual(saved.stage.def.title, 'התקנה');
   assert.strictEqual(saved.item.def.type, 'approval');
   assert.strictEqual(saved.item.def.config.requireCommentOnReject, true);
-  assert.strictEqual('role' in saved.item.def.config, false, 'who approves is the approvers list now, not the config');
+  assert.strictEqual('role' in saved.item.def.config, false, 'who approves is the performers of the field (its access element), not the config');
+  assert.deepStrictEqual(saved.item.access.performers, ['qa']);
   assert.strictEqual(savebar(app).hidden, true);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
@@ -89,7 +96,7 @@ test('field inspector: requirement (segmented) and N/A switch apply with "החל
   let insp = inspector(app);
   assert.strictEqual(inputs(rowByLabel(insp, 'שם השדה'))[0].value, 'NOC עודכן');
   click(btn(rowByLabel(insp, 'דרישה'), 'רשות'));
-  setChecked(findAll(insp, (n) => n.tag === 'input' && n.attrs.role === 'switch')[0], true);
+  setChecked(H.switchNamed(insp, 'מותר לסמן "לא רלוונטי" (עם סיבה)'), true);
   click(btn(insp, 'החל'));
   await flush();
   await save(app);
@@ -303,6 +310,7 @@ test('palette groups the eight list types under "רשימות"; a list_table is 
 
   const insp = inspector(app);
   typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'שירותים מושפעים');
+  everyone(app);
   click(btn(insp, 'הוספה'));
   assert.match(errors(insp), /בטבלה חייבת להיות לפחות עמודה אחת/);
   click(byText(insp, 'button', 'הגדרות סוג'));
@@ -331,6 +339,7 @@ test('once a list_table is saved, its column kind is locked and removing the col
   click(ofClass(palette(app), 'tp-tile').find((t) => titleOf(t, 'tp-label') === 'טבלה דינמית'));
   await flush();
   typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], 'טבלה');
+  everyone(app);
   click(byText(inspector(app), 'button', 'הגדרות סוג'));
   click(byText(inspector(app), 'button', '+ עמודה'));
   typeInto(findAll(inspector(app), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם העמודה')[0], 'שירות');

@@ -1,4 +1,4 @@
-// One field row of the version form: label, type editor, "not relevant" with reason, due date / assignee, "updated by X, Y ago", history popup, dirty / locked state.
+// One field row of the version form: label, type editor, "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -14,30 +14,30 @@
   const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
   const E = root.VT.elements;
+  const TEAM = root.VT.team;
 
   /**
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
-   * @property {boolean} [fillReadOnly] the user lacks version.fill: editors and due/assignee are disabled
-   * @property {(item:Object)=>boolean} [canFill] per-field version of fillReadOnly (membership and the field's responsible list); wins over fillReadOnly
+   * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
+   * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
+   * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
    * @property {boolean} [screensReadOnly] the user lacks version.screens.edit: an embed field's "change address" is hidden
-   * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user without the field's position
+   * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user who is not a performer (or not on that slot's position)
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
    * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
    */
 
-  /** Label shown for a history source key: checklist entry label, go-no-go role name, or the key itself. */
+  /** Label shown for a history source key: checklist entry label, the position name of an approval / go-no-go slot, or the key itself. */
   function sourceLabel(item, key, ctx) {
     if (key === null) return 'ערך';
     if (F.isList(item.def.type)) return 'שורה: ' + L.rowTitle(item, key);
     const cfg = item.def.config || {};
     const e = (cfg.entries || []).find((x) => x.id === key);
     if (e) return e.label;
-    const AL = root.VT.accessLists;
-    if (!AL.isVoteKeyFor(AL.accessOf(item).approvers, key)) return key;
-    const row = AL.parseVoteKey(key);
-    return row.kind === 'user' ? root.VT.ui.versionOptions.userName(ctx, row.id) : SET.roleName(ctx.settings, row.id);
+    const slotted = item.def.type === 'gonogo' || item.def.type === 'approval';
+    return slotted && /^[a-z][a-z0-9_]*$/.test(key) ? SET.roleName(ctx.settings, key) : key;
   }
 
   /** History popup: the current content and up to 10 previous ones for the value and each of its entries. */
@@ -62,8 +62,10 @@
 
     const env = {
       ctx, item, doc: () => session.working, readOnly: !!o.readOnly, screensReadOnly: !!o.screensReadOnly, lockDecisions: !!o.lockDecisions,
-      /** per field: the user is not on this field's responsible list (or lacks version.fill / membership) */
-      get fillReadOnly() { return root.VT.accessLists.accessOf(item()).damaged || (o.canFill ? !o.canFill(item()) : !!o.fillReadOnly); },
+      /** per field: no valid performers (damaged), or the user is not one of them (a position nobody is assigned to locks the field for everyone) */
+      get performReadOnly() { return TEAM.performersSpec(item()).damaged || (o.canPerform ? !o.canPerform(item()) : false); },
+      /** @param {string} key a position id @returns {boolean} the user may act for that position's slot of an "all" approval / go-no-go */
+      canActForSlot: (key) => (o.canActForSlot ? o.canActForSlot(item(), key) : true),
       setData(partial, note) {
         const cur = (item().value && item().value.data) || {};
         session.patch(valuePath, { data: VE.mergeData(cur, partial) }, note);
@@ -130,13 +132,17 @@
     const note = h('div', { class: 'field-note' });
     const label = h('div', { class: 'field-label' }, h('span', { class: 'field-type-icon' }, C.icon('ft-' + def.type)), def.label, def.requirement === 'block' ? h('span', { class: 'required-mark', title: 'חובה חוסמת' }, '*') : null,
       def.help ? h('div', { class: 'muted' }, def.help) : null,
-      !display && root.VT.accessLists.accessOf(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'רשימות האחראים של השדה פגומות, ולכן השדה סגור לעריכה. מנהל הגירסה צריך לתקן אותן בטאב "אחריות וחברים".') : null,
-      !display && root.VT.accessLists.accessOf(item()).responsible.length ? h('div', { class: 'field-owners' }, 'אחראים: ', root.VT.ui.accessChips.chips(ctx, root.VT.accessLists.accessOf(item()).responsible, { readOnly: true })) : null);
-    const row = h('div', { class: 'field-row' }, label, editorBox, h('div', { class: 'field-meta' }, updated, history, details), note);
+      TEAM.performersSpec(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null,
+      h('div', { class: 'field-performers' }, 'מבצעים: ', root.VT.ui.teamChips.specChips(ctx, item())));
+    const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true });
+    const row = h('div', { class: 'field-row' }, label, editorBox, h('div', { class: 'field-meta' }, updated, history, details), waitingLine, note);
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
-      const locked = es.locked || !!o.readOnly || env.fillReadOnly;
+      const waiting = o.waiting ? o.waiting(item()) : [];
+      const locked = es.locked || !!o.readOnly || env.performReadOnly;
+      waitingLine.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
+      waitingLine.hidden = !waiting.length;
       editorBox.disabled = locked;
       details.disabled = locked;
       const info = VE.updateInfo(item());
@@ -144,7 +150,7 @@
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
       note.textContent = lines.join(' · ');
       note.hidden = lines.length === 0;
-      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '');
+      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (waiting.length ? ' is-waiting' : '');
     }
     return { el: row, update };
   }

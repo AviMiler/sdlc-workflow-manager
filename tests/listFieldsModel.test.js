@@ -157,7 +157,12 @@ test('lastEdit of a list field reflects the newest row edit', () => {
 // ---------- dashboard ----------
 
 const YOSI_USER = { id: YOSI.id, name: YOSI.name, roles: ['docs'] };
-const tasksDoc = (rows, over, value) => docWith('list_tasks', rows, {}, value, Object.assign({ ownerRole: 'ops' }, over || {}));
+/** A list_tasks field performed by "ops" (override with over.performers); ops is staffed by usr_ops00001 and docs by YOSI. */
+const tasksDoc = (rows, over, value) => {
+  const doc = docWith('list_tasks', rows, {}, value, Object.assign({ performers: ['ops'] }, over || {}));
+  doc.team = { ['ops:usr_ops00001']: E.newElement({ hidden: false }, DANA, T0), ['docs:' + YOSI.id]: E.newElement({ hidden: false }, DANA, T0) };
+  return doc;
+};
 const rowTasks = (docs, user) => D.myTasks(docs, user, NOW).filter((t) => t.kind === 'row');
 
 test('myTasks: an open list_tasks row appears for its assignee as its own entry with the row title and due date; others do not see it', () => {
@@ -184,15 +189,15 @@ test('myTasks: a row disappears when done, hidden or empty; the whole field when
   assert.strictEqual(rowTasks([tasksDoc(rows(), { hidden: true })], YOSI_USER).length, 0);
 });
 
-test('myTasks: a row is overdue by its own due date; the field still shows by the role rule as before', () => {
+test('myTasks: a row is overdue by its own due date; the field still shows by the team rule as before', () => {
   const doc = tasksDoc({ row_aaaaaaaa: task('באיחור', YOSI.id, 'open', '2026-12-01') });
   assert.strictEqual(rowTasks([doc], YOSI_USER)[0].overdue, true);
-  const byRole = D.myTasks([doc], { id: 'usr_ops00001', roles: ['ops'] }, NOW);
+  const byRole = D.myTasks([doc], { id: 'usr_ops00001' }, NOW);
   assert.deepStrictEqual(byRole.map((t) => [t.kind, t.itemId]).filter((x) => x[1] === 'itm_list0001'), [['field', 'itm_list0001']]);
 });
 
 test('existing field entries carry kind "field"; row entries come before the field entry of the same list', () => {
-  const doc = tasksDoc({ row_aaaaaaaa: task('משימה', YOSI.id, 'open') }, { ownerRole: 'docs' });
+  const doc = tasksDoc({ row_aaaaaaaa: task('משימה', YOSI.id, 'open') }, { performers: ['docs'] });
   const mine = D.myTasks([doc], YOSI_USER, NOW).filter((t) => t.itemId === 'itm_list0001');
   assert.deepStrictEqual(mine.map((t) => t.kind), ['row', 'field']);
   assert.ok(D.myTasks([makeVersionDoc()], { id: 'u', roles: ['dev'] }, NOW).every((t) => t.kind === 'field'));

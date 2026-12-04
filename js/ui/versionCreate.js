@@ -1,4 +1,4 @@
-// View 'versionNew' (SPEC 5.4): choose product + template, fill the version details, check for a duplicate, create the file from the template and open it.
+// View 'versionNew' (SPEC 5.4): choose product + template, fill the version details, pick the version team (per position of the template, active holders only; an empty position stays unstaffed), check for a duplicate, create the file from the template and open it.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -8,7 +8,7 @@
   const C = root.VT.ui.controls;
   const O = root.VT.ui.versionOptions;
   const toast = root.VT.ui.toast;
-  const AL = root.VT.accessLists;
+  const TEAM = root.VT.team;
 
   const ERROR_TEXT = {
     name: 'יש להזין שם', versionNumber: 'יש להזין מספר גירסה', productId: 'יש לבחור מערכת', templateId: 'יש לבחור תבנית', plannedRelease: 'תאריך שחרור לא תקין'
@@ -27,31 +27,48 @@
     return { error: 'שם קובץ תפוס, נסו שוב' };
   }
 
-  /** @param {Object} tpl a template document @returns {string[]} the positions its visible stages and fields list (responsible or approvers), in order of appearance */
-  function templatePositions(tpl) {
-    const ids = [];
-    (tpl.stages || []).filter((s) => !s.def.hidden).forEach((s) => [s].concat((s.items || []).filter((i) => !i.def.hidden)).forEach((n) => {
-      const a = AL.accessOf(n);
-      a.responsible.concat(a.approvers).forEach((e) => { if (e.kind === 'position' && ids.indexOf(e.id) === -1) ids.push(e.id); });
-    }));
-    return ids;
+  /** @param {Object<string,string[]>} picks position -> chosen user ids @returns {Object} the picks in the shape of a team index (so TEAM.lockedCount can count what would stay locked) */
+  function indexOfPicks(picks) {
+    const byPosition = {};
+    const members = [];
+    Object.keys(picks).forEach((pos) => { if (picks[pos].length) { byPosition[pos] = picks[pos].slice(); picks[pos].forEach((u) => { if (members.indexOf(u) === -1) members.push(u); }); } });
+    return { byPosition, members, damagedKeys: [], damagedMap: false };
   }
 
   /**
-   * "בחירת אנשים לפי תפקידי התבנית": per position the template lists, a checkbox list of the active users who hold it (nobody else can be picked). `picks` is mutated.
+   * "צוות הגירסה": a row per position the template's fields use, with a checkbox per active user who holds it (nobody else can be picked). An empty position is allowed and says
+   * how many fields stay locked ("יישאר לא משובץ, N שדות יהיו נעולים"), recomputed at every pick. `picks` is mutated.
    * @param {Object} ctx @param {Object} tpl @param {Object<string,string[]>} picks @returns {HTMLElement}
    */
-  function picksSection(ctx, tpl, picks) {
-    const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
-    const rows = templatePositions(tpl).map((pos) => {
-      const holders = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active' && root.VT.users.positionsOf(users[id]).indexOf(pos) !== -1);
-      return C.row(root.VT.settings.roleName(ctx.settings, pos), holders.length
-        ? h('div', { class: 'chip-group' }, holders.map((id) => C.checkbox(users[id].name, (picks[pos] || []).indexOf(id) !== -1, (on) => {
-          picks[pos] = (picks[pos] || []).filter((x) => x !== id).concat(on ? [id] : []);
-        })))
-        : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה'), 'רק מחזיקי התפקיד');
+  function teamSection(ctx, tpl, picks) {
+    const positions = TEAM.positionsOfDoc(tpl);
+    const noteOf = {};
+    const updateNotes = () => {
+      const idx = indexOfPicks(picks);
+      positions.forEach((pos) => {
+        const n = (picks[pos] || []).length ? 0 : TEAM.lockedCount(tpl, pos, idx);
+        const text = (picks[pos] || []).length ? '' : 'יישאר לא משובץ, ' + (n === 1 ? 'שדה אחד יהיה נעול' : n + ' שדות יהיו נעולים');
+        root.VT.dom.mount(noteOf[pos], text ? h('span', { class: 'chip chip-warn' }, text) : null);
+      });
+    };
+    const rows = positions.map((pos) => {
+      const holders = root.VT.ui.teamChips.holders(ctx, pos);
+      noteOf[pos] = h('div', { class: 'team-note' });
+      return h('div', { class: 'team-create-row', dataset: { position: pos } },
+        h('div', { class: 'team-create-pos' }, root.VT.ui.teamChips.label(ctx, pos)),
+        holders.length
+          ? h('div', { class: 'chip-group' }, holders.map((u) => C.checkbox(u.label, (picks[pos] || []).indexOf(u.id) !== -1, (on) => {
+            picks[pos] = (picks[pos] || []).filter((x) => x !== u.id).concat(on ? [u.id] : []);
+            updateNotes();
+          })))
+          : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה'),
+        noteOf[pos]);
     });
-    return h('div', { class: 'card form-grid' }, h('h3', null, 'בחירת אנשים לפי תפקידי התבנית'), rows.length ? rows : h('p', { class: 'muted' }, 'התבנית אינה מגדירה תפקידים.'));
+    const el = h('div', { class: 'card form-grid team-create' }, h('h3', null, 'צוות הגירסה'),
+      h('p', { class: 'muted' }, 'משבצים לכל תפקיד את מי שיבצע את שדותיו. אפשר להשאיר תפקיד ריק: שדותיו יהיו נעולים עד שישובץ מישהו.'),
+      rows.length ? rows : h('p', { class: 'muted' }, 'התבנית אינה מגדירה תפקידים.'));
+    updateNotes();
+    return el;
   }
 
   /**
@@ -74,13 +91,27 @@
     const f = { productId: products[0].id, templateId: preset.id, name: '', versionNumber: '', versionType: preset.versionType, plannedRelease: '', jiraLink: '', notes: '' };
     const picks = {};
     const picksSlot = h('div');
-    const drawPicks = () => { Object.keys(picks).forEach((k) => delete picks[k]); root.VT.dom.mount(picksSlot, picksSection(ctx, tpls.find((t) => t.id === f.templateId), picks)); };
+    const createBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה');
+    /** @returns {{stageId:string,itemId:string,label:string}[]} fields of the chosen template that have no valid performers (a version cannot be opened from it) */
+    const brokenFields = () => TEAM.itemsWithoutPerformers(tpls.find((t) => t.id === f.templateId));
+    const drawPicks = () => {
+      Object.keys(picks).forEach((k) => delete picks[k]);
+      const broken = brokenFields();
+      createBtn.disabled = broken.length > 0;
+      if (broken.length) {
+        root.VT.dom.mount(picksSlot, h('div', { class: 'banner banner-error', role: 'alert' },
+          'לא ניתן לפתוח גירסה מהתבנית: ' + (broken.length === 1 ? 'לשדה אחד' : 'ל-' + broken.length + ' שדות') + ' אין מבצעים (' + broken.slice(0, 3).map((m) => '"' + (m.label || 'ללא שם') + '"').join(', ') + '). יש לתקן את התבנית בלשונית "תבניות".'));
+        return;
+      }
+      root.VT.dom.mount(picksSlot, teamSection(ctx, tpls.find((t) => t.id === f.templateId), picks));
+    };
     const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
     const setError = (nodes) => { root.VT.dom.mount(errorBox, nodes); errorBox.hidden = !nodes; };
     const set = (k) => (v) => { f[k] = v; };
     const typeSel = C.select(O.VERSION_TYPES, f.versionType, set('versionType'));
 
     async function create() {
+      if (brokenFields().length) return;
       const bad = VE.validateNewVersion(f);
       if (bad.length) { setError(bad.map((k) => h('div', null, ERROR_TEXT[k]))); return; }
       const entries = (await ctx.store.loadVersions()).entries;
@@ -119,7 +150,7 @@
       picksSlot,
       errorBox,
       h('div', { class: 'form-actions' },
-        h('button', { type: 'button', class: 'btn btn-primary', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה'),
+        createBtn,
         h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('dashboard') }, 'ביטול')));
     drawPicks();
   }

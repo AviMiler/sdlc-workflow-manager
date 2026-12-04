@@ -47,6 +47,23 @@ test('item blocked: blocked status, rejected approval, no_go vote', () => {
   assert.strictEqual(C.isItemBlocked(P.findItem(doc, 'itm_gng00001').item), true);
 });
 
+test('a not-relevant mark never counts on a decision counted per position (go/no-go, approval of kind "all"): the field stays blocked and incomplete', () => {
+  const doc = makeVersionDoc();
+  setDef(doc, 'itm_gng00001', { allowNA: true });
+  setValue(doc, 'itm_gng00001', { na: { reason: 'לא רלוונטי' } }, { qa: E.newElement({ data: { vote: 'no_go' } }, DANA, T0) });
+  const gng = P.findItem(doc, 'itm_gng00001').item;
+  assert.strictEqual(C.hasValidNA(gng), false);
+  assert.strictEqual(C.isItemBlocked(gng), true, 'the no_go vote still blocks');
+  assert.strictEqual(C.isItemComplete(gng), false);
+  setDef(doc, 'itm_appr0001', { allowNA: true, config: { approvalMode: 'all', requireCommentOnReject: true } });
+  setValue(doc, 'itm_appr0001', { na: { reason: 'לא רלוונטי' } }, { qa: E.newElement({ data: { decision: 'rejected', comment: 'x' } }, DANA, T0) });
+  const all = P.findItem(doc, 'itm_appr0001').item;
+  assert.strictEqual(C.isItemBlocked(all), true);
+  assert.strictEqual(C.isItemComplete(all), false);
+  setDef(doc, 'itm_appr0001', { config: { approvalMode: 'any' } });
+  assert.strictEqual(C.hasValidNA(P.findItem(doc, 'itm_appr0001').item), true, 'a plain approval still honours NA');
+});
+
 test('item overdue: has a past dueDate and is not complete', () => {
   const doc = makeVersionDoc();
   const it = () => P.findItem(doc, 'itm_task0001').item;

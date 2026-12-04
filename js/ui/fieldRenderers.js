@@ -9,6 +9,7 @@
   const SET = root.VT.settings;
   const L = root.VT.listTypes;
   const U = root.VT.urls;
+  const TEAM = root.VT.team;
 
   /**
    * What a renderer may use. All edits go through the session; the host updates its chrome after each one.
@@ -111,48 +112,63 @@
     return box;
   }
 
-  /** With permissions enforced the decision buttons are disabled for a user who lacks the field's position (the store would refuse the save anyway). @param {Object} env @param {string|null} entryKey go/no-go role */
-  function blockedFor(env, entryKey) {
-    const access = env.ctx.access;
-    if (env.lockDecisions && access && env.doc) return !(entryKey ? access.canVote(env.doc(), env.item(), entryKey) : access.canApprove(env.doc(), env.item()));
-    return !!env.fillReadOnly || (!!env.lockDecisions && !root.VT.fieldTypes.canDecide(env.item(), env.ctx.user, entryKey || undefined));
-  }
+  /** @param {Object} env @param {string|null} entryKey the position of an "all" approval / go-no-go slot (null: the single decision of an ordinary approval) @returns {boolean} the decision buttons are disabled (the user is not a performer; for a slot, not assigned to that position) */
+  const blockedFor = (env, entryKey) => !!env.performReadOnly || (!!entryKey && !env.canActForSlot(entryKey));
 
-  /** @param {Object} env @param {{kind:'user'|'position', id:string}} entry @returns {string} the name of the user, or of the position, an approvers row stands for */
-  function approverLabel(env, entry) {
-    return entry.kind === 'user' ? root.VT.ui.versionOptions.userName(env.ctx, entry.id) : SET.roleName(env.ctx.settings, entry.id);
+  /** @param {Object} env @param {Object} item @param {string} key @returns {string} who recorded the decision of a slot ("אושר על ידי ..."), or '' */
+  function slotBy(env, item, key) {
+    const e = item.value && item.value.entries && item.value.entries[key];
+    return e && e.by && e.by.name ? e.by.name : '';
   }
 
   function approval(item, env) {
-    const stateOf = () => {
-      const d = dataOf(env.item());
-      const decision = d.decision || 'pending';
-      return {
-        text: DECISION_TEXT[decision] || decision, comment: d.comment,
-        badge: decision === 'approved' ? 'badge-ok' : decision === 'rejected' ? 'badge-rejected' : '', tone: decision === 'approved' ? 'ok' : decision === 'rejected' ? 'danger' : 'muted'
+    const hint = root.VT.ui.teamChips.approvalHint(env.ctx, item);
+    const names = TEAM.performersSpec(item).positions.map((p) => SET.roleName(env.ctx.settings, p)).join(', ');
+    const buttons = [{ label: 'אשר', value: 'approved', tone: 'ok' }, { label: 'דחה', value: 'rejected', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }];
+    const toneOf = (decision) => (decision === 'approved' ? 'ok' : decision === 'rejected' ? 'danger' : 'muted');
+    const badgeOf = (decision) => (decision === 'approved' ? 'badge-ok' : decision === 'rejected' ? 'badge-rejected' : '');
+    if (TEAM.approvalModeOf(item) !== 'all') {
+      const stateOf = () => {
+        const d = dataOf(env.item());
+        const decision = d.decision || 'pending';
+        return { text: DECISION_TEXT[decision] || decision, comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision) };
       };
-    };
-    const approvers = root.VT.accessLists.accessOf(item).approvers.map((e) => approverLabel(env, e)).join(', ');
-    return decisionBox(stateOf, [{ label: 'אשר', value: 'approved', tone: 'ok' }, { label: 'דחה', value: 'rejected', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }],
-      approvers, (decision, comment) => env.decide({ decision, comment }), { hint: approvers ? 'מאשרים: ' + approvers : 'לא הוגדרו מאשרים', blocked: () => blockedFor(env, null) });
+      return decisionBox(stateOf, buttons, names, (decision, comment) => env.decide({ decision, comment }), { hint: hint || 'אישור של מבצע אחד', blocked: () => blockedFor(env, null) });
+    }
+    const wrap = h('div', { class: 'approval-all' }, h('div', { class: 'decision-hint' }, hint || 'נדרש אישור של כל התפקידים'));
+    const keys = TEAM.slotKeys(item);
+    if (!keys.length) wrap.appendChild(h('div', { class: 'muted' }, 'לא הוגדרו תפקידים מאשרים'));
+    keys.forEach((key) => {
+      const stateOf = () => {
+        const cur = env.item();
+        const d = entryData(cur, key);
+        const decision = d.decision || 'pending';
+        const by = decision === 'approved' ? slotBy(env, cur, key) : '';
+        return { text: (DECISION_TEXT[decision] || decision) + (by ? ' · אושר על ידי ' + by : ''), comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision) };
+      };
+      const label = SET.roleName(env.ctx.settings, key);
+      wrap.appendChild(h('div', { class: 'list-row approval-slot', dataset: { position: key } }, h('strong', null, label),
+        decisionBox(stateOf, buttons, label, (decision, comment) => env.decide({ entryKey: key, decision, comment }), { flat: true, blocked: () => blockedFor(env, key) })));
+    });
+    return wrap;
   }
 
   function gonogo(item, env) {
     const wrap = h('div', { class: 'gonogo' });
-    const AL = root.VT.accessLists;
-    const keys = AL.voteKeys(item);
-    if (!keys.length) wrap.appendChild(h('div', { class: 'muted' }, 'לא הוגדרו מאשרים'));
+    const keys = TEAM.slotKeys(item);
+    if (!keys.length) wrap.appendChild(h('div', { class: 'muted' }, 'לא הוגדרו תפקידים מצביעים'));
     keys.forEach((role) => {
       const stateOf = () => {
         const d = entryData(env.item(), role);
         const vote = d.vote || 'pending';
+        const by = vote !== 'pending' ? slotBy(env, env.item(), role) : '';
         return {
-          text: VOTE_TEXT[vote] || vote, comment: d.comment,
+          text: (VOTE_TEXT[vote] || vote) + (by ? ' · ' + by : ''), comment: d.comment,
           badge: vote === 'go' ? 'badge-ok' : vote === 'no_go' ? 'badge-rejected' : '', tone: vote === 'go' ? 'ok' : vote === 'no_go' ? 'danger' : 'muted'
         };
       };
-      const label = approverLabel(env, AL.parseVoteKey(role));
-      wrap.appendChild(h('div', { class: 'list-row' }, h('strong', null, label),
+      const label = SET.roleName(env.ctx.settings, role);
+      wrap.appendChild(h('div', { class: 'list-row', dataset: { position: role } }, h('strong', null, label),
         decisionBox(stateOf, [{ label: 'Go', value: 'go', tone: 'ok' }, { label: 'No-Go', value: 'no_go', tone: 'danger' }, { label: 'אפס', value: 'pending', tone: 'ghost' }], label,
           (vote, comment) => env.decide({ entryKey: role, vote, comment }), { flat: true, blocked: () => blockedFor(env, role) })));
     });

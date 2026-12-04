@@ -14,9 +14,10 @@ async function setup(type, config, data, entries, envOver) {
   const app = await boot();
   const VT = app.VT;
   const item = { id: 'itm_x', def: { type, label: 'L', config: config || {} }, value: { data: data || {}, entries: entries || {}, na: null } };
-  // who approves lives in the access element; the old config keys of these fixtures (role / roles) are mapped the way the schema upgrade would
-  const approvers = (config && config.role ? [config.role] : (config && config.roles) || []).map((id) => ({ kind: 'position', id }));
-  if (approvers.length) item.access = { rev: 1, responsible: [], approvers };
+  // who approves is the field's performers (its access element): the fixtures name them with config.role / config.roles, moved out of the config here
+  const performers = config && config.role ? [config.role] : (config && config.roles) || [];
+  if (config) { delete config.role; delete config.roles; }
+  if (performers.length) item.access = { rev: 1, performers };
   const calls = [];
   const env = Object.assign({
     ctx: { settings: { roles: { list: [{ id: 'qa', name: 'QA' }, { id: 'dba', name: 'DBA' }] } }, usersDoc: { users: {} } },
@@ -27,7 +28,9 @@ async function setup(type, config, data, entries, envOver) {
       const cur = (item.value.entries[key] && item.value.entries[key].data) || {};
       item.value.entries[key] = { data: VT.versionEdit.mergeData(cur, partial) };
     },
-    decide(input) { calls.push(['decide', plain(input)]); return { ok: true }; }
+    decide(input) { calls.push(['decide', plain(input)]); return { ok: true }; },
+    performReadOnly: false,
+    canActForSlot: () => true
   }, envOver || {});
   const el = VT.ui.fieldRenderers.render(item, env);
   return { app, el, item, env, calls };
@@ -172,9 +175,9 @@ test('number shows its unit next to the input', async () => {
 test('approval card: shows the pending state and the role hint; a refused decision shows the reason and leaves the state alone', async () => {
   const r = await setup('approval', { role: 'qa', requireCommentOnReject: true }, {}, {}, { decide: () => ({ ok: false, reason: 'role' }) });
   assert.match(textOf(r.el), /ממתין/);
-  assert.match(textOf(r.el), /QA/);
+  assert.match(textOf(r.el), /נדרש אישור של אחד מ: QA/);
   click(byText(r.el, 'button', 'אשר'));
-  assert.match(textOf(r.el), /אין לך את התפקיד הנדרש/);
+  assert.match(textOf(r.el), /אינך משובץ לתפקיד שמבצע את השדה/);
   assert.match(textOf(r.el), /ממתין/);
 });
 
@@ -189,10 +192,31 @@ test('approval card: after an accepted decision the card shows the new state wit
   assert.strictEqual(findAll(r.el, (n) => n.tag === 'input')[0].value, 'נבדק');
 });
 
-test('go/no-go: one row per configured role, each voting through decide with its own entryKey', async () => {
-  const r = await setup('gonogo', { roles: ['qa', 'dba'], rule: 'all' }, {});
+test('approval of kind "all": one row per position with "אושר על ידי <name>", enabled only for the slots the user may act for; the hint says every position must approve', async () => {
+  const r = await setup('approval', { roles: ['qa', 'dba'], approvalMode: 'all' }, {}, { qa: { by: { id: 'u1', name: 'דנה' }, data: { decision: 'approved' } } },
+    { canActForSlot: (key) => key === 'dba' });
+  assert.match(textOf(r.el), /נדרש אישור של כל התפקידים: QA, DBA/);
+  const rows = withClass(r.el, 'approval-slot');
+  assert.strictEqual(rows.length, 2);
+  assert.match(textOf(rows[0]), /אושר על ידי דנה/);
+  assert.ok(buttons(rows[0]).every((b) => b.disabled), 'the QA slot is not one of the user slots');
+  assert.ok(buttons(rows[1]).every((b) => !b.disabled));
+  click(byText(rows[1], 'button', 'אשר'));
+  assert.deepStrictEqual(r.calls, [['decide', { entryKey: 'dba', decision: 'approved', comment: '' }]]);
+});
+
+test('approval of kind "any" is one box with the hint; it is disabled while the user is not a performer (performReadOnly)', async () => {
+  const r = await setup('approval', { roles: ['qa', 'dba'] }, {}, {}, { performReadOnly: true });
+  assert.strictEqual(withClass(r.el, 'approval-slot').length, 0);
+  assert.match(textOf(r.el), /נדרש אישור של אחד מ: QA, DBA/);
+  assert.ok(buttons(r.el).filter((b) => /אשר|דחה|אפס/.test(textOf(b))).every((b) => b.disabled));
+});
+
+test('go/no-go: one row per position of the field, each voting through decide with its own entryKey; a slot the user may not act for is disabled', async () => {
+  const r = await setup('gonogo', { roles: ['qa', 'dba'] }, {}, {}, { canActForSlot: (key) => key === 'dba' });
   const rows = withClass(r.el, 'list-row');
   assert.strictEqual(rows.length, 2);
+  assert.ok(buttons(rows[0]).every((b) => b.disabled));
   click(byText(rows[1], 'button', 'No-Go'));
   assert.deepStrictEqual(r.calls, [['decide', { entryKey: 'dba', vote: 'no_go', comment: '' }]]);
 });

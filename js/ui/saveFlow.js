@@ -19,7 +19,7 @@
 
   const KEPT = '\nהשינויים נשארו בטופס.';
   /** What the access tiers are called in a refusal (see permissionsRequired.evaluate: a tier shows as "@<tier>"). */
-  const TIER_LABELS = { '@manager': 'מנהל הגירסה', '@owner': 'אחראי המערכת', '@holders': 'מחזיק בתפקיד', '@fill': 'ברשימת האחראים', '@approve': 'ברשימת המאשרים', '@vote': 'ברשימת המאשרים' };
+  const TIER_LABELS = { '@manager': 'מנהל הגירסה', '@owner': 'אחראי המערכת', '@holders': 'מחזיק בתפקיד', '@perform': 'משובץ לתפקיד המבצע', '@slot': 'משובץ לתפקיד המבצע' };
 
   /** @param {{reason?:string, denied?:{objects:string[], reason:string}[]}} result a 'forbidden' save result @returns {string} Hebrew message naming what is missing */
   function forbiddenMessage(result) {
@@ -32,8 +32,9 @@
     if (denied.some((d) => d.cause === 'settings-unreadable')) return 'לא ניתן לקרוא את קובץ ההגדרות, ולכן לא ניתן לאמת מי אחראי המערכת.' + KEPT;
     if (denied.some((d) => d.cause === 'template-missing')) return 'התבנית לא נמצאה או מוסתרת, ולכן לא ניתן לפתוח גירסה ממנה.' + KEPT;
     if (result.reason === 'unknown-path') return 'הפעולה אינה מותרת.' + KEPT;
-    if (denied.some((d) => d.reason === 'not-listed')) return 'אינך ברשימת האחראים או המאשרים של השדה הזה.' + KEPT;
-    if (denied.some((d) => d.reason === 'position-restricted' || (d.objects || []).indexOf('@holders') !== -1)) return 'המשתמש שנבחר אינו מחזיק בתפקיד שהשדה מוגבל אליו.' + KEPT;
+    if (denied.some((d) => d.reason === 'not-listed')) return 'אינך משובץ לתפקיד שמבצע את השדה, או שהתפקיד לא משובץ.' + KEPT;
+    if (denied.some((d) => d.reason === 'not-version-position')) return 'התפקיד אינו בשימוש בגירסה הזו: יש להוסיף אותו לשדה לפני שמשבצים אליו.' + KEPT;
+    if (denied.some((d) => (d.objects || []).indexOf('@holders') !== -1)) return 'המשתמש שנבחר אינו מחזיק בתפקיד או שאינו פעיל.' + KEPT;
     if (denied.some((d) => d.reason === 'gate-blocked')) return 'שער השחרור חוסם את המעבר לשחרור: יש שדות חובה שלא הושלמו.' + KEPT;
     const labels = [];
     denied.forEach((d) => d.objects.forEach((o) => {

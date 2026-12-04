@@ -103,12 +103,12 @@ test('role matrix: choose a role, untick an object, save: only that role changes
   assert.ok(matrix, 'the matrix card names the role');
   const t = textOf(matrix);
   assert.ok(t.indexOf('גירסאות') !== -1 && t.indexOf('הרשאות') !== -1, 'grouped like the catalog');
-  assert.ok(t.indexOf('עריכת תבניות') !== -1 && t.indexOf('מילוי שדות') !== -1, 'with the object labels and descriptions');
+  assert.ok(t.indexOf('עריכת תבניות') !== -1 && t.indexOf('עריכת מבנה גירסה') !== -1, 'with the object labels and descriptions');
   setChecked(checkboxOf(matrix, 'יצירת תבניות'), false);
   click(saveBtn(app, 'שמירת הרשאות'));
   await flush();
   assert.strictEqual(roleOf(app, 'lead').objects.indexOf('template.create'), -1);
-  assert.ok(roleOf(app, 'lead').objects.indexOf('version.fill') !== -1);
+  assert.ok(roleOf(app, 'lead').objects.indexOf('version.meta.edit') !== -1);
   assert.strictEqual(JSON.stringify(roleOf(app, 'viewer')), before);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
@@ -251,21 +251,9 @@ test('memberships card: text only, pointing to the version tab and the settings 
   const app = await bossApp();
   const c = card(app, 'חברויות');
   assert.ok(c);
-  assert.ok(textOf(c).indexOf('אחריות וחברים') !== -1 && textOf(c).indexOf('הגדרות') !== -1);
+  assert.ok(textOf(c).indexOf('צוות') !== -1 && textOf(c).indexOf('הגדרות') !== -1);
   assert.strictEqual(findAll(c, (n) => n.tag === 'button' || n.tag === 'select').length, 0);
 });
-test('the permissions tab lists the pending join requests the signed-in holder may decide', async () => {
-  const w = W.world();
-  w.perms.roles.list.find((r) => r.id === 'boss').objects = w.perms.roles.list.find((r) => r.id === 'boss').objects.filter((o) => o !== 'members.manage');
-  w.perms.requests.req_aaaaaaaa = el({ userId: 'usr_none0001', scopeType: 'product', scopeId: W.PRD_B, productId: W.PRD_B, message: 'בקשה', status: 'pending' });
-  const app = await bootAs(BOSS, { world: w });
-  await open(app);
-  assert.ok(textOf(permTab(app, 'requests')).indexOf('1') !== -1, 'the tab badge counts the open request');
-  await goTab(app, 'requests');
-  assert.ok(card(app, 'בקשות הצטרפות'));
-  assert.ok(textOf(card(app, 'בקשות הצטרפות')).indexOf('משתמש חיצוני') !== -1);
-});
-
 test('the general card lists who holds scope.all', async () => {
   const app = await bossApp();
   assert.ok(textOf(card(app, 'הגדרה כללית')).indexOf('מנהל על') !== -1);

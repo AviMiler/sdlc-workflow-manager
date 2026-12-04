@@ -1,0 +1,190 @@
+// UI tests of the version "צוות" tab and the team-related parts of the version form (docs/VERSION_TEAM_DESIGN.md sections 4.2, 6, criteria 4, 5, 6, 9, 17): the team table, assign / remove by a manager,
+// lost positions, unused positions, damaged data warnings, the header badge, and the read-only line for a user who is neither on the team nor a manager.
+'use strict';
+const assert = require('node:assert');
+const { test } = require('./helpers/harness.js');
+const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
+const H = require('./helpers/uiHarness.js');
+const W = require('./helpers/permWorld.js');
+const TEAM = require('../js/core/team.js');
+const { el } = require('./helpers/permFixtures.js');
+
+const { bootAs, flush, click, setSelect, selects, modalBtn, hasClass: has, ofClass } = H;
+const LEAD = 'usr_lead0001'; // manager of A1 and owner of system A
+const SYS = 'usr_sys00001'; // on the A1 team (position dev)
+const NONE = 'usr_none0001'; // not on any team
+const QA1 = 'usr_qa000001';
+const hashFor = (file, tab) => '#/version?file=' + encodeURIComponent(file) + (tab ? '&tab=' + tab : '');
+
+const world = (over) => {
+  const w = W.world(Object.assign({ extraUsers: { [QA1]: { name: 'בודק', positions: ['qa'] }, usr_qa000002: { name: 'בודקת', positions: ['qa'] } } }, over || {}));
+  Object.keys(w.versions).forEach((f) => { w.versions[f].rules.requireNoteOnOverride = false; });
+  return w;
+};
+async function openTeam(userId, w, opts) {
+  const app = await bootAs(userId, { world: w, hash: hashFor(w.files.a1, 'team') });
+  app.w = w;
+  void opts;
+  return app;
+}
+const teamRow = (app, pos) => findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row') && n.dataset.position === pos)[0];
+const disk = (app, w) => app.mem.peek('versions/' + w.files.a1);
+const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור')); await flush(); };
+
+test('the tab opens from params.tab and shows a row per position of the version with its users; a position nobody is assigned to says how many fields are locked', async () => {
+  const w = world();
+  const app = await openTeam(LEAD, w);
+  assert.ok(has(findAll(app.$('view'), (n) => n.tag === 'button' && /tab-btn/.test(n.className) && textOf(n) === 'צוות')[0], 'btn-primary'), 'the team tab is the selected one');
+  const positions = TEAM.positionsOfDoc(w.docs.a1);
+  assert.deepStrictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row')).map((r) => r.dataset.position), positions);
+  assert.match(textOf(teamRow(app, 'dev')), /משתמש מערכת/, 'the team member of dev');
+  const qa = textOf(teamRow(app, 'qa'));
+  assert.ok(qa.indexOf('לא משובץ') !== -1 && /\d+ שדות נעולים|שדה אחד נעול/.test(qa), qa);
+  assert.strictEqual(ofClass(app.$('view'), 'team-unused').length, 0);
+});
+
+test('a manager assigns a holder through "+" (only active holders of the position are offered); saving writes team:<position>:<user> {hidden:false} with the history of who and when', async () => {
+  const w = world();
+  const app = await openTeam(LEAD, w);
+  const add = findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הוספה לתפקיד QA')[0];
+  click(add);
+  await flush();
+  const options = findAll(selects(app.$('modal-root'))[0], (n) => n.tag === 'option').map((o) => o.value).filter(Boolean);
+  assert.deepStrictEqual(options.sort(), [QA1, 'usr_qa000002'].sort(), 'holders of qa only');
+  setSelect(selects(app.$('modal-root'))[0], QA1);
+  click(modalBtn(app, 'הוספה'));
+  await flush();
+  assert.match(textOf(teamRow(app, 'qa')), /בודק/);
+  assert.strictEqual(textOf(teamRow(app, 'qa')).indexOf('לא משובץ'), -1, 'staffed now');
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  const entry = disk(app, w).team['qa:' + QA1];
+  assert.strictEqual(entry.hidden, false);
+  assert.strictEqual(entry.by.id, LEAD);
+  assert.ok(entry.at && entry.rev === 1);
+});
+
+test('"הסרה" hides the element (never deletes it); the user is gone from the row and the position is unstaffed again', async () => {
+  const w = world();
+  w.docs.a1.team['qa:' + QA1] = el({ hidden: false });
+  const app = await openTeam(LEAD, w);
+  assert.match(textOf(teamRow(app, 'qa')), /בודק/);
+  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הסרה')[0]);
+  await flush();
+  assert.strictEqual(textOf(teamRow(app, 'qa')).indexOf('בודק'), -1);
+  assert.ok(textOf(teamRow(app, 'qa')).indexOf('לא משובץ') !== -1);
+  await save(app);
+  assert.strictEqual(disk(app, w).team['qa:' + QA1].hidden, true);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('a user who lost the position after being assigned stays on it with the visible warning "אינו מחזיק עוד בתפקיד"; a user assigned to a position no field uses is marked "לא בשימוש"', async () => {
+  const w = world();
+  w.docs.a1.team['qa:' + SYS] = el({ hidden: false }); // usr_sys holds only "tester"
+  w.docs.a1.team['architect:' + QA1] = el({ hidden: false }); // no field of the version names this position
+  const app = await openTeam(LEAD, w);
+  assert.match(textOf(teamRow(app, 'qa')), /אינו מחזיק עוד בתפקיד/);
+  assert.ok(teamRow(app, 'architect'), 'the assigned-but-unused position keeps a row');
+  assert.match(textOf(teamRow(app, 'architect')), /לא בשימוש/);
+  assert.strictEqual(findAll(teamRow(app, 'architect'), (n) => n.tag === 'button' && /team-add/.test(n.className)).length, 0, 'nobody is added to a position no field uses');
+});
+
+test('only a manager of the version edits the team: another user sees it without "+", "הסרה" or the manager controls', async () => {
+  const w = world();
+  const app = await openTeam(SYS, w);
+  assert.ok(teamRow(app, 'dev'));
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'button' && (/team-add/.test(n.className) || n.attrs['aria-label'] === 'הסרה')).length, 0);
+  assert.strictEqual(byText(app.$('view'), 'button', 'הוספת מנהל'), undefined);
+});
+
+test('managers: the section lists the owner of the system (read-only tag) and the managers; a manager adds and removes one through the same session', async () => {
+  const w = world();
+  const app = await openTeam(LEAD, w);
+  assert.ok(textOf(app.$('view')).indexOf('אחראי מערכת') !== -1);
+  click(byText(app.$('view'), 'button', 'הוספת מנהל'));
+  await flush();
+  setSelect(selects(app.$('modal-root'))[0], QA1);
+  click(modalBtn(app, 'הוספה'));
+  await flush();
+  await save(app);
+  assert.strictEqual(disk(app, w).managers[QA1].hidden, false);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('damaged data is shown first: a team that is not an object, malformed keys, and fields without performers', async () => {
+  const w = world();
+  w.docs.a1.team = 'oops';
+  const app = await openTeam(LEAD, w);
+  assert.ok(findAll(app.$('view'), (n) => has(n, 'team-damaged') && /פגומה/.test(textOf(n))).length === 1);
+  const w2 = world();
+  w2.docs.a1.team['not a key'] = el({ hidden: false });
+  delete w2.docs.a1.stages[1].items.find((i) => i.def.label === 'Branch').access;
+  const app2 = await openTeam(LEAD, w2);
+  assert.match(textOf(ofClass(app2.$('view'), 'team-damaged')[0]), /not a key/);
+  assert.match(textOf(ofClass(app2.$('view'), 'team-no-performers')[0]), /Branch/);
+});
+
+test('the header shows how many positions are unstaffed; none when every position has someone', async () => {
+  const w = world();
+  const app = await bootAs(LEAD, { world: w, hash: hashFor(w.files.a1) });
+  const n = TEAM.unstaffedPositions(w.docs.a1).length;
+  assert.ok(n > 1);
+  assert.match(textOf(ofClass(app.$('view'), 'badge-unstaffed')[0]), new RegExp(n + ' תפקידים לא משובצים'));
+  const w2 = world();
+  TEAM.positionsOfDoc(w2.docs.a1).forEach((p) => { w2.docs.a1.team[p + ':' + SYS] = el({ hidden: false }); });
+  const full = await bootAs(LEAD, { world: w2, hash: hashFor(w2.files.a1) });
+  assert.strictEqual(ofClass(full.$('view'), 'badge-unstaffed').length, 0);
+});
+
+test('criterion 17: a user who is neither on the team nor a manager sees a read-only line with the managers instead of a join request; fields are closed; viewing stays open', async () => {
+  const w = world();
+  const app = await bootAs(NONE, { world: w, hash: hashFor(w.files.a1) });
+  const line = ofClass(app.$('view'), 'team-not-member')[0];
+  assert.ok(line);
+  assert.match(textOf(line), /אינך משובץ בגירסה זו\. המנהלים:/);
+  assert.match(textOf(line), /ראש צוות/, 'the managers are named');
+  assert.strictEqual(byText(app.$('view'), 'button', 'בקשת הצטרפות'), undefined, 'no join request any more');
+  assert.ok(findAll(app.$('view'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').every((f) => f.disabled));
+  const member = await bootAs(SYS, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
+  assert.strictEqual(ofClass(member.$('view'), 'team-not-member').length, 0, 'a team member sees no such line');
+  const manager = await bootAs(LEAD, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
+  assert.strictEqual(ofClass(manager.$('view'), 'team-not-member').length, 0, 'a manager sees no such line');
+});
+
+test('a manager who assigns themself to a position unlocks its fields only after the assignment is saved (the UI judges the saved team, as the store does)', async () => {
+  const w = world({ extraUsers: { [LEAD]: { name: 'ראש צוות', positions: ['release_manager', 'qa'] } } });
+  w.docs.a1.stages[1].items.find((i) => i.def.label === 'Branch').access = el({ performers: ['qa'] });
+  const app = await bootAs(LEAD, { world: w, hash: hashFor(w.files.a1, 'team') });
+  const branch = () => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf('Branch') !== -1)[0];
+  const editor = () => findAll(branch(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0];
+  assert.ok(editor().disabled, 'qa is unstaffed: locked for everyone, a manager included');
+  assert.match(textOf(ofClass(branch(), 'field-waiting')[0]), /ממתין לשיבוץ: QA/);
+  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הוספה לתפקיד QA')[0]);
+  await flush();
+  setSelect(selects(app.$('modal-root'))[0], LEAD);
+  click(modalBtn(app, 'הוספה'));
+  await flush();
+  assert.ok(editor().disabled, 'still locked: the assignment is not saved yet');
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  assert.ok(!editor().disabled, 'saved: the field opens for the new team member');
+});
+
+test('viewing stays open: a user outside the team still sees the version content (no no-access screen), with enforcement off everyone does, and an archived version opens read-only for anyone', async () => {
+  const w = world();
+  const app = await bootAs(NONE, { world: w, hash: hashFor(w.files.a1) });
+  const text = textOf(app.$('view'));
+  assert.ok(text.indexOf('אין לך גישה') === -1);
+  assert.ok(text.indexOf('4.0.0') !== -1 && text.indexOf('שם 4.0.0') !== -1, 'the version content is shown');
+  assert.deepStrictEqual(app.errorToasts(), []);
+  const off = world({ enforcement: 'off' });
+  const open = await bootAs(NONE, { world: off, hash: hashFor(off.files.a1) });
+  assert.ok(textOf(open.$('view')).indexOf('4.0.0') !== -1);
+  assert.strictEqual(ofClass(open.$('view'), 'team-not-member').length, 0, 'nothing is enforced');
+  const arch = world();
+  const old = W.makeVersion(W.PRD_A, '3.0.0', {}, { status: 'released' });
+  arch.archive = { ['2026/' + old.file]: old.doc };
+  const archived = await bootAs(NONE, { world: arch, hash: '#/version?file=' + encodeURIComponent('archive/2026/' + old.file) + '&archived=1' });
+  assert.ok(textOf(archived.$('view')).indexOf('3.0.0') !== -1);
+  assert.strictEqual(ofClass(archived.$('view'), 'team-not-member').length, 0, 'an archived version shows no team notice');
+});

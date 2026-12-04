@@ -117,7 +117,7 @@ async function openTemplate(app, name) {
   await flush();
 }
 
-// ---------- permissions worlds (js/ui/permissionsAdmin.js, access.js, accessRequest.js) ----------
+// ---------- permissions worlds (js/ui/permissionsAdmin.js, access.js) ----------
 const SET_MODEL = require('../../js/model/settings.js');
 const SCHEMA = require('../../js/core/schema.js');
 const DEFAULTS_MODEL = require('../../js/model/defaults.js');

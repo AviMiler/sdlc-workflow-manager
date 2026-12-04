@@ -1,4 +1,4 @@
-// Tests for the Layer B path kinds: stage:<id>.access, item:<id>.access, manager:<usr> (version file) and owner:<prd>:<usr> (settings file), including session handling of a pending whole add.
+// Tests for the access and manager path kinds: item:<id>.access (performers), manager:<usr> (version file) and owner:<prd>:<usr> (settings file), including session handling of a pending whole add.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -37,9 +37,9 @@ test('parsePath rejects malformed access, manager and owner paths and reserved k
 
 test('getAt/setAt read and place the access element of a stage and of a field; a missing container gives undefined / false', () => {
   const doc = makeVersionDoc();
-  assert.deepStrictEqual(P.getAt(doc, 'stage:stg_aaaaaaaa.access').responsible, [{ kind: 'position', id: 'dev' }]);
-  assert.deepStrictEqual(P.getAt(doc, 'item:itm_appr0001.access').approvers, [{ kind: 'position', id: 'qa' }]);
-  const el = E.newElement({ responsible: [] }, DANA, T1);
+  assert.strictEqual(P.getAt(doc, 'stage:stg_aaaaaaaa.access'), undefined, 'a stage carries no list of its own any more');
+  assert.deepStrictEqual(P.getAt(doc, 'item:itm_appr0001.access').performers, ['qa']);
+  const el = E.newElement({ performers: 'all' }, DANA, T1);
   assert.strictEqual(P.setAt(doc, 'item:itm_text0001.access', el), true);
   assert.strictEqual(P.findItem(doc, 'itm_text0001').item.access, el);
   assert.strictEqual(P.setAt(doc, 'stage:stg_aaaaaaaa.access', el), true);
@@ -63,48 +63,39 @@ test('getAt/setAt of manager and owner create the map on demand and read only ow
 
 test('a session edit of an access element is a normal dirty element edit with the saved rev', () => {
   const s = createSession(makeVersionDoc(), { actor: DANA, now: () => T1 });
-  s.set('item:itm_text0001.access', { responsible: [{ kind: 'user', id: 'usr_a' }] });
+  s.set('item:itm_text0001.access', { performers: ['qa'] });
   const d = s.dirty['item:itm_text0001.access'];
   assert.strictEqual(d.baseRev, 1);
-  assert.deepStrictEqual(d.newContent, { responsible: [{ kind: 'user', id: 'usr_a' }] });
-  assert.deepStrictEqual(s.get('item:itm_text0001.access').responsible, [{ kind: 'user', id: 'usr_a' }]);
+  assert.deepStrictEqual(d.newContent, { performers: ['qa'] });
+  assert.deepStrictEqual(s.get('item:itm_text0001.access').performers, ['qa']);
 });
 
 test('an access edit of a field that is still a pending whole add folds into the add, not a separate dirty entry', () => {
   const s = createSession(makeVersionDoc(), { actor: DANA, now: () => T1 });
-  const item = T.newItem('text', { label: 'חדש', order: 99 }, DANA, T1, { id: 'itm_new00001', withValue: true, access: { responsible: [] } });
+  const item = T.newItem('text', { label: 'חדש', order: 99 }, DANA, T1, { id: 'itm_new00001', withValue: true, access: { performers: 'all' } });
   s.addItem('stg_aaaaaaaa', item);
-  s.set('item:itm_new00001.access', { responsible: [{ kind: 'position', id: 'qa' }] });
+  s.set('item:itm_new00001.access', { performers: ['qa'] });
   assert.deepStrictEqual(Object.keys(s.dirty), ['item:itm_new00001']);
-  assert.deepStrictEqual(s.dirty['item:itm_new00001'].newContent.access.responsible, [{ kind: 'position', id: 'qa' }]);
-});
-
-test('an access edit of a stage that is still a pending whole add folds into the add', () => {
-  const s = createSession(makeVersionDoc(), { actor: DANA, now: () => T1 });
-  const stage = T.newStage({ title: 'חדש', order: 99, access: { responsible: [] } }, DANA, T1, { id: 'stg_new00001' });
-  s.addStage(stage);
-  s.set('stage:stg_new00001.access', { responsible: [{ kind: 'user', id: 'usr_a' }] });
-  assert.deepStrictEqual(Object.keys(s.dirty), ['stage:stg_new00001']);
-  assert.deepStrictEqual(s.dirty['stage:stg_new00001'].newContent.access.responsible, [{ kind: 'user', id: 'usr_a' }]);
+  assert.deepStrictEqual(s.dirty['item:itm_new00001'].newContent.access.performers, ['qa']);
 });
 
 test('discarding a never-saved access edit removes the element from working; a saved one is restored', () => {
   const doc = makeVersionDoc();
   delete P.findItem(doc, 'itm_text0001').item.access;
   const s = createSession(doc, { actor: DANA, now: () => T1 });
-  s.set('item:itm_text0001.access', { responsible: [] });
+  s.set('item:itm_text0001.access', { performers: 'all' });
   assert.ok(s.get('item:itm_text0001.access'));
   s.discard('item:itm_text0001.access');
   assert.strictEqual(s.get('item:itm_text0001.access'), undefined);
-  s.set('item:itm_appr0001.access', { responsible: [], approvers: [] });
+  s.set('item:itm_appr0001.access', { performers: ['dev'] });
   s.discard('item:itm_appr0001.access');
-  assert.deepStrictEqual(s.get('item:itm_appr0001.access').approvers, [{ kind: 'position', id: 'qa' }]);
+  assert.deepStrictEqual(s.get('item:itm_appr0001.access').performers, ['qa']);
 });
 
 test('merge applies an access edit with rev+1 and history, and adds a manager element to a file that had none', () => {
   const fresh = makeVersionDoc();
   const dirty = {};
-  M.markDirty(dirty, fresh, 'item:itm_text0001.access', { responsible: [{ kind: 'user', id: 'usr_a' }] }, '');
+  M.markDirty(dirty, fresh, 'item:itm_text0001.access', { performers: ['qa'] }, '');
   M.markDirty(dirty, fresh, 'manager:usr_dana0001', { hidden: false }, '');
   const m = M.mergeDirty(fresh, dirty, { actor: DANA, now: T1, requireNoteOnOverride: true });
   assert.deepStrictEqual(m.conflicts, []);

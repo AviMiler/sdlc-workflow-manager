@@ -7,9 +7,8 @@
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
    * kinds: meta, rules, templateDef, list (products|roles|positions), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
-   * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), and the map-element kinds member
-   * (`member:<usr>`) and manager (`manager:<usr>`) (version file), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`)
-   * and request (`request:<req_id>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
+   * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), and the map-element kinds team
+   * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
    */
   function parsePath(path) {
@@ -33,7 +32,7 @@
       return { kind: 'item', itemId: m[1], whole: true };
     }
     if ((m = /^screen:(scr_[a-z0-9]{8})$/.exec(path))) return { kind: 'screen', screenId: m[1], whole: false };
-    const mapKind = /^(member|manager|owner|membership|positionRole|request):(.+)$/.exec(path);
+    const mapKind = /^(team|manager|owner|membership|positionRole):(.+)$/.exec(path);
     if (mapKind && MAP_KEYS[mapKind[1]].test(mapKind[2])) {
       mapKind[2].split(':').forEach((part) => safe(path, part));
       return { kind: mapKind[1], map: MAP_NAMES[mapKind[1]], key: mapKind[2], whole: false };
@@ -43,9 +42,9 @@
   }
 
   const RESERVED = ['__proto__', 'constructor', 'prototype'];
-  /** Map-element kinds besides linked screens: document key and the shape of the element key (membership and owner keys are "<prd>:<usr>"). */
-  const MAP_NAMES = { member: 'members', manager: 'managers', owner: 'owners', membership: 'memberships', positionRole: 'positionRoles', request: 'requests' };
-  const MAP_KEYS = { member: /^[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/, request: /^req_[a-z0-9]{8}$/ };
+  /** Map-element kinds besides linked screens: document key and the shape of the element key (membership and owner keys are "<prd>:<usr>", a team key "<position>:<usr>"). */
+  const MAP_NAMES = { team: 'team', manager: 'managers', owner: 'owners', membership: 'memberships', positionRole: 'positionRoles' };
+  const MAP_KEYS = { team: /^[a-z][a-z0-9_]*:[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/ };
 
   /** @param {string} path @param {string} key a captured path segment @returns {string} key; throws if it is a reserved object key */
   function safe(path, key) {
@@ -63,7 +62,7 @@
     return p.kind === 'screen' ? { map: 'linkedScreens', key: p.screenId } : { map: p.map, key: p.key };
   }
 
-  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, member, manager, owner, membership, positionRole, request) lives in the document; null for any other kind */
+  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, team, manager, owner, membership, positionRole) lives in the document; null for any other kind */
   function mapSlot(path) {
     const p = parsePath(path);
     return p.kind === 'screen' || p.map ? slotOf(p) : null;
@@ -95,7 +94,7 @@
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'stageAccess': { const s = findStage(doc, p.stageId); return s ? s.access : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': case 'member': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'request': {
+      case 'screen': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
         const slot = slotOf(p);
         return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
       }
@@ -142,7 +141,7 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': case 'member': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'request': {
+      case 'screen': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
         const slot = slotOf(p);
         if (!isPlain(doc[slot.map])) doc[slot.map] = {};
         doc[slot.map][slot.key] = el;

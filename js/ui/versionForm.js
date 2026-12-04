@@ -13,6 +13,9 @@
   const O = root.VT.ui.versionOptions;
   const toast = root.VT.ui.toast;
   const IDS = root.VT.ids;
+  const TEAM = root.VT.team;
+  const P = root.VT.paths;
+  const TABS = ['form', 'structure', 'team'];
 
   const STATE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
 
@@ -40,7 +43,7 @@
     const toggle = h('button', { type: 'button', class: 'stage-toggle', 'aria-label': 'הצגה או הסתרה של ' + (details ? 'הקבוצה' : 'השלב') + ' "' + stage.def.title + '"' }, icon('chevron'));
     const el = h('section', { class: cls },
       h('div', { class: 'stage-header' }, toggle, details ? null : h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title),
-        details ? null : root.VT.ui.accessChips.chips(rowOptions.ctx, root.VT.accessLists.accessOf(stage).responsible, { readOnly: true }), details ? null : pill, h('span', { class: 'topbar-spacer' }), count), note,
+        details ? null : h('span', { class: 'chip-group stage-positions' }, TEAM.stagePositions(stage).map((p) => root.VT.ui.controls.chip(SET.roleName(rowOptions.ctx.settings, p), 'info'))), details ? null : pill, h('span', { class: 'topbar-spacer' }), count), note,
       h('div', { class: 'stage-body' }, rows.length ? rows.map((r) => r.el) : h('p', { class: 'muted' }, 'אין שדות בשלב')));
     const setClass = () => {
       el.className = cls + (locked ? ' is-locked' : '') + (collapsed[stage.id] ? ' is-collapsed' : '');
@@ -99,13 +102,14 @@
       const scope = root.VT.ui.access.versionScope(session.working);
       const can = (object) => root.VT.ui.access.can(ctx, object, scope);
       return {
-        meta: can('version.meta.edit'), status: can('version.status.set'), release: can('version.release'), gateOverride: can('version.gate.override'), fill: can('version.fill'),
+        meta: can('version.meta.edit'), status: can('version.status.set'), release: can('version.release'), gateOverride: can('version.gate.override'),
         screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: true // viewing and exporting are open to everyone
       };
     };
     const first = perm();
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
-      screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null, accessTab: null };
+      screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null, teamTab: null };
+    if (params && TABS.indexOf(params.tab) !== -1) view.tab = params.tab;
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
@@ -114,12 +118,13 @@
       view.stale = VE.staleDirtyPaths(session);
       view.header.update();
       view.screensPanel.update();
+      if (view.teamTab) view.teamTab.update();
       view.stepper.update();
       view.stages.forEach((s) => s.update());
       const dirty = session.isDirty();
       view.status.textContent = dirty ? '● שינויים שלא נשמרו' : '';
       view.saveBtn.disabled = !dirty || readOnly;
-      if (view.savebar) view.savebar.hidden = !dirty || readOnly || (view.tab !== 'form' && view.tab !== 'access');
+      if (view.savebar) view.savebar.hidden = !dirty || readOnly || (view.tab !== 'form' && view.tab !== 'team');
     }
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
@@ -154,23 +159,35 @@
     }
 
     const setTab = (tab) => () => { view.tab = tab; if (tab === 'structure') editor.refresh(); draw(); };
-    /** Everyone sees the access tab; only a manager of this version (incl. a system owner, or scope.all) edits it. */
-    /** Enforced, not a member, and not holding scope.all (who acts everywhere): the join-request banner is shown (design 3.2א). */
-    const notMember = () => !archived && !!ctx.access && ctx.access.enforcement === 'on' && !ctx.access.isMember(session.working) && ctx.access.objects.indexOf('scope.all') === -1;
-    const canManage = () => !ctx.access || ctx.access.isManager(session.working);
+    /** Everyone sees the team tab; only a manager of this version (incl. a system owner, or scope.all) edits it. */
+    const canManage = () => !ctx.access || ctx.access.canManageTeam(session.working);
+    /** Enforced, and the user is neither on the version team nor one of its managers (nor may manage its team): a read-only line says so instead of a join request (design 3.2, criterion 17). */
+    const notOnTeam = () => !archived && !!ctx.access && ctx.access.enforcement === 'on' && !ctx.access.isMember(session.working) && !ctx.access.canManageTeam(session.working);
+    const managersLine = () => {
+      const ids = root.VT.versionAccess.ownersOf(ctx.settings, session.working.meta.productId.value).concat(root.VT.versionAccess.managersOf(session.working)).filter((id, i, all) => all.indexOf(id) === i);
+      return ids.map((id) => O.userName(ctx, id)).join(', ') || '—';
+    };
+    /** Row options: who may perform judged on the SAVED data (session.base): a team change made in this session unlocks nothing until it is saved (the store judges the same). */
+    const baseItem = (item) => { const f = P.findItem(session.base, item.id); return f ? f.item : null; };
+    const enforced = () => !!ctx.access && ctx.access.enforcement !== 'off';
 
     /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch). */
     function draw() {
       root.VT.ui.embedFrame.closeAll();
       const p = perm();
-      Object.assign(rowOptions, { fillReadOnly: !p.fill, canFill: (item) => (ctx.access ? ctx.access.canFill(session.working, item) : true), screensReadOnly: !p.screens, lockDecisions: !!(ctx.access && ctx.access.enforcement === 'on') });
+      Object.assign(rowOptions, {
+        screensReadOnly: !p.screens, lockDecisions: enforced(),
+        canPerform: (item) => !enforced() || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
+        canActForSlot: (item, key) => !enforced() || (!!baseItem(item) && ctx.access.canActForSlot(session.base, baseItem(item), key)),
+        waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : [])
+      });
       view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, perm: p, onChange: () => updateAll(), screensOpen: () => view.screens.open,
         onScreens: () => { view.screensPanel.toggle(); view.header.update(); }
       });
       view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
-      view.accessTab = root.VT.ui.versionAccessTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
+      view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
       view.stepper = root.VT.ui.stageStepper.create({ session, onPick: (id) => { const card = view.stages.find((s) => s.id === id); if (card) card.reveal(); } });
       view.stepper.el.hidden = view.tab !== 'form';
       view.saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, icon('save'), 'שמור');
@@ -187,14 +204,14 @@
             p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV') : null)),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
-        notMember() ? root.VT.ui.accessRequest.joinBanner(ctx, { file: params.file, doc: session.working }) : null,
+        notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.header.el,
-        h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('access', 'אחריות וחברים')),
+        h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('team', 'צוות')),
         view.stepper.el,
         view.formArea,
         view.screensPanel.el,
         h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
-        h('div', { hidden: view.tab !== 'access' }, view.accessTab.el),
+        h('div', { hidden: view.tab !== 'team' }, view.teamTab.el),
         view.savebar);
       updateAll();
     }

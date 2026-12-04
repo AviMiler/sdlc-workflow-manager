@@ -1,4 +1,4 @@
-// Test fixtures for the permissions feature: permissions/users documents with hand-picked roles, and version documents with members.
+// Test fixtures for the permissions feature: permissions/users documents with hand-picked roles, and version documents with a team.
 'use strict';
 const E = require('../../js/core/elements.js');
 const { makeVersionDoc, DANA, YOSI, T0 } = require('./fixtures.js');
@@ -8,7 +8,7 @@ const PRD = 'prd_a1b2c3d4'; // the product of makeVersionDoc()
 const PRD2 = 'prd_zzzzzzzz';
 
 /**
- * @param {{enforcement?:'on'|'off', roles?:Object<string,string[]>, positionRoles?:Object<string,string[]>, memberships?:string[], hiddenRoles?:string[], requests?:Object}} [o]
+ * @param {{enforcement?:'on'|'off', roles?:Object<string,string[]>, positionRoles?:Object<string,string[]>, memberships?:string[], hiddenRoles?:string[]}} [o]
  *   roles: roleId -> object ids; positionRoles: position -> roleIds; memberships: "<prd>:<usr>" keys
  */
 function makePerms(o) {
@@ -19,8 +19,7 @@ function makePerms(o) {
     enforcement: x.enforcement || 'on',
     roles: el({ list: Object.keys(roles).map((id) => ({ id, name: id, objects: roles[id].slice(), hidden: (x.hiddenRoles || []).indexOf(id) !== -1 })) }),
     positionRoles: {},
-    memberships: {},
-    requests: x.requests || {}
+    memberships: {}
   };
   Object.keys(x.positionRoles || {}).forEach((pos) => { perms.positionRoles[pos] = el({ roleIds: x.positionRoles[pos].slice() }); });
   (x.memberships || []).forEach((k) => { perms.memberships[k] = el({ hidden: false }); });
@@ -34,12 +33,15 @@ function makeUsers(users) {
   return doc;
 }
 
-/** A version document with the given members (userId -> via), in product `productId`. */
-function makeVersion(members, productId) {
+/**
+ * A version document (the fixtures document: positions dev, qa, dba) with the given team entries, in product `productId`.
+ * @param {string[]} [team] team keys "<position>:<user>"; each becomes a visible team element @param {string} [productId]
+ */
+function makeVersion(team, productId) {
   const doc = makeVersionDoc();
   if (productId) doc.meta.productId = el({ value: productId });
-  doc.members = {};
-  Object.keys(members || {}).forEach((id) => { doc.members[id] = el({ via: members[id], hidden: false }); });
+  doc.team = {};
+  (team || []).forEach((key) => { doc.team[key] = el({ hidden: false }); });
   return doc;
 }
 

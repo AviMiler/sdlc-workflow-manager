@@ -80,7 +80,7 @@
    */
   function clean(type, config) {
     const out = E.deepClone(config);
-    if (type === 'approval' || type === 'gonogo') { delete out.role; delete out.roles; } // who approves is the access lists, never the config
+    if (type === 'approval' || type === 'gonogo') { delete out.role; delete out.roles; } // who approves is the team (performers of the field), never the config; the approval kind (approvalMode) stays
     if (type === 'checklist') out.entries = labelled(out.entries);
     if (type === 'select' || type === 'multiselect') {
       out.options = labelled(out.options);
@@ -97,6 +97,7 @@
     checklist: (c) => (visible(c.entries).length ? [] : ['צ׳קליסט חייב לכלול לפחות פריט אחד']),
     select: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
     multiselect: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
+    approval: (c) => (c.approvalMode === undefined || c.approvalMode === 'any' || c.approvalMode === 'all' ? [] : ['סוג האישור אינו תקין']),
     heading: (c) => (blank(c.text) ? ['יש להזין טקסט לכותרת'] : []),
     info: (c) => (blank(c.text) ? ['יש להזין טקסט להנחיה'] : []),
     text: (c) => {

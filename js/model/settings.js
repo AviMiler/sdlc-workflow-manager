@@ -5,7 +5,7 @@
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const U = isNode ? require('./users.js') : root.VT.users;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   const DEFAULT_ARCHIVE_AFTER_DAYS = 30;
   const DEFAULT_REFRESH_SECONDS = 30;
@@ -126,16 +126,14 @@
   const isVisible = (x) => !!x && !x.hidden;
   const defOf = (x) => (x && x.def) || {};
 
-  /** @param {Object} node a stage or field @param {string} id @returns {boolean} the position is a row of its responsible or approvers list, or one of its restrict positions */
-  function nodeUsesRole(node, id) {
-    const lists = AL.accessOf(node);
-    return lists.responsible.concat(lists.approvers).some((e) => e.kind === 'position' && e.id === id)
-      || ['responsible', 'approvers'].some((k) => Array.isArray(lists.restrict[k]) && lists.restrict[k].indexOf(id) !== -1);
-  }
+  /** @param {Object} it a field @param {string} id @returns {boolean} the position is one of the field's performers */
+  const itemUsesPosition = (it, id) => TEAM.performersSpec(it).positions.indexOf(id) !== -1;
 
-  /** @param {Object} doc template or version document @param {string} id @returns {boolean} a visible stage or field lists the position (responsible, approvers or restrict) */
+  /** @param {Object} doc template or version document @param {string} id @returns {boolean} a visible field of a visible stage names the position as a performer, or (version) a non-hidden team entry is of that position */
   function docUsesRole(doc, id) {
-    return (doc.stages || []).some((st) => isVisible(defOf(st)) && (nodeUsesRole(st, id) || (st.items || []).some((it) => isVisible(defOf(it)) && nodeUsesRole(it, id))));
+    const inFields = (doc.stages || []).some((st) => isVisible(defOf(st)) && (st.items || []).some((it) => isVisible(defOf(it)) && itemUsesPosition(it, id)));
+    const team = doc.team && typeof doc.team === 'object' ? doc.team : {};
+    return inFields || Object.keys(team).some((k) => team[k] && !team[k].hidden && (TEAM.parseTeamKey(k) || {}).positionId === id);
   }
 
   /**
@@ -143,7 +141,7 @@
    * Archived versions are not scanned.
    * @param {string} id role id
    * @param {{usersDoc?:Object|null, templates?:Object[], versions?:Object[]}} sources documents already loaded
-   * @returns {{users:number, templates:number, versions:number}} users with the role; templates / active versions whose visible stages or fields list it (responsible, approvers, restrict)
+   * @returns {{users:number, templates:number, versions:number}} users with the role; templates / active versions whose visible fields name it as a performer (or whose team has someone in it)
    */
   function roleUsage(id, sources) {
     const src = sources || {};

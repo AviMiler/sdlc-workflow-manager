@@ -1,22 +1,22 @@
-// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, fill, approve, vote) a dirty map or a whole-file operation needs, which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
+// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, perform, slot) a dirty map or a whole-file operation needs, which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const R = isNode ? require('./rules.js') : root.VT.rules;
   const D = isNode ? require('./defaults.js') : root.VT.defaults;
   const U = isNode ? require('./users.js') : root.VT.users;
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
   const ACC = isNode ? require('./permissionsRequiredAccess.js') : root.VT.permissionsRequiredAccess;
-  const { legacyKeyViolation, listsOfItem, addNeedsManager, memberRequirement, managerRequirement, accessRequirement, createVersion } = ACC;
+  const { legacyKeyViolation, modeOfDef, itemNode, effectivePerformers, comboViolation, performersRequirement, addAccessOk, managerRequirement, teamRequirement, createVersion } = ACC;
 
   /**
    * @typedef {{object:string, scope:Object|null}} ObjectAlternative one acceptable object in a scope (null = global; {ref:'version', file, productId} is resolved by the authorizer)
-   * @typedef {{tier:'manager'|'owner'|'holders'|'fill'|'approve'|'vote', scope?:Object, productId?:string, list?:Object[], key?:string, userIds?:string[], positions?:string[]}} TierAlternative
-   *   an access tier (versionAccess.tierAllows): manager/owner come from the version managers and the settings owners, fill/approve/vote from the STORED lists of the field, holders is about listed users
+   * @typedef {{tier:'manager'|'owner'|'holders'|'perform'|'slot', scope?:Object, productId?:string, spec?:Object, team?:Object, key?:string, userIds?:string[], positions?:string[]}} TierAlternative
+   *   an access tier (versionAccess.tierAllows): manager/owner come from the version managers and the settings owners, perform/slot from the STORED performers of the field and the STORED team of the version, holders is about listed users
    * @typedef {ObjectAlternative|TierAlternative} Alternative
    * @typedef {{path:string, anyOf:Alternative[], gate?:'blocked'}} Requirement all of a result's requirements must hold; inside one, any alternative will do
    * @typedef {{requirements:Requirement[], exempt:{path:string, reason:string}[], invalid:{path:string, reason:string}[]}} RequiredResult
@@ -31,7 +31,6 @@
   const tier = (name, extra) => Object.assign({ tier: name }, extra);
   const onlyKeys = (c, keys) => isPlain(c) && Object.keys(c).every((k) => keys.indexOf(k) !== -1);
   const isEmptyList = (v) => v === undefined || (Array.isArray(v) && v.length === 0);
-  const isText = (v) => typeof v === 'string' && v !== '';
   const newResult = () => ({ requirements: [], exempt: [], invalid: [] });
 
   /** @param {string} path @returns {'version'|'archivedVersion'|'template'|'settings'|'users'|'permissions'|'unknown'} what kind of tool file a path is (exact shapes only) */
@@ -61,34 +60,38 @@
     return p.kind === 'stage' ? isEmptyList(c.items) : true;
   }
 
-  // --- access lists of fields and stages -------------------------------------------------------------------------------------------
+  // --- performers, team and values -------------------------------------------------------------------------------------------------
+
+  /** A go/no-go and an approval of kind "all" are counted per position: their decisions live in value.entries.<position>. */
+  const isSlotted = (item) => !!item && isPlain(item.def) && (item.def.type === 'gonogo' || TEAM.approvalModeOf(item) === 'all');
+
+  /** @param {Object} content a value element or its new content @returns {boolean} it carries a not-relevant or "no content" mark (meaningless, and dangerous, on a decision counted per position) */
+  const carriesMark = (content) => !!content && typeof content === 'object' && (content.na !== null && content.na !== undefined || content.noContent !== null && content.noContent !== undefined && content.noContent !== false);
 
   /**
    * What the value folded into a whole item add needs. An empty value (add, duplicate, pull) needs nothing extra; anything filled in (the session folds later fills of a pending add into it)
-   * also needs the fill tier on the add's own responsible list, and a decision or a vote also the approve / vote tier on its approvers list, exactly as the value and entry paths do.
-   * @returns {Requirement[]|null} extra requirements, or null when the content cannot be accepted (a vote of a slot the field does not list)
+   * also needs the perform tier on the add's own performers, and an entry of a slotted field the slot tier of its position, exactly as the value and entry paths do.
+   * @returns {Requirement[]|null} extra requirements, or null when the content cannot be accepted (an entry of a position the field does not list)
    */
-  function foldedValueRequirements(path, item, V) {
+  function foldedValueRequirements(path, item, TI) {
     const v = item.value;
     if (v === undefined) return [];
     if (!v || typeof v !== 'object') return null;
     const entries = v.entries && typeof v.entries === 'object' ? v.entries : {};
     if (E.isEmptyValueContent(v) && Object.keys(entries).length === 0) return [];
-    const lists = AL.accessOf(item);
+    if (isSlotted(item) && carriesMark(v)) return null;
+    const spec = TEAM.performersSpec(item);
     const need = (a) => ({ path, anyOf: [a] });
-    const out = [need(tier('fill', dmg({ scope: V, list: lists.responsible }, lists.damaged)))];
-    const def = item.def && typeof item.def === 'object' ? item.def : {};
-    if (def.type === 'approval' && v.data && v.data.decision !== undefined) out.push(need(tier('approve', dmg({ scope: V, list: lists.approvers }, lists.damaged))));
-    if (def.type === 'gonogo') {
-      const keys = Object.keys(entries).filter((k) => entries[k] && entries[k].data && entries[k].data.vote !== undefined);
-      if (keys.some((k) => !AL.isVoteKeyFor(lists.approvers, k))) return null;
-      keys.forEach((k) => out.push(need(tier('vote', dmg({ scope: V, list: lists.approvers, key: k }, lists.damaged)))));
+    const out = [need(tier('perform', { spec, team: TI }))];
+    if (isSlotted(item)) {
+      const keys = Object.keys(entries);
+      const slots = TEAM.slotKeys(item);
+      if (keys.some((k) => slots.indexOf(k) === -1)) return null;
+      keys.forEach((k) => out.push(need(tier('slot', { spec, team: TI, key: k }))));
     }
     return out;
   }
 
-  /** Marks a list tier whose stored lists are damaged (versionAccess.tierAllows refuses those outright). */
-  const dmg = (o, damaged) => (damaged ? Object.assign(o, { damaged: true }) : o);
   const rank = (path) => (/^(stage|user):[a-z0-9_]+$/.test(path) ? 0 : /^item:[a-z0-9_]+$/.test(path) ? 1 : 2);
 
   /** The document as it would look with the dirty edits applied on top of `fresh` (no conflict handling: only used to preview the release gate). */
@@ -119,8 +122,6 @@
 
   // --- version files -----------------------------------------------------------------------------------------------------------
 
-  const decisionOf = (content) => (content && content.data ? content.data.decision : undefined);
-  const voteOf = (content) => (content && content.data ? content.data.vote : undefined);
   const withoutUrl = (def) => { const c = E.deepClone(def) || {}; if (c.config && typeof c.config === 'object') delete c.config.url; return c; };
 
   /** An embed field whose only change is config.url is a screens edit, not a structure edit. */
@@ -140,50 +141,36 @@
   }
 
   /**
-   * The definition that decides who may decide a field: the stored one when it is already an approval/go-no-go field (a def edit in the same save cannot loosen it),
-   * otherwise the def the same save writes, so retyping a field and filling a decision in one save does not skip the approvers check.
+   * A field value or entry (a go/no-go or "all" approval slot, a list row). Every write needs the perform tier on the field's STORED performers and the STORED team (judged on the fresh document, never on a
+   * team change of the same save); an entry of a go/no-go or an approval of kind "all" needs the slot tier of its own position, and a position the field does not list cannot be written at all.
+   * Two things in one save are refused: retyping a decision field and filling it (whose performers apply is ambiguous), and changing the approval kind and writing the field's value or entry (the kind says where the decision lives).
    */
-  function decisionDef(fresh, dirty, itemId) {
-    const f = P.findItem(fresh, itemId);
-    const stored = f ? f.item.def : null;
-    if (isDecisionDef(stored)) return stored;
-    const pending = dirty['item:' + itemId + '.def'];
-    return pending && isDecisionDef(pending.newContent) ? pending.newContent : stored;
-  }
-
-  const isDecisionDef = (d) => !!d && DECISION_TYPES.indexOf(d.type) !== -1;
-
-  /**
-   * A field value or list row. Plain fills need the fill tier on the field's STORED responsible list; an approval decision change needs the approve tier on the stored approvers list;
-   * a go/no-go vote change needs the vote tier for its slot (a slot that is not a row of the approvers list is invalid). An empty approvers list means nobody can decide (D3).
-   */
-  function valueRequirement(res, path, p, entry, fresh, V, dirty) {
+  function valueRequirement(res, path, p, entry, fresh, V, dirty, TI) {
     const f = P.findItem(fresh, p.itemId);
-    const retype = dirty['item:' + p.itemId + '.def'];
-    if (f && retype && retype.newContent && retype.newContent.type !== f.item.def.type && (isDecisionDef(f.item.def) || isDecisionDef(retype.newContent))) {
-      res.invalid.push({ path, reason: 'forbidden-content' }); // retyping a decision field and filling it in one save: whose list applies is ambiguous, so it takes two saves
+    const pendingDef = dirty['item:' + p.itemId + '.def'];
+    const decision = (d) => !!d && DECISION_TYPES.indexOf(d.type) !== -1;
+    if (f && pendingDef && pendingDef.newContent && pendingDef.newContent.type !== f.item.def.type && (decision(f.item.def) || decision(pendingDef.newContent))) {
+      res.invalid.push({ path, reason: 'forbidden-content' });
       return;
     }
-    // the field is the stored one, or (when it is added in this very save) the one the add describes: a decision or a vote on a new field is judged by the add's own def and lists
-    const add = dirty['item:' + p.itemId];
-    const node = f ? f.item : add && add.baseRev === null && isPlain(add.newContent) ? add.newContent : null;
-    const def = f ? decisionDef(fresh, dirty, p.itemId) || {} : (node && node.def) || {};
-    const lists = listsOfItem(fresh, dirty, p.itemId);
-    const damaged = lists.damaged;
-    if (node && p.kind === 'itemValue' && def.type === 'approval') {
-      const before = node.value ? decisionOf(E.contentOf(node.value)) : undefined;
-      if (decisionOf(entry.newContent) !== before) { res.requirements.push({ path, anyOf: [tier('approve', dmg({ scope: V, list: lists.approvers }, damaged))] }); return; }
-    }
-    if (node && p.kind === 'entry' && def.type === 'gonogo') {
-      // any change of a slot (the vote or just its comment) belongs to whoever may vote it; a slot that is not a row of the approvers list cannot be written at all
-      if (!AL.isVoteKeyFor(lists.approvers, p.key)) { res.invalid.push({ path, reason: 'role-not-configured' }); return; }
-      res.requirements.push({ path, anyOf: [tier('vote', dmg({ scope: V, list: lists.approvers, key: p.key }, damaged))] });
+    if (f && pendingDef && pendingDef.newContent && modeOfDef(pendingDef.newContent) !== modeOfDef(E.contentOf(f.item.def))) {
+      res.invalid.push({ path, reason: 'forbidden-content' });
       return;
     }
-    res.requirements.push({ path, anyOf: [tier('fill', dmg({ scope: V, list: lists.responsible }, damaged))] });
+    // the field is the stored one, or (when it is added in this very save) the one the add describes
+    const node = itemNode(fresh, dirty, p.itemId);
+    if (!node) { res.invalid.push({ path, reason: 'unknown-path' }); return; }
+    const spec = TEAM.performersSpec(node);
+    if (p.kind === 'itemValue' && isSlotted(node) && carriesMark(entry && entry.newContent)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+    if (p.kind === 'entry' && isSlotted(node)) {
+      if (TEAM.slotKeys(node).indexOf(p.key) === -1) { res.invalid.push({ path, reason: 'role-not-configured' }); return; }
+      res.requirements.push({ path, anyOf: [tier('slot', { spec, team: TI, key: p.key })] });
+      return;
+    }
+    res.requirements.push({ path, anyOf: [tier('perform', { spec, team: TI })] });
   }
 
-  function versionPath(res, path, p, entry, fresh, dirty, ctx, V) {
+  function versionPath(res, path, p, entry, fresh, dirty, ctx, V, TI) {
     const need = (object) => res.requirements.push({ path, anyOf: [alt(object, V)] });
     switch (p.kind) {
       case 'meta':
@@ -196,13 +183,10 @@
         return;
       case 'rules': need('version.rules.edit'); return;
       case 'stage': case 'item': {
-        if (!isPlainAdd(p, entry)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+        if (!isPlainAdd(p, entry) || !addAccessOk(entry.newContent, p.kind)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
         need('version.structure.edit');
-        const manager = addNeedsManager(entry.newContent, p.kind, fresh, dirty, entry);
-        if (manager === null) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-        if (manager) res.requirements.push({ path, anyOf: [tier('manager', { scope: V })] });
         if (p.kind === 'item') {
-          const extra = foldedValueRequirements(path, entry.newContent, V);
+          const extra = foldedValueRequirements(path, entry.newContent, TI);
           if (extra === null) res.invalid.push({ path, reason: 'forbidden-content' });
           else extra.forEach((r) => res.requirements.push(r));
         }
@@ -210,43 +194,34 @@
       }
       case 'stageDef': need('version.structure.edit'); return;
       case 'itemDef':
-        if (legacyKeyViolation(entry.newContent, (P.findItem(fresh, p.itemId) || { item: { def: null } }).item.def)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+        if (itemDefViolation(entry.newContent, fresh, dirty, p.itemId)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
         need(isUrlOnlyEmbedEdit(fresh, p.itemId, entry.newContent) ? 'version.screens.edit' : 'version.structure.edit'); return;
-      case 'stageAccess': case 'itemAccess': accessRequirement(res, path, p, entry, fresh, dirty, V); return;
-      case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty); return;
+      case 'stageAccess': res.invalid.push({ path, reason: 'forbidden-content' }); return; // a stage derives its positions from its fields: there is no stage-level list
+      case 'itemAccess': performersRequirement(res, path, p, entry, fresh, dirty, V, 'version'); return;
+      case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
-      case 'member': memberRequirement(res, path, p, entry, fresh, dirty, V); return;
+      case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });
     }
   }
 
-  // --- templates, settings --------------------------------------------------------------------------------------------------
-
-  /** A template's access content (stage or field): position rows only, no suggested mark, no restrict. */
-  function templateAccessOk(content, allowApprovers) {
-    return AL.validateLists(content, { templateMode: true, allowApprovers }).length === 0;
+  /** @returns {boolean} a def write that must be refused: it brings back the old role keys, or it makes the field a go/no-go / approval of kind "all" while its performers are "all" */
+  function itemDefViolation(newDef, fresh, dirty, itemId) {
+    const stored = P.findItem(fresh, itemId);
+    return legacyKeyViolation(newDef, stored ? stored.item.def : null) || comboViolation(newDef, effectivePerformers(fresh, dirty, itemId));
   }
+
+  // --- templates, settings --------------------------------------------------------------------------------------------------
 
   function templatePath(res, path, p, entry, fresh, dirty) {
     const edit = () => res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
-    if (p.kind === 'stageAccess' || p.kind === 'itemAccess') {
-      const isStage = p.kind === 'stageAccess';
-      const found = isStage ? P.findStage(fresh, p.stageId) : (P.findItem(fresh, p.itemId) || {}).item;
-      const add = dirty[(isStage ? 'stage:' + p.stageId : 'item:' + p.itemId)];
-      const node = found || (add && add.baseRev === null ? add.newContent : null);
-      const type = !isStage && node && node.def ? node.def.type : undefined;
-      if (!isStage && node && !AL.carriesAccess(node)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      if (!templateAccessOk(entry.newContent, DECISION_TYPES.indexOf(type) !== -1)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      edit();
-    } else if (['templateDef', 'rules', 'stage', 'stageDef', 'item', 'itemDef'].indexOf(p.kind) !== -1) {
+    if (p.kind === 'stageAccess') res.invalid.push({ path, reason: 'forbidden-content' });
+    else if (p.kind === 'itemAccess') performersRequirement(res, path, p, entry, fresh, dirty, null, 'template');
+    else if (['templateDef', 'rules', 'stage', 'stageDef', 'item', 'itemDef'].indexOf(p.kind) !== -1) {
       const c = entry.newContent;
-      if (p.kind === 'item' && isPlain(c) && ((has(c, 'access') && !AL.carriesAccess(c)) || legacyKeyViolation(c.def, null))) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      if (p.kind === 'itemDef' && legacyKeyViolation(c, (P.findItem(fresh, p.itemId) || { item: { def: null } }).item.def)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      if ((p.kind === 'stage' || p.kind === 'item') && isPlain(c) && has(c, 'access')) {
-        const content = isPlain(c.access) ? E.contentOf(c.access) : null;
-        if (!content || !templateAccessOk(content, p.kind === 'item' && !!c.def && DECISION_TYPES.indexOf(c.def.type) !== -1)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      }
+      if ((p.kind === 'stage' || p.kind === 'item') && !addAccessOk(c, p.kind)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+      if (p.kind === 'itemDef' && itemDefViolation(c, fresh, dirty, p.itemId)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
       edit();
     } else res.invalid.push({ path, reason: 'unknown-path' });
   }
@@ -283,37 +258,10 @@
 
   // --- permissions file -----------------------------------------------------------------------------------------------------
 
-  function isOwnJoinRequest(c, actorId) {
-    if (!actorId || c.userId !== actorId || c.status !== 'pending' || !isText(c.scopeId)) return false;
-    if (c.scopeType === 'product') return true;
-    return c.scopeType === 'version' && isText(c.file) && isText(c.productId);
-  }
-
-  function requestPath(res, path, p, entry, fresh, ctx) {
-    const admin = () => res.requirements.push({ path, anyOf: [alt('permissions.manage', null)] });
-    const c = entry.newContent || {};
-    const existing = P.getAt(fresh, path);
-    if (!existing) {
-      if (isOwnJoinRequest(c, ctx.actor && ctx.actor.id)) res.exempt.push({ path, reason: 'own-join-request' });
-      else admin();
-      return;
-    }
-    const decided = changedKeys(E.contentOf(existing), c).every((k) => k === 'status') && (c.status === 'approved' || c.status === 'rejected') && (existing.status === 'pending' || existing.status === c.status);
-    let scope = null;
-    if (existing.scopeType === 'product') scope = { productId: existing.scopeId };
-    else if (existing.scopeType === 'version') scope = { ref: 'version', file: existing.file, productId: existing.productId };
-    if (decided && scope) {
-      const anyOf = [alt('members.manage', scope), alt('permissions.manage', null)];
-      if (existing.scopeType === 'version') anyOf.splice(1, 0, tier('manager', { scope }));
-      res.requirements.push({ path, anyOf });
-    } else admin();
-  }
-
   function permissionsPath(res, path, p, entry, fresh, ctx) {
     const admin = () => res.requirements.push({ path, anyOf: [alt('permissions.manage', null)] });
     if ((p.kind === 'scalar' && p.name === 'enforcement') || (p.kind === 'list' && p.name === 'roles') || p.kind === 'positionRole') admin();
     else if (p.kind === 'membership') res.requirements.push({ path, anyOf: [alt('members.manage', { productId: p.key.split(':')[0] }), alt('permissions.manage', null)] });
-    else if (p.kind === 'request') requestPath(res, path, p, entry, fresh, ctx);
     else res.invalid.push({ path, reason: 'unknown-path' });
   }
 
@@ -328,6 +276,10 @@
     const res = newResult();
     const kind = fileKind(ctx.file);
     const V = kind === 'version' ? PERM.scopeOfVersion(fresh) : null;
+    const TI = kind === 'version' ? TEAM.teamIndex(fresh) : null; // always the stored team: a team change in the same save never grants anything
+    let preview = null;
+    const positionsNow = () => (preview || (preview = TEAM.positionsOfDoc(previewApply(fresh, dirty, ctx.actor))));
+    const vctx = Object.assign({}, ctx, { positionsNow });
     Object.keys(dirty).forEach((path) => {
       let p;
       try { p = P.parsePath(path); } catch (e) { res.invalid.push({ path, reason: 'unknown-path' }); return; }
@@ -340,7 +292,7 @@
         return;
       }
       if (!p.whole && p.kind !== 'scalar' && hasForbiddenKeys(entry.newContent)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-      if (kind === 'version') versionPath(res, path, p, entry, fresh, dirty, ctx, V);
+      if (kind === 'version') versionPath(res, path, p, entry, fresh, dirty, vctx, V, TI);
       else if (kind === 'template') templatePath(res, path, p, entry, fresh, dirty);
       else if (kind === 'settings') settingsPath(res, path, p, entry);
       else if (kind === 'users') userPath(res, path, p, entry, fresh, ctx);
@@ -407,14 +359,14 @@
     return res;
   }
 
-  const LIST_TIERS = ['fill', 'approve', 'vote'];
+  const LIST_TIERS = ['perform', 'slot'];
 
   /**
    * @param {RequiredResult} required
    * @param {Object|null} user a user record (see PERM.userRecord); null/unknown holds nothing
    * @param {{perms:Object|null, enforcement?:string, settings?:Object|null, usersDoc?:Object|null}} ctx settings (system owners) and usersDoc (position holders) feed the access tiers
    * @returns {{ok:boolean, denied:{path:string, objects:string[], reason:'forbidden'|'not-listed'|'gate-blocked'|string}[]}} one denial per unmet requirement, listing the acceptable objects (an access tier shows as "@<tier>");
-   *   not-listed = the fill/approve/vote tier refused (the user is not on the field's list)
+   *   not-listed = the perform/slot tier refused (the user is not assigned to a position that performs the field, or the position is unstaffed)
    */
   function evaluate(required, user, ctx) {
     const denied = [];

@@ -11,6 +11,8 @@ const { bootSignedIn, flush, click, typeInto, setSelect, inputs, selects, tab, v
 const DEF = require('../js/model/defaults.js');
 const V = require('../js/model/versions.js');
 const { DANA, T0, T1 } = require('./helpers/fixtures.js');
+const TEAM = require('../js/core/team.js');
+const E = require('../js/core/elements.js');
 
 const ROOT = path.join(__dirname, '..');
 const VIEW_FILES = ['js/ui/dashboardFilters.js', 'js/ui/dashboard.js', 'js/ui/myTasks.js', 'js/ui/archiveView.js'];
@@ -39,6 +41,9 @@ function addVersion(app, over) {
   const tpl = DEF.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_regular').doc;
   const meta = Object.assign({ name: 'גבייה 4.2', versionNumber: '4.2.0', productId: PRODUCT, plannedRelease: '2026-12-20', status: 'development' }, o.meta);
   const doc = V.createVersionFromTemplate(tpl, meta, DANA, T1);
+  // every position of the version is staffed (by `o.members`, default a filler user), so no "unstaffed" alert shows unless a test asks for it
+  const members = o.members || ['usr_fill0001'];
+  if (o.members !== null) TEAM.positionsOfDoc(doc).forEach((p) => members.forEach((u) => { doc.team[TEAM.teamKey(p, u)] = E.newElement({ hidden: false }, DANA, T1); }));
   if (o.statusAt) doc.meta.status.at = o.statusAt;
   const file = V.versionFileName(PRODUCT, meta.versionNumber);
   app.mem.put((o.dir || 'versions') + '/' + file, JSON.stringify(doc));
@@ -188,12 +193,13 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   assert.match(viewText(app), /2\.0\.0/);
 });
 
-test('my tasks: open fields of my role are grouped by version, highlighted when overdue, and a click opens the version', async () => {
+test('my tasks: open fields I am assigned to on the version team are grouped by version, highlighted when overdue, and a click opens the version', async () => {
   const app = await boot();
-  const file = addVersion(app, { meta: { name: 'גרסת משימות', plannedRelease: '2026-12-05' } });
+  const me = app.ctx.user.id;
+  const file = addVersion(app, { meta: { name: 'גרסת משימות', plannedRelease: '2026-12-05' }, members: [me] });
   const doc = app.mem.peek('versions/' + file);
-  const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.access && i.access.responsible.some((r) => r.id === 'qa'));
-  assert.ok(item, 'template has a QA-owned field');
+  const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.access && Array.isArray(i.access.performers) && i.access.performers.indexOf('qa') !== -1);
+  assert.ok(item, 'template has a QA-performed field');
   item.value.dueDate = '2026-11-20';
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
@@ -203,9 +209,26 @@ test('my tasks: open fields of my role are grouped by version, highlighted when 
   const late = rows.filter((r) => String(r.className).indexOf('has-alert') !== -1);
   const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
   assert.ok(mine, 'the overdue QA field is highlighted');
+  assert.match(textOf(mine), /לפי הצוות/, 'the reason is the team assignment');
   click(mine);
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+});
+
+test('my tasks: a manager of a version with an unstaffed position gets a "לשבץ <תפקיד>" entry that opens the version on its team tab', async () => {
+  const app = await boot();
+  const me = app.ctx.user.id;
+  const file = addVersion(app, { meta: { name: 'גרסה ללא צוות' }, members: null });
+  const doc = app.mem.peek('versions/' + file);
+  doc.managers = { [me]: E.newElement({ hidden: false }, DANA, T1) };
+  app.mem.put('versions/' + file, JSON.stringify(doc));
+  await open(app, 'המשימות שלי');
+  const staff = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('task-staff') !== -1);
+  assert.strictEqual(staff.length, TEAM.positionsOfDoc(doc).length, 'one entry per unstaffed position');
+  assert.ok(staff.some((r) => /לשבץ QA/.test(textOf(r)) && /נעול/.test(textOf(r))));
+  click(staff.find((r) => /לשבץ QA/.test(textOf(r))));
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, tab: 'team' } }]);
 });
 
 test('archive: lists by year, searches, opens read-only with the path, and restores (asking for a new status when it would be archived again)', async () => {

@@ -1,4 +1,4 @@
-// Template/structure builders shared by templates and versions: new template/stage/field (a stage may be the details group), clone (the group keeps its fixed id), listing, reorder patches.
+// Template/structure builders shared by templates and versions: new template/stage/field (a stage may be the details group; a field carries its performers), clone (the group keeps its fixed id), listing, reorder patches.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -21,7 +21,7 @@
   function newTemplate(props, actor, now, opts) {
     const o = opts || {};
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       id: o.id || IDS.newId('tpl', o.rng),
       rev: 1,
       def: E.newElement({ name: props.name, description: props.description || '', versionType: props.versionType || 'minor', hidden: false }, actor, now),
@@ -31,9 +31,8 @@
   }
 
   /**
-   * @param {{title:string, order?:number, description?:string, kind?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean, access?:{responsible:Object[]}}} props
-   *   kind = def.kind: only 'details' is used (the fixed "פרטי גירסה" group, see ids.DETAILS_STAGE_ID); omitted for an ordinary stage
-   *   access = the content of the stage's own `access` element (who is responsible for the stage); omitted = no element (an empty list)
+   * @param {{title:string, order?:number, description?:string, kind?:string, dependsOn?:{stageId:string,mode:string}[], hidden?:boolean}} props
+   *   kind = def.kind: only 'details' is used (the fixed "פרטי גירסה" group, see ids.DETAILS_STAGE_ID); omitted for an ordinary stage. A stage has no performers of its own: its positions come from its fields.
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string}} [opts]
    * @returns {Stage} a new stage with no items
    */
@@ -44,15 +43,13 @@
       description: props.description || '', dependsOn: props.dependsOn || [], hidden: !!props.hidden
     };
     if (props.kind) def.kind = props.kind;
-    const stage = { id: o.id || IDS.newId('stg', o.rng), def: E.newElement(def, actor, now), items: [] };
-    if (props.access) stage.access = E.newElement(props.access, actor, now);
-    return stage;
+    return { id: o.id || IDS.newId('stg', o.rng), def: E.newElement(def, actor, now), items: [] };
   }
 
   /**
    * A new field. Config starts from the type's defaults (props.config overrides keys). With opts.withValue (versions) a
    * value element is created, except for display-only types.
-   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, dueOffsetDays, dependsOn, order, config, hidden, access (content of the field's own `access` element: responsible, approvers; ignored for display-only types)
+   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, dueOffsetDays, dependsOn, order, config, hidden, access (content of the field's own `access` element: {performers: "all"|position ids}; ignored for display-only types)
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string, withValue?:boolean}} [opts]
    * @returns {Item}
    * @throws {Error} for an unknown type
@@ -93,14 +90,14 @@
     const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description, versionType: src.def.versionType }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
     const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});
-    copy.stages = src.stages.map((s) => Object.assign({
+    copy.stages = src.stages.map((s) => ({
       id: map[s.id],
       def: E.newElement(Object.assign(E.contentOf(s.def), { dependsOn: remap(s.def.dependsOn, 'stageId') }), actor, now),
       items: s.items.map((i) => Object.assign({
         id: map[i.id],
         def: E.newElement(Object.assign(E.contentOf(i.def), { dependsOn: remap(i.def.dependsOn, 'itemId') }), actor, now)
       }, fresh(i.access)))
-    }, fresh(s.access)));
+    }));
     return copy;
   }
 

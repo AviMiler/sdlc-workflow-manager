@@ -145,6 +145,13 @@
 
     async function save() {
       if (!String(session.get('def').name || '').trim()) { toast.show('error', 'יש להזין שם לתבנית'); return; }
+      const missing = root.VT.team.itemsWithoutPerformers(session.working);
+      if (missing.length) { // a field with no performers (or "all" on a field counted per position) can never be filled: the template is not saved
+        const names = missing.slice(0, 3).map((m) => '"' + (m.label || 'ללא שם') + '"').join(', ') + (missing.length > 3 ? ' ועוד ' + (missing.length - 3) : '');
+        toast.show('error', 'לא ניתן לשמור: ' + (missing.length === 1 ? 'לשדה אחד' : 'ל-' + missing.length + ' שדות') + ' אין מבצעים תקינים (' + names + '). בחרו תפקידים או "כל חברי הגירסה".');
+        editor.markInvalid(missing.map((m) => m.itemId));
+        return;
+      }
       await ctx.save(path, session);
       editor.refresh();
       updateStatus();

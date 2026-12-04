@@ -32,8 +32,8 @@ function makeTemplate() {
   const tpl = T.newTemplate({ name: 'בדיקה' }, DANA, T0, { id: 'tpl_test0001' });
   const a = T.newStage({ title: 'שלב א', order: 10 }, DANA, T0, { id: 'stg_aaaaaaaa' });
   const b = T.newStage({ title: 'שלב ב', order: 20 }, DANA, T0, { id: 'stg_bbbbbbbb' });
-  a.items.push(T.newItem('task', { label: 'משימה 1', order: 10, requirement: 'block' }, DANA, T0, { id: 'itm_one00001' }));
-  b.items.push(T.newItem('date', { label: 'תאריך', order: 10 }, DANA, T0, { id: 'itm_three001' }));
+  a.items.push(T.newItem('task', { label: 'משימה 1', order: 10, requirement: 'block', access: { performers: ['dev'] } }, DANA, T0, { id: 'itm_one00001' }));
+  b.items.push(T.newItem('date', { label: 'תאריך', order: 10, access: { performers: ['dev'] } }, DANA, T0, { id: 'itm_three001' }));
   tpl.stages.push(a, b);
   return tpl;
 }
@@ -41,7 +41,7 @@ function makeTemplate() {
 /** A template that already has a details group with one field. */
 function makeTemplateWithDetails() {
   const s = open(makeTemplate());
-  ST.addField(s, DET, 'text', { label: 'מספר פנייה', requirement: 'block' }, DANA, T0);
+  ST.addField(s, DET, 'text', { label: 'מספר פנייה', requirement: 'block', access: { performers: ['dev'] } }, DANA, T0);
   const tpl = E.deepClone(s.working);
   return tpl;
 }
@@ -233,7 +233,7 @@ test('pull: new template fields of the group merge into the version group, never
   const tpl = makeTemplateWithDetails();
   const doc = V.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '1', productId: 'prd_a1b2c3d4' }, DANA, T0);
   const s2 = open(tpl);
-  const added = ST.addField(s2, DET, 'text', { label: 'חדש בתבנית' }, DANA, T0);
+  const added = ST.addField(s2, DET, 'text', { label: 'חדש בתבנית', access: { performers: ['dev'] } }, DANA, T0);
   const tpl2 = E.deepClone(s2.working);
   const diff = V.pullDiff(doc, tpl2);
   assert.strictEqual(diff.stages.length, 0);
@@ -301,13 +301,11 @@ test('storage: two clients adding their first details field at once both land in
 
 // ---------- schema ----------
 
-test('schema: an unknown def.kind passes classify, validateShape and survives upgradeStructure', () => {
+test('schema: an unknown def.kind passes classify and validateShape', () => {
   const tpl = makeTemplateWithDetails();
-  assert.strictEqual(SC.classify(JSON.stringify(tpl), 2).state, 'ok');
+  assert.strictEqual(SC.classify(JSON.stringify(tpl), 3, 3).state, 'ok');
   assert.strictEqual(SC.validateShape('template', tpl).ok, true);
-  const v1 = Object.assign(E.deepClone(tpl), { schemaVersion: 1 });
-  const up = SC.upgradeStructure('templates/tpl_test0001.json', v1);
-  assert.strictEqual(P.findStage(up, DET).def.kind, 'details');
+  assert.strictEqual(P.findStage(tpl, DET).def.kind, 'details');
 });
 
 // ---------- permissions ----------
@@ -315,7 +313,7 @@ test('schema: an unknown def.kind passes classify, validateShape and survives up
 test('permissions: adding the group and its first field to a version needs version.structure.edit only', () => {
   const doc = makeVersionDoc();
   const s = open(doc);
-  ST.addField(s, DET, 'text', { label: 'א' }, YOSI, T2);
+  ST.addField(s, DET, 'text', { label: 'א', access: { performers: ['dev'] } }, YOSI, T2);
   const res = RQ.requiredObjects(s.dirty, doc, { file: 'versions/v.json', actor: YOSI });
   assert.deepStrictEqual(res.invalid, []);
   const objects = res.requirements.map((r) => r.anyOf.map((a) => a.object || '@' + a.tier).join('|'));
@@ -326,7 +324,7 @@ test('permissions: adding the group and its first field to a version needs versi
 test('permissions: adding the group and a field to a template needs template.edit only', () => {
   const tpl = makeTemplate();
   const s = open(tpl);
-  ST.addField(s, DET, 'text', { label: 'א' }, YOSI, T2);
+  ST.addField(s, DET, 'text', { label: 'א', access: { performers: ['dev'] } }, YOSI, T2);
   const res = RQ.requiredObjects(s.dirty, tpl, { file: 'templates/tpl_test0001.json', actor: YOSI });
   assert.deepStrictEqual(res.invalid, []);
   assert.ok(res.requirements.every((r) => r.anyOf.length === 1 && r.anyOf[0].object === 'template.edit'));
@@ -335,39 +333,38 @@ test('permissions: adding the group and a field to a template needs template.edi
 test('permissions: a new version copied from a template that has the group passes the creation check', () => {
   const tpl = makeTemplateWithDetails();
   const doc = V.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '1', productId: 'prd_aaaaaaaa' }, DANA, T0);
-  const lists = { stages: {}, items: {} };
-  tpl.stages.forEach((st) => { lists.stages[st.id] = { responsible: [], approvers: [] }; st.items.forEach((i) => { lists.items[i.id] = { responsible: [], approvers: [] }; }); });
-  const res = RQ.requiredForDocument('create', 'versions/x__1__aaaa.json', doc, { actor: DANA, facts: { templateExists: true, templateLists: lists } });
+  const performers = { stages: {}, items: {}, stageDefs: {}, itemDefs: {} };
+  tpl.stages.forEach((st) => { performers.stages[st.id] = true; performers.stageDefs[st.id] = E.contentOf(st.def); st.items.forEach((i) => { performers.items[i.id] = { performers: E.contentOf(i.access).performers }; performers.itemDefs[i.id] = E.contentOf(i.def); }); });
+  const res = RQ.requiredForDocument('create', 'versions/x__1__aaaa.json', doc, { actor: DANA, facts: { templateExists: true, templatePerformers: performers } });
   assert.deepStrictEqual(res.invalid, []);
   assert.ok(res.requirements.some((r) => r.anyOf[0].tier === 'owner'));
 });
 
-test('permissions: through the real authorizer a builder can add the group to a version and a plain member cannot', async () => {
+test('permissions: through the real authorizer a structure editor can add the group to a version and a team member without version.structure.edit cannot', async () => {
   const BUILDER = { id: 'usr_build001', name: 'בונה' };
   const PLAIN = { id: 'usr_plain001', name: 'חבר' };
   const fs = createFakeFs();
   fs.put('config/permissions.json', JSON.stringify(makePerms({
-    roles: { worker: ['version.fill'], builder: ['version.fill', 'version.structure.edit'] },
+    roles: { worker: ['template.view'], builder: ['template.view', 'version.structure.edit'] },
     positionRoles: { w: ['worker'], bld: ['builder'] }
   })));
   fs.put('config/users.json', JSON.stringify(makeUsers({ [BUILDER.id]: { positions: ['bld'] }, [PLAIN.id]: { positions: ['w'] } })));
   fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [{ id: 'prd_aaaaaaaa', name: 'גבייה', hidden: false }] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30, owners: {} }));
   const plain = createStorage(fs, { now: () => NOW });
   await DEF.installDefaults(plain, NOW);
-  const tpl = makeTemplateWithDetails();
   const doc = V.createVersionFromTemplate(DEF.buildDefaultTemplates(NOW)[0].doc, { name: 'x', versionNumber: '1', productId: 'prd_aaaaaaaa' }, BUILDER, NOW);
   doc.id = 'ver_file0001';
-  doc.members[PLAIN.id] = el({ via: 'manual', hidden: false });
+  doc.team['dev:' + PLAIN.id] = el({ hidden: false });
+  doc.team['dev:' + BUILDER.id] = el({ hidden: false });
   fs.put('versions/ver_file0001.json', JSON.stringify(doc));
   const client = () => createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() });
   const attempt = (who) => {
     const base = fs.peek('versions/ver_file0001.json');
     const s = S.createSession(base, { actor: who, now: () => NOW });
-    ST.addField(s, DET, 'text', { label: 'פרט' }, who, NOW);
+    ST.addField(s, DET, 'text', { label: 'פרט', access: { performers: ['dev'] } }, who, NOW);
     return client().save('versions/ver_file0001.json', { base: s.base, dirty: s.dirty, actor: who });
   };
   assert.strictEqual((await attempt(PLAIN)).status, 'forbidden');
   assert.strictEqual((await attempt(BUILDER)).status, 'saved');
   assert.strictEqual(P.findStage(fs.peek('versions/ver_file0001.json'), DET).items.length, 1);
-  assert.ok(tpl);
 });

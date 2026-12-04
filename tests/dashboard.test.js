@@ -1,4 +1,4 @@
-// Tests for js/model/dashboard.js: filtering/sorting, row alerts, "my tasks", CSV rows, filter persistence, archive candidates, corrupt-entry handling.
+// Tests for js/model/dashboard.js: filtering/sorting, row alerts (incl. unstaffed positions), "my tasks" (by team assignment, plus staffing tasks), CSV rows, filter persistence, archive candidates, corrupt-entry handling.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -6,7 +6,7 @@ const D = require('../js/model/dashboard.js');
 const V = require('../js/model/versions.js');
 const CSV = require('../js/model/csv.js');
 const E = require('../js/core/elements.js');
-const { DANA, YOSI, T1, item, makeVersionDoc, makeOwnedVersionDoc } = require('./helpers/fixtures.js');
+const { DANA, YOSI, T1, item, makeVersionDoc } = require('./helpers/fixtures.js');
 
 const NOW = new Date(2026, 11, 20, 12, 0, 0); // local noon, 2026-12-20
 const ctx = {
@@ -29,9 +29,12 @@ function findItem(doc, id) {
   for (const s of doc.stages) for (const i of s.items) if (i.id === id) return i;
   return null;
 }
-function mk(meta) {
-  const d = makeOwnedVersionDoc();
+const FILLER = ['dev:usr_fill0001', 'qa:usr_fill0001', 'dba:usr_fill0001']; // staffs every position so that a test not about the team sees no "unstaffed" alert
+/** A fixtures version (performers: dev = task/text/checklist, qa = approval, qa + dba = go/no-go) with the given meta changes and team keys (default: every position staffed by a filler user; "<position>:<user>"). */
+function mk(meta, team) {
+  const d = makeVersionDoc();
   Object.keys(meta || {}).forEach((k) => setMeta(d, k, meta[k]));
+  (team || FILLER).forEach((k) => { d.team[k] = E.newElement({ hidden: false }, DANA, T1); });
   return d;
 }
 const summarize = (doc) => V.summarize(doc, ctx, NOW);
@@ -180,70 +183,107 @@ test('alerts: also accepts a summarize row (blockedItems/overdueItems/pastDue)',
   assert.deepStrictEqual(kinds, ['blocked', 'overdue', 'pastDue']);
 });
 
+test('alerts: the number of positions nobody is assigned to is its own kind; none once everyone is assigned; a summarize row carries the count', () => {
+  const d = mk({}, []);
+  const un = D.alerts(d, NOW).find((a) => a.kind === 'unstaffed');
+  assert.deepStrictEqual(un, { kind: 'unstaffed', count: 3 }, 'dev, qa and dba');
+  assert.strictEqual(D.alerts(mk({}, ['dev:usr_a', 'qa:usr_b', 'dba:usr_c']), NOW).some((a) => a.kind === 'unstaffed'), false);
+  assert.deepStrictEqual(D.alerts(summarize(mk({}, ['dev:usr_a'])), NOW).find((a) => a.kind === 'unstaffed'), { kind: 'unstaffed', count: 2 });
+});
+
 // ---------- myTasks ----------
 
-const DEV = { id: 'usr_dev00001', name: 'מפתח', roles: ['dev'] };
+const DEV = { id: 'usr_dev00001', name: 'מפתח' };
+const QA = { id: 'usr_qa000001', name: 'בודק' };
+const DBA = { id: 'usr_dba00001', name: 'דבא' };
+const TEAM3 = ['dev:' + DEV.id, 'qa:' + QA.id, 'dba:' + DBA.id];
 const taskIds = (list) => list.map((t) => t.itemId).sort();
+const fieldTasks = (list) => list.filter((t) => t.kind !== 'staff');
+const OLD = new Date(2027, 2, 1, 12, 0, 0); // well past 30 days after the status change (2026-11-30)
 
-test('myTasks: open fields whose owner role matches one of my roles, with the documented shape', () => {
-  const d = mk({ name: 'גבייה 4.2' });
+test('myTasks: the open fields of the positions I am assigned to, with the documented shape and reason "performer"', () => {
+  const d = mk({ name: 'גבייה 4.2' }, TEAM3);
   setValue(d, 'itm_task0001', { dueDate: '2026-12-19' });
-  const t = D.myTasks([d], DEV, NOW);
+  const t = fieldTasks(D.myTasks([d], DEV, NOW));
   assert.deepStrictEqual(taskIds(t), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
   const task = t.find((x) => x.itemId === 'itm_task0001');
   assert.deepStrictEqual(
-    [task.versionId, task.versionName, task.stageName, task.label, task.dueDate, task.overdue, task.blocked],
-    ['ver_test0001', 'גבייה 4.2', 'פיתוח', 'Code Review', '2026-12-19', true, false]
+    [task.kind, task.versionId, task.versionName, task.stageName, task.label, task.dueDate, task.overdue, task.blocked, task.reason],
+    ['field', 'ver_test0001', 'גבייה 4.2', 'פיתוח', 'Code Review', '2026-12-19', true, false, 'performer']
   );
   assert.strictEqual(t.find((x) => x.itemId === 'itm_text0001').dueDate, null);
 });
 
-test('myTasks: a decision field is mine through its approvers list (approval row, go/no-go slot), not only through the responsible list', () => {
-  const qa = D.myTasks([mk()], { id: 'u', positions: ['qa'] }, NOW);
-  assert.deepStrictEqual(taskIds(qa), ['itm_appr0001', 'itm_gng00001']);
-  assert.deepStrictEqual(taskIds(D.myTasks([mk()], { id: 'u', positions: ['dba'] }, NOW)), ['itm_gng00001']);
-  assert.deepStrictEqual(taskIds(D.myTasks([mk()], { id: 'u', positions: ['release_manager'] }, NOW)), ['itm_gng00001'], 'the go/no-go field lists release_manager as an approver (the fixture mirrors a template built before that role was dropped)');
+test('myTasks: assigning me to a position gives me its fields at once; removing me takes them away (no field edit)', () => {
+  const d = mk({}, ['qa:' + QA.id]);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), []);
+  d.team['dev:' + DEV.id] = E.newElement({ hidden: false }, DANA, T1);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
+  d.team['dev:' + DEV.id] = E.applyChange(d.team['dev:' + DEV.id], { hidden: true }, DANA, T1, '');
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), []);
 });
 
-test('myTasks: a named user (responsible or approvers) gets the task with reason "named"; a held position gives "role"; an empty responsible list is nobody', () => {
-  const d = mk();
-  findItem(d, 'itm_text0001').access = E.newElement({ responsible: [{ kind: 'user', id: YOSI.id }] }, DANA, T1);
-  findItem(d, 'itm_task0001').access = E.newElement({ responsible: [] }, DANA, T1);
-  const t = D.myTasks([d], { id: YOSI.id, positions: [] }, NOW);
-  assert.deepStrictEqual(t.map((x) => [x.itemId, x.reason]), [['itm_text0001', 'named']]);
-  findItem(d, 'itm_appr0001').access = E.newElement({ responsible: [], approvers: [{ kind: 'user', id: YOSI.id }] }, DANA, T1);
-  assert.deepStrictEqual(D.myTasks([d], { id: YOSI.id, positions: [] }, NOW).map((x) => [x.itemId, x.reason]), [['itm_text0001', 'named'], ['itm_appr0001', 'named']]);
-  assert.deepStrictEqual(taskIds(D.myTasks([d], { id: 'u', positions: ['dev'] }, NOW)).indexOf('itm_task0001'), -1, 'an emptied list gives the position nothing');
+test('myTasks: a position held but not assigned gives nothing; a member of another position gets nothing of it; a user outside the team nothing', () => {
+  assert.deepStrictEqual(D.myTasks([mk({}, TEAM3)], { id: 'usr_out00001', positions: ['dev', 'qa'] }, NOW), []);
+  assert.deepStrictEqual(taskIds(D.myTasks([mk({}, ['qa:' + QA.id])], QA, NOW)), ['itm_appr0001', 'itm_gng00001']);
+  assert.deepStrictEqual(D.myTasks([mk({}, TEAM3)], null, NOW), []);
+  assert.deepStrictEqual(D.myTasks([mk({}, TEAM3)], {}, NOW), []);
+});
+
+test('myTasks: an approval is mine as a performer; a go/no-go is mine through my own position slot (reason "slot")', () => {
+  const t = D.myTasks([mk({}, TEAM3)], QA, NOW);
+  assert.deepStrictEqual(t.map((x) => [x.itemId, x.reason]).sort(), [['itm_appr0001', 'performer'], ['itm_gng00001', 'slot']]);
+  assert.deepStrictEqual(taskIds(D.myTasks([mk({}, TEAM3)], DBA, NOW)), ['itm_gng00001']);
 });
 
 test('myTasks: a go/no-go slot I already voted is no longer my task, while another open slot of mine keeps it', () => {
-  const d = mk();
+  const d = mk({}, TEAM3.concat(['dba:' + QA.id]));
   const g = findItem(d, 'itm_gng00001');
-  g.value.entries = { qa: E.newElement({ vote: 'go', comment: '' }, DANA, T1) };
-  g.value.entries.qa = Object.assign(g.value.entries.qa, { data: { vote: 'go', comment: '' } });
-  assert.strictEqual(D.myTasks([d], { id: 'u', positions: ['qa'] }, NOW).some((x) => x.itemId === 'itm_gng00001'), false);
-  assert.strictEqual(D.myTasks([d], { id: 'u', positions: ['qa', 'dba'] }, NOW).some((x) => x.itemId === 'itm_gng00001'), true);
+  g.value.entries = { qa: Object.assign(E.newElement({}, DANA, T1), { data: { vote: 'go', comment: '' } }) };
+  assert.strictEqual(D.myTasks([mk({}, TEAM3)], QA, NOW).some((x) => x.itemId === 'itm_gng00001'), true);
+  const onlyQa = mk({}, TEAM3);
+  findItem(onlyQa, 'itm_gng00001').value.entries = g.value.entries;
+  assert.strictEqual(D.myTasks([onlyQa], QA, NOW).some((x) => x.itemId === 'itm_gng00001'), false, 'voted');
+  assert.strictEqual(D.myTasks([d], QA, NOW).some((x) => x.itemId === 'itm_gng00001'), true, 'also in dba, still open');
 });
 
-test('myTasks: role mismatch and a user without roles get nothing', () => {
-  assert.deepStrictEqual(D.myTasks([mk()], { id: 'u', roles: ['docs'] }, NOW), []);
-  assert.deepStrictEqual(D.myTasks([mk()], { id: 'u', roles: [] }, NOW), []);
-  assert.deepStrictEqual(D.myTasks([mk()], { id: 'u' }, NOW), []);
-  assert.deepStrictEqual(D.myTasks([mk()], null, NOW), []);
+test('myTasks: an approval of kind "all" is mine until my position decided; a position that left the field gives nothing', () => {
+  const d = mk({}, TEAM3);
+  const a = findItem(d, 'itm_appr0001');
+  setDef(a, { config: { approvalMode: 'all' } });
+  a.access = E.newElement({ performers: ['qa', 'dba'] }, DANA, T1);
+  assert.deepStrictEqual(D.myTasks([d], DBA, NOW).filter((x) => x.itemId === 'itm_appr0001').map((x) => x.reason), ['slot']);
+  a.value.entries = { dba: Object.assign(E.newElement({}, DANA, T1), { data: { decision: 'approved', comment: '' } }) };
+  assert.strictEqual(D.myTasks([d], DBA, NOW).some((x) => x.itemId === 'itm_appr0001'), false, 'dba approved');
+  assert.strictEqual(D.myTasks([d], QA, NOW).some((x) => x.itemId === 'itm_appr0001'), true, 'qa still has to');
+  assert.strictEqual(D.myTasks([d], DEV, NOW).some((x) => x.itemId === 'itm_appr0001'), false, 'dev is not a position of the field');
 });
 
-test('myTasks: being the assignee is enough even without the role; assignee is reported', () => {
-  const d = mk();
+test('myTasks: a field for "all version members" is a task of every team member, and of nobody off the team', () => {
+  const d = mk({}, TEAM3);
+  findItem(d, 'itm_text0001').access = E.newElement({ performers: 'all' }, DANA, T1);
+  [DEV, QA, DBA].forEach((u) => assert.strictEqual(D.myTasks([d], u, NOW).some((x) => x.itemId === 'itm_text0001'), true, u.id));
+  assert.strictEqual(D.myTasks([d], { id: 'usr_out00001' }, NOW).length, 0);
+});
+
+test('myTasks: a field whose positions nobody holds is nobody\'s task, and a damaged one neither', () => {
+  const d = mk({}, ['qa:' + QA.id]);
+  findItem(d, 'itm_text0001').access = E.newElement({ performers: 'garbage' }, DANA, T1);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], QA, NOW)), ['itm_appr0001', 'itm_gng00001']);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), []);
+});
+
+test('myTasks: being the assignee is enough even off the team; assignee is reported', () => {
+  const d = mk({}, ['qa:' + QA.id]);
   setValue(d, 'itm_appr0001', { assignee: YOSI.id });
-  const t = D.myTasks([d], { id: YOSI.id, roles: ['docs'] }, NOW);
+  const t = D.myTasks([d], { id: YOSI.id }, NOW);
   assert.deepStrictEqual(taskIds(t), ['itm_appr0001']);
-  assert.strictEqual(t[0].assignee, YOSI.id);
-  assert.strictEqual(t[0].reason, 'assignee');
-  assert.strictEqual(D.myTasks([d], DEV, NOW).find((x) => x.itemId === 'itm_text0001').reason, 'role');
+  assert.deepStrictEqual([t[0].assignee, t[0].reason], [YOSI.id, 'assignee']);
+  assert.strictEqual(D.myTasks([mk({}, TEAM3)], DEV, NOW).find((x) => x.itemId === 'itm_text0001').reason, 'performer');
 });
 
 test('myTasks: completed fields (including "not relevant" with a reason) are skipped', () => {
-  const d = mk();
+  const d = mk({}, TEAM3);
   setValue(d, 'itm_task0001', { data: { done: true } });
   setDef(findItem(d, 'itm_text0001'), { allowNA: true });
   setValue(d, 'itm_text0001', { na: { reason: 'לא רלוונטי' } });
@@ -251,35 +291,63 @@ test('myTasks: completed fields (including "not relevant" with a reason) are ski
 });
 
 test('myTasks: hidden stages, hidden fields and display-only fields are skipped', () => {
-  const d = mk();
+  const d = mk({}, TEAM3);
   setDef(findItem(d, 'itm_task0001'), { hidden: true });
-  d.stages[0].items.push(item('itm_head0001', 'heading', 'כותרת', { ownerRole: 'dev' }));
+  d.stages[0].items.push(item('itm_head0001', 'heading', 'כותרת'));
   assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), ['itm_chk00001', 'itm_text0001']);
-  const d2 = mk();
+  const d2 = mk({}, TEAM3);
   setDef(d2.stages[1], { hidden: true });
   assert.deepStrictEqual(taskIds(D.myTasks([d2], DEV, NOW)), ['itm_task0001', 'itm_text0001']);
 });
 
 test('myTasks: only active versions - released and cancelled are skipped, on_hold stays', () => {
-  const docs = [mk({ status: 'released' }), mk({ status: 'cancelled' })];
+  const docs = [mk({ status: 'released' }, TEAM3), mk({ status: 'cancelled' }, TEAM3)];
   assert.deepStrictEqual(D.myTasks(docs, DEV, NOW), []);
-  assert.strictEqual(D.myTasks([mk({ status: 'on_hold' })], DEV, NOW).length, 3);
+  assert.strictEqual(D.myTasks([mk({ status: 'on_hold' }, TEAM3)], DEV, NOW).length, 3);
 });
 
 test('myTasks: blocked flag, overdue boundary, empty list, several versions', () => {
-  const d = mk();
-  d.stages[0].items.push(item('itm_stat0001', 'status', 'סטטוס', { ownerRole: 'dev' }));
+  const d = mk({}, TEAM3);
+  d.stages[0].items.push(item('itm_stat0001', 'status', 'סטטוס'));
   setValue(d, 'itm_stat0001', { data: { status: 'blocked' }, dueDate: '2026-12-20' });
   const t = D.myTasks([d], DEV, NOW).find((x) => x.itemId === 'itm_stat0001');
   assert.deepStrictEqual([t.blocked, t.overdue], [true, false]);
   assert.deepStrictEqual(D.myTasks([], DEV, NOW), []);
-  const d2 = mk({ name: 'שנייה' });
+  const d2 = mk({ name: 'שנייה' }, TEAM3);
   d2.id = 'ver_test0002';
   assert.strictEqual(D.myTasks([d, d2], DEV, NOW).filter((x) => x.versionId === 'ver_test0002').length, 3);
 });
 
 test('myTasks: malformed documents are ignored instead of throwing', () => {
   assert.deepStrictEqual(D.myTasks([null, {}, { meta: {} }, { meta: { status: { value: 'planning' } } }], DEV, NOW), []);
+});
+
+test('myTasks: a version manager gets one "staff" task per position nobody is assigned to, with how many fields stay locked (a go/no-go waits for each of its unstaffed positions)', () => {
+  const d = mk({}, ['qa:' + QA.id]);
+  d.managers = { [DANA.id]: E.newElement({ hidden: false }, DANA, T1) };
+  const staff = D.myTasks([d], { id: DANA.id }, NOW);
+  assert.deepStrictEqual(staff.map((x) => [x.kind, x.versionId, x.positionId, x.lockedCount, x.reason]), [['staff', 'ver_test0001', 'dev', 3, 'staff'], ['staff', 'ver_test0001', 'dba', 1, 'staff']]);
+  assert.strictEqual(staff[0].versionName, d.meta.name.value);
+});
+
+test('myTasks: a system owner (settings.owners) gets the staff tasks of the versions of that system only; a plain team member, a hidden manager and a hidden owner get none', () => {
+  const d = mk({}, ['qa:' + QA.id]);
+  d.managers = { [YOSI.id]: E.newElement({ hidden: true }, DANA, T1) };
+  const settings = { owners: { ['prd_a1b2c3d4:' + DANA.id]: E.newElement({ hidden: false }, DANA, T1), ['prd_other:' + QA.id]: E.newElement({ hidden: false }, DANA, T1), ['prd_a1b2c3d4:' + DEV.id]: E.newElement({ hidden: true }, DANA, T1) } };
+  assert.strictEqual(D.myTasks([d], { id: DANA.id }, NOW, { settings }).filter((x) => x.kind === 'staff').length, 2);
+  assert.strictEqual(D.myTasks([d], { id: DANA.id }, NOW).filter((x) => x.kind === 'staff').length, 0, 'no settings: no owners');
+  assert.strictEqual(D.myTasks([d], QA, NOW, { settings }).filter((x) => x.kind === 'staff').length, 0, 'owner of another system, only a team member here');
+  assert.strictEqual(D.myTasks([d], DEV, NOW, { settings }).filter((x) => x.kind === 'staff').length, 0, 'a hidden owner element');
+  assert.strictEqual(D.myTasks([d], { id: YOSI.id }, NOW, { settings }).filter((x) => x.kind === 'staff').length, 0, 'a hidden manager element');
+});
+
+test('myTasks: no staff task for a staffed version or a finished one', () => {
+  const full = mk({}, TEAM3);
+  full.managers = { [DANA.id]: E.newElement({ hidden: false }, DANA, T1) };
+  assert.deepStrictEqual(D.myTasks([full], { id: DANA.id }, NOW), []);
+  const done = mk({ status: 'released' }, []);
+  done.managers = full.managers;
+  assert.deepStrictEqual(D.myTasks([done], { id: DANA.id }, NOW), []);
 });
 
 // ---------- dashboardCsvRows ----------
@@ -333,7 +401,6 @@ test('serializeFilters: tolerates missing or junk input', () => {
 // ---------- entries: warnings, rows, archive candidates ----------
 
 const okEntry = (doc, file) => ({ file: file || 'f.json', state: 'ok', doc });
-const OLD = new Date(2027, 2, 1, 12, 0, 0); // well past 30 days after the status change (2026-11-30)
 
 test('splitEntries: corrupt, newer, unreadable and malformed entries become warnings and never reach docs', () => {
   const bad = makeVersionDoc();
@@ -418,7 +485,7 @@ test('archiveCandidates: agrees with archive.isArchiveEligible at the 30-day bou
 test('50 versions: build, filter, sort, tasks and CSV run quickly and keep warnings separate', () => {
   const entries = [];
   for (let i = 0; i < 50; i++) {
-    const d = mk({ name: 'v' + i, versionNumber: '1.' + i + '.0', status: i % 5 === 0 ? 'testing' : 'development', plannedRelease: i % 2 ? '2026-12-01' : '2027-02-01' });
+    const d = mk({ name: 'v' + i, versionNumber: '1.' + i + '.0', status: i % 5 === 0 ? 'testing' : 'development', plannedRelease: i % 2 ? '2026-12-01' : '2027-02-01' }, TEAM3);
     d.id = 'ver_scale' + String(i).padStart(3, '0');
     entries.push(okEntry(d, 'f' + i + '.json'));
   }

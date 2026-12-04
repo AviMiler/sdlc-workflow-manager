@@ -1,54 +1,21 @@
-// Layer B requirement helpers (pure): the access-list, member, manager and whole-add checks of a version file save, and the checks on a new version document; used by permissionsRequired.js.
+// Layer B requirement helpers (pure): the performers, team, manager and whole-add checks of a version or template file save, and the checks on a new version document; used by permissionsRequired.js.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
-  const AL = isNode ? require('../core/accessLists.js') : root.VT.accessLists;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
-  const MEMBER_VIA = ['creator', 'field', 'manual', 'approved', 'releaseManager'];
-  /** The labels a manager may put on a NEW (or re-activated) member: "creator" belongs to createVersion only, "releaseManager" is legacy and never written again. */
-  const NEW_MEMBER_VIA = ['manual', 'field', 'approved'];
   const DECISION_TYPES = ['approval', 'gonogo'];
-  const LISTS = ['responsible', 'approvers'];
   const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const tier = (name, extra) => Object.assign({ tier: name }, extra);
   const alt = (object, scope) => ({ object, scope: scope === undefined ? null : scope });
   const onlyKeys = (c, keys) => isPlain(c) && Object.keys(c).every((k) => keys.indexOf(k) !== -1);
-  const isEmptyList = (v) => v === undefined || (Array.isArray(v) && v.length === 0);
-  const rowKey = (e) => e.kind + ':' + e.id;
-
-  /** The lists a field is judged by: the stored (fresh) field, else the field of a whole add in the same save, else empty. A save can never loosen the check of the field it edits. */
-  function listsOfItem(fresh, dirty, itemId) {
-    const f = P.findItem(fresh, itemId);
-    if (f) return AL.accessOf(f.item);
-    const add = dirty['item:' + itemId];
-    return add && add.baseRev === null && isPlain(add.newContent) ? AL.accessOf(add.newContent) : AL.accessOf(null);
-  }
-
-  /** @returns {Object|null} the stage as stored, else the stage of a whole add in this save, else null */
-  function stageNode(fresh, dirty, stageId) {
-    const s = P.findStage(fresh, stageId);
-    if (s) return s;
-    const add = dirty['stage:' + stageId];
-    return add && add.baseRev === null && isPlain(add.newContent) ? add.newContent : null;
-  }
+  const INITIAL_STATUS = 'planning'; // what versions.createVersionFromTemplate writes as meta.status
 
   /**
-   * The access content a whole add carries.
-   * @returns {{ok:boolean, content?:Object}} ok:false = malformed or carrying a restrict (restrict is set at creation only, never by an add); content undefined = no access element
-   */
-  function addAccessContent(c, allowApprovers, isStage) {
-    if (!has(c, 'access')) return { ok: true };
-    if (!isPlain(c.access)) return { ok: false };
-    const content = AL.accessContent(c.access);
-    if (has(content, 'restrict') || AL.validateLists(content, { allowApprovers, isStage }).length) return { ok: false };
-    return { ok: true, content };
-  }
-
-  /**
-   * The old approval/go-no-go keys (def.config.role / def.config.roles) must not be introduced or changed by a v2 write: who approves lives in the access lists only, and the old keys are mapped once by the schema upgrade.
+   * The old approval/go-no-go keys (def.config.role / def.config.roles) must not be introduced or changed by a write: who decides lives in the field's performers only.
    * @param {Object|null} def the def being written @param {Object|null} stored the stored def of the same field (null for a whole add) @returns {boolean} true = refuse
    */
   function legacyKeyViolation(def, stored) {
@@ -57,60 +24,65 @@
     return ['role', 'roles'].some((k) => has(def.config, k) && !E.contentEquals(def.config[k], was[k]));
   }
 
-  const isEmptyAccess = (content) => !content || (content.responsible.length === 0 && isEmptyList(content.approvers));
+  /** @param {Object|null} def @returns {string|undefined} the approval kind a def would give ("all" or "any"; undefined when it is no approval) */
+  const modeOfDef = (def) => (isPlain(def) && def.type === 'approval' ? (isPlain(def.config) && def.config.approvalMode === 'all' ? 'all' : 'any') : undefined);
 
-  /** @returns {Object} content stripped to what the suggestion rule compares: an empty approvers key is no approvers */
-  const comparable = (content) => (isEmptyList(content.approvers) ? { responsible: content.responsible } : content);
-
-  /**
-   * What the access element folded into a whole stage/item add needs: nothing for an empty list or exactly the suggestion rule's copy of the stage list (an item), the manager tier for anything else.
-   * @returns {boolean|null} true = needs manager, false = needs nothing, null = malformed (invalid)
-   */
-  function addNeedsManager(c, kind, fresh, dirty, entry) {
-    const isItem = kind === 'item';
-    if (isItem && has(c, 'access') && !AL.carriesAccess(c)) return null; // display-only fields carry no lists
-    if (isItem && legacyKeyViolation(c.def, null)) return null;
-    // the stage a new field belongs to is the one it is added under (entry.parent); a def.stageId that says otherwise is refused, so the suggestion is always judged against that stage
-    if (isItem && isPlain(c.def) && has(c.def, 'stageId') && c.def.stageId !== entry.parent) return null;
-    const r = addAccessContent(c, isItem && !!c.def && DECISION_TYPES.indexOf(c.def.type) !== -1, !isItem);
-    if (!r.ok) return null;
-    if (isEmptyAccess(r.content)) return false;
-    if (!isItem) return true;
-    const stage = stageNode(fresh, dirty, entry.parent);
-    return !(stage && AL.isSuggestionOf(comparable(r.content), AL.accessOf(stage)));
+  /** @returns {Object|null} the field as stored, else the field of a whole add in this save, else null */
+  function itemNode(fresh, dirty, itemId) {
+    const f = P.findItem(fresh, itemId);
+    if (f) return f.item;
+    const add = dirty['item:' + itemId];
+    return add && add.baseRev === null && isPlain(add.newContent) ? add.newContent : null;
   }
 
+  /** @returns {Object|null} the def a save is judged by: the one written in this save (def edit or whole add), else the stored one */
+  function effectiveDef(fresh, dirty, itemId) {
+    const pending = dirty['item:' + itemId + '.def'];
+    if (pending && isPlain(pending.newContent)) return pending.newContent;
+    const node = itemNode(fresh, dirty, itemId);
+    return node && isPlain(node.def) ? E.contentOf(node.def) : null;
+  }
 
-  /** Does any access list written in this save (an access edit, or the access of a whole add) name the user? (what makes a member "via field" legitimate) */
-  function savePutsUserInAList(dirty, userId) {
-    const named = (content) => isPlain(content) && LISTS.some((k) => Array.isArray(content[k]) && content[k].some((e) => isPlain(e) && e.kind === 'user' && e.id === userId));
-    return Object.keys(dirty).some((path) => {
-      let p;
-      try { p = P.parsePath(path); } catch (e) { return false; }
-      const c = dirty[path].newContent;
-      if (p.kind === 'stageAccess' || p.kind === 'itemAccess') return named(c);
-      return (p.kind === 'stage' || p.kind === 'item') && isPlain(c) && isPlain(c.access) && named(c.access);
-    });
+  /** @returns {*} the performers a save leaves on a field: the ones this save writes, else the stored ones (undefined = no readable element) */
+  function effectivePerformers(fresh, dirty, itemId) {
+    const pending = dirty['item:' + itemId + '.access'];
+    if (pending && isPlain(pending.newContent)) return pending.newContent.performers;
+    const node = itemNode(fresh, dirty, itemId);
+    return node && isPlain(node.access) ? node.access.performers : undefined;
   }
 
   /**
-   * A version member element: content {via, hidden}. A NEW element, or one that becomes visible again, may only carry manual / field / approved ("creator" is createVersion's, "releaseManager" is legacy);
-   * becoming visible "via field" also needs a list row naming that user in the same save. Hiding a member and re-saving with the same label are always fine (a legacy label may stay).
-   * A manager, a members.manage holder or a permissions.manage holder may write it.
+   * A field made an approval of kind "all" or a go/no-go while its performers are "all" is damaged (the kinds are counted per position): refused, whichever of the two parts this save writes.
+   * @param {Object} newDef the def being written @param {*} performers the performers the field has after the save @returns {boolean} true = refuse
    */
-  function memberRequirement(res, path, p, entry, fresh, dirty, V) {
-    const c = entry.newContent;
-    const stored = P.getAt(fresh, path);
-    const wellFormed = onlyKeys(c, ['via', 'hidden']) && MEMBER_VIA.indexOf(c.via) !== -1 && typeof c.hidden === 'boolean';
-    const becomesVisible = c.hidden === false && (!stored || stored.hidden === true);
-    const labelChanged = !stored || stored.via !== c.via;
-    const badLabel = wellFormed && (becomesVisible || labelChanged) && NEW_MEMBER_VIA.indexOf(c.via) === -1;
-    const needsRow = wellFormed && c.via === 'field' && c.hidden === false && (becomesVisible || labelChanged) && !savePutsUserInAList(dirty, p.key);
-    if (!wellFormed || badLabel || needsRow) {
-      res.invalid.push({ path, reason: 'forbidden-content' });
-      return;
-    }
-    res.requirements.push({ path, anyOf: [tier('manager', { scope: V }), alt('members.manage', V), alt('permissions.manage', null)] });
+  function comboViolation(newDef, performers) {
+    if (!isPlain(newDef)) return false;
+    return performers === 'all' && (newDef.type === 'gonogo' || modeOfDef(newDef) === 'all');
+  }
+
+  /**
+   * `item:<id>.access`: exactly {performers}, valid for the field's type and approval kind (the def of this save, else the stored one); a display-only field takes none.
+   * A version file needs version.structure.edit, a template template.edit.
+   */
+  function performersRequirement(res, path, p, entry, fresh, dirty, V, fileKind) {
+    const node = itemNode(fresh, dirty, p.itemId);
+    const def = effectiveDef(fresh, dirty, p.itemId);
+    if (!node || !def || TEAM.validatePerformers(entry.newContent, { type: def.type, approvalMode: modeOfDef(def) }).length) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+    res.requirements.push({ path, anyOf: [fileKind === 'template' ? alt('template.edit', null) : alt('version.structure.edit', V)] });
+  }
+
+  /**
+   * What the access element folded into a whole add needs: a stage carries none; a value field carries valid performers for its own type and kind; a display-only field carries none.
+   * @param {Object} c the content of the add @param {'stage'|'item'} kind @returns {boolean} true = acceptable
+   */
+  function addAccessOk(c, kind) {
+    if (!isPlain(c)) return false;
+    if (kind === 'stage') return !has(c, 'access');
+    if (legacyKeyViolation(c.def, null)) return false;
+    const def = isPlain(c.def) ? c.def : {};
+    if (TEAM.DISPLAY_ONLY.indexOf(def.type) !== -1) return !has(c, 'access');
+    if (!isPlain(c.access)) return false;
+    return TEAM.validatePerformers(E.contentOf(c.access), { type: def.type, approvalMode: modeOfDef(def) }).length === 0;
   }
 
   /** A version manager element: content {hidden}; managed by a manager (a system owner and a scope.all holder count as managers). */
@@ -120,46 +92,20 @@
   }
 
   /**
-   * `stage:<id>.access` / `item:<id>.access`: the manager tier, a valid lists content, an unchanged restrict (set at creation, immutable), no new position row outside a restricted list's positions,
-   * and for new user rows in a restricted list a holders requirement (the user must hold one of the list's restrict positions).
+   * A version team element `team:<position>:<user>`: content exactly {hidden}; always the manager tier. A new (or re-activated) entry must name a position the version uses after this save
+   * (previewed, so a field added in the same save counts) and a user who holds that position and is active (holders tier).
+   * @param {() => string[]} positionsNow the positions of the version as this save would leave it
    */
-  function accessRequirement(res, path, p, entry, fresh, dirty, V) {
-    const isStage = p.kind === 'stageAccess';
-    const found = isStage ? P.findStage(fresh, p.stageId) : (P.findItem(fresh, p.itemId) || {}).item;
-    const node = found || (isStage ? stageNode(fresh, dirty, p.stageId) : (dirty['item:' + p.itemId] && dirty['item:' + p.itemId].baseRev === null ? dirty['item:' + p.itemId].newContent : null));
-    const type = !isStage && node && node.def ? node.def.type : undefined;
+  function teamRequirement(res, path, p, entry, fresh, V, positionsNow) {
     const c = entry.newContent;
-    if (!isStage && node && !AL.carriesAccess(node)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; } // a heading, info or embed has no lists
-    if (AL.validateLists(c, { allowApprovers: DECISION_TYPES.indexOf(type) !== -1, isStage }).length) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-    const storedRestrict = found && isPlain(found.access) && has(found.access, 'restrict') ? found.access.restrict : undefined;
-    // a restriction is immutable, except that a malformed one (unreadable, so it restricts nothing) may be dropped: that is how a manager repairs a damaged field
-    const dropsBroken = storedRestrict !== undefined && !AL.isValidRestrict(storedRestrict) && c.restrict === undefined;
-    if (!dropsBroken && !E.contentEquals(c.restrict, storedRestrict)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-    // the rows as stored, even when the element reads as damaged (a row that was already there is never "new")
-    const raw = found && isPlain(found.access) ? found.access : {};
-    const before = { responsible: Array.isArray(raw.responsible) ? raw.responsible.filter(isPlain) : [], approvers: Array.isArray(raw.approvers) ? raw.approvers.filter(isPlain) : [] };
-    const extra = [];
-    for (const list of LISTS) {
-      const limit = storedRestrict && Array.isArray(storedRestrict[list]) ? storedRestrict[list] : null;
-      if (!limit || !Array.isArray(c[list])) continue;
-      const known = {};
-      before[list].forEach((e) => { known[rowKey(e)] = true; });
-      const added = c[list].filter((e) => !known[rowKey(e)]);
-      if (added.some((e) => e.kind === 'position' && limit.indexOf(e.id) === -1)) { res.invalid.push({ path, reason: 'position-restricted' }); return; }
-      const userIds = added.filter((e) => e.kind === 'user').map((e) => e.id);
-      if (userIds.length) extra.push({ path, anyOf: [tier('holders', { userIds, positions: limit.slice() })] });
-    }
+    const parsed = TEAM.parseTeamKey(p.key);
+    if (!parsed || !onlyKeys(c, ['hidden']) || typeof c.hidden !== 'boolean' || !has(c, 'hidden')) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
+    const stored = P.getAt(fresh, path);
+    const becomesVisible = c.hidden === false && (!isPlain(stored) || stored.hidden === true);
+    if (becomesVisible && positionsNow().indexOf(parsed.positionId) === -1) { res.invalid.push({ path, reason: 'not-version-position' }); return; }
     res.requirements.push({ path, anyOf: [tier('manager', { scope: V })] });
-    extra.forEach((r) => res.requirements.push(r));
+    if (becomesVisible) res.requirements.push({ path, anyOf: [tier('holders', { userIds: [parsed.userId], positions: [parsed.positionId] })] });
   }
-
-
-  /**
-   * Every stage and value-carrying field of a new version document with the template lists it must match.
-   * @param {Object} doc @param {{stages:Object, items:Object}} tpl facts.templateLists: id -> {responsible:string[], approvers:string[]} (the POSITION ids the template lists)
-   * @returns {{el:*, allowApprovers:boolean, isStage:boolean, tpl:{responsible:string[], approvers:string[]}}[]|null} null when the document has a stage or field the template does not
-   */
-  const INITIAL_STATUS = 'planning'; // what versions.createVersionFromTemplate writes as meta.status
 
   /** @param {*} v the value element of a new field @returns {boolean} nothing filled in: no data, no NA, no assignee, no "no content" mark, no entries (a due date is computed, not entered) */
   function valueIsEmpty(v) {
@@ -169,72 +115,63 @@
     return E.isEmptyValueContent(c) && (c.assignee === null || c.assignee === undefined) && (v.entries === undefined || (isPlain(v.entries) && Object.keys(v.entries).length === 0));
   }
 
-  function accessElementsOf(doc, tpl) {
+  /** @param {*} el a def element of the new version @param {Object} defs template def contents by id @param {string} id @returns {boolean} the def is exactly the template's (fails closed when the template fact is missing) */
+  function sameDef(el, defs, id) {
+    return isPlain(el) && isPlain(defs) && has(defs, id) && isPlain(defs[id]) && E.contentEquals(E.contentOf(el), defs[id]);
+  }
+
+  /**
+   * The performers of the template's fields, for the creation check.
+   * @param {Object} doc a new version @param {{stages:Object, items:Object, stageDefs:Object, itemDefs:Object}} tpl facts.templatePerformers: stages id -> true; items id -> {performers} (null for a display-only field); stageDefs / itemDefs: id -> def content
+   * @returns {{item:Object, want:Object|null}[]|null} null when the document has a stage or field the template does not, an access element on a stage, a damaged template field, a value, or a def (stage or field) that is not exactly the template's
+   */
+  function itemsToCheck(doc, tpl) {
     const out = [];
     for (const s of Array.isArray(doc.stages) ? doc.stages : []) {
-      if (!isPlain(s) || !has(tpl.stages, s.id)) return null;
-      out.push({ el: s.access, allowApprovers: false, isStage: true, tpl: tpl.stages[s.id] });
+      if (!isPlain(s) || !has(tpl.stages, s.id) || has(s, 'access') || !sameDef(s.def, tpl.stageDefs, s.id)) return null;
       for (const i of Array.isArray(s.items) ? s.items : []) {
-        if (!isPlain(i) || !has(tpl.items, i.id)) return null;
-        if (!AL.carriesAccess(i) && has(i, 'access')) return null; // a display-only field carries no lists
-        if (!valueIsEmpty(i.value)) return null; // a new version starts with no values
-        if (AL.carriesAccess(i)) out.push({ el: i.access, allowApprovers: !!i.def && DECISION_TYPES.indexOf(i.def.type) !== -1, isStage: false, tpl: tpl.items[i.id] });
+        if (!isPlain(i) || !has(tpl.items, i.id) || !valueIsEmpty(i.value) || !sameDef(i.def, tpl.itemDefs, i.id)) return null; // a new version starts with no values and the template's own definitions
+        const want = tpl.items[i.id];
+        if (want !== null && !(isPlain(want) && has(want, 'performers'))) return null;
+        out.push({ item: i, want });
       }
     }
     return out;
   }
 
-  /** @param {{responsible:string[], approvers:string[]}} t the template's positions of a field @returns {Object|undefined} the restrict a copy must carry: the positions of each list the template filled in */
-  function expectedRestrict(t) {
-    const r = {};
-    LISTS.forEach((k) => { if (t[k].length) r[k] = t[k].slice(); });
-    return Object.keys(r).length ? r : undefined;
-  }
-
   /**
-   * A new version file: only an owner of its system (or scope.all) opens one, from a template that exists, as its creator and only manager. Every stage and field is the template's, every access
-   * element is well formed, carries exactly the template's restriction, lists only template POSITIONS, and the users in a restricted list hold the restricting positions (holders tier).
-   * Members: the creator (via creator) and users picked into a list (via field).
+   * A new version file: only an owner of its system (or scope.all) opens one, from a template that exists, as its creator and only manager, at schemaVersion 3 with no members list. Every stage and
+   * field is the template's, def included; each field's performers are exactly the template's; the team holds only {hidden:false} elements of positions the version uses, each user holding that position
+   * (one holders requirement per position).
    */
   function createVersion(res, file, doc, actor, facts) {
     const bad = () => res.invalid.push({ path: file, reason: 'forbidden-document' });
     const by = doc.origin && doc.origin.createdBy ? doc.origin.createdBy.id : undefined;
     const managers = isPlain(doc.managers) ? doc.managers : {};
-    const members = isPlain(doc.members) ? doc.members : {};
     if (facts.templateExists !== true) return res.invalid.push({ path: file, reason: 'forbidden-document', cause: 'template-missing' });
-    if (!actor || doc.schemaVersion !== 2 || by !== actor.id || !doc.meta || !doc.meta.productId) return bad();
-    if (!isPlain(facts.templateLists) || !isPlain(facts.templateLists.stages) || !isPlain(facts.templateLists.items)) return bad();
+    if (!actor || doc.schemaVersion !== 3 || by !== actor.id || !doc.meta || !doc.meta.productId || has(doc, 'members')) return bad();
+    if (!isPlain(facts.templatePerformers) || !isPlain(facts.templatePerformers.stages) || !isPlain(facts.templatePerformers.items)) return bad();
     const exact = (el, want) => isPlain(el) && E.contentEquals(E.contentOf(el), want);
     if (Object.keys(managers).length !== 1 || !has(managers, actor.id) || !exact(managers[actor.id], { hidden: false })) return bad();
-    if (!has(members, actor.id) || !exact(members[actor.id], { via: 'creator', hidden: false })) return bad();
     if (!doc.meta.status || doc.meta.status.value !== INITIAL_STATUS) return bad();
-    const elements = accessElementsOf(doc, facts.templateLists);
-    if (!elements) return bad();
-    const listed = {};
-    const holders = [];
-    for (const a of elements) {
-      if (a.el !== undefined && !isPlain(a.el)) return bad();
-      const content = a.el === undefined ? { responsible: [] } : AL.accessContent(a.el);
-      if (AL.validateLists(content, { allowApprovers: a.allowApprovers, isStage: a.isStage }).length) return bad();
-      if (!E.contentEquals(content.restrict, a.isStage ? undefined : expectedRestrict(a.tpl))) return bad();
-      for (const list of LISTS) {
-        const rows = Array.isArray(content[list]) ? content[list] : [];
-        const allowed = a.tpl[list] || [];
-        if (rows.some((e) => e.kind === 'position' && allowed.indexOf(e.id) === -1)) return bad();
-        const userIds = rows.filter((e) => e.kind === 'user').map((e) => e.id);
-        userIds.forEach((id) => { listed[id] = true; });
-        if (userIds.length && allowed.length && !a.isStage) holders.push({ userIds, positions: allowed.slice() });
-      }
+    const items = itemsToCheck(doc, facts.templatePerformers);
+    if (!items) return bad();
+    for (const x of items) {
+      if (x.want === null ? has(x.item, 'access') : !exact(x.item.access, x.want)) return bad();
     }
-    for (const id of Object.keys(members)) {
-      if (id === actor.id) continue;
-      if (!exact(members[id], { via: 'field', hidden: false }) || !listed[id]) return bad();
+    if (!isPlain(doc.team)) return bad();
+    const used = TEAM.positionsOfDoc(doc);
+    const byPosition = Object.create(null);
+    for (const key of Object.keys(doc.team)) {
+      const parsed = TEAM.parseTeamKey(key);
+      if (!parsed || used.indexOf(parsed.positionId) === -1 || !exact(doc.team[key], { hidden: false })) return bad();
+      (byPosition[parsed.positionId] = byPosition[parsed.positionId] || []).push(parsed.userId);
     }
     res.requirements.push({ path: file, anyOf: [tier('owner', { productId: doc.meta.productId.value })] });
-    holders.forEach((h) => res.requirements.push({ path: file, anyOf: [tier('holders', h)] }));
+    Object.keys(byPosition).forEach((pos) => res.requirements.push({ path: file, anyOf: [tier('holders', { userIds: byPosition[pos], positions: [pos] })] }));
   }
 
-  const api = { legacyKeyViolation, listsOfItem, addNeedsManager, memberRequirement, managerRequirement, accessRequirement, createVersion };
+  const api = { legacyKeyViolation, modeOfDef, itemNode, effectiveDef, effectivePerformers, comboViolation, performersRequirement, addAccessOk, managerRequirement, teamRequirement, createVersion };
   const VT = (root.VT = root.VT || {});
   VT.permissionsRequiredAccess = api;
   if (isNode) module.exports = api;

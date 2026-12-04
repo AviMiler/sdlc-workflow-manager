@@ -14,7 +14,7 @@ VersionTracker/
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
   לפני יצירה בודקים שאין גירסה עם אותה מערכת ומספר, ואם יש מציגים אזהרה.
 - מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36). לא משתנים ולא ממוחזרים אף פעם.
-- כל קובץ מתחיל ב־`"schemaVersion"`: 2 לקבצי גירסה, ארכיון ותבניות (שכבה ב, §11); 2 ל־`settings.json` ול־`users.json` אחרי "אתחול" ההרשאות (§10.2); 1 לשאר (`permissions.json`). קובץ v1 של גירסה או תבנית משודרג בקריאה בזיכרון (`schema.upgradeStructure`) ונכתב כ־v2 בשמירה הראשונה.
+- כל קובץ מתחיל ב־`"schemaVersion"`: 3 לקבצי גירסה, ארכיון ותבניות (צוות הגירסה, §11); 2 ל־`settings.json` ול־`users.json` אחרי "אתחול" ההרשאות (§10.2); 1 לשאר (`permissions.json`). אין מעבר מסכמות ישנות ואין מצב "ישן"; קובץ בסכמה חדשה מהקוד (גירסה ותבנית v4 ומעלה) נפתח לקריאה בלבד.
 
 ## 2. האלמנט: יחידת העריכה והקונפליקט
 כל דבר שניתן לערוך הוא אלמנט עם מטא־דאטה זהה:
@@ -67,7 +67,7 @@ VersionTracker/
 - `owners` (אופציונלי, חסר = ריק; **הקובץ נשאר `schemaVersion` 2**, אין העלאה): אחראי מערכת, אלמנט לכל זוג `<productId>:<userId>` (נתיב `dirty`: `owner:<prd>:<usr>`), הסרה = `hidden: true`. מנוהל בידי `products.manage`. ראו §11.
 - `release_manager` הוסר מרשימת ברירת המחדל של התפקידים (2026-12-02); נתונים קיימים לא נמחקים.
 - תפקיד יכול להיות `hidden: true`, וגם ניתן למחיקה (`deleteRole`). רשימת התפקידים הפעילים (`activeRoles`) לא כוללת מוסתרים; תפקיד מוסתר שכבר משויך נשמר.
-- **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (שורות `responsible`/`approvers`/`restrict` שב־`access`, §11; בקבצי v1 שלא שודרגו: `ownerRole`, `config.role`, `config.roles`). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מערכות: הסתרה בלבד.
+- **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (מזהי תפקיד ב־`performers` של `item.access` ובמפתחות `team`, §11). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מערכות: הסתרה בלבד.
 - `archiveAfterDays` ו־`refreshSeconds` הם ערכים סקלריים בקובץ, ללא `rev`: האחרון שכותב גובר (last-writer-wins).
 - **מתוכנן (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2.
 
@@ -91,10 +91,10 @@ VersionTracker/
 **מתוכנן (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `provisioned` / `active`); `schemaVersion` 2.
 
 ## 5. `templates/<templateId>.json`
-> דוגמה במבנה v1 לקריאה. ב־v2 (שכבה ב) `ownerRole` לא נכתב, ובמקומו `stage.access` / `item.access` (§11), ו־`schemaVersion: 2`.
+> **מבנה v3 (נוכחי):** `schemaVersion: 3`; אין `ownerRole` ואין `stage.access`; לכל שדה שאינו לתצוגה בלבד אלמנט `item.access` = `{ "performers": "all" | [positionId] }` (חובה, §11), ובשדה `approval` גם `def.config.approvalMode`. הדוגמה שלהלן מציגה צורה ישנה לצורך המבנה הכללי בלבד (בלי `access` ו־`ownerRole`): אין עוד טיפול בסכמה ישנה.
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "id": "tpl_r3l3as01",
   "rev": 7,
   "def": { "rev": 2, "by": {}, "at": "", "history": [],
@@ -105,7 +105,7 @@ VersionTracker/
     {
       "id": "stg_dev00001",
       "def": { "rev": 1, "by": {}, "at": "", "history": [],
-               "title": "פיתוח", "order": 20, "ownerRole": "dev",
+               "title": "פיתוח", "order": 20,
                "description": "", "dependsOn": [{ "stageId": "stg_plan0001", "mode": "warn" }],
                "hidden": false },
       "items": [
@@ -114,8 +114,9 @@ VersionTracker/
           "def": { "rev": 1, "by": {}, "at": "", "history": [],
                    "type": "date", "label": "Code Freeze", "help": "",
                    "requirement": "warn", "allowNA": false,
-                   "ownerRole": "dev", "dueOffsetDays": null,
-                   "dependsOn": [], "order": 10, "config": {}, "hidden": false }
+                   "dueOffsetDays": null,
+                   "dependsOn": [], "order": 10, "config": {}, "hidden": false },
+          "access": { "rev": 1, "by": {}, "at": "", "history": [], "performers": ["dev"] }
         }
       ]
     }
@@ -126,10 +127,10 @@ VersionTracker/
 - בתבנית אין `value`.
 
 ## 6. `versions/<file>.json`
-> דוגמה במבנה v1 לקריאה. ב־v2: `schemaVersion: 2`, אין `meta.releaseManager` (ערכים קיימים לא נקראים ולא נמחקים), אין `ownerRole` בהגדרות, ויש `managers`, `members` ו־`stage.access` / `item.access` (§11).
+> **מבנה v3 (נוכחי):** `schemaVersion: 3`, אין `meta.releaseManager`, אין `ownerRole` בהגדרות, אין `members` ואין `stage.access`; יש `managers`, `team` (`team:<positionId>:<usrId>`) ו־`item.access` (§11). הדוגמה שלהלן מציגה צורה ישנה לצורך המבנה הכללי בלבד.
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "id": "ver_9fk2la01",
   "origin": { "templateId": "tpl_r3l3as01", "templateRev": 7, "createdAt": "", "createdBy": {} },
   "meta": {
@@ -138,7 +139,6 @@ VersionTracker/
     "productId":      { "...": "...", "value": "prd_a1b2c3d4" },
     "versionType":    { "...": "...", "value": "minor" },
     "plannedRelease": { "...": "...", "value": "2026-12-20" },
-    "releaseManager": { "...": "...", "value": "usr_k2m9x1a0" },
     "jiraLink":       { "...": "...", "value": "https://jira/…" },
     "notes":          { "...": "...", "value": "" },
     "status":         { "...": "...", "value": "development" }
@@ -194,7 +194,7 @@ VersionTracker/
 
 ## 7. אלגוריתם שמירה
 **מצב בזיכרון:** `base`, התוכן כפי שנטען; `dirty`, מפה של `path → { baseRev, newContent }`.
-נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `stage:<id>.access`, `item:<id>.def`, `item:<id>.access`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`; הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
+נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`; הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
 
 1. **קריאה טרייה** של הקובץ מהדיסק → `fresh`.
 2. לכל אלמנט ב־`dirty`:
@@ -227,7 +227,7 @@ VersionTracker/
 ## 10. הרשאות (נבנה; SPEC §5.2א, docs/PERMISSIONS_DESIGN.md)
 כל הפריטים כאן אלמנטים עם `rev`/`history` (§2) ונשמרים באלגוריתם §7. **מערכת** = מה שנקרא עד כה "מוצר"; המזהים (`prd_`, `productId`) נשארים.
 
-**אכיפה בשמירה:** `requiredObjects(dirtyPaths, freshDoc)` (`js/model/permissionsRequired.js`) ממפה נתיבי `dirty` לאובייקטי קטלוג (`meta.*` ← `version.meta.edit`; `item:<id>.value*` ← `version.fill`; `meta.status` ← `version.status.set` / `version.release` (+ `version.gate.override`); `stage:*`/`item:*.def` ← `version.structure.edit`; כללים ← `version.rules.edit`; `screen:*` וכתובת `embed` ← `version.screens.edit`; `member:*`/`membership:*`/`request:*` ← `members.manage`; `positionRole:*`, `enforcement`, `roles` ← `permissions.manage`). `js/model/authorize.js` מזריק מאשר ל־storage; `storage.save`/`merge` מחזירים סטטוס `forbidden` כשחסר אובייקט. נתיבים חדשים ב־`paths.js`: `member:`, `membership:`, `positionRole:`, `request:`, `enforcement` (סקלרי), ורשימת `positions`.
+**אכיפה בשמירה:** `requiredObjects(dirtyPaths, freshDoc)` (`js/model/permissionsRequired.js`) ממפה נתיבי `dirty` לאובייקטי קטלוג (`meta.*` ← `version.meta.edit`; `item:<id>.value*` ← דרגת הצוות `perform`/`slot` (§11, אין אובייקט); `meta.status` ← `version.status.set` / `version.release` (+ `version.gate.override`); `stage:*`/`item:*.def` ← `version.structure.edit`; כללים ← `version.rules.edit`; `screen:*` וכתובת `embed` ← `version.screens.edit`; `membership:*` ← `members.manage`; `team:*`, `manager:*` ← דרגת המנהל (§11); `positionRole:*`, `enforcement`, `roles` ← `permissions.manage`). `js/model/authorize.js` מזריק מאשר ל־storage; `storage.save`/`merge` מחזירים סטטוס `forbidden` כשחסר אובייקט. נתיבים ב־`paths.js`: `team:`, `manager:`, `membership:`, `positionRole:`, `enforcement` (סקלרי), ורשימת `positions`. (`member:` ו־`request:` נמחקו.)
 
 ### 10.1 `config/permissions.json` (קובץ חדש)
 ```json
@@ -242,44 +242,36 @@ VersionTracker/
   },
   "memberships": {
     "prd_a1b2c3d4:usr_k2m9x1a0": { "rev": 1, "by": {}, "at": "", "history": [], "hidden": false }
-  },
-  "requests": {
-    "req_x1y2z3w4": { "rev": 1, "by": {}, "at": "", "history": [],
-      "userId": "usr_k2m9x1a0", "scopeType": "version", "scopeId": "ver_ab12cd34", "productId": "prd_a1b2c3d4", "file": "<versionFile>.json", "message": "", "status": "pending" }
   }
 }
 ```
 - `enforcement`: `off` (ברירת מחדל, הכלי פועל כמו היום) או `on`. סקלרי, last-writer-wins.
 - `roles`: רשימת רולים, כל אחד עם `objects` (מזהים מהקטלוג שבקוד, SPEC §5.2א). הסרה = `hidden: true`; מחיקה חסומה כשבשימוש (תפקיד ממופה, משתמש עם רול ישיר). אובייקט שנעלם מהקטלוג נשמר ולא נבדק; אובייקט חדש לא ניתן לאף רול עד שמנהל מסמן.
 - `positionRoles`: אלמנט לכל תפקיד (המפתח הוא מזהה התפקיד), עם `roleIds`.
-- `memberships`: חברות במערכת, מפתח `<productId>:<userId>`, אלמנט לכל חברות (הוספות מקבילות לא מתנגשות). הסרה = `hidden: true`. נתיב `dirty`: `membership:<key>`.
-- `requests`: בקשות הצטרפות (`scopeType`: `product` או `version`; `status`: `pending`, `approved`, `rejected`). מזהה `req_` + 8 תווי base36.
+- `memberships`: שיוך משתמשים למערכת (`members.manage`), מפתח `<productId>:<userId>`, אלמנט לכל חברות (הוספות מקבילות לא מתנגשות). הסרה = `hidden: true`. נתיב `dirty`: `membership:<key>`. אינו מקנה דבר בגירסאות.
+- **אין `requests`:** בקשות הצטרפות (לגירסה ולמערכת) נמחקו ב־2026-12-04; מפתח `requests` שנשאר בקובץ ישן אינו נקרא.
 - **מחזיק פעיל של `permissions.manage`:** משתמש `active` שאחד מרולי תפקידיו או `directRoles` שלו מכיל אותו. אי אפשר להפעיל `enforcement` בלעדיו, ואי אפשר להסיר אותו מהאחרון.
-- **אתחול ומנהל ראשון:** אין "הגדרות התקנה". הטאב "הרשאות" גלוי כל עוד `permissions.json` חסר; "אתחול" יוצר אותו עם ה־seed (`role_admin`: הכול; `role_lead`: כל `version.*` ו־`template.*` ו־`members.manage`; `role_contributor`: `version.fill` ו־`template.view`; `role_viewer`: `template.view`; הקטלוג 17 אובייקטים) ומעביר את settings ו־users ל־v2. המאתחל מעניק לעצמו `role_admin` (כש־`enforcement` כבוי הכול מותר) ואז מפעיל `enforcement`.
-- **בקשות:** שדה הטקסט הוא `message`; לבקשה גם `productId` ו־`file` (לפתיחה ולהיקף).
+- **אתחול ומנהל ראשון:** אין "הגדרות התקנה". הטאב "הרשאות" גלוי כל עוד `permissions.json` חסר; "אתחול" יוצר אותו עם ה־seed (`role_admin`: הכול; `role_lead`: כל `version.*` ו־`template.*` ו־`members.manage`; `role_contributor` ו־`role_viewer`: `template.view`; הקטלוג 16 אובייקטים) ומעביר את settings ו־users ל־v2. המאתחל מעניק לעצמו `role_admin` (כש־`enforcement` כבוי הכול מותר) ואז מפעיל `enforcement`.
 
 ### 10.2 שינויים בקבצים קיימים
 - **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7). ב־v2 נשמרת מראה קפואה של `roles` הישן. `status` חסר = `active`; `status` לא מוכר = `pending` (נכשל סגור). הסכמה לפי קובץ (settings ו־users ב־2, השאר ב־1); `storage.migrate` הוא קריאה-כתיבה של קובץ שלם, לשימוש "אתחול" בלבד.
 - **`users.json`:** המפתח `roles` של המשתמש הופך ל־`positions` (אותה קריאה כפולה, `schemaVersion` 2), ונוספים:
   - `directRoles`: רולים ישירים אופציונליים (חריגה).
   - `status`: `pending` (נרשם בעצמו, ממתין; התפקידים שביקש ב־`requestedPositions`), `provisioned` (הוקם מראש על ידי `permissions.manage`, עוד לא נתבע) או `active`. משתמש שאינו `active` לא מקבל אובייקטים. נתבע בהזנת ת"ז תואמת, ואז `active` והמכשיר נקשר.
-- **קובץ גירסה:** מפה חדשה ברמה העליונה `members`, מפתח `usr_xxxxxxxx`, אלמנט לכל חבר (`rev`, `by`, `at`, `history`, `hidden`, `via`: `creator` / `field` / `manual` / `approved`; `releaseManager` הוא ערך ישן שנקרא בלבד). נתיב `dirty`: `member:<usrId>`. הוספה = אלמנט חדש (`rev: 1`), ולכן הוספות מקבילות לא מתנגשות. החברות נודדת עם הגירסה לארכיון ובחזרה. בגירסה קיימת בלי `members` נוצרת המפה בהוספה הראשונה. בתבנית אין `members`. **אין ירושת חברות מהמערכת** (בוטלה 2026-12-02): `memberships` של מערכת נשארות כנתונים ואינן מקנות דבר.
-- **תבניות:** כולן גלובליות; ב־v2 נושאות רשימות אחריות לפי תפקיד (§11).
+- **קובץ גירסה:** אין מפת `members` (נמחקה 2026-12-04); חברי הגירסה נגזרים מ־`team` (§11). **אין ירושת חברות מהמערכת** (בוטלה 2026-12-02): `memberships` של מערכת נשארות כנתונים ואינן מקנות דבר.
+- **תבניות:** כולן גלובליות; בגירסה 3 נושאות `performers` לכל שדה (§11).
 
-## 11. הרשאות בתוך גירסה, שכבה ב (נבנה 2026-12-02; SPEC §5.2ב, docs/VERSION_ACCESS_DESIGN.md)
-כל הפריטים אלמנטים עם `rev`/`history` (§2).
+## 11. צוות הגירסה, שכבה ב (נבנה 2026-12-04; SPEC §5.2ב, docs/VERSION_TEAM_DESIGN.md)
+כל הפריטים אלמנטים עם `rev`/`history` (§2). `schemaVersion` של תבנית וגירסה: **3**, והוא פירושו המבנה הזה. **אין מעבר מסכמות קודמות ואין מצב "ישן"** (הוכרע 2026-12-04, המוצר מעולם לא הותקן); קובץ v4 ומעלה הוא "חדש" ונפתח לקריאה בלבד.
 
-- **רשימות אחריות, אלמנטים נפרדים (לא בתוך `def`):**
-  - `stage:<id>.access` = `{ "responsible": [Entry] }`
-  - `item:<id>.access` = `{ "responsible": [Entry], "approvers"?: [Entry], "restrict"?: { "responsible"?: [positionId], "approvers"?: [positionId] } }`
-  - `Entry` = `{ "kind": "user" | "position", "id", "suggested"?: true }`. `suggested` רק בשורות `responsible` של שדה (ההצעה היחידה, SPEC §5.2ב). `approvers` רק בשדות approval/gonogo. שדות תצוגה בלבד (heading/info/embed) ללא `access`. בתבנית: שורות תפקיד בלבד, בלי `suggested` ובלי `restrict`.
-  - `restrict` נקבע ביצירת הגירסה (תפקידי התבנית לכל רשימה) ואינו ניתן לשינוי; רק `restrict` פגום (צורה שגויה) מותר למנהל להסיר.
-  - חסר `access` = רשימות ריקות. אלמנט שאינו תקין (null, צורה שגויה) = "פגום": מילוי, אישור והצבעה נדחים לכולם כולל `scope.all`, ומנהל מתקן ב"איפוס הרשימה".
-- **`managers`** (גירסה): `{ "<usrId>": element{hidden} }`, נתיב `manager:<usrId>`. ברירת מחדל בפתיחה: היוצר בלבד. אחראי המערכת הוא מנהל מכוח `settings.owners` (לא נכתב בקובץ הגירסה).
-- **`members`**: `via` = `creator` | `field` | `manual` | `approved` (+ `releaseManager` ישן, קריאה בלבד). `via: field` תקף רק כשאותה שמירה מוסיפה את המשתמש לרשימה של שדה.
+- **`item:<id>.access`** (אלמנט נפרד, לא בתוך `def`; בתבנית ובגירסה): `{ "performers": "all" | [positionId, ...] }`. **חובה** לכל שדה שאינו לתצוגה בלבד (heading/info/embed, שלהם אין `access`). `"all"` = כל חברי הגירסה; רשימה = 1 עד 50 מזהי תפקיד שונים; מזהה תקין הוא `^[a-z][a-z0-9_]*$` ואינו מילה שמורה (`constructor`, `prototype`). `"all"` אסור ב־go/no-go ובאישור מסוג `all`. חסר, פגום או לא תקין = "פגום": השדה נעול לכולם כולל `scope.all`, ומנהל מתקן. אין `stage:<id>.access`: "האחראים על השלב" נגזרים מאיחוד התפקידים של שדותיו.
+- **`def.config.approvalMode`** בשדה `approval`: `"any"` (ברירת מחדל; כל ערך אחר נקרא `any`) או `"all"`.
+- **`team`** (גירסה בלבד): `{ "<positionId>:<usrId>": element{hidden} }`, נתיב `dirty` `team:<positionId>:<usrId>`. אלמנט לכל שיבוץ, כך ששני שיבוצים מקבילים לא מתנגשים; הסרה = `hidden: true` (שיבוץ חוזר של אותו זוג משחזר את האלמנט). מפתח לא תקין או אלמנט שאינו אובייקט מדולג ומסומן פגום; `team` שאינו אובייקט = פגום (אף אחד). חסר = צוות ריק. **חברי הגירסה** = כל המשובצים. **תפקידי הגירסה** = התפקידים של שדות גלויים בשלבים גלויים; תפקיד בלי משובץ גלוי = "לא משובץ".
+- **`managers`** (גירסה): `{ "<usrId>": element{hidden} }`, נתיב `manager:<usrId>`. ברירת מחדל בפתיחה: היוצר בלבד. אחראי המערכת הוא מנהל מכוח `settings.owners` (לא נכתב בקובץ הגירסה). גירסה בלי `managers`: אין מנהל עד שאחראי מערכת או `scope.all` מוסיפים.
 - **`settings.owners`**: `{ "<prd>:<usr>": element{hidden} }`, נתיב `owner:<prd>:<usr>`, בניהול `products.manage`. הקובץ נשאר `schemaVersion` 2, ו־`owners` אופציונלי.
-- **מפתחות הצבעה ב־gonogo** (`value.entries.<key>`): שורת תפקיד ב־`approvers` ← מפתח = מזהה התפקיד; שורת משתמש ← `u-<userId>`. רשימה ריקה = אין מפתחות, והשדה לא הושלם ("לא הוגדרו מאשרים").
-- **שדרוג v1 ← v2 (`schema.upgradeStructure`, בזיכרון בקריאה, דטרמיניסטי; נכתב רק בשמירה של משתמש):** `schemaVersion: 2` ואלמנטי `access` חדשים (`rev: 1`, `by` ריק, `at` מ־`def.at`). **גירסה:** `ownerRole` של שלב ← `responsible` של השלב; `config.role` (approval) ו־`config.roles` (gonogo) ← `approvers` (שורות תפקיד); `ownerRole` של שדה ← `responsible` ריק (מילוי נשאר פתוח). **תבנית:** גם `ownerRole` של שדה ← `responsible [תפקיד]`. `def` לא נוגעים, והשדות הישנים נשארים בקובץ אך אינם נקראים; הכנסה או שינוי שלהם ב־approval/gonogo בקובץ v2 נדחים.
-- **גירסה בלי `managers`:** הרשימה ריקה (אין מנהל) עד שאחראי מערכת או `scope.all` מוסיפים.
-- **יצירת גירסה (אכיפה בשמירה):** `schemaVersion: 2`; `origin.createdBy` = המבצע; `managers` בדיוק היוצר; `members` היוצר (`creator`) ואלה שנבחרו (`field`, מחזיקי התפקיד המגביל); הרשימות והמבנה תואמים לתבנית (`restrict`, שורות תפקיד, שלבים ושדות); ערכים ריקים; סטטוס `planning`; התבנית קיימת וגלויה.
-- **הוסרו:** `meta.releaseManager` (לא נכתב; ערכים קיימים לא נקראים), האובייקטים `version.view` / `version.export` / `version.create`.
+- **ערכי אישור (`approval`):** "רגיל" (`any`): `value.data.decision` כמו תמיד. "של כולם" (`all`): `value.entries.<positionId>.data = { decision, comment }`, תת־ערך לכל תפקיד; הושלם כשלכל תפקיד של השדה יש `approved`, נדחה כשתפקיד כלשהו `rejected`. רשומות של תפקיד שהוסר מהשדה מתעלמים מהן; תפקיד שנוסף חסר ולכן מחזיר ל"לא הושלם". האישור שייך לתפקיד: הוא נשאר אחרי החלפת משובץ, וה־`by` של תת־הערך שומר מי אישר.
+- **go/no-go** (`value.entries.<positionId>`): מפתח = מזהה התפקיד בלבד (אין עוד `u-<userId>`). כל משובץ לתפקיד מצביע בשמו. בשדות שנספרים לפי תפקיד (go/no-go, אישור `all`) `value.na` ו־`value.noContent` אינם מכובדים.
+- **אכיפה בשמירה (דרגות, `permissionsRequiredAccess.js` + `versionAccess.js`):** `team:*` ו־`manager:*` ← דרגת מנהל (מנהל גירסה, אחראי מערכת, `scope.all`), ושיבוץ חדש רק של משתמש פעיל שמחזיק בתפקיד ושהתפקיד הוא תפקיד של הגירסה; `item:<id>.access` בגירסה ← `version.structure.edit` (בתבנית `template.edit`); ערך שדה ← `perform` (משובץ לתפקיד השדה או "all" ומשובץ כלשהו); אישור או הצבעה בתפקיד ← `slot` (משובץ לאותו תפקיד). אין עקיפה למנהל, לאחראי מערכת או ל־`scope.all`. עם `enforcement` כבוי הממשק לא נועל שדות לא משובצים, אך אישור והצבעה נבדקים תמיד (`applyDecision`, סיבות הדחייה `unstaffed`, `not-slot`, `role`).
+- **יצירת גירסה (אכיפה בשמירה):** `schemaVersion: 3`; `origin.createdBy` = המבצע; `managers` בדיוק היוצר; `team` רק משובצים תקפים (מחזיקי התפקיד, תפקיד של הגירסה); המבנה תואם לתבנית: שלבים ושדות, **והגדרות השלבים והשדות (`def`) זהות לתבנית**, ו־`item.access` זהה; ערכים ריקים; סטטוס `planning`; התבנית קיימת וגלויה. (ידוע: `rules`, `linkedScreens` ו־`meta` לא מושווים לתבנית.)
+- **משיכה משדה ושכפול:** שדה שנמשך מהתבנית או משוכפל מקבל את `performers` שלו; `performers` פגום מדולג.
+- **הוסרו:** `members` (ו־`via`), `requests`, `stage:<id>.access`, `responsible`, `approvers`, `restrict`, `suggested`, `meta.releaseManager`, והאובייקטים `version.view` / `version.export` / `version.create` / `version.fill`.

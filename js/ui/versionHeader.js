@@ -7,6 +7,7 @@
   const C = root.VT.ui.controls;
   const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
+  const TEAM = root.VT.team;
   const toast = root.VT.ui.toast;
 
   const entryText = (e) => e.stageTitle + ' › ' + e.label;
@@ -117,10 +118,12 @@
       root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 56));
       progressValue.textContent = st.progress.total ? st.progress.done + '/' + st.progress.total + ' שדות הושלמו' : 'אין שדות חובה';
       root.VT.dom.mount(metaLine, keyMeta(ctx, meta, st));
+      const unstaffed = TEAM.unstaffedPositions(session.working).length;
       root.VT.dom.mount(state,
         st.blockedItems.length ? h('span', { class: 'badge badge-blocked' }, 'חסום: ' + st.blockedItems.length) : null,
         st.overdueItems.length ? h('span', { class: 'badge badge-overdue' }, 'באיחור: ' + st.overdueItems.length) : null,
-        st.pastDue ? h('span', { class: 'badge badge-overdue' }, 'תאריך יעד עבר') : null);
+        st.pastDue ? h('span', { class: 'badge badge-overdue' }, 'תאריך יעד עבר') : null,
+        unstaffed ? h('span', { class: 'badge badge-warn badge-unstaffed' }, unstaffed === 1 ? 'תפקיד אחד לא משובץ' : unstaffed + ' תפקידים לא משובצים') : null);
       state.hidden = !state.firstChild;
       if (screensBtn) {
         screensBtn.textContent = 'מסכים מקושרים (' + root.VT.linkedScreens.visibleCount(session.working) + ')';

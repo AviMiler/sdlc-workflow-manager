@@ -22,14 +22,14 @@ const T0 = '2026-11-30T09:00:00.000Z';
 const NOW = '2026-12-01T12:00:00.000Z';
 const META = { name: 'גבייה 4.2', versionNumber: '4.2.0', productId: 'prd_a1b2c3d4', plannedRelease: '2026-12-20', releaseManager: DANA.id, jiraLink: '', notes: '' };
 
-/** Fresh world: default templates installed, one version created from the regular template. */
+/** Fresh world: default templates installed, one version created from the regular template with a team (dev: YOSI, qa: RINA, dba: DANA). */
 async function world(file) {
   const fs = createFakeFs();
   let tick = 0;
   const store = createStorage(fs, { now: () => new Date(Date.parse(T0) + ++tick * 60000).toISOString() });
   await D.installDefaults(store, T0);
   const tpl = fs.peek('templates/tpl_default_regular.json');
-  const doc = V.createVersionFromTemplate(tpl, META, DANA, T0);
+  const doc = V.createVersionFromTemplate(tpl, META, DANA, T0, { picks: { dev: [YOSI.id], qa: [RINA.id], dba: [DANA.id] } });
   const path = 'versions/' + (file || 'p__4.2.0__aaaa.json');
   assert.strictEqual((await store.createDocument(path, doc)).status, 'created');
   return { fs, store, path, doc, tpl };
@@ -233,8 +233,8 @@ test('criterion 6: pull-from-template adds only the chosen new stage/field and l
   const tplPath = 'templates/tpl_default_regular.json';
   const t = await client(w, RINA, tplPath);
   const newStage = T.newStage({ title: 'שלב חדש', order: 110 }, RINA, NOW);
-  newStage.items.push(T.newItem('task', { label: 'משימה בשלב חדש', order: 10 }, RINA, NOW));
-  const newField = T.newItem('link', { label: 'שדה חדש בפיתוח', order: 70 }, RINA, NOW);
+  newStage.items.push(T.newItem('task', { label: 'משימה בשלב חדש', order: 10, access: { performers: ['dev'] } }, RINA, NOW));
+  const newField = T.newItem('link', { label: 'שדה חדש בפיתוח', order: 70, access: { performers: ['dev'] } }, RINA, NOW);
   t.session.addStage(newStage);
   t.session.addItem(before.stages[1].id, newField);
   const ts = await t.save();
@@ -276,7 +276,7 @@ test('criterion 8: a corrupt file is skipped by the dashboard load, reported, an
 
 test('criterion 8 (variant): a file written by a newer app version is shown but opened read-only', async () => {
   const w = await world();
-  const newer = Object.assign(E.deepClone(w.doc), { schemaVersion: 3 });
+  const newer = Object.assign(E.deepClone(w.doc), { schemaVersion: 4 });
   w.fs.put('versions/newer.json', JSON.stringify(newer));
   const { entries } = await w.store.loadVersions();
   assert.strictEqual(entries.find((e) => e.file === 'newer.json').state, 'newer');

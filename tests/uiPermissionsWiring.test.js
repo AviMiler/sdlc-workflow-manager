@@ -12,7 +12,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 const ME = 'usr_editor01';
 const SEED_USERS = () => makeUsers({ [ME]: { name: 'עורך', positions: ['ed'] }, usr_admin001: { name: 'מנהל', positions: ['chief'] } });
 const SEED_PERMS = (over) => makePerms(Object.assign({
-  roles: { editor: ['version.fill', 'template.view'], boss: ['permissions.manage', 'scope.all'] }, positionRoles: { ed: ['editor'], chief: ['boss'] }
+  roles: { editor: ['version.meta.edit', 'template.view'], boss: ['permissions.manage', 'scope.all'] }, positionRoles: { ed: ['editor'], chief: ['boss'] }
 }, over || {}));
 
 async function bootWith(files) {
@@ -38,7 +38,7 @@ test('with enforcement on, ctx.access reflects the signed-in user and the store 
   const ctx = app.VT.ui.app.ctx;
   assert.strictEqual(ctx.permsState, 'ok');
   assert.strictEqual(ctx.access.enforcement, 'on');
-  assert.deepStrictEqual(plain(ctx.access.objects), ['version.fill', 'template.view']);
+  assert.deepStrictEqual(plain(ctx.access.objects), ['version.meta.edit', 'template.view']);
   assert.strictEqual(ctx.access.can('settings.manage'), false);
   const before = app.mem.writeCount;
   const r = await ctx.store.save('config/settings.json', { base: {}, dirty: { archiveAfterDays: { baseRev: null, newContent: 7, note: '' } }, actor: ctx.user });
@@ -49,7 +49,7 @@ test('with enforcement on, ctx.access reflects the signed-in user and the store 
 });
 
 test('a permission-holding user can save the same thing through the same store', async () => {
-  const perms = SEED_PERMS({ roles: { editor: ['version.fill', 'settings.manage'], boss: ['permissions.manage'] } });
+  const perms = SEED_PERMS({ roles: { editor: ['version.meta.edit', 'settings.manage'], boss: ['permissions.manage'] } });
   const app = await bootWith({ 'config/users.json': SEED_USERS(), 'config/permissions.json': perms });
   const ctx = app.VT.ui.app.ctx;
   const r = await ctx.store.save('config/settings.json', { base: {}, dirty: { archiveAfterDays: { baseRev: null, newContent: 7, note: '' } }, actor: ctx.user });

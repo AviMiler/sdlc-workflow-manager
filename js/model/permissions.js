@@ -1,4 +1,4 @@
-// Permissions core (SPEC 5.2א, pure): the 17-object catalog, seed roles, effective objects of a user, can(), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
+// Permissions core (SPEC 5.2א, pure): the 16-object catalog, seed roles, effective objects of a user, can(), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -20,7 +20,6 @@
     { id: 'version.structure.edit', group: GROUPS[0], label: 'עריכת מבנה גירסה', description: 'שלבים ושדות בטאב "מבנה"', scope: 'V' },
     { id: 'version.rules.edit', group: GROUPS[0], label: 'עריכת כללי אכיפה בגירסה', description: 'כללי האכיפה ברמת הגירסה', scope: 'V' },
     { id: 'version.screens.edit', group: GROUPS[0], label: 'מסכים מקושרים', description: 'מסכים מקושרים וכתובת שדה embed', scope: 'V' },
-    { id: 'version.fill', group: GROUPS[0], label: 'מילוי שדות', description: 'מילוי, אישור והצבעה בגירסאות שהמשתמש חבר בהן, בכפוף לרשימות האחראים והמאשרים של כל שדה', scope: 'V' },
     { id: 'version.archive', group: GROUPS[1], label: 'ארכיון ושחזור', description: 'מסך הארכיון ושחזור גירסה לפעילות', scope: 'V' },
     { id: 'template.view', group: GROUPS[2], label: 'צפייה בתבניות', description: 'צפייה ברשימת התבניות ובתוכנן', scope: 'G' },
     { id: 'template.create', group: GROUPS[2], label: 'יצירת תבניות', description: 'יצירה ושכפול של תבנית', scope: 'G' },
@@ -28,7 +27,7 @@
     { id: 'products.manage', group: GROUPS[3], label: 'ניהול מערכות', description: 'הוספה, שינוי שם והסתרה של מערכת', scope: 'G' },
     { id: 'settings.manage', group: GROUPS[3], label: 'ניהול תפקידים והגדרות', description: 'תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים', scope: 'G' },
     { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים, אכיפה וקישור מכשיר מחדש', scope: 'G' },
-    { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת או לגירסה והחלטה בבקשות הצטרפות', scope: 'PV' },
+    { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת', scope: 'PV' },
     { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)', scope: 'G' }
   ];
   const OBJECT_IDS = CATALOG.map((o) => o.id);
@@ -39,7 +38,7 @@
   const SEED_ROLES = [
     { id: 'role_admin', name: 'מנהל הרשאות', objects: OBJECT_IDS.slice() },
     { id: 'role_lead', name: 'ראש צוות', objects: only((o) => o.id.indexOf('version.') === 0 || o.group === GROUPS[2] || o.id === 'members.manage') },
-    { id: 'role_contributor', name: 'תורם', objects: ['version.fill', 'template.view'] },
+    { id: 'role_contributor', name: 'תורם', objects: ['template.view'] },
     { id: 'role_viewer', name: 'צופה', objects: ['template.view'] }
   ];
 
@@ -47,7 +46,7 @@
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
   /**
-   * A fresh config/permissions.json: enforcement off, the four seed roles (assigned to nobody), no mappings, memberships or requests.
+   * A fresh config/permissions.json: enforcement off, the four seed roles (assigned to nobody), no mappings or memberships.
    * @param {{id:string,name:string}} actor @param {string} now ISO timestamp @returns {Object}
    */
   function seedPermissions(actor, now) {
@@ -56,8 +55,7 @@
       enforcement: 'off',
       roles: E.newElement({ list: SEED_ROLES.map((r) => ({ id: r.id, name: r.name, objects: r.objects.slice(), hidden: false })) }, actor, now),
       positionRoles: {},
-      memberships: {},
-      requests: {}
+      memberships: {}
     };
   }
 
@@ -114,17 +112,20 @@
 
   /**
    * @param {Object} doc a version document
-   * @returns {{productId:string, versionId:string, memberIds:string[], managerIds:string[]}} what scope checks need: its system, its id, the non-hidden members and the non-hidden managers
+   * @returns {{productId:string, versionId:string, memberIds:string[], managerIds:string[]}} what scope checks need: its system, its id, the users on its team (assigned to at least one position, not hidden)
+   *   plus its non-hidden managers (memberIds), and the non-hidden managers alone (managerIds)
    */
   function scopeOfVersion(doc) {
-    const members = isPlain(doc && doc.members) ? doc.members : {};
+    const TEAM = isNode ? require('../core/team.js') : root.VT.team;
     const managers = isPlain(doc && doc.managers) ? doc.managers : {};
-    const visible = (map) => Object.keys(map).filter((id) => isPlain(map[id]) && !map[id].hidden);
+    const managerIds = Object.keys(managers).filter((id) => isPlain(managers[id]) && !managers[id].hidden);
+    const memberIds = TEAM.teamIndex(doc).members.slice();
+    managerIds.forEach((id) => { if (memberIds.indexOf(id) === -1) memberIds.push(id); });
     return {
       productId: doc && doc.meta && doc.meta.productId ? doc.meta.productId.value : undefined,
       versionId: doc ? doc.id : undefined,
-      memberIds: visible(members),
-      managerIds: visible(managers)
+      memberIds,
+      managerIds
     };
   }
 
@@ -180,7 +181,7 @@
    * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
    * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean,
    *   isManager:(doc:Object)=>boolean, isOwner:(productId:string)=>boolean, ownsAny:()=>boolean, isMember:(doc:Object)=>boolean,
-   *   canFill:(doc:Object, item:Object)=>boolean, canApprove:(doc:Object, item:Object)=>boolean, canVote:(doc:Object, item:Object, key:string)=>boolean,
+   *   canPerform:(doc:Object, item:Object)=>boolean, canActForSlot:(doc:Object, item:Object, key:string)=>boolean, canManageTeam:(doc:Object)=>boolean,
    *   mine:(list:Object[])=>Object[]}}
    *   mine keeps the versions (documents or loaded entries) the user is a member or manager of; entries that did not load are kept only for a scope.all holder; enforcement off keeps everything.
    */
@@ -201,10 +202,10 @@
       isManager: (doc) => VA.isManager(user, scopeOfVersion(doc), tctx),
       isOwner: (productId) => VA.isOwner(user, productId, tctx),
       ownsAny: () => VA.ownsAny(user, tctx),
-      isMember: (doc) => enforcement === 'off' || (enforcement === 'on' && !!user && scopeOfVersion(doc).memberIds.indexOf(user.id) !== -1),
-      canFill: (doc, item) => VA.canFill(user, item, scopeOfVersion(doc), tctx),
-      canApprove: (doc, item) => VA.canApprove(user, item, scopeOfVersion(doc), tctx),
-      canVote: (doc, item, key) => VA.canVote(user, item, key, scopeOfVersion(doc), tctx),
+      isMember: (doc) => enforcement === 'off' || (enforcement === 'on' && !!user && scopeOfVersion(doc).memberIds.indexOf(user.id) !== -1), // team member or manager
+      canPerform: (doc, item) => VA.canPerform(user, item, doc, tctx),
+      canActForSlot: (doc, item, key) => VA.canActForSlot(user, item, key, doc, tctx),
+      canManageTeam: (doc) => VA.canManageTeam(user, scopeOfVersion(doc), tctx),
       mine: (list) => {
         if (enforcement === 'off') return list.slice();
         if (enforcement === 'locked') return [];

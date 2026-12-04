@@ -13,9 +13,9 @@
   const nameList = (names) => names.slice(0, FIRST).join(', ') + (names.length > FIRST ? ' ועוד ' + (names.length - FIRST) : '');
 
   /**
-   * Counts and lists the overview shows, from the working documents and the loaded requests.
-   * @param {Object} env permissions screen environment (perms(), users(), permsSession, requests, ctx)
-   * @returns {{active:number, pending:number, pendingNames:string[], roles:number, requests:number, enforcementOn:boolean, savedOn:boolean, blocked:boolean, emptyRoles:{id:string,name:string}[], unmappedPositions:string[], managers:string[], wide:string[]}}
+   * Counts and lists the overview shows, from the working documents.
+   * @param {Object} env permissions screen environment (perms(), users(), permsSession, ctx)
+   * @returns {{active:number, pending:number, pendingNames:string[], roles:number, enforcementOn:boolean, savedOn:boolean, blocked:boolean, emptyRoles:{id:string,name:string}[], unmappedPositions:string[], managers:string[], wide:string[]}}
    */
   function summarize(env) {
     const perms = env.perms();
@@ -31,7 +31,6 @@
       pending: visible.filter((u) => u.status === 'pending').length,
       pendingNames: visible.filter((u) => u.status === 'pending').map((u) => u.name),
       roles: roles.length,
-      requests: env.requests.list.length,
       enforcementOn,
       savedOn: env.permsSession.base.enforcement === 'on',
       blocked: !enforcementOn && managers.length === 0,
@@ -51,8 +50,7 @@
       K.kpis([
         { key: 'active', label: 'פעילים', value: s.active, icon: 'person', tone: 'ok', onClick: go('users', 'active'), hint: 'משתמשים פעילים' },
         { key: 'pending', label: 'ממתינים לאישור', value: s.pending, icon: 'clock', tone: 'warn', onClick: go('users', 'pending'), hint: 'משתמשים שנרשמו וממתינים לאישור' },
-        { key: 'roles', label: 'רולים', value: s.roles, icon: 'permissions', onClick: go('roles'), hint: 'רולים פעילים' },
-        { key: 'requests', label: 'בקשות פתוחות', value: s.requests, icon: 'requests', tone: 'info', onClick: go('requests'), hint: 'בקשות הצטרפות שממתינות להחלטתך' }])
+        { key: 'roles', label: 'רולים', value: s.roles, icon: 'permissions', onClick: go('roles'), hint: 'רולים פעילים' }])
     ];
   }
 
@@ -77,7 +75,6 @@
     const go = (tab, filter, role) => () => { if (filter) { env.state.usersFilter = filter; env.state.usersQuery = ''; } if (role) env.state.selectedRole = role; env.show(tab); };
     const items = [];
     if (s.pending) items.push({ icon: 'clock', text: 'משתמשים ממתינים לאישור (' + s.pending + '): ' + nameList(s.pendingNames), link: 'לאישור', onClick: go('users', 'pending') });
-    if (s.requests) items.push({ icon: 'requests', text: 'בקשות הצטרפות ממתינות להחלטה (' + s.requests + ')', link: 'לבקשות', onClick: go('requests') });
     if (!s.enforcementOn) items.push({ icon: 'warning', text: 'האכיפה כבויה: ההרשאות אינן נבדקות', link: 'להגדרה', onClick: () => { if (env.nodes.enforce) env.nodes.enforce.focus(); } });
     if (s.emptyRoles.length) items.push({ icon: 'warning', text: 'רולים ללא אובייקטים (' + s.emptyRoles.length + '): ' + nameList(s.emptyRoles.map((r) => r.name)), link: 'לרולים', onClick: go('roles', null, s.emptyRoles[0].id) });
     if (s.unmappedPositions.length) items.push({ icon: 'info', text: 'תפקידים ללא רול (' + s.unmappedPositions.length + '): ' + nameList(s.unmappedPositions), link: 'למיפוי', onClick: go('positions') });

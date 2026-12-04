@@ -47,7 +47,9 @@
     const d = item.def;
     const sel = b.state.selection;
     const selected = sel && sel.kind === 'item' && sel.id === item.id;
-    const dirty = b.isDirty('item:' + item.id) || b.isDirty('item:' + item.id + '.def');
+    const dirty = b.isDirty('item:' + item.id) || b.isDirty('item:' + item.id + '.def') || b.isDirty('item:' + item.id + '.access');
+    const invalid = K.isInvalid(item);
+    const flagged = invalid && (b.state.invalid || []).indexOf(item.id) !== -1;
     const act = b.act;
     const moveTo = (index) => act('הזזת שדה', () => ST.moveFieldToStage(b.session, item.id, stage.id, index));
     const up = stepIndex(sib.all, sib.shown, item.id, -1);
@@ -64,7 +66,7 @@
         onSelect: act('העברת שדה', () => ST.moveFieldToStage(b.session, item.id, s.id, Number.MAX_SAFE_INTEGER))
       }))).concat(deleteItems(b, 'מחיקת שדה', 'למחוק לצמיתות את השדה "' + (d.label || K.typeLabel(d.type)) + '"? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', () => ST.deleteField(b.session, item.id)))));
     const card = h('article', {
-      class: 'b-field' + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : '') + (F.isDisplayOnly(d.type) ? ' is-display' : ''),
+      class: 'b-field' + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : '') + (F.isDisplayOnly(d.type) ? ' is-display' : '') + (invalid ? ' is-invalid' : '') + (flagged ? ' is-flagged' : ''),
       draggable: b.readOnly ? null : 'true', tabIndex: 0, dataset: { itemId: item.id }, 'aria-label': (d.label || K.typeLabel(d.type)) + ' (' + K.typeLabel(d.type) + ')',
       onKeydown: (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.select({ kind: 'item', id: item.id }); } }
     },
@@ -76,7 +78,7 @@
         h('span', { class: 'b-field-type' }, K.typeLabel(d.type)),
         dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null),
       d.help ? h('div', { class: 'b-field-help' }, d.help) : null,
-      h('div', { class: 'b-chips' }, K.fieldChips(d, b.ctx.settings, b.kind, root.VT.accessLists.accessOf(item))),
+      h('div', { class: 'b-chips' }, K.fieldChips(item, b.ctx, b.kind)),
       PV.fieldPreview(d, b.ctx)),
     actions);
     card.addEventListener('click', (e) => { if (!fromControl(e, card)) b.select({ kind: 'item', id: item.id }); });
@@ -124,7 +126,7 @@
     const d = stage.def;
     const sel = b.state.selection;
     const selected = sel && sel.kind === 'stage' && sel.id === stage.id;
-    const dirty = b.isDirty('stage:' + stage.id) || b.isDirty('stage:' + stage.id + '.def') || b.isDirty('stage:' + stage.id + '.access');
+    const dirty = b.isDirty('stage:' + stage.id) || b.isDirty('stage:' + stage.id + '.def');
     const allItems = ST.itemsOf(stage);
     const items = allItems.filter((x) => b.state.showHidden || !x.def.hidden);
     const sib = { all: allItems.map((x) => x.id), shown: items.map((x) => x.id) };
@@ -150,7 +152,7 @@
       h('div', { class: 'b-stage-titles' },
         h('h3', { class: 'b-stage-title' }, d.title),
         details ? h('p', { class: 'b-stage-desc' }, 'קבוצה קבועה בראש הטופס, מחוץ לשלבים') : d.description ? h('p', { class: 'b-stage-desc' }, d.description) : null,
-        h('div', { class: 'b-chips' }, details ? [] : K.stageChips(d, b.ctx.settings, root.VT.accessLists.accessOf(stage)), hiddenCount && !b.state.showHidden ? C.chip(hiddenCount + ' מוסתרים', 'neutral') : null)),
+        h('div', { class: 'b-chips' }, K.stageChips(stage, b.ctx, b.session.working), hiddenCount && !b.state.showHidden ? C.chip(hiddenCount + ' מוסתרים', 'neutral') : null)),
       dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null,
       actions);
     if (!details) head.addEventListener('click', (e) => { if (!fromControl(e, head)) b.select({ kind: 'stage', id: stage.id }); });

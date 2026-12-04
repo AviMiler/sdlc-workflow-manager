@@ -40,9 +40,8 @@ test('dashboard: with permissions enforced it starts on "mine" (the versions the
   assert.strictEqual(kpiValue(app, 'פעילות'), '3');
 });
 
-test('dashboard: "mine" is by membership only (a member of one version, no membership, scope.all alone); "all" opens every version to everyone', async () => {
-  // the boss holds the position 'security', which the version lists name, so those versions are his too (design 3.4)
-  for (const [id, mine] of [['usr_vers0001', 1], ['usr_none0001', 0], ['usr_boss0001', 3]]) {
+test('dashboard: "mine" is by the version team (or managers) only: a team member of one version, nobody, and scope.all alone (holding a position is not being on the team); "all" opens every version to everyone', async () => {
+  for (const [id, mine] of [['usr_vers0001', 1], ['usr_none0001', 0], ['usr_boss0001', 0]]) {
     const app = await boot(id);
     assert.strictEqual(W.rows(app).length, mine, id + ' mine');
     await showAll(app);
@@ -114,14 +113,14 @@ test('dashboard: the archive sweep still archives versions the user cannot act o
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
-test('my tasks: a user sees the fields they are listed on in every version (the list is not filtered by membership)', async () => {
+test('my tasks: a user sees the fields they are assigned to perform on the team of a version, and nothing from versions they are not on the team of', async () => {
   const w = W.world();
-  [w.docs.a1, w.docs.b1].forEach((d) => { d.stages[1].items[0].access = el({ responsible: [{ kind: 'position', id: 'tester' }] }); });
   const sys = await bootAs('usr_sys00001', { world: w });
   sys.VT.ui.app.ctx.now = () => W.NOW;
   await open(sys, 'המשימות שלי');
   const heads = findAll(sys.$('view'), (n) => n.tag === 'h3').map((n) => textOf(n));
-  assert.ok(heads.some((t) => t.indexOf('4.0.0') !== -1) && heads.some((t) => t.indexOf('2.0.0') !== -1));
+  assert.ok(heads.some((t) => t.indexOf('4.0.0') !== -1), 'a team member of 4.0.0 has tasks there');
+  assert.ok(!heads.some((t) => t.indexOf('2.0.0') !== -1), 'no tasks in a version they are not on the team of');
 });
 
 function archivedWorld() {
@@ -178,7 +177,7 @@ test('the access helper allows everything when ctx.access is absent and asks ctx
   assert.strictEqual(A.can({}, 'permissions.manage', null), true);
   assert.strictEqual(A.ownsAny({}), true);
   assert.strictEqual(A.isOwner({}, W.PRD_A), true);
-  assert.strictEqual(A.onlyIf({}, 'version.fill', null, 'node'), 'node');
+  assert.strictEqual(A.onlyIf({}, 'version.meta.edit', null, 'node'), 'node');
   const ctx = { access: { can: (o) => o === 'yes', canAnywhere: (o) => o === 'yes', ownsAny: () => false, isOwner: (p) => p === W.PRD_A } };
   assert.strictEqual(A.can(ctx, 'no', null), false);
   assert.strictEqual(A.canAnywhere(ctx, 'yes'), true);
@@ -187,5 +186,5 @@ test('the access helper allows everything when ctx.access is absent and asks ctx
   assert.strictEqual(A.isOwner(ctx, W.PRD_B), false);
   assert.strictEqual(A.onlyIf(ctx, 'no', null, 'node'), null);
   assert.strictEqual(A.onlyIf(ctx, 'yes', null, 'node'), 'node');
-  assert.deepStrictEqual(A.versionScope(doc), { productId: W.PRD_A, versionId: doc.id, memberIds: [], managerIds: [DANA.id] });
+  assert.deepStrictEqual(A.versionScope(doc), { productId: W.PRD_A, versionId: doc.id, memberIds: [DANA.id], managerIds: [DANA.id] });
 });

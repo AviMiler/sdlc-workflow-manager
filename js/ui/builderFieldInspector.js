@@ -1,4 +1,4 @@
-// Process builder field inspector (left panel): live preview of the draft, tabs כללי / הגדרות סוג / תלויות, inline validation and Apply/Cancel; also adds a new field from a picked type.
+// Process builder field inspector (left panel): live preview of the draft, tabs כללי (incl. who performs the field and the approval kind) / הגדרות סוג / תלויות, inline validation and Apply/Cancel; also adds a new field from a picked type.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,19 +10,18 @@
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
   const PV = root.VT.ui.builderPreview;
-  const AL = root.VT.accessLists;
   const IDS = root.VT.ids;
-  const DECISION = ['approval', 'gonogo'];
-  const positionRows = (ids) => ids.map((id) => ({ kind: 'position', id }));
+  const TEAM = root.VT.team;
+  const APPROVAL_MODES = [{ id: 'any', label: 'אישור רגיל' }, { id: 'all', label: 'אישור של כולם' }];
 
   /**
    * @typedef {{type:string, label:string, help:string, requirement:string, allowNA:boolean, dueOffsetDays:number|null,
-   *   dependsOn:Object[], config:Object, fill:string[], approve:string[]}} FieldDraft fill / approve = the position ids of the responsible / approvers lists (template builder)
+   *   dependsOn:Object[], config:Object, performers:(null|'all'|string[])}} FieldDraft performers = who performs the field: null (not chosen yet), "all" (every team member) or position ids; the approval kind is config.approvalMode
    */
 
   /** @param {string} type @returns {FieldDraft} an empty draft for a new field of `type` */
   function blankDraft(type) {
-    return { type, label: '', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], config: F.defaultConfig(type), fill: [], approve: [] };
+    return { type, label: '', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], config: F.defaultConfig(type), performers: null };
   }
 
   /**
@@ -36,9 +35,8 @@
     const def = E.contentOf(f.item.def);
     const draft = blankDraft(def.type);
     Object.keys(draft).forEach((k) => { if (def[k] !== undefined) draft[k] = E.deepClone(def[k]); });
-    const lists = AL.accessOf(f.item);
-    draft.fill = lists.responsible.filter((e) => e.kind === 'position').map((e) => e.id);
-    draft.approve = lists.approvers.filter((e) => e.kind === 'position').map((e) => e.id);
+    const spec = TEAM.performersSpec(f.item);
+    draft.performers = spec.damaged ? null : spec.mode === 'all' ? 'all' : spec.mode === 'positions' ? spec.positions.slice() : null;
     return draft;
   }
 
@@ -49,12 +47,21 @@
     return props;
   }
 
-  /** @param {FieldDraft} d @returns {{responsible:Object[], approvers?:Object[]}} the access content the draft's position lists stand for (template builder) */
-  function draftAccess(d) {
-    const out = { responsible: positionRows(d.fill) };
-    if (DECISION.indexOf(d.type) !== -1) out.approvers = positionRows(d.approve);
-    return out;
+  /** @param {FieldDraft} d @returns {boolean} the field is counted per position (go/no-go, or an approval of kind "all"), so it cannot be given to "all members" */
+  const slotted = (d) => d.type === 'gonogo' || (d.type === 'approval' && d.config.approvalMode === 'all');
+
+  /**
+   * @param {FieldDraft} d @returns {string[]} Hebrew problems with the chosen performers (none for a display-only field)
+   */
+  function performersErrors(d) {
+    if (F.isDisplayOnly(d.type)) return [];
+    if (d.performers === 'all') return slotted(d) ? ['"כל חברי הגירסה" אינו מתאים לשדה שנספר לפי תפקיד (אישור של כולם, go/no-go): בחרו תפקידים'] : [];
+    if (!Array.isArray(d.performers) || !d.performers.length) return ['יש לבחור מי מבצע את השדה: תפקידים, או כל חברי הגירסה'];
+    return [];
   }
+
+  /** @param {FieldDraft} d @returns {{performers:'all'|string[]}} the access content the draft stands for */
+  const draftAccess = (d) => ({ performers: d.performers === 'all' ? 'all' : d.performers.slice() });
 
   /** @param {Object} b @param {string} itemId @returns {(entryId:string)=>boolean} true for options/entries/table columns (and their options) present in the saved field */
   function savedEntries(b, itemId) {
@@ -66,31 +73,31 @@
     return (id) => ids.indexOf(id) !== -1;
   }
 
-  /** @param {Object} item @returns {{responsible:Object[], approvers?:Object[]}} the lists of the field as stored, in the shape draftAccess produces */
-  function accessNow(item) {
-    const a = AL.accessOf(item);
-    const out = { responsible: a.responsible.filter((e) => e.kind === 'position').map((e) => ({ kind: e.kind, id: e.id })) };
-    if (DECISION.indexOf(item.def.type) !== -1) out.approvers = a.approvers.filter((e) => e.kind === 'position').map((e) => ({ kind: e.kind, id: e.id }));
-    return out;
-  }
-
   /**
-   * The "who fills / who approves" rows. A template lists POSITIONS (checkbox groups; empty fill = every member of the version, empty approvers = nobody approves); inside a version the lists
-   * belong to the "אחריות וחברים" tab, so they are shown read-only here.
-   * @param {Object} b builder @param {FieldDraft} d @param {Object|null} item the stored field (null for a new one) @returns {HTMLElement}
+   * The "who performs" controls: the approval kind (approval fields), the "כל חברי הגירסה" switch (off and disabled where the field is counted per position) and the position checks.
+   * Redrawn when the kind or the switch changes (they constrain each other). Same in the template and the version builder; the version one is read-only without version.structure.edit (the whole form is then a disabled fieldset).
+   * @param {Object} b builder @param {FieldDraft} d @returns {HTMLElement}
    */
-  function accessRows(b, d, item) {
-    const CH = root.VT.ui.accessChips;
-    const decision = DECISION.indexOf(d.type) !== -1;
-    if (b.kind === 'template') {
-      return h('div', null,
-        C.row('תפקידים ממלאים', CH.positionChecks(b.ctx, d.fill), 'ריק: כל חברי הגירסה'),
-        decision ? C.row('תפקידים מאשרים', CH.positionChecks(b.ctx, d.approve), 'ריק: אין מאשרים') : null);
+  function performersRows(b, d) {
+    const host = h('div', { class: 'b-performers' });
+    const TC = root.VT.ui.teamChips;
+    function draw() {
+      const per = slotted(d);
+      const list = Array.isArray(d.performers) ? d.performers.slice() : [];
+      const setList = () => { d.performers = list.length ? list.slice() : null; };
+      root.VT.dom.mount(host,
+        d.type === 'approval' ? C.row('סוג האישור', C.seg(APPROVAL_MODES, d.config.approvalMode === 'all' ? 'all' : 'any', (v) => {
+          d.config.approvalMode = v;
+          if (v === 'all' && d.performers === 'all') d.performers = null;
+          draw();
+        }, { label: 'סוג האישור' }), d.config.approvalMode === 'all' ? 'כל תפקיד של השדה חייב לאשר' : 'אישור של מבצע אחד מספיק') : null,
+        C.row('מי מבצע', h('div', null,
+          C.switch('כל חברי הגירסה', d.performers === 'all', (on) => { d.performers = on ? 'all' : null; draw(); }, per),
+          d.performers === 'all' ? null : TC.positionChecks(b.ctx, list, { onChange: setList })),
+        per ? 'שדה שנספר לפי תפקיד (אישור של כולם, go/no-go): חובה לבחור תפקידים' : 'תפקידים: כל משובץ לאחד מהם. כל חברי הגירסה: כל מי ששובץ לצוות'));
     }
-    const a = item ? AL.accessOf(item) : { responsible: [], approvers: [] };
-    return h('div', null,
-      C.row('ממלאים', CH.chips(b.ctx, a.responsible, { readOnly: true, emptyText: 'כל חברי הגירסה' }), 'מנוהל בטאב "אחריות וחברים"'),
-      decision ? C.row('מאשרים', CH.chips(b.ctx, a.approvers, { readOnly: true, emptyText: 'לא הוגדרו מאשרים' })) : null);
+    draw();
+    return host;
   }
 
   /**
@@ -119,7 +126,7 @@
     ];
     if (!display) {
       general.push(C.row('דרישה', C.seg(K.REQUIREMENTS, d.requirement, (v) => { d.requirement = v; }, { label: 'רמת הדרישה' })));
-      general.push(accessRows(b, d, adding ? null : P.findItem(b.session.working, sel.id).item));
+      general.push(performersRows(b, d));
       if (b.kind === 'template') {
         general.push(C.row('מועד יעד (ימים ביחס לתאריך השחרור)', C.numberInput(d.dueOffsetDays, (n) => { d.dueOffsetDays = n; }, { int: true }), 'למשל ‎-5 = חמישה ימים לפני השחרור. ריק = ללא מועד.'));
       }
@@ -146,20 +153,20 @@
     }, t.label));
 
     function apply() {
-      const errs = ST.validateItemDef(d);
+      const errs = ST.validateItemDef(d).concat(performersErrors(d));
       showErrors(errs);
       if (errs.length) return;
       if (adding) {
         const props = toProps(d);
-        const access = draftAccess(d);
-        if (b.kind === 'template' && !F.isDisplayOnly(d.type) && (access.responsible.length || (access.approvers || []).length)) props.access = access;
+        if (!F.isDisplayOnly(d.type)) props.access = draftAccess(d);
         const id = ST.addField(b.session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
         b.commit({ kind: 'item', id });
       } else {
         ST.patchDef(b.session, 'item', sel.id, toProps(d));
-        if (b.kind === 'template' && !F.isDisplayOnly(d.type)) {
+        const item = P.findItem(b.session.working, sel.id).item;
+        if (!F.isDisplayOnly(d.type)) {
           const next = draftAccess(d);
-          if (!E.contentEquals(next, accessNow(P.findItem(b.session.working, sel.id).item))) b.session.set('item:' + sel.id + '.access', next);
+          if (TEAM.performersSpec(item).damaged || !E.contentEquals(next, E.contentOf(item.access))) b.session.set('item:' + sel.id + '.access', next);
         }
         b.commit(sel);
       }
@@ -168,7 +175,7 @@
     const form = h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
       h('div', { class: 'b-tabs', role: 'tablist', 'aria-label': 'הגדרות השדה' }, tabBtns), panels);
     // live preview and validation follow every edit (input/change events bubble up from the controls)
-    const onEdit = () => { drawPreview(); if (!errorBox.hidden) showErrors(ST.validateItemDef(d)); };
+    const onEdit = () => { drawPreview(); if (!errorBox.hidden) showErrors(ST.validateItemDef(d).concat(performersErrors(d))); };
     form.addEventListener('input', onEdit);
     form.addEventListener('change', onEdit);
     form.addEventListener('click', onEdit);
@@ -192,5 +199,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.builderFieldInspector = { makeDraft, render };
+  VT.ui.builderFieldInspector = { makeDraft, render, performersErrors };
 })(window);

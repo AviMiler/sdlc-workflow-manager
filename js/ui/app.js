@@ -23,7 +23,7 @@
    * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json (and the permissions file) into ctx
    * @property {Object|null} perms permissions document (config/permissions.json), null when missing or unusable
    * @property {'ok'|'missing'|'corrupt'|'unreadable'|'newer'} permsState how reading the permissions file went (missing = permissions not set up, everything allowed)
-   * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), isManager(doc), isOwner(productId), ownsAny(), isMember(doc), canFill/canApprove/canVote, mine(list).
+   * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), isManager(doc), isOwner(productId), ownsAny(), isMember(doc), canPerform/canActForSlot/canManageTeam, mine(list).
    *   The real enforcement is the authorizer inside ctx.store; this only lets screens hide or disable what would be refused.
    * @property {()=>Promise<void>} reloadAccess re-read the permissions file and rebuild ctx.access
    */
@@ -164,7 +164,7 @@
   /** Shows the waiting screen instead of the app. */
   function showPending() {
     VT.ui.topbar.clear();
-    VT.ui.accessRequest.renderPending($('view'), ctx);
+    VT.ui.identity.renderPending($('view'), ctx);
   }
 
   /** Waiting screen "check again": reloads users and permissions; when approved, opens the app. @returns {Promise<boolean>} false while still pending */
@@ -173,7 +173,6 @@
     if (isPending()) return false;
     showReadOnlyBanner();
     await openHash(currentHash(), 'replace');
-    await VT.ui.accessRequest.refreshBadge(ctx);
     return true;
   };
 
@@ -185,7 +184,6 @@
     await ctx.reloadAccess();
     if (isPending()) { showPending(); return; }
     await ctx.nav('dashboard');
-    await VT.ui.accessRequest.refreshBadge(ctx);
   };
   ctx.changeFolder = async () => {
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת תיקייה.'); return; }
@@ -230,7 +228,6 @@
     showReadOnlyBanner();
     if (isPending()) { showPending(); return; }
     await openHash(currentHash(), 'replace');
-    await VT.ui.accessRequest.refreshBadge(ctx);
   }
 
   /** Browser back/forward or a hand-edited hash: show that route; if the user declines to drop unsaved edits, put the previous hash back without a new history entry. */

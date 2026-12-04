@@ -1,4 +1,4 @@
-// Permissions screen (view 'permissions', SPEC 5.2א): initialization of permissions, then the tabbed admin screen (overview, users, roles, positions to roles, join requests) with a save bar for permissions and one for users.
+// Permissions screen (view 'permissions', SPEC 5.2א): initialization of permissions, then the tabbed admin screen (overview, users, roles, positions to roles) with a save bar for permissions and one for users.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -42,7 +42,7 @@
     const perms = await ctx.store.readJson(PERMS_PATH);
     const users = await ctx.store.readJson(USERS_PATH);
     if (perms.state !== 'ok' || (users.state !== 'ok' && users.state !== 'newer')) throw new Error('קובצי ההרשאות או המשתמשים אינם קריאים');
-    const env = { ctx, nodes: {}, requests: { list: [], index: {} }, state: { tab: 'overview', selectedRole: null, usersFilter: 'all', usersQuery: '', rolesQuery: '', newRoleName: '' } };
+    const env = { ctx, nodes: {}, state: { tab: 'overview', selectedRole: null, usersFilter: 'all', usersQuery: '', rolesQuery: '', newRoleName: '' } };
     env.permsSession = S.createSession(perms.doc, { actor: ctx.user, now: ctx.now });
     env.usersSession = S.createSession(users.doc, { actor: ctx.user, now: ctx.now });
     env.perms = () => env.permsSession.working;
@@ -53,11 +53,10 @@
     let closed = false;
 
     const refreshCtx = async () => { await ctx.reloadAccess(); ctx.setUser(ctx.user); };
-    env.reloadRequests = async () => { env.requests = await VT.ui.accessRequest.pendingFor(ctx); };
     const savePerms = async () => {
       try {
         const out = await ctx.save(PERMS_PATH, env.permsSession);
-        if (out.status === 'saved') { await refreshCtx(); await env.reloadRequests(); }
+        if (out.status === 'saved') await refreshCtx();
       } finally { await env.draw(); }
     };
     const saveUsers = async () => {
@@ -67,20 +66,17 @@
           ctx.setUsersDoc(env.usersSession.base);
           ctx.setUser(VT.identity.currentUser(env.usersSession.base, ctx.user.id) || ctx.user);
           await refreshCtx();
-          await env.reloadRequests();
         }
       } finally { await env.draw(); }
     };
     const guard = (label, fn) => () => Promise.resolve().then(fn).catch((e) => toast.reportError(label, e));
     const discard = (session) => () => { session.accept(session.base); env.redraw(); };
 
-    const afterDecision = () => env.reloadRequests().then(env.draw).catch((e) => toast.reportError('רענון בקשות', e));
     const panelFor = async (summary) => {
       switch (env.state.tab) {
         case 'users': return K.panel('users', VT.ui.permissionsUsers.usersCard(env));
         case 'roles': return K.panel('roles', VT.ui.permissionsRoles.rolesPanel(env));
         case 'positions': return K.panel('positions', VT.ui.permissionsPositions.positionsCard(env));
-        case 'requests': return K.panel('requests', await VT.ui.accessRequest.queueEl(ctx, afterDecision, env.requests));
         default: return VT.ui.permissionsOverview.overviewPanel(env, summary);
       }
     };
@@ -92,19 +88,16 @@
       const summary = VT.ui.permissionsOverview.summarize(env);
       const panel = await panelFor(summary);
       if (closed || mine !== token) return;
-      VT.dom.mount(container, VT.ui.permissionsOverview.header(env, summary), K.tabBar(env, { users: summary.pending, requests: summary.requests }), panel,
+      VT.dom.mount(container, VT.ui.permissionsOverview.header(env, summary), K.tabBar(env, { users: summary.pending }), panel,
         h('div', { class: 'permissions-bars' }, bar('הרשאות', env.permsSession, guard('שמירת הרשאות', savePerms), discard(env.permsSession)),
           bar('משתמשים', env.usersSession, guard('שמירת משתמשים', saveUsers), discard(env.usersSession))));
       K.restoreFocus(env, focus);
     };
     env.redraw = () => env.draw().catch((e) => toast.reportError('רענון מסך הרשאות', e));
-    // switches tab; the requests list and the overview counts are re-read first, so they never show an old queue
     env.show = (tab) => {
       env.state.tab = tab;
-      const fresh = tab === 'requests' || tab === 'overview' ? env.reloadRequests() : Promise.resolve();
-      return fresh.catch((e) => toast.reportError('רענון בקשות', e)).then(() => env.redraw());
+      return env.draw().catch((e) => toast.reportError('רענון מסך הרשאות', e));
     };
-    await env.reloadRequests();
     await env.draw();
     return () => { closed = true; ctx.untrackSession(env.permsSession); ctx.untrackSession(env.usersSession); };
   }

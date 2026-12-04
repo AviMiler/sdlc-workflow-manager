@@ -50,7 +50,7 @@ test('clean does not mutate its input', () => {
 });
 
 test('validate requires entries for checklist and options for select/multiselect; approval and go/no-go configs no longer carry roles, so they need none', () => {
-  assert.strictEqual(FC.validate('approval', { requireCommentOnReject: true }).length, 0, 'who may approve is the approvers list, not the config');
+  assert.strictEqual(FC.validate('approval', { requireCommentOnReject: true }).length, 0, 'who may approve is the performers of the field, not the config');
   assert.strictEqual(FC.validate('gonogo', { rule: 'all' }).length, 0);
   assert.strictEqual(FC.validate('checklist', { entries: [] }).length, 1);
   assert.strictEqual(FC.validate('select', { options: [], doneOptions: [] }).length, 1);
@@ -75,7 +75,7 @@ test('validate messages are Hebrew strings', () => {
   msgs.forEach((m) => assert.match(m, /[֐-׿]/));
 });
 
-test('the approval and go/no-go editors have no role controls (the approvers live in the field access list)', () => {
+test('the approval and go/no-go editors have no role controls (who performs lives in the field performers (access.performers))', () => {
   assert.deepStrictEqual(FC.schemaFor('approval').map((c) => c.key), ['requireCommentOnReject']);
   assert.deepStrictEqual(FC.schemaFor('gonogo').map((c) => c.key), ['rule']);
 });
@@ -122,8 +122,22 @@ test('embed clean trims the url and leaves other keys alone', () => {
   assert.deepStrictEqual(FC.clean('embed', { url: null, height: 300 }), { url: '', height: 300 });
 });
 
-test('clean drops the old approval / go-no-go keys (role, roles): who approves is the access lists, never the config; a person field keeps its role', () => {
+test('clean drops the old approval / go-no-go keys (role, roles): who approves is the performers of the field, never the config; a person field keeps its role', () => {
   assert.deepStrictEqual(FC.clean('approval', { role: 'qa', requireCommentOnReject: true }), { requireCommentOnReject: true });
   assert.deepStrictEqual(FC.clean('gonogo', { roles: ['qa'], rule: 'all' }), { rule: 'all' });
   assert.deepStrictEqual(FC.clean('person', { role: 'dev' }), { role: 'dev' });
+});
+
+test('clean keeps the approval kind (approvalMode) while dropping the old role keys', () => {
+  assert.deepStrictEqual(FC.clean('approval', { role: 'qa', approvalMode: 'all', requireCommentOnReject: false }), { approvalMode: 'all', requireCommentOnReject: false });
+  assert.deepStrictEqual(FC.clean('approval', { approvalMode: 'any' }), { approvalMode: 'any' });
+});
+
+test('validate accepts the approval kinds any and all (or none) and refuses anything else', () => {
+  assert.deepStrictEqual(FC.validate('approval', { approvalMode: 'all' }), []);
+  assert.deepStrictEqual(FC.validate('approval', { approvalMode: 'any' }), []);
+  assert.deepStrictEqual(FC.validate('approval', {}), []);
+  assert.strictEqual(FC.validate('approval', { approvalMode: 'both' }).length, 1);
+  assert.strictEqual(FC.validate('approval', { approvalMode: null }).length, 1);
+  assert.deepStrictEqual(FC.validate('gonogo', { approvalMode: 'both' }), [], 'only approvals have a kind');
 });

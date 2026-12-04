@@ -133,6 +133,7 @@ test('field editing: change requirement of an existing field, add a select field
   assert.match(textOf(doneRow()), /PROD/);
   setChecked(checkboxOf(doneRow(), 'PROD'), true);
   setChecked(inputs(findAll(insp, (n) => n.tag === 'details')[0])[0], true);
+  setChecked(H.switchNamed(insp, 'כל חברי הגירסה'), true); // a value field needs performers
   click(H.btnNamed(insp, 'הוספה'));
   await flush();
   assert.match(textOf(H.inspectorOf(app)), /סביבה/);

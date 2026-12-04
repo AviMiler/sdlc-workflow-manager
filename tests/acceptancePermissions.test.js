@@ -44,8 +44,8 @@ function permsDoc(over) {
   return makePerms({
     enforcement: o.enforcement || 'on',
     roles: {
-      boss: ALL, lead: ['version.fill', 'version.meta.edit', 'version.archive', 'members.manage', 'template.view'],
-      worker: ['version.fill', 'version.archive', 'template.view'], reader: ['template.view']
+      boss: ALL, lead: ['version.meta.edit', 'version.archive', 'members.manage', 'template.view'],
+      worker: ['version.archive', 'template.view'], reader: ['template.view']
     },
     positionRoles: { chief: ['boss'], release_manager: ['lead'], dev: ['worker'], qa: ['worker'], support: ['worker'] },
     memberships: [PRD_A + ':' + LEAD.id, PRD_A + ':' + DEV.id, PRD_A + ':' + QA.id]
@@ -58,7 +58,7 @@ const usersDoc = () => makeUsers({
   usr_pend0001: { name: 'ממתין', nationalId: '444444442', positions: [], requestedPositions: ['dev'], status: 'pending' }
 });
 
-/** A folder with config, default templates and three versions: two in system A (LEAD owns A; in the first LEAD manages, DEV and QA are members), one in B where VONLY is a member. */
+/** A folder with config, default templates and three versions: two in system A (LEAD owns A; in the first LEAD manages, DEV and QA are members), one in B where VONLY is on the team. */
 async function world(over) {
   const o = over || {};
   const fs = createFakeFs();
@@ -73,17 +73,15 @@ async function world(over) {
   const w = { fs, client, plain: createStorage(fs, { now: () => NOW }) };
   await DEF.installDefaults(w.plain, T0);
   const tpl = fs.peek('templates/tpl_default_regular.json');
-  const make = (file, productId, number, members, managers) => {
+  const make = (file, productId, number, team, managers) => { // team = "<position>:<user>" keys; the first field of the template is for all version members
     const doc = V.createVersionFromTemplate(tpl, { name: 'גירסה ' + number, versionNumber: number, productId, plannedRelease: '2026-12-20' }, LEAD, T0);
-    doc.members = {};
-    Object.keys(members).forEach((id) => { doc.members[id] = el({ via: members[id], hidden: false }); });
-    doc.stages[0].items[0].access = E.newElement({ responsible: [] }, LEAD, T0); // the first field is open to every member (the template lists it by role)
+    team.forEach((key) => { doc.team[key] = el({ hidden: false }); });
     if (managers) { doc.managers = {}; managers.forEach((id) => { doc.managers[id] = el({ hidden: false }); }); }
     fs.put('versions/' + file, JSON.stringify(doc));
   };
-  make(FILE_A, PRD_A, '1.0.0', { [LEAD.id]: 'creator', [DEV.id]: 'manual', [QA.id]: 'manual' }, [LEAD.id]);
-  make(FILE_A2, PRD_A, '1.1.0', {});
-  make(FILE_B, PRD_B, '2.0.0', { [VONLY.id]: 'manual' });
+  make(FILE_A, PRD_A, '1.0.0', ['dev:' + DEV.id, 'qa:' + QA.id], [LEAD.id]);
+  make(FILE_A2, PRD_A, '1.1.0', []);
+  make(FILE_B, PRD_B, '2.0.0', ['dev:' + VONLY.id]);
   return w;
 }
 
@@ -97,7 +95,7 @@ const record = (w, id) => PERM.userRecord(read(w.fs, 'config/users.json'), id);
 const permsOf = (w) => read(w.fs, 'config/permissions.json');
 const ctxOf = (w) => ({ perms: permsOf(w) });
 const accessOf = (w, who) => PERM.createAccess({ perms: permsOf(w), permsState: 'ok', usersDoc: read(w.fs, 'config/users.json'), userId: who.id, settings: read(w.fs, 'config/settings.json') });
-/** The files of "my versions" (member or manager) of a user, as the dashboard default shows them. */
+/** The files of "my versions" (on the team or manager) of a user, as the dashboard default shows them. */
 const mineFiles = async (w, who) => {
   const entries = (await w.plain.loadVersions()).entries;
   return accessOf(w, who).mine(entries).map((e) => e.file).sort();
@@ -107,8 +105,10 @@ test('criterion 1: viewing is open: a user who belongs to nothing still sees eve
   const w = await world();
   const entries = (await w.plain.loadVersions()).entries;
   assert.strictEqual(D.buildDashboard(entries, { productName: (x) => x, userName: (x) => x }, NOW).rows.length, 3, 'nothing is hidden from anyone');
-  assert.deepStrictEqual(await mineFiles(w, NOBODY), [], 'no membership and no listed position: nothing is "mine"');
-  assert.deepStrictEqual(await mineFiles(w, OUT), [FILE_A, FILE_A2, FILE_B].sort(), 'a holder of a position the lists name sees those versions as theirs (design 3.4)');
+  assert.deepStrictEqual(await mineFiles(w, NOBODY), [], 'no assignment: nothing is "mine"');
+  assert.deepStrictEqual(await mineFiles(w, OUT), [], 'holding a position without being assigned to it on a version does not make the version theirs');
+  assert.deepStrictEqual(await mineFiles(w, DEV), [FILE_A], 'assigned to a position of the version');
+  assert.deepStrictEqual(await mineFiles(w, LEAD), [FILE_A, FILE_A2, FILE_B].sort(), 'the creator of the fixtures is the manager of all three');
   const archived = E.deepClone(read(w.fs, 'versions/' + FILE_A));
   archived.meta.status = E.newElement({ value: 'released' }, LEAD, '2026-11-01T00:00:00.000Z');
   w.fs.put('archive/2026/' + FILE_A, JSON.stringify(archived));
@@ -118,7 +118,7 @@ test('criterion 1: viewing is open: a user who belongs to nothing still sees eve
   assert.ok(CSV.dashboardCsv([]).length > 0);
 });
 
-test('criterion 2: membership is per version: a member acts only in its own version; membership of the system or of a sibling gives nothing', async () => {
+test('criterion 2: the team is per version: a team member acts only in its own version; membership of the system or of a sibling gives nothing', async () => {
   const w = await world();
   const fillIn = (file, who) => { // each caller writes its own text, so an allowed save is a real change and a refused one is not a no-op
     const base = read(w.fs, 'versions/' + file);
@@ -130,7 +130,7 @@ test('criterion 2: membership is per version: a member acts only in its own vers
   later.id = 'ver_later0001';
   w.fs.put('versions/a__1.2.0__aaaa.json', JSON.stringify(later));
   assert.strictEqual((await fillIn('a__1.2.0__aaaa.json', DEV)).status, 'forbidden', 'a version created later: no inheritance from the system');
-  assert.strictEqual((await fillIn(FILE_B, VONLY)).status, 'saved', 'the member of B acts in B');
+  assert.strictEqual((await fillIn(FILE_B, VONLY)).status, 'saved', 'the team member of B acts in B');
   assert.strictEqual((await fillIn(FILE_A, VONLY)).status, 'forbidden');
 });
 
@@ -142,35 +142,32 @@ test('criterion 3: an object in none of the user roles is refused even for a mem
   assert.strictEqual(dev.status, 'forbidden');
   assert.deepStrictEqual(dev.denied.map((d) => d.objects), [['version.meta.edit']]);
   const out = await saveEdit(w.client(OUT), 'versions/' + FILE_A, base, { ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: 'x' }, na: null, dueDate: null, assignee: null } });
-  assert.strictEqual(out.status, 'forbidden', 'OUT holds version.fill but is no member');
+  assert.strictEqual(out.status, 'forbidden', 'OUT holds dev but is not on the team of this version');
   assert.strictEqual((await saveEdit(w.client(ADMIN), 'versions/' + FILE_A, base, rename)).status, 'saved', 'scope.all');
   assert.strictEqual(read(w.fs, 'versions/' + FILE_A).meta.name.value, 'שם חדש');
 });
 
 test('criterion 4: changing a role changes every holder of the linked position at once, with no code change', async () => {
   const w = await world();
-  const base = read(w.fs, 'versions/' + FILE_A);
-  const fill = (id) => ({ ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: id }, na: null, dueDate: null, assignee: null } });
-  assert.strictEqual((await saveEdit(w.client(DEV), 'versions/' + FILE_A, base, fill('a'))).status, 'saved');
-  const perms = permsDoc();
+  const rename = (name) => ({ 'meta.name': { value: name } });
+  const as = (who, name) => saveEdit(w.client(who), 'versions/' + FILE_A, read(w.fs, 'versions/' + FILE_A), rename(name));
+  assert.strictEqual((await as(DEV, 'א')).status, 'forbidden', 'the worker role has no version.meta.edit yet');
   const edit = (objects) => {
     const session = S.createSession(permsOf(w), { actor: ADMIN, now: () => NOW });
     session.set('roles', ADM.setRoleObjects(session.working, 'worker', objects).content);
     return w.client(ADMIN).store.save('config/permissions.json', { base: session.base, dirty: session.dirty, actor: ADMIN });
   };
+  assert.strictEqual((await edit(['template.view', 'version.meta.edit'])).status, 'saved');
+  assert.strictEqual((await as(DEV, 'ב')).status, 'saved');
+  assert.strictEqual((await as(QA, 'ג')).status, 'saved', 'QA maps to the same role');
   assert.strictEqual((await edit(['template.view'])).status, 'saved');
-  const now = read(w.fs, 'versions/' + FILE_A);
-  assert.strictEqual((await saveEdit(w.client(DEV), 'versions/' + FILE_A, now, fill('b'))).status, 'forbidden');
-  assert.strictEqual((await saveEdit(w.client(QA), 'versions/' + FILE_A, now, fill('c'))).status, 'forbidden', 'QA maps to the same role');
-  assert.strictEqual((await edit(['template.view', 'version.fill'])).status, 'saved');
-  assert.strictEqual((await saveEdit(w.client(QA), 'versions/' + FILE_A, read(w.fs, 'versions/' + FILE_A), fill('d'))).status, 'saved');
-  void perms;
+  assert.strictEqual((await as(QA, 'ד')).status, 'forbidden');
 });
 
 test('criterion 5: permissions.manage cannot be removed from the last holder, and enforcement cannot be on without a holder', async () => {
   const w = await world();
   const session = S.createSession(permsOf(w), { actor: ADMIN, now: () => NOW });
-  session.set('roles', ADM.setRoleObjects(session.working, 'boss', ['version.fill', 'scope.all']).content);
+  session.set('roles', ADM.setRoleObjects(session.working, 'boss', ['template.view', 'scope.all']).content);
   const strip = await w.client(ADMIN).store.save('config/permissions.json', { base: session.base, dirty: session.dirty, actor: ADMIN });
   assert.strictEqual(strip.status, 'forbidden');
   assert.strictEqual(strip.reason, 'lockout');
@@ -182,38 +179,13 @@ test('criterion 5: permissions.manage cannot be removed from the last holder, an
   assert.strictEqual(on.denied[0].reason, 'enforcement-without-holder');
 });
 
-test('criterion 6: a user requests access, a manager of the version approves or rejects, and the decision is recorded in the history', async () => {
-  const w = await world();
-  const requester = w.client(OUT);
-  const built = ADM.newRequest({ scopeType: 'version', scopeId: read(w.fs, 'versions/' + FILE_A).id, productId: PRD_A, file: FILE_A, message: 'צריך גישה' }, OUT);
-  const session = S.createSession(permsOf(w), { actor: OUT, now: () => NOW });
-  session.set('request:' + built.id, built.content);
-  assert.strictEqual((await requester.store.save('config/permissions.json', { base: session.base, dirty: session.dirty, actor: OUT })).status, 'saved');
-  const queue = ADM.pendingRequestsFor(LEAD.id, permsOf(w), read(w.fs, 'config/users.json'), { [read(w.fs, 'versions/' + FILE_A).id]: { file: FILE_A, productId: PRD_A, memberIds: [LEAD.id], managerIds: [LEAD.id] } }, read(w.fs, 'config/settings.json'));
-  assert.deepStrictEqual(queue.map((r) => r.id), [built.id]);
-  const lead = w.client(LEAD);
-  const decide = (decision, note) => {
-    const s = S.createSession(permsOf(w), { actor: LEAD, now: () => NOW });
-    s.set('request:' + built.id, ADM.decideRequestContent(permsOf(w).requests[built.id], decision), note);
-    return lead.store.save('config/permissions.json', { base: s.base, dirty: s.dirty, actor: LEAD });
-  };
-  assert.strictEqual((await w.client(DEV).store.save('config/permissions.json', (() => { const s = S.createSession(permsOf(w), { actor: DEV, now: () => NOW }); s.set('request:' + built.id, ADM.decideRequestContent(permsOf(w).requests[built.id], 'approved')); return { base: s.base, dirty: s.dirty, actor: DEV }; })())).status, 'forbidden', 'a plain member cannot decide');
-  assert.strictEqual((await decide('rejected', 'לא עכשיו')).status, 'saved');
-  const rec = permsOf(w).requests[built.id];
-  assert.strictEqual(rec.status, 'rejected');
-  assert.strictEqual(rec.by.id, LEAD.id);
-  assert.strictEqual(rec.note, 'לא עכשיו');
-  assert.strictEqual(rec.history[0].value.status, 'pending');
-  assert.strictEqual(rec.history[0].by.id, OUT.id);
-});
-
-test('criterion 7: a user who is not in the approvers list cannot approve or vote (the migrated approval row and go/no-go rows are positions); a holder of the position can', async () => {
+test('criterion 7: a user who is not assigned to the approving position cannot approve or vote; someone assigned to it can', async () => {
   const w = await world();
   const base = read(w.fs, 'versions/' + FILE_A);
   const find = (label) => { for (const s of base.stages) for (const i of s.items) if (i.def.label === label) return i; throw new Error(label); };
   const appr = find('אישור QA');
   const approve = { ['item:' + appr.id + '.value']: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null } };
-  assert.strictEqual((await saveEdit(w.client(DEV), 'versions/' + FILE_A, base, approve)).status, 'forbidden', 'DEV is a member with version.fill but not in the approvers list');
+  assert.strictEqual((await saveEdit(w.client(DEV), 'versions/' + FILE_A, base, approve)).status, 'forbidden', 'DEV is on the team but at dev, not at the approving position qa');
   assert.strictEqual((await saveEdit(w.client(QA), 'versions/' + FILE_A, base, approve)).status, 'saved');
   const gng = find('החלטת Go/No-Go');
   const vote = (role) => ({ ['item:' + gng.id + '.value.entries.' + role]: { data: { vote: 'go', comment: '' } } });
@@ -240,24 +212,22 @@ test('criterion 8: a self-registered user holds nothing until approved; a pre-pr
   const claim = S.createSession(doc, { actor: prov, now: () => NOW });
   claim.set('user:usr_prov0001', U.claimContent(doc.users.usr_prov0001));
   assert.strictEqual((await w.client(prov).store.save('config/users.json', { base: claim.base, dirty: claim.dirty, actor: prov })).status, 'saved');
-  assert.deepStrictEqual(PERM.effectiveObjects(record(w, 'usr_prov0001'), permsOf(w)), ['template.view', 'version.archive', 'version.fill'].sort((a, b) => ALL.indexOf(a) - ALL.indexOf(b)));
+  assert.deepStrictEqual(PERM.effectiveObjects(record(w, 'usr_prov0001'), permsOf(w)), ['template.view', 'version.archive'].sort((a, b) => ALL.indexOf(a) - ALL.indexOf(b)));
   const stolen = S.createSession(read(w.fs, 'config/users.json'), { actor: OUT, now: () => NOW });
   stolen.set('user:usr_pend0001', Object.assign(E.contentOf(read(w.fs, 'config/users.json').users.usr_pend0001), { status: 'active', positions: ['chief'] }));
   assert.strictEqual((await w.client(OUT).store.save('config/users.json', { base: stolen.base, dirty: stolen.dirty, actor: OUT })).status, 'forbidden');
 });
 
-test('criterion 9: only the owner of a system opens a version there; the creator becomes its member and manager; a request nobody can decide goes to the permissions.manage holders', async () => {
+test('criterion 9: only the owner of a system opens a version there; the creator becomes its only manager and the team starts as picked', async () => {
   const w = await world();
   const tpl = read(w.fs, 'templates/tpl_default_regular.json');
   const doc = V.createVersionFromTemplate(tpl, { name: 'חדשה', versionNumber: '3.0.0', productId: PRD_A }, LEAD, NOW);
   const created = await w.client(LEAD).store.createDocument('versions/a__3.0.0__aaaa.json', doc, { actor: LEAD });
   assert.strictEqual(created.status, 'created');
   const written = read(w.fs, 'versions/a__3.0.0__aaaa.json');
-  assert.deepStrictEqual(Object.keys(written.members), [LEAD.id]);
-  assert.strictEqual(written.members[LEAD.id].via, 'creator');
+  assert.strictEqual(written.members, undefined, 'there is no members list');
+  assert.deepStrictEqual(written.team, {}, 'an empty team: the creator picked nobody');
   assert.deepStrictEqual(Object.keys(written.managers), [LEAD.id]);
-  const system = { userId: OUT.id, scopeType: 'product', scopeId: PRD_B, productId: PRD_B, message: '', status: 'pending' };
-  assert.deepStrictEqual(ADM.approversFor(system, permsOf(w), read(w.fs, 'config/users.json'), null, read(w.fs, 'config/settings.json')), [ADMIN.id], 'nobody manages members of system B');
   const forged = V.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '4.0.0', productId: PRD_B }, LEAD, NOW);
   assert.strictEqual((await w.client(LEAD).store.createDocument('versions/b__4.0.0__aaaa.json', forged, { actor: LEAD })).status, 'forbidden', 'LEAD owns system A, not B');
   const byDev = V.createVersionFromTemplate(tpl, { name: 'x', versionNumber: '5.0.0', productId: PRD_A }, DEV, NOW);
@@ -305,7 +275,7 @@ test('a save without the required object is refused when the UI is bypassed: the
 });
 
 test('requiredObjects and the access helper are pure: they need no storage and no DOM', () => {
-  const doc = { id: 'ver_x0000001', meta: { productId: { value: PRD_A }, status: { value: 'development' } }, rules: {}, stages: [], members: { [DEV.id]: el({ via: 'manual', hidden: false }) } };
+  const doc = { id: 'ver_x0000001', meta: { productId: { value: PRD_A }, status: { value: 'development' } }, rules: {}, stages: [], team: { ['dev:' + DEV.id]: el({ hidden: false }) } };
   const need = RQ.requiredObjects({ 'meta.name': { baseRev: 1, newContent: { value: 'x' } } }, doc, { file: 'versions/x.json', actor: DEV });
   assert.deepStrictEqual(need.requirements, [{ path: 'meta.name', anyOf: [{ object: 'version.meta.edit', scope: { productId: PRD_A, versionId: 'ver_x0000001', memberIds: [DEV.id], managerIds: [] } }] }]);
   const perms = permsDoc();

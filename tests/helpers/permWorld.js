@@ -13,23 +13,22 @@ const T0 = '2026-11-30T09:00:00.000Z';
 const PRODUCTS = [{ id: PRD_A, name: 'גבייה' }, { id: PRD_B, name: 'חיוב' }];
 
 /**
- * A version file built from the regular template; `members` = userId -> via; `managers` = user ids who manage the version. The lists copied from the template stay as they are
- * (every field is listed by its role), except that the very first field of the first stage is left open to every member so a plain member has something to fill.
+ * A version file built from the regular template; `members` = userId -> anything (each listed user is put on the version team at position "dev"); `managers` = user ids who manage the version.
+ * The performers copied from the template stay as they are (the very first field of the first stage is for all version members, so a plain team member has something to fill).
  * @returns {{file:string, doc:Object}}
  */
 function makeVersion(productId, number, members, over, managers) {
   const tpl = DEF.buildDefaultTemplates(T0).find((t) => t.doc.id === 'tpl_default_regular').doc;
   const meta = Object.assign({ name: 'שם ' + number, versionNumber: number, productId, plannedRelease: '2026-12-20', status: 'development' }, over || {});
   const doc = V.createVersionFromTemplate(tpl, meta, DANA, T0);
-  doc.stages[0].items[0].access = el({ responsible: [] });
-  doc.members = {};
-  Object.keys(members || {}).forEach((id) => { doc.members[id] = el({ via: members[id], hidden: false }); });
+  doc.team = {};
+  Object.keys(members || {}).forEach((id) => { doc.team['dev:' + id] = el({ hidden: false }); });
   if (managers && managers.length) { doc.managers = {}; managers.forEach((id) => { doc.managers[id] = el({ hidden: false }); }); }
   return { file: V.versionFileName(productId, number, () => 0.5), doc };
 }
 
 /**
- * The scenario. Roles: viewer (template.view), lead (members.manage, version.fill, version.meta.edit, template.create), boss (permissions.manage + scope.all).
+ * The scenario. Roles: viewer (template.view), lead (members.manage, version.meta.edit, template.create), boss (permissions.manage + scope.all).
  * Users: sys (member of version A1), vers (member of version B1 only), none (no membership), boss, lead (member and manager of A1, owner of system A).
  * @param {{enforcement?:'on'|'off', extraUsers?:Object, extraRoles?:Object, extraMemberships?:string[], extraOwners?:string[]}} [o] extraOwners: "<prd>:<usr>" keys added to the system owners
  */
@@ -42,7 +41,7 @@ function world(o) {
     enforcement: x.enforcement || 'on',
     roles: Object.assign({
       viewer: ['version.archive', 'template.view'],
-      lead: ['version.archive', 'members.manage', 'version.fill', 'version.meta.edit', 'template.view', 'template.create'],
+      lead: ['version.archive', 'members.manage', 'version.meta.edit', 'template.view', 'template.create'],
       boss: ['permissions.manage', 'scope.all', 'version.archive', 'members.manage', 'products.manage', 'settings.manage', 'template.view', 'template.edit']
     }, x.extraRoles || {}),
     positionRoles: { release_manager: ['lead'], qa: ['viewer'], dev: ['viewer'], security: ['boss'], tester: ['viewer'] },
@@ -59,7 +58,7 @@ const rows = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.c
 const rowTexts = (app) => rows(app).map(textOf);
 const cardOf = (app, title) => findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => (h.tag === 'h3' || h.tag === 'h4') && textOf(h).trim() === title).length > 0)[0];
 const btn = (root, label) => byText(root, 'button', label);
-/** @returns {Object|undefined} the permissions screen tab button with that id (overview|users|roles|positions|requests) */
+/** @returns {Object|undefined} the permissions screen tab button with that id (overview|users|roles|positions) */
 const permTab = (app, id) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && n.dataset.tab === id)[0];
 /** @returns {Object|undefined} the role list entry of a role id (roles tab) */
 const roleItem = (app, id) => findAll(app.$('view'), (n) => n.tag === 'button' && /(^| )role-item( |$)/.test(n.className) && n.dataset.role === id)[0];

@@ -26,8 +26,14 @@ test('messageFor lists each alternative once when several paths need the same ob
 });
 
 test('messageFor distinguishes a position refusal, a blocked gate, a lockout, a locked permissions file and an unknown path', () => {
-  const position = SF.messageFor(forbidden({ denied: [{ path: 'item:itm_x.value', objects: ['@fill'], reason: 'not-listed' }] }));
-  assert.ok(position.indexOf('אינך ברשימת האחראים או המאשרים') !== -1);
+  const position = SF.messageFor(forbidden({ denied: [{ path: 'item:itm_x.value', objects: ['@perform'], reason: 'not-listed' }] }));
+  assert.ok(position.indexOf('אינך משובץ לתפקיד שמבצע את השדה') !== -1);
+  const holder = SF.messageFor(forbidden({ denied: [{ path: 'team:qa:usr_x', objects: ['@holders'], reason: 'forbidden' }] }));
+  assert.ok(holder.indexOf('אינו מחזיק בתפקיד או שאינו פעיל') !== -1);
+  const unused = SF.messageFor(forbidden({ denied: [{ path: 'team:qa:usr_x', objects: [], reason: 'not-version-position' }] }));
+  assert.ok(unused.indexOf('אינו בשימוש בגירסה') !== -1);
+  const tierName = SF.messageFor(forbidden({ denied: [{ path: 'team:qa:usr_x', objects: ['@manager'], reason: 'forbidden' }] }));
+  assert.ok(tierName.indexOf('מנהל הגירסה') !== -1);
   const gate = SF.messageFor(forbidden({ denied: [{ path: 'meta.status', objects: [], reason: 'gate-blocked' }] }));
   assert.ok(gate.indexOf('שער') !== -1);
   const last = SF.messageFor({ status: 'forbidden', reason: 'lockout', error: 'x', denied: [{ path: 'config/permissions.json', objects: ['permissions.manage'], reason: 'last-holder' }] });
@@ -57,10 +63,8 @@ test('runSave on a forbidden result reports it, keeps every edit in the session 
 });
 
 test('pathLabel reads the permission path kinds and tells the permissions roles list from the settings one', () => {
-  assert.ok(F.pathLabel({}, 'member:usr_dana0001').indexOf('usr_dana0001') !== -1);
   assert.ok(F.pathLabel({}, 'membership:prd_a1b2c3d4:usr_dana0001').indexOf('usr_dana0001') !== -1);
   assert.ok(F.pathLabel({}, 'positionRole:qa').indexOf('qa') !== -1);
-  assert.notStrictEqual(F.pathLabel({}, 'request:req_aaaaaaaa'), 'request:req_aaaaaaaa');
   assert.notStrictEqual(F.pathLabel({}, 'enforcement'), undefined);
   assert.notStrictEqual(F.pathLabel({}, 'positions'), undefined);
   assert.strictEqual(F.pathLabel({ enforcement: 'off' }, 'roles'), 'רולים');

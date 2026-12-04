@@ -1,4 +1,4 @@
-// Default templates (DEFAULT_TEMPLATES.md): regular, hotfix, emergency with deterministic ids, and install-if-absent into templates/.
+// Default templates (DEFAULT_TEMPLATES.md): regular, hotfix, emergency with deterministic ids and per-field performers, and install-if-absent into templates/.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -27,9 +27,7 @@
   }
 
   // ---- compact field DSL -------------------------------------------------------------------------------------------
-  /** @typedef {{label:string,type:string,req:string,role?:string,approvers?:string[],na?:boolean,cfg?:Object,offset?:number,help?:string}} FieldSpec  role = the responsible position (default: the stage role); approvers = positions that may approve / vote (approval and go/no-go fields) */
-  /** @param {string[]} ids position ids @returns {{kind:'position', id:string}[]} plain position rows (templates hold position rows only) */
-  const rows = (ids) => ids.map((id) => ({ kind: 'position', id }));
+  /** @typedef {{label:string,type:string,req:string,role?:string|null,approvers?:string[],na?:boolean,cfg?:Object,offset?:number,help?:string}} FieldSpec  role = the performing position (default: the stage role; null = "all version members"); approvers = the positions of an approval / go-no-go field (they perform it) */
   const f = (label, type, req, extra) => Object.assign({ label, type, req }, extra || {});
   const yesNo = () => ({ options: [{ k: 'yes', label: 'כן' }, { k: 'no', label: 'לא' }] });
   const DB_HELP = 'אם אין שינויי DB בגירסה, בחרו "לא" וסמנו "לא רלוונטי" בשאר שדות השלב.';
@@ -173,14 +171,14 @@
     spec.stages.forEach((s, si) => {
       const stageKey = name + '.s' + si;
       const stage = T.newStage({
-        title: s.title, order: (si + 1) * 10, access: { responsible: rows(s.role ? [s.role] : []) },
+        title: s.title, order: (si + 1) * 10,
         dependsOn: prev ? [{ stageId: prev, mode: 'warn' }] : []
       }, SYSTEM_ACTOR, now, { id: detId('stg', stageKey) });
       s.items.forEach((it, ii) => {
         const key = stageKey + '.i' + ii;
-        const role = Object.prototype.hasOwnProperty.call(it, 'role') ? it.role : it.type === 'approval' ? it.approvers[0] : s.role; // role: null = nobody listed
-        const access = { responsible: rows(role ? [role] : []) };
-        if (it.type === 'approval' || it.type === 'gonogo') access.approvers = rows(it.approvers || []);
+        // approval and go/no-go fields are performed by their approver positions; any other field by its role, else its stage role; no role at all = every member of the version
+        const role = Object.prototype.hasOwnProperty.call(it, 'role') ? it.role : s.role;
+        const access = { performers: it.type === 'approval' || it.type === 'gonogo' ? it.approvers.slice() : role ? [role] : 'all' };
         stage.items.push(T.newItem(it.type, {
           label: it.label, help: it.help || '', requirement: it.req, allowNA: !!it.na, access,
           dueOffsetDays: it.offset === undefined ? null : it.offset, order: (ii + 1) * 10, config: resolveConfig(it, key)

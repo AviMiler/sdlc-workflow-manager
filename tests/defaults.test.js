@@ -3,6 +3,7 @@
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const D = require('../js/model/defaults.js');
+const TEAM = require('../js/core/team.js');
 const F = require('../js/model/fieldTypes.js');
 const SCH = require('../js/core/schema.js');
 const ids = require('../js/core/ids.js');
@@ -23,7 +24,7 @@ test('three templates with the fixed ids, at templates/<id>.json, rev 1, valid s
   list.forEach((t) => {
     assert.strictEqual(t.path, 'templates/' + t.doc.id + '.json');
     assert.strictEqual(t.doc.rev, 1);
-    assert.strictEqual(t.doc.schemaVersion, 2);
+    assert.strictEqual(t.doc.schemaVersion, 3);
     assert.deepStrictEqual(SCH.validateShape('template', t.doc), { ok: true, errors: [] });
   });
 });
@@ -96,7 +97,7 @@ test('regular template fields match the spec table (type, requirement, NA, role,
   const d = byId('tpl_default_regular');
   const cr = find(d, 'Code Review הושלם').def;
   assert.deepStrictEqual([cr.type, cr.requirement, cr.allowNA], ['task', 'block', false]);
-  assert.deepStrictEqual(find(d, 'Code Review הושלם').access.responsible, [{ kind: 'position', id: 'dev' }], 'the stage role is the field responsible row');
+  assert.deepStrictEqual(find(d, 'Code Review הושלם').access.performers, ['dev'], 'the stage role is the field performer');
   assert.strictEqual('ownerRole' in cr, false, 'no ownerRole is written any more');
   const unit = find(d, 'בדיקות יחידה עוברות').def;
   assert.deepStrictEqual([unit.type, unit.requirement, unit.allowNA], ['task', 'warn', true]);
@@ -107,12 +108,12 @@ test('regular template fields match the spec table (type, requirement, NA, role,
   assert.strictEqual(find(d, 'באגים פתוחים (סה"כ)').def.requirement, 'optional');
   const qa = find(d, 'אישור QA').def;
   assert.deepStrictEqual([qa.type, qa.requirement, qa.config], ['approval', 'block', { requireCommentOnReject: true }]);
-  assert.deepStrictEqual(find(d, 'אישור QA').access, Object.assign({}, find(d, 'אישור QA').access, { responsible: [{ kind: 'position', id: 'qa' }], approvers: [{ kind: 'position', id: 'qa' }] }));
+  assert.deepStrictEqual(find(d, 'אישור QA').access.performers, ['qa']);
   const auto = find(d, 'תוצאות בדיקות אוטומטיות').def;
   assert.deepStrictEqual([auto.type, auto.allowNA, auto.config.maxFailed], ['testResults', true, 0]);
   const gng = find(d, 'החלטת Go/No-Go').def;
   assert.deepStrictEqual([gng.type, gng.requirement, gng.config], ['gonogo', 'block', { rule: 'all' }]);
-  assert.deepStrictEqual(find(d, 'החלטת Go/No-Go').access.approvers.map((r) => r.id), ['qa', 'dba', 'noc']);
+  assert.deepStrictEqual(find(d, 'החלטת Go/No-Go').access.performers, ['qa', 'dba', 'noc']);
   const smoke = find(d, 'בדיקות Smoke בייצור').def;
   assert.strictEqual(smoke.type, 'checklist');
   assert.deepStrictEqual(smoke.config.entries.map((e) => e.label), ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים']);
@@ -142,7 +143,7 @@ test('hotfix and emergency follow their tables', () => {
   const h = byId('tpl_default_hotfix');
   assert.strictEqual(find(h, 'תיאור התיקון').def.type, 'textarea');
   assert.strictEqual(find(h, 'רגרסיה מצומצמת').def.allowNA, true);
-  assert.deepStrictEqual(find(h, 'Go/No-Go').access.approvers.map((r) => r.id), ['qa', 'noc']);
+  assert.deepStrictEqual(find(h, 'Go/No-Go').access.performers, ['qa', 'noc']);
   assert.strictEqual(find(h, 'אישור CAB').def.requirement, 'warn');
   const e = byId('tpl_default_emergency');
   const retro = find(e, 'בקשת שינוי רטרואקטיבית').def;
@@ -172,4 +173,31 @@ test('installDefaults never overwrites an edited or corrupt template', async () 
   assert.deepStrictEqual(res.created, ['tpl_default_emergency']);
   assert.strictEqual(fs.files.get('templates/tpl_default_regular.json').text, '{"edited by someone"');
   assert.strictEqual(fs.peek('templates/tpl_default_hotfix.json').rev, 9);
+});
+
+test('every value field of every default template has valid performers; display-only fields and stages carry none', () => {
+  D.buildDefaultTemplates(NOW).forEach((t) => {
+    assert.deepStrictEqual(TEAM.itemsWithoutPerformers(t.doc), [], t.doc.id);
+    t.doc.stages.forEach((s) => {
+      assert.strictEqual(s.access, undefined, 'stage ' + s.def.title);
+      s.items.forEach((i) => assert.strictEqual(F.isDisplayOnly(i.def.type), i.access === undefined, i.def.label));
+    });
+  });
+});
+
+test('performers: a field with no role anywhere is for every version member; an explicit role wins over the stage role; approvals and go/no-go use their positions', () => {
+  const d = byId('tpl_default_regular');
+  assert.strictEqual(find(d, 'קישור Epic / Jira').access.performers, 'all', 'the stage has no role');
+  assert.strictEqual(find(d, 'NOC עודכן על השחרור').access.performers, 'all', 'role: null');
+  assert.strictEqual(find(d, 'הערכת סיכון').access.performers, 'all', 'role: null in a stage with a role');
+  assert.deepStrictEqual(find(d, 'בדיקות עומס / ביצועים').access.performers, ['qa'], 'a field role beats the stage role (security)');
+  assert.deepStrictEqual(find(d, 'סריקת אבטחה').access.performers, ['security']);
+  assert.deepStrictEqual(find(d, 'אישור אבטחת מידע').access.performers, ['security']);
+});
+
+test('no default approval is of kind "all" (the kind is chosen in the builder); no default go/no-go or approval takes "all members"', () => {
+  D.buildDefaultTemplates(NOW).forEach((t) => t.doc.stages.forEach((s) => s.items.forEach((i) => {
+    if (i.def.type === 'approval') assert.notStrictEqual(i.def.config.approvalMode, 'all', i.def.label);
+    if (i.def.type === 'approval' || i.def.type === 'gonogo') assert.ok(Array.isArray(i.access.performers), i.def.label);
+  })));
 });

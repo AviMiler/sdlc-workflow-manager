@@ -1,4 +1,4 @@
-/* Permissions screen (tabs, overview, users, roles, positions matrix, join-request items). Tokens only, logical properties (RTL), light + dark through the shared tokens. The save bars stay in shell.css. */
+/* Permissions screen (tabs, overview, users, roles, positions matrix). Tokens only, logical properties (RTL), light + dark through the shared tokens. The save bars stay in shell.css. */
 
 .perm-panel { min-width: 0; }
 .perm-panel [hidden] { display: none !important; }
@@ -125,6 +125,3 @@ table.pm-table th.pm-rowhead {
 .pm-count { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--c-muted); }
 .pm-cell { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; cursor: pointer; }
 
-/* ---------- join requests ---------- */
-.request-item { padding: var(--sp-3) 0; border-bottom: 1px solid var(--c-border); }
-.request-item:last-child { border-bottom: 0; }

@@ -5,6 +5,7 @@
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
+  const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   /**
    * @typedef {{id:string, def:Object, value?:Object}} Item
@@ -30,8 +31,9 @@
     return status !== 'released' && status !== 'cancelled';
   }
 
-  /** @param {Item} item @returns {boolean} true if the item has a not-relevant mark with a non-blank reason that its def allows */
+  /** @param {Item} item @returns {boolean} true if the item has a not-relevant mark with a non-blank reason that its def allows; never for a decision counted per position (go/no-go, approval of kind "all"): one position cannot clear the others */
   function hasValidNA(item) {
+    if (TEAM.isSlotted(item)) return false;
     const na = item.value && item.value.na;
     return !!(na && typeof na.reason === 'string' && na.reason.trim() !== '' && item.def.allowNA);
   }

@@ -3,16 +3,17 @@
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const S = require('../js/core/schema.js');
-const { makeV1VersionDoc: makeVersionDoc } = require('./helpers/fixtures.js');
+const { makeVersionDoc } = require('./helpers/fixtures.js');
 
 test('CURRENT_SCHEMA_VERSION is 1', () => {
   assert.strictEqual(S.CURRENT_SCHEMA_VERSION, 1);
 });
 
-test('classify returns ok with the parsed doc for valid current-schema JSON', () => {
-  const r = S.classify(JSON.stringify(makeVersionDoc()));
+test('classify returns ok with the parsed doc for valid JSON inside the understood range (a version file is at 3)', () => {
+  const r = S.classify(JSON.stringify(makeVersionDoc()), 3, 3);
   assert.strictEqual(r.state, 'ok');
   assert.strictEqual(r.doc.id, 'ver_test0001');
+  assert.strictEqual(S.classify(JSON.stringify(makeVersionDoc())).state, 'newer', 'above the default maximum');
 });
 
 test('classify flags unparsable text as corrupt with an error message', () => {

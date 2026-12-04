@@ -26,12 +26,12 @@ function makeTemplate() {
 
 test('addStage appends a stage after the last order, with no items, as a pending whole add', () => {
   const s = open(makeTemplate());
-  const id = ST.addStage(s, { title: 'שלב ג', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, YOSI, T2);
+  const id = ST.addStage(s, { title: 'שלב ג', access: { responsible: [{ kind: 'position', id: 'qa' }] } }, YOSI, T2); // a stage list is not part of the model: ignored
   assert.match(id, /^stg_[a-z0-9]{8}$/);
   const st = P.getAt(s.working, 'stage:' + id);
   assert.strictEqual(st.def.order, 30);
   assert.strictEqual(st.def.title, 'שלב ג');
-  assert.deepStrictEqual(st.access.responsible, [{ kind: 'position', id: 'qa' }]);
+  assert.strictEqual(st.access, undefined, 'a stage has no performers of its own');
   assert.strictEqual('ownerRole' in st.def, false);
   assert.deepStrictEqual(st.items, []);
   assert.strictEqual(s.dirty['stage:' + id].baseRev, null);
@@ -279,4 +279,73 @@ test('duplicateStage in a version copies no values and the copy saves as new sta
   const saved = P.findStage(fs.peek('versions/v.json'), id);
   assert.strictEqual(saved.items.length, 2);
   assert.ok(saved.items.every((i) => i.value && Object.keys(i.value.data).length === 0 && !i.value.entries && !i.origin));
+});
+
+test('addField gives the new field the performers it was created with, in a template and in a version; none given = no access element (the builder refuses that)', () => {
+  const t = open(makeTemplate());
+  const a = ST.addField(t, 'stg_aaaaaaaa', 'text', { label: 'x', access: { performers: ['qa', 'dev'] } }, YOSI, T2);
+  assert.deepStrictEqual(P.getAt(t.working, 'item:' + a).access.performers, ['qa', 'dev']);
+  assert.deepStrictEqual(t.dirty['item:' + a].newContent.access.performers, ['qa', 'dev'], 'it travels inside the whole add');
+  const b = ST.addField(t, 'stg_aaaaaaaa', 'text', { label: 'y' }, YOSI, T2);
+  assert.strictEqual(P.getAt(t.working, 'item:' + b).access, undefined);
+  const v = open(makeVersionDoc());
+  const c = ST.addField(v, 'stg_aaaaaaaa', 'text', { label: 'z', access: { performers: 'all' } }, YOSI, T2);
+  assert.strictEqual(P.getAt(v.working, 'item:' + c).access.performers, 'all');
+  const d = ST.addField(v, 'stg_aaaaaaaa', 'heading', { label: 'h', config: { text: 'x' }, access: { performers: 'all' } }, YOSI, T2);
+  assert.strictEqual(P.getAt(v.working, 'item:' + d).access, undefined, 'a display-only field takes none');
+});
+
+test('a new field in a version no longer inherits any list from its stage', () => {
+  const v = open(makeVersionDoc());
+  const id = ST.addField(v, 'stg_aaaaaaaa', 'text', { label: 'x' }, YOSI, T2);
+  assert.strictEqual(P.getAt(v.working, 'item:' + id).access, undefined);
+});
+
+test('duplicateField copies the performers of the source (template and version) as its own rev-1 element', () => {
+  const t = open(makeTemplate());
+  t.working.stages[0].items[0].access = E.newElement({ performers: ['qa'] }, DANA, T0);
+  const id = ST.duplicateField(t, 'itm_one00001', YOSI, T2);
+  const copy = P.getAt(t.working, 'item:' + id);
+  assert.deepStrictEqual([copy.access.performers, copy.access.rev], [['qa'], 1]);
+  const v = open(makeVersionDoc());
+  const vid = ST.duplicateField(v, 'itm_appr0001', YOSI, T2);
+  assert.deepStrictEqual(P.getAt(v.working, 'item:' + vid).access.performers, ['qa']);
+  assert.notStrictEqual(P.getAt(v.working, 'item:' + vid).access.performers, P.getAt(v.working, 'item:itm_appr0001').access.performers);
+});
+
+test('duplicateStage copies each visible field\'s performers into the copies; a stage never gets a list (template and version)', () => {
+  const t = makeTemplate();
+  t.stages[0].items[0].access = E.newElement({ performers: ['dev'] }, DANA, T0);
+  t.stages[0].items[1].access = E.newElement({ performers: 'all' }, DANA, T0);
+  t.stages[0].access = E.newElement({ responsible: [{ kind: 'position', id: 'dev' }] }, DANA, T0); // a stray legacy stage list
+  const s = open(t);
+  const copy = P.findStage(s.working, ST.duplicateStage(s, 'stg_aaaaaaaa', YOSI, T2));
+  assert.strictEqual(copy.access, undefined);
+  assert.deepStrictEqual(ST.itemsOf(copy).map((i) => i.access.performers), [['dev'], 'all']);
+  const v = open(makeVersionDoc());
+  const vcopy = P.findStage(v.working, ST.duplicateStage(v, 'stg_bbbbbbbb', YOSI, T2));
+  assert.strictEqual(vcopy.access, undefined);
+  assert.deepStrictEqual(ST.itemsOf(vcopy).map((i) => i.access.performers), [['qa', 'dba'], ['dev']]);
+});
+
+test('duplicateField and duplicateStage copy the performers only when the original has readable ones (a damaged or display-only original gives the copy nothing)', () => {
+  const doc = makeVersionDoc();
+  const items = doc.stages[0].items;
+  items[1].access.performers = ['dev', 'qa'];
+  delete items[0].access; // Code Review: no performers at all
+  items.push(Object.assign({}, items[1], { id: 'itm_head0001', def: Object.assign({}, items[1].def, { type: 'heading' }), access: Object.assign({}, items[1].access) }));
+  items.push(Object.assign({}, items[1], { id: 'itm_bad00001', access: Object.assign({}, items[1].access, { performers: [] }) }));
+  const s = open(doc);
+  const good = P.getAt(s.working, 'item:' + ST.duplicateField(s, 'itm_text0001', YOSI, T2));
+  assert.deepStrictEqual(good.access.performers, ['dev', 'qa'], 'the good original is copied');
+  ['itm_task0001', 'itm_head0001', 'itm_bad00001'].forEach((id) => {
+    const copy = P.getAt(s.working, 'item:' + ST.duplicateField(s, id, YOSI, T2));
+    assert.strictEqual(copy.access, undefined, id + ': nothing to copy');
+  });
+  const st = P.findStage(s.working, ST.duplicateStage(s, 'stg_aaaaaaaa', YOSI, T2));
+  const byLabel = (l) => st.items.find((i) => i.def.label === l);
+  assert.deepStrictEqual(byLabel('Branch').access.performers, ['dev', 'qa']);
+  assert.strictEqual(byLabel('Code Review').access, undefined);
+  assert.strictEqual(st.items.filter((i) => i.def.type === 'heading').every((i) => i.access === undefined), true);
+  assert.ok(st.items.filter((i) => i.def.label === 'Branch').length >= 1);
 });

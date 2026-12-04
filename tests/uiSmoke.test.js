@@ -121,6 +121,9 @@ test('template editing end to end: add stage and field in the builder, inline va
   assert.match(errorText(), /יש להזין שם לשדה/);
   typeInto(inputs(rowByLabel(insp(), 'שם השדה'))[0], 'אישור QA');
   click(H.btnNamed(insp(), 'הוספה'));
+  assert.match(errorText(), /יש לבחור מי מבצע את השדה/);
+  setChecked(H.checkboxOf(insp(), 'QA'), true);
+  click(H.btnNamed(insp(), 'הוספה'));
   await flush();
   assert.ok(H.fieldCard(app, 'אישור QA'));
 

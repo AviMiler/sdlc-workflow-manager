@@ -187,7 +187,28 @@
     ctx.setUser(I.currentUser(session.base, ctx.user.id));
   }
 
+  /**
+   * The waiting screen of a user whose registration is pending approval (they hold no permission object yet).
+   * @param {HTMLElement} container @param {Object} ctx @returns {void}
+   */
+  function renderPending(container, ctx) {
+    const rec = (ctx.usersDoc.users || {})[ctx.user.id] || {};
+    const names = (rec.requestedPositions || []).map((id) => SET.roleName(ctx.settings, id)).join(', ');
+    const check = () => {
+      Promise.resolve(ctx.recheckPending()).then((done) => { if (!done) toast.show('info', 'ההרשמה עדיין ממתינה לאישור'); }).catch((e) => toast.reportError('בדיקת סטטוס', e));
+    };
+    root.VT.dom.mount(container, h('div', { class: 'auth-screen' },
+      h('div', { class: 'auth-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), 'מעקב גירסאות'),
+      h('div', { class: 'card' },
+        h('h3', null, 'ההרשמה ממתינה לאישור'),
+        h('p', null, 'שלום ' + ctx.user.name + ', ההרשמה נקלטה. מנהל הרשאות צריך לאשר אותה לפני שאפשר להשתמש בכלי.'),
+        names ? h('p', { class: 'muted' }, 'התפקידים שביקשת: ' + names) : null,
+        h('div', { class: 'form-actions' },
+          h('button', { type: 'button', class: 'btn btn-primary', onClick: check }, 'בדיקה מחדש'),
+          h('button', { type: 'button', class: 'btn', onClick: () => ctx.switchUser().catch((e) => toast.reportError('החלפת משתמש', e)) }, 'החלפת משתמש')))));
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.identity = { ensureUser, switchUser, editRoles };
+  VT.ui.identity = { ensureUser, switchUser, editRoles, renderPending };
 })(window);

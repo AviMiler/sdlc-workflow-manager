@@ -1,6 +1,6 @@
 # CHANGELOG
 
-- 2026-12-04: Version-team design (docs only, no code): docs/VERSION_TEAM_DESIGN.md replaces VERSION_ACCESS_DESIGN (marked superseded). Field → positions (or explicit "all members", mandatory in template); version `team` = position → users; one "performer" concept (no separate approvers); unstaffed positions allowed, their fields locked for everyone incl. `scope.all`; approval "any"/"all" (per position, survives a performer change); go/no-go one vote per position; managers kept; removed: approvers, restrict, suggestions, stage lists, members list, join requests, `version.fill` (17 to 16); no migration (no real data). Approved by owner; not built.
+- 2026-12-04: Version-team model built (SPEC §5.2ב, DATA_MODEL §11, VERSION_TEAM_DESIGN): field `performers` + version `team`, per-position approvals/go-no-go, "צוות" tab; removed responsible/approvers/restrict/members/join requests/`version.fill` (catalog 17 to 16). Schema 3 with no old-schema handling (never deployed). Go, 1226 tests; security delta review pending, not browser-tested.
 
 - 2026-12-04: Permanent delete of stages and fields from templates only (SPEC §5.3, acceptance 35, DATA_MODEL §7): confirm dialog, inbound dependencies stripped, rev-checked deletion entry in merge (conflict on change), `template.edit`, rejected for versions and the details group. Go, 1255 tests; not browser-tested.
 

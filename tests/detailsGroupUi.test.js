@@ -1,4 +1,4 @@
-// UI tests of the "פרטי גירסה" group: the fixed card in the template builder and the version structure tab (lazy creation on the first field, no selection/actions/moves), the group at the top of the version form without number, state pill or stepper step, and the access tab.
+// UI tests of the "פרטי גירסה" group: the fixed card in the template builder and the version structure tab (lazy creation on the first field, no selection/actions/moves), the group at the top of the version form without number, state pill or stepper step, and the team tab.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -32,6 +32,7 @@ async function addDetailsField(app, label) {
   pickType(app, 'טקסט');
   await flush();
   typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], label);
+  H.setChecked(H.switchNamed(inspector(app), 'כל חברי הגירסה'), true);
   click(btn(inspector(app), 'הוספה'));
   await flush();
 }
@@ -128,7 +129,7 @@ function worldWithDetails(labels) {
   Object.keys(w.versions).forEach((f) => { w.versions[f].rules.requireNoteOnOverride = false; });
   if (labels && labels.length) {
     const s = S.createSession(w.docs.a1, { actor: { id: 'usr_boss0001', name: 'x' }, now: () => '2026-12-03T10:00:00.000Z' });
-    labels.forEach((l) => ST.addField(s, DET, 'text', { label: l, requirement: 'block' }, { id: 'usr_boss0001', name: 'x' }, '2026-12-03T10:00:00.000Z'));
+    labels.forEach((l) => ST.addField(s, DET, 'text', { label: l, requirement: 'block', access: { performers: 'all' } }, { id: 'usr_boss0001', name: 'x' }, '2026-12-03T10:00:00.000Z'));
     Object.keys(w.docs.a1).forEach((k) => delete w.docs.a1[k]);
     Object.assign(w.docs.a1, E.deepClone(s.working));
   }
@@ -187,13 +188,14 @@ test('version form: a field added to the group in the structure tab creates it, 
   assert.ok(has(formCards(app)[0], 'stage-details'));
 });
 
-test('access tab: the group is a heading row (no stage-level list, no "החל על כל שדות השלב") with its fields listed under it', async () => {
-  const w = worldWithDetails(['מספר פנייה']);
+test('team tab: the group is not a stage row; a position named only by one of its fields still gets a row in the team table, and "all members" fields add none', async () => {
+  const w = worldWithDetails(['מספר פנייה', 'מזהה לקוח']);
+  const det = w.docs.a1.stages.find((s) => s.def.kind === 'details');
+  det.items[1].access.performers = ['docs'];
   const app = await openVersion(w);
-  click(byText(app.$('view'), 'button', 'אחריות וחברים'));
+  click(byText(app.$('view'), 'button', 'צוות'));
   await flush();
-  const row = findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'access-stage-row') && textOf(n).indexOf(TITLE) !== -1)[0];
-  assert.ok(row);
-  assert.strictEqual(byText(row, 'button', 'החל על כל שדות השלב'), undefined);
-  assert.ok(findAll(app.$('view'), (n) => n.tag === 'tr' && textOf(n).indexOf('מספר פנייה') !== -1).length === 1);
+  const teamRows = findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row')).map((r) => r.dataset.position);
+  assert.ok(teamRows.indexOf('docs') !== -1, 'docs is a position of the version through the group field');
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && textOf(n).indexOf(TITLE) !== -1 && has(n, 'team-row')).length, 0, 'the group is not a row');
 });
