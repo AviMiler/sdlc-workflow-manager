@@ -341,9 +341,10 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .team-pos { display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 150px; font-weight: var(--fw-semibold); }
 .team-unused-group { margin-top: var(--sp-4); }
 .team-unused-group h4 { margin: 0 0 var(--sp-2); color: var(--c-muted); }
-.team-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--c-primary-tint-2); color: var(--c-primary-ink); font-size: 11px; font-weight: var(--fw-semibold); flex: none; }
-.team-user { gap: var(--sp-1); }
-.team-remove { padding: 0 var(--sp-1); line-height: 1; font-size: 16px; border-radius: var(--radius-full); color: var(--c-muted); }
+.team-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--c-primary); color: #fff; font-size: 11px; font-weight: var(--fw-semibold); flex: none; }
+.team-user { height: 32px; gap: var(--sp-2); padding-inline: 4px 6px; background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); font-size: var(--fs-sm, 13px); }
+.team-manager-row .team-avatar { width: 28px; height: 28px; }
+.team-remove { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; line-height: 1; font-size: 15px; border-radius: var(--radius-full); color: var(--c-muted); }
 .team-remove:hover { background: var(--c-danger); color: #fff; }
 .team-summary { padding-bottom: var(--sp-2); }
 .team-managers-empty { margin: var(--sp-2) 0; }
