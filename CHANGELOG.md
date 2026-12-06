@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-06: "צוות" tab UX polish (presentation only): summary line, position cards instead of a table (unstaffed first), initials avatars, per-person "×" remove, separate non-assignable unused-positions group, managers empty state, read-only hint. Go, 1227 tests; not browser-tested.
+
 - 2026-12-04: Version-team model built (SPEC §5.2ב, DATA_MODEL §11, VERSION_TEAM_DESIGN): field `performers` + version `team`, per-position approvals/go-no-go, "צוות" tab; removed responsible/approvers/restrict/members/join requests/`version.fill` (catalog 17 to 16). Schema 3 with no old-schema handling (never deployed). Go, 1226 tests; security delta review pending, not browser-tested.
 
 - 2026-12-04: Permanent delete of stages and fields from templates only (SPEC §5.3, acceptance 35, DATA_MODEL §7): confirm dialog, inbound dependencies stripped, rev-checked deletion entry in merge (conflict on change), `template.edit`, rejected for versions and the details group. Go, 1255 tests; not browser-tested.

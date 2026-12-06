@@ -195,7 +195,7 @@ test('team tab: the group is not a stage row; a position named only by one of it
   const app = await openVersion(w);
   click(byText(app.$('view'), 'button', 'צוות'));
   await flush();
-  const teamRows = findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row')).map((r) => r.dataset.position);
+  const teamRows = findAll(app.$('view'), (n) => has(n, 'team-row')).map((r) => r.dataset.position);
   assert.ok(teamRows.indexOf('docs') !== -1, 'docs is a position of the version through the group field');
-  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && textOf(n).indexOf(TITLE) !== -1 && has(n, 'team-row')).length, 0, 'the group is not a row');
+  assert.strictEqual(findAll(app.$('view'), (n) => textOf(n).indexOf(TITLE) !== -1 && has(n, 'team-row')).length, 0, 'the group is not a row');
 });

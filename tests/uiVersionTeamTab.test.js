@@ -1,4 +1,4 @@
-// UI tests of the version "צוות" tab and the team-related parts of the version form (docs/VERSION_TEAM_DESIGN.md sections 4.2, 6, criteria 4, 5, 6, 9, 17): the team table, assign / remove by a manager,
+// UI tests of the version "צוות" tab and the team-related parts of the version form (docs/VERSION_TEAM_DESIGN.md sections 4.2, 6, criteria 4, 5, 6, 9, 17): the team rows, assign / remove by a manager,
 // lost positions, unused positions, damaged data warnings, the header badge, and the read-only line for a user who is neither on the team nor a manager.
 'use strict';
 const assert = require('node:assert');
@@ -27,7 +27,7 @@ async function openTeam(userId, w, opts) {
   void opts;
   return app;
 }
-const teamRow = (app, pos) => findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row') && n.dataset.position === pos)[0];
+const teamRow = (app, pos) => findAll(app.$('view'), (n) => has(n, 'team-row') && n.dataset.position === pos)[0];
 const disk = (app, w) => app.mem.peek('versions/' + w.files.a1);
 const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור')); await flush(); };
 
@@ -36,7 +36,7 @@ test('the tab opens from params.tab and shows a row per position of the version 
   const app = await openTeam(LEAD, w);
   assert.ok(has(findAll(app.$('view'), (n) => n.tag === 'button' && /tab-btn/.test(n.className) && textOf(n) === 'צוות')[0], 'btn-primary'), 'the team tab is the selected one');
   const positions = TEAM.positionsOfDoc(w.docs.a1);
-  assert.deepStrictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && has(n, 'team-row')).map((r) => r.dataset.position), positions);
+  assert.deepStrictEqual(findAll(app.$('view'), (n) => has(n, 'team-row')).map((r) => r.dataset.position).sort(), positions.slice().sort());
   assert.match(textOf(teamRow(app, 'dev')), /משתמש מערכת/, 'the team member of dev');
   const qa = textOf(teamRow(app, 'qa'));
   assert.ok(qa.indexOf('לא משובץ') !== -1 && /\d+ שדות נעולים|שדה אחד נעול/.test(qa), qa);
@@ -69,7 +69,7 @@ test('"הסרה" hides the element (never deletes it); the user is gone from the
   w.docs.a1.team['qa:' + QA1] = el({ hidden: false });
   const app = await openTeam(LEAD, w);
   assert.match(textOf(teamRow(app, 'qa')), /בודק/);
-  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הסרה')[0]);
+  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && has(n, 'team-remove'))[0]);
   await flush();
   assert.strictEqual(textOf(teamRow(app, 'qa')).indexOf('בודק'), -1);
   assert.ok(textOf(teamRow(app, 'qa')).indexOf('לא משובץ') !== -1);
@@ -89,12 +89,30 @@ test('a user who lost the position after being assigned stays on it with the vis
   assert.strictEqual(findAll(teamRow(app, 'architect'), (n) => n.tag === 'button' && /team-add/.test(n.className)).length, 0, 'nobody is added to a position no field uses');
 });
 
+test('the team card opens with a summary line and the unstaffed positions come first; positions no field uses sit in their own group, removable but never assignable', async () => {
+  const w = world();
+  w.docs.a1.team['architect:' + QA1] = el({ hidden: false });
+  const app = await openTeam(LEAD, w);
+  const used = TEAM.positionsOfDoc(w.docs.a1);
+  const idx = TEAM.teamIndex(w.docs.a1);
+  const empty = used.filter((p) => !TEAM.usersAt(idx, p).length);
+  assert.match(textOf(ofClass(app.$('view'), 'team-summary')[0]), new RegExp(used.length + ' תפקידים · ' + (used.length - empty.length) + ' משובצים'));
+  assert.match(textOf(ofClass(app.$('view'), 'team-summary-warn')[0]), new RegExp(empty.length + ' תפקידים לא משובצים'));
+  const rows = findAll(app.$('view'), (n) => has(n, 'team-row') && !has(n, 'is-unused')).map((r) => r.dataset.position);
+  assert.deepStrictEqual(rows.slice(0, empty.length).sort(), empty.slice().sort());
+  const group = ofClass(app.$('view'), 'team-unused-group')[0];
+  assert.match(textOf(group), /תפקידים שאינם בשימוש/);
+  assert.strictEqual(findAll(group, (n) => has(n, 'team-add')).length, 0);
+  assert.strictEqual(findAll(group, (n) => has(n, 'team-remove')).length > 0, true);
+});
+
 test('only a manager of the version edits the team: another user sees it without "+", "הסרה" or the manager controls', async () => {
   const w = world();
   const app = await openTeam(SYS, w);
   assert.ok(teamRow(app, 'dev'));
-  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'button' && (/team-add/.test(n.className) || n.attrs['aria-label'] === 'הסרה')).length, 0);
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'button' && (/team-add/.test(n.className) || has(n, 'team-remove'))).length, 0);
   assert.strictEqual(byText(app.$('view'), 'button', 'הוספת מנהל'), undefined);
+  assert.match(textOf(ofClass(app.$('view'), 'team-readonly-hint')[0]), /רק מנהלי הגירסה/);
 });
 
 test('managers: the section lists the owner of the system (read-only tag) and the managers; a manager adds and removes one through the same session', async () => {
