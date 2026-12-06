@@ -333,12 +333,13 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .team-users .team-add:hover { border-style: solid; background: var(--c-primary-tint-2); }
 .team-summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-block: var(--sp-2); font-weight: var(--fw-semibold); }
 .team-list { display: grid; gap: var(--sp-2); }
-.team-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); transition: border-color .15s, box-shadow .15s; border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); }
+.team-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); }
 .team-row:hover { border-color: var(--c-primary-ink); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
 .team-row.is-unstaffed { border-color: var(--c-border); background: var(--c-surface-2); border-inline-start: 4px solid var(--c-danger); }
 .team-row.is-unstaffed .team-pos-name { color: var(--c-danger-dark); }
 .team-row.is-unused { background: var(--c-surface-2); color: var(--c-muted); border-style: dashed; }
-.team-pos { display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 150px; font-weight: var(--fw-semibold); }
+.team-pos { display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 150px; }
+.team-pos-name { font-family: var(--font); font-weight: var(--fw-semibold); font-size: var(--fs-md); letter-spacing: 0; }
 .team-unused-group { margin-top: var(--sp-4); }
 .team-unused-group h4 { margin: 0 0 var(--sp-2); color: var(--c-muted); }
 .team-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--c-primary); color: #fff; font-size: 11px; font-weight: var(--fw-semibold); flex: none; }
