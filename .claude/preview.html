@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- Version Tracker entry page: loads CSS and classic scripts in dependency order; app.js mounts into the containers below. -->
+<html lang="he" dir="rtl">
+<head><base href="/"><script>window.showDirectoryPicker=()=>navigator.storage.getDirectory();</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Version Tracker - מעקב גירסאות</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/grid.css">
+  <link rel="stylesheet" href="css/version.css">
+  <link rel="stylesheet" href="css/fields.css">
+  <link rel="stylesheet" href="css/builder.css">
+  <link rel="stylesheet" href="css/permissions.css">
+  <link rel="stylesheet" href="css/print.css" media="print">
+</head>
+<body>
+  <header id="topbar"></header>
+
+  <section id="pick-screen" class="pick-screen" hidden>
+    <div class="pick-card">
+      <h1><span class="app-logo" aria-hidden="true"></span>מעקב גירסאות</h1>
+      <p>כדי להתחיל, בחרו את תיקיית הכלי בכונן <strong>M:</strong>.</p>
+      <p>יש לבחור את <strong>תת־התיקייה של הכלי</strong> (למשל <code>M:\VersionTracker</code>) ולא את שורש הכונן.
+         כל הנתונים נשמרים כקבצי JSON בתיקייה זו.</p>
+      <p class="muted">בפעמים הבאות יידרש רק אישור בלחיצה.</p>
+      <button id="pick-btn" type="button" class="btn btn-primary">בחירת תיקייה</button>
+      <button id="restore-btn" type="button" class="btn" hidden>המשך עם התיקייה האחרונה</button>
+      <p id="pick-error" class="form-error" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <div id="banner-root"></div>
+  <main id="view"></main>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="assertive"></div>
+
+  <script src="js/core/ids.js"></script>
+  <script src="js/core/accessLists.js"></script>
+  <script src="js/core/urls.js"></script>
+  <script src="js/core/elements.js"></script>
+  <script src="js/core/paths.js"></script>
+  <script src="js/core/merge.js"></script>
+  <script src="js/core/session.js"></script>
+  <script src="js/core/schema.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/model/listTypes.js"></script>
+  <script src="js/model/fieldTypes.js"></script>
+  <script src="js/model/compute.js"></script>
+  <script src="js/model/rules.js"></script>
+  <script src="js/model/templates.js"></script>
+  <script src="js/model/fieldConfig.js"></script>
+  <script src="js/model/structure.js"></script>
+  <script src="js/model/defaults.js"></script>
+  <script src="js/model/users.js"></script>
+  <script src="js/model/settings.js"></script>
+  <script src="js/model/config.js"></script>
+  <script src="js/model/identity.js"></script>
+  <script src="js/model/csv.js"></script>
+  <script src="js/model/versions.js"></script>
+  <script src="js/model/linkedScreens.js"></script>
+  <script src="js/model/archive.js"></script>
+  <script src="js/model/dashboard.js"></script>
+  <script src="js/model/permissions.js"></script>
+  <script src="js/model/versionAccess.js"></script>
+  <script src="js/model/permissionsRequiredAccess.js"></script>
+  <script src="js/model/permissionsRequired.js"></script>
+  <script src="js/model/permissionsAdmin.js"></script>
+  <script src="js/model/authorize.js"></script>
+  <script src="js/ui/theme.js"></script>
+  <script src="js/ui/fs-access.js"></script>
+  <script src="js/ui/dom.js"></script>
+  <script src="js/ui/format.js"></script>
+  <script src="js/ui/toast.js"></script>
+  <script src="js/ui/modal.js"></script>
+  <script src="js/ui/router.js"></script>
+  <script src="js/ui/controls.js"></script>
+  <script src="js/ui/accessChips.js"></script>
+  <script src="js/ui/conflictDialog.js"></script>
+  <script src="js/ui/saveFlow.js"></script>
+  <script src="js/ui/access.js"></script>
+  <script src="js/ui/configEditors.js"></script>
+  <script src="js/ui/depsEditor.js"></script>
+  <script src="js/ui/rulesEditor.js"></script>
+  <script src="js/ui/builderKit.js"></script>
+  <script src="js/ui/typePalette.js"></script>
+  <script src="js/ui/builderPreview.js"></script>
+  <script src="js/ui/builderOutline.js"></script>
+  <script src="js/ui/builderCanvas.js"></script>
+  <script src="js/ui/builderFieldInspector.js"></script>
+  <script src="js/ui/builderInspector.js"></script>
+  <script src="js/ui/structureEditor.js"></script>
+  <script src="js/ui/templateBuilder.js"></script>
+  <script src="js/ui/settings.js"></script>
+  <script src="js/ui/identity.js"></script>
+  <script src="js/ui/topbar.js"></script>
+  <script src="js/ui/folderGate.js"></script>
+  <script src="js/ui/dashboardFilters.js"></script>
+  <script src="js/ui/dashboard.js"></script>
+  <script src="js/ui/myTasks.js"></script>
+  <script src="js/ui/archiveView.js"></script>
+  <script src="js/ui/accessRequest.js"></script>
+  <script src="js/ui/permissionsKit.js"></script>
+  <script src="js/ui/permissionsRoles.js"></script>
+  <script src="js/ui/permissionsPositions.js"></script>
+  <script src="js/ui/permissionsUsers.js"></script>
+  <script src="js/ui/permissionsMembers.js"></script>
+  <script src="js/ui/permissionsOverview.js"></script>
+  <script src="js/ui/permissionsAdmin.js"></script>
+  <script src="js/model/versionEdit.js"></script>
+  <script src="js/ui/versionOptions.js"></script>
+  <script src="js/ui/fieldWidgets.js"></script>
+  <script src="js/ui/embedFrame.js"></script>
+  <script src="js/ui/listWidget.js"></script>
+  <script src="js/ui/fieldRenderers.js"></script>
+  <script src="js/ui/fieldRow.js"></script>
+  <script src="js/ui/screensPanel.js"></script>
+  <script src="js/ui/versionHeader.js"></script>
+  <script src="js/ui/stageStepper.js"></script>
+  <script src="js/ui/pullDialog.js"></script>
+  <script src="js/ui/download.js"></script>
+  <script src="js/ui/versionAccessTab.js"></script>
+  <script src="js/ui/versionForm.js"></script>
+  <script src="js/ui/versionCreate.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>
