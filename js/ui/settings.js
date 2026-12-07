@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): manage products (add/rename/hide) and roles (add/rename/hide/guarded delete) in tables, archive-after-days and refresh seconds; saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): manage products (add/rename/hide) and tags (add/rename/delete) and roles (add/rename/hide/guarded delete) in tables, archive-after-days and refresh seconds; saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,6 +10,7 @@
 
   const PATH = 'config/settings.json';
   const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
+  const TAG_ERRORS = { name: 'יש להזין שם', duplicate: 'תגית בשם הזה כבר קיימת', unknown: 'התגית לא נמצאה' };
   const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Applies a settings-model result to the session, or shows its error. @returns {boolean} true when applied */
@@ -27,7 +28,7 @@
   function listCard(title, items, o) {
     const actions = (x) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
       h('button', { type: 'button', class: 'btn btn-small', onClick: () => o.onRename(x) }, 'שינוי שם'),
-      h('button', { type: 'button', class: 'btn btn-small', onClick: () => o.onToggle(x) }, x.hidden ? 'שחזור' : 'הסתרה'),
+      o.onToggle ? h('button', { type: 'button', class: 'btn btn-small', onClick: () => o.onToggle(x) }, x.hidden ? 'שחזור' : 'הסתרה') : null,
       o.onDelete ? h('button', { type: 'button', class: 'btn btn-small settings-delete', onClick: () => o.onDelete(x) }, 'מחיקה') : null));
     const rows = items.map((x) => h('tr', { class: x.hidden ? 'is-hidden' : '' },
       h('td', { class: 'settings-name' }, x.name),
@@ -56,6 +57,14 @@
     async function renameProduct(p) {
       const name = await modal.prompt('שינוי שם מערכת', 'שם המערכת', { initial: p.name });
       if (name) applyResult(session, 'products', SET.renameProduct(settings(), p.id, name), PRODUCT_ERRORS);
+    }
+    async function renameTag(t) {
+      const name = await modal.prompt('שינוי שם תגית', 'שם התגית', { initial: t.name });
+      if (name) applyResult(session, 'tags', SET.renameTag(settings(), t.id, name), TAG_ERRORS);
+    }
+    async function deleteTag(t) {
+      const ok = await modal.confirm('מחיקת תגית', 'למחוק את התגית "' + t.name + '"?\nהתגית תפסיק להופיע בגירסאות שהשתמשו בה.', { okLabel: 'מחיקה', danger: true });
+      if (ok) applyResult(session, 'tags', SET.deleteTag(settings(), t.id), TAG_ERRORS);
     }
     async function renameRole(r) {
       const name = await modal.prompt('שינוי שם תפקיד', 'שם התפקיד', { initial: r.name });
@@ -93,6 +102,12 @@
       const input = C.text('', () => {}, { placeholder: 'שם מערכת חדשה' });
       const add = () => { if (applyResult(session, 'products', SET.addProduct(settings(), input.value), PRODUCT_ERRORS)) input.value = ''; };
       return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת מערכת', add) }, '+ הוספה'));
+    }
+
+    function tagForm() {
+      const input = C.text('', () => {}, { placeholder: 'שם תגית חדשה' });
+      const add = () => { if (applyResult(session, 'tags', SET.addTag(settings(), input.value), TAG_ERRORS)) input.value = ''; };
+      return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת תגית', add) }, '+ הוספה'));
     }
 
     function roleForm() {
@@ -160,6 +175,7 @@
         h('div', { class: 'view-header' }, h('h2', null, 'הגדרות'), status, h('span', { class: 'topbar-spacer' }),
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
+        listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm() }),
         ownersCard(),
         listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
         paramsCard(),

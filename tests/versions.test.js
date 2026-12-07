@@ -31,10 +31,10 @@ test('createVersionFromTemplate: valid shape, ver_ id, origin, meta elements at 
   assert.deepStrictEqual(v.origin, { templateId: 'tpl_default_regular', templateRev: 1, createdAt: T1, createdBy: DANA });
   assert.strictEqual(v.meta.name.value, 'גבייה 4.2');
   assert.strictEqual(v.meta.status.value, 'planning');
-  assert.strictEqual(v.meta.versionType.value, 'minor');
+  assert.deepStrictEqual(v.meta.tags.value, []);
   assert.strictEqual(v.meta.plannedRelease.value, '2026-12-20');
   Object.keys(v.meta).forEach((k) => { assert.strictEqual(v.meta[k].rev, 1); assert.deepStrictEqual(v.meta[k].by, DANA); });
-  assert.deepStrictEqual(Object.keys(v.meta).sort(), ['jiraLink', 'name', 'notes', 'plannedRelease', 'productId', 'status', 'versionNumber', 'versionType']);
+  assert.deepStrictEqual(Object.keys(v.meta).sort(), ['jiraLink', 'name', 'notes', 'plannedRelease', 'productId', 'status', 'tags', 'versionNumber']);
 });
 
 test('createVersionFromTemplate copies stages, fields and rules with origin links and fresh elements', () => {
@@ -309,8 +309,8 @@ test('summarize builds the dashboard row with names, progress, stage states and 
   s.patch('item:' + label(s.working, 'Code Review הושלם').id + '.value', { data: { done: true } });
   const row = V.summarize(s.working, { productName: () => 'גבייה', userName: () => 'דנה' }, NOW);
   assert.deepStrictEqual(
-    { productName: row.productName, name: row.name, versionNumber: row.versionNumber, versionType: row.versionType, status: row.status, plannedRelease: row.plannedRelease },
-    { productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'planning', plannedRelease: '2026-12-20' }
+    { productName: row.productName, name: row.name, versionNumber: row.versionNumber, tags: row.tags, status: row.status, plannedRelease: row.plannedRelease },
+    { productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', tags: [], status: 'planning', plannedRelease: '2026-12-20' }
   );
   assert.strictEqual(row.stageStates.length, 10);
   assert.strictEqual(row.stageStates[1].state, 'in_progress');
@@ -338,7 +338,7 @@ test('an embed field is copied from the template with its default url and no val
 test('templates never carry linkedScreens, and pulling from a template leaves a version\'s linkedScreens alone', () => {
   const tpl = regular();
   assert.strictEqual(tpl.linkedScreens, undefined);
-  assert.strictEqual(T.newTemplate({ name: 'x', description: '', versionType: 'major' }, DANA, T0).linkedScreens, undefined);
+  assert.strictEqual(T.newTemplate({ name: 'x', description: '' }, DANA, T0).linkedScreens, undefined);
   assert.strictEqual(T.cloneTemplate(tpl, DANA, T1).linkedScreens, undefined);
   const s0 = open(make());
   P.setAt(s0.working, 'screen:scr_aaaaaaaa', E.newElement({ hidden: false, order: 10, name: 'x', url: 'https://a.b' }, DANA, T0));

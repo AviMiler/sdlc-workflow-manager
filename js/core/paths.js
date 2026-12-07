@@ -6,7 +6,7 @@
    * Parses a dirty path.
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
-   * kinds: meta, rules, templateDef, list (products|roles|positions), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
+   * kinds: meta, rules, templateDef, list (products|tags|roles|positions), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
    * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
@@ -16,7 +16,7 @@
     if ((m = /^meta\.([A-Za-z0-9_]+)$/.exec(path))) return { kind: 'meta', field: safe(path, m[1]), whole: false };
     if (path === 'rules') return { kind: 'rules', whole: false };
     if (path === 'def') return { kind: 'templateDef', whole: false };
-    if (path === 'products' || path === 'roles' || path === 'positions') return { kind: 'list', name: path, whole: false };
+    if (path === 'products' || path === 'tags' || path === 'roles' || path === 'positions') return { kind: 'list', name: path, whole: false };
     if (path === 'archiveAfterDays' || path === 'refreshSeconds' || path === 'enforcement') return { kind: 'scalar', name: path, whole: false };
     if ((m = /^stage:([a-z0-9_]+)(\.def|\.access)?$/.exec(path))) {
       safe(path, m[1]);

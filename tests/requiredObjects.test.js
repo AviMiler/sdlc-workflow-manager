@@ -43,7 +43,7 @@ test('fileKind classifies tool paths and rejects look-alikes', () => {
 
 // --- version files -----------------------------------------------------------------------------------------------------------
 test('version meta fields (all but productId and status) need version.meta.edit in the version scope', () => {
-  ['name', 'versionNumber', 'versionType', 'plannedRelease', 'jiraLink', 'notes'].forEach((f) => {
+  ['name', 'versionNumber', 'tags', 'plannedRelease', 'jiraLink', 'notes'].forEach((f) => {
     const res = run({ ['meta.' + f]: d({ value: 'x' }) });
     const r = only(res, 'meta.' + f);
     assert.deepStrictEqual(r.anyOf, [{ object: 'version.meta.edit', scope: V }], f);

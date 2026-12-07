@@ -43,9 +43,9 @@ const rowOf = (doc, extra) => Object.assign(summarize(doc), extra || {});
 // ---------- filterRows ----------
 
 const R = [
-  { id: 'a', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'development', plannedRelease: '2026-12-20', notes: 'דחוף', assigneeIds: ['u2'] },
-  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', versionType: 'major', status: 'testing', plannedRelease: '2027-01-10', notes: '', assigneeIds: ['u1', 'u2'] },
-  { id: 'c', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.3', versionNumber: '4.3.0', versionType: 'hotfix', status: 'planning', plannedRelease: '', notes: 'Hotfix for BILLING', assigneeIds: [] }
+  { id: 'a', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', tagIds: ['t1'], tags: ['דחוף'], status: 'development', plannedRelease: '2026-12-20', notes: 'דחוף', assigneeIds: ['u2'] },
+  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', tagIds: ['t1', 't2'], tags: ['דחוף', 'ליבה'], status: 'testing', plannedRelease: '2027-01-10', notes: '', assigneeIds: ['u1', 'u2'] },
+  { id: 'c', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.3', versionNumber: '4.3.0', tagIds: ['t2'], tags: ['ליבה'], status: 'planning', plannedRelease: '', notes: 'Hotfix for BILLING', assigneeIds: [] }
 ];
 const ids = (rows) => rows.map((r) => r.id).join('');
 
@@ -56,10 +56,10 @@ test('filterRows: empty filters and empty list return everything / nothing', () 
   assert.deepStrictEqual(D.filterRows([], { product: 'p1' }, NOW), []);
 });
 
-test('filterRows: product, status and type are exact matches and combine with AND', () => {
+test('filterRows: product, status and tag are exact matches and combine with AND', () => {
   assert.strictEqual(ids(D.filterRows(R, { product: 'p1' }, NOW)), 'ac');
   assert.strictEqual(ids(D.filterRows(R, { status: 'testing' }, NOW)), 'b');
-  assert.strictEqual(ids(D.filterRows(R, { type: 'hotfix' }, NOW)), 'c');
+  assert.strictEqual(ids(D.filterRows(R, { tag: 't2' }, NOW)), 'bc');
   assert.strictEqual(ids(D.filterRows(R, { product: 'p1', status: 'planning' }, NOW)), 'c');
   assert.strictEqual(ids(D.filterRows(R, { product: 'p2', status: 'planning' }, NOW)), '');
 });
@@ -357,11 +357,11 @@ test('dashboardCsvRows: feeds csv.dashboardCsv with exactly the filtered rows, e
   setValue(d, 'itm_task0001', { dueDate: '2026-12-01' });
   const row = rowOf(d, { productId: 'prd_a1b2c3d4', notes: 'סודי', doc: d });
   const rows = D.dashboardCsvRows([row]);
-  assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['alerts', 'name', 'plannedRelease', 'productName', 'progressPercent', 'status', 'versionNumber', 'versionType']);
+  assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['alerts', 'name', 'plannedRelease', 'productName', 'progressPercent', 'status', 'tags', 'versionNumber']);
   const text = CSV.dashboardCsv(rows);
   const lines = text.slice(1).split('\r\n');
   assert.strictEqual(lines.length, 2);
-  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,minor,development,2026-12-19,0,שדה באיחור; תאריך יעד עבר');
+  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,,development,2026-12-19,0,שדה באיחור; תאריך יעד עבר');
   assert.ok(text.indexOf('סודי') === -1);
 });
 
@@ -374,7 +374,7 @@ test('dashboardCsvRows: missing fields become safe defaults; empty input gives a
 // ---------- filter persistence ----------
 
 test('defaultFilters: every key present and empty', () => {
-  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', type: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '' });
+  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', tag: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '' });
 });
 
 test('serializeFilters/parseFilters: round trip', () => {

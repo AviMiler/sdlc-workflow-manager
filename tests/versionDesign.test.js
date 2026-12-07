@@ -60,7 +60,6 @@ test('header: a progress ring shows the version progress and the key meta line n
   assert.strictEqual(ring.attrs['aria-valuenow'], '0');
   const meta = findAll(app.$('view'), (n) => n.className === 'wi-meta')[0];
   assert.match(textOf(meta), /20\/12\/2026/);
-  assert.match(textOf(meta), /Minor/);
 });
 
 test('field row: "not relevant" is a switch that shows the reason box', async () => {

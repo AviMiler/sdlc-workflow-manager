@@ -10,8 +10,6 @@
   const modal = root.VT.ui.modal;
   const toast = root.VT.ui.toast;
 
-  const VERSION_TYPES = [{ id: 'major', label: 'Major' }, { id: 'minor', label: 'Minor' }, { id: 'hotfix', label: 'Hotfix' }, { id: 'emergency', label: 'חירום' }];
-  const typeText = (id) => { const t = VERSION_TYPES.find((x) => x.id === id); return t ? t.label : id; };
   const pathOf = (id) => 'templates/' + id + '.json';
 
   /** Runs one session edit on a template file through saveFlow (used by rename/hide from the list). */
@@ -71,7 +69,7 @@
       h('header', { class: 'tpl-card-head' },
         h('span', { class: 'icon-tile icon-tile-lg', 'aria-hidden': 'true' }, C.icon('templates')),
         h('div', { class: 'tpl-card-titles' }, h('h3', null, info.name),
-          h('div', { class: 'b-chips' }, C.chip(typeText(info.versionType), 'primary'), info.hidden ? C.chip('מוסתרת', 'warn') : null))),
+          h('div', { class: 'b-chips' }, info.hidden ? C.chip('מוסתרת', 'warn') : null))),
       h('p', { class: 'tpl-desc' + (info.description ? '' : ' muted') }, info.description || 'ללא תיאור'),
       h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('רוויזיה', String(info.rev)),
         stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—')),
@@ -117,14 +115,13 @@
     await draw();
   }
 
-  /** Template details (name, default version type, description) shown at the top of "הגדרות תהליך"; edits apply at once. */
+  /** Template details (name, description) shown at the top of "הגדרות תהליך"; edits apply at once. */
   function detailsFields(session, readOnly, notify) {
     const def = () => session.get('def');
     const patch = (partial) => { session.patch('def', partial); notify(); };
     return h('div', { class: 'b-details' },
       h('h4', { class: 'b-section-title' }, 'פרטי התבנית'),
       C.row('שם התבנית', C.text(def().name, (v) => patch({ name: v }), { disabled: readOnly })),
-      C.row('סוג גירסה ברירת מחדל', C.select(VERSION_TYPES, def().versionType, (v) => patch({ versionType: v }), { disabled: readOnly })),
       C.row('תיאור', C.textarea(def().description, (v) => patch({ description: v }), { disabled: readOnly, rows: '2' })));
   }
 

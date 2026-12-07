@@ -41,7 +41,7 @@ function world(o) {
   if (x.perms !== false) fs.put('config/permissions.json', JSON.stringify(x.perms || perms));
   fs.put('config/users.json', JSON.stringify(x.users || users));
   fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30, owners: x.owners || { [PRD + ':' + EDITOR.id]: el({ hidden: false }) } }));
-  fs.put('templates/tpl_test0001.json', JSON.stringify({ schemaVersion: 3, id: 'tpl_test0001', rev: 1, def: el({ name: 'ת', description: '', versionType: 'minor', hidden: false }), rules: el({}), stages: [] }));
+  fs.put('templates/tpl_test0001.json', JSON.stringify({ schemaVersion: 3, id: 'tpl_test0001', rev: 1, def: el({ name: 'ת', description: '', hidden: false }), rules: el({}), stages: [] }));
   const version = x.version || makeVersion(['dev:' + EDITOR.id]);
   fs.put(VFILE, JSON.stringify(version));
   const store = createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() });

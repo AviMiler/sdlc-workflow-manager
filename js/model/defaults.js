@@ -34,7 +34,7 @@
 
   const SPECS = {
     regular: {
-      def: { name: 'שחרור רגיל', description: 'תבנית לשחרור גירסה רגילה (minor/major)', versionType: 'minor' },
+      def: { name: 'שחרור רגיל', description: 'תבנית לשחרור גירסה רגילה' },
       stages: [
         { title: 'תכנון ופתיחה', role: null, items: [
           f('קישור Epic / Jira', 'link', 'warn'),
@@ -106,7 +106,7 @@
       ]
     },
     hotfix: {
-      def: { name: 'Hotfix', description: 'תבנית לתיקון דחוף (hotfix)', versionType: 'hotfix' },
+      def: { name: 'Hotfix', description: 'תבנית לתיקון דחוף (hotfix)' },
       stages: [
         { title: 'תקלה ותיקון', role: 'dev', items: [
           f('קישור לתקלה/אירוע', 'link', 'block'), f('תיאור התיקון', 'textarea', 'block'), f('Branch', 'text', 'warn'),
@@ -137,7 +137,7 @@
       ]
     },
     emergency: {
-      def: { name: 'חירום', description: 'שחרור מיידי; רוב התיעוד נעשה בדיעבד', versionType: 'emergency' },
+      def: { name: 'חירום', description: 'שחרור מיידי; רוב התיעוד נעשה בדיעבד' },
       stages: [
         { title: 'אירוע ותיקון', role: null, items: [
           f('קישור לאירוע', 'link', 'block'), f('מה תוקן', 'textarea', 'block'), f('מי אישר טלפונית', 'person', 'block')

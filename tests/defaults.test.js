@@ -29,10 +29,7 @@ test('three templates with the fixed ids, at templates/<id>.json, rev 1, valid s
   });
 });
 
-test('template defs carry name, versionType, and rules warn + note-on-override', () => {
-  assert.strictEqual(byId('tpl_default_regular').def.versionType, 'minor');
-  assert.strictEqual(byId('tpl_default_hotfix').def.versionType, 'hotfix');
-  assert.strictEqual(byId('tpl_default_emergency').def.versionType, 'emergency');
+test('template defs carry name and rules warn + note-on-override', () => {
   ['tpl_default_regular', 'tpl_default_hotfix', 'tpl_default_emergency'].forEach((id) => {
     const d = byId(id);
     assert.ok(d.def.name.length > 0);

@@ -13,11 +13,10 @@ const { createFakeFs } = require('./helpers/fakeFs.js');
 const { DANA, T0, T1 } = require('./helpers/fixtures.js');
 
 test('newTemplate: tpl_ id, rev 1, default rules, no stages, valid shape', () => {
-  const t = T.newTemplate({ name: 'שלי', description: 'd', versionType: 'major' }, DANA, T0);
+  const t = T.newTemplate({ name: 'שלי', description: 'd' }, DANA, T0);
   assert.ok(ids.isId(t.id, 'tpl'));
   assert.strictEqual(t.rev, 1);
   assert.strictEqual(t.def.name, 'שלי');
-  assert.strictEqual(t.def.versionType, 'major');
   assert.strictEqual(t.def.hidden, false);
   assert.strictEqual(t.rules.releaseGate, 'warn');
   assert.strictEqual(t.rules.requireNoteOnOverride, true);
@@ -76,7 +75,7 @@ test('cloneTemplate gives new ids everywhere, remaps dependencies and keeps cont
 });
 
 test('cloneTemplate remaps field dependencies and select option ids stay valid', () => {
-  const t = T.newTemplate({ name: 'a', versionType: 'minor' }, DANA, T0);
+  const t = T.newTemplate({ name: 'a' }, DANA, T0);
   const st = T.newStage({ title: 's', order: 10 }, DANA, T0);
   const a = T.newItem('task', { label: 'a', order: 10 }, DANA, T0);
   const b = T.newItem('task', { label: 'b', order: 20, dependsOn: [{ itemId: a.id, mode: 'block' }] }, DANA, T0);
@@ -87,13 +86,13 @@ test('cloneTemplate remaps field dependencies and select option ids stay valid',
 });
 
 test('listTemplates summarises, sorts by name and hides hidden ones unless asked', () => {
-  const a = T.newTemplate({ name: 'ב', versionType: 'minor' }, DANA, T0);
-  const b = T.newTemplate({ name: 'א', versionType: 'hotfix' }, DANA, T0);
-  const c = T.newTemplate({ name: 'ג', versionType: 'minor' }, DANA, T0);
+  const a = T.newTemplate({ name: 'ב' }, DANA, T0);
+  const b = T.newTemplate({ name: 'א' }, DANA, T0);
+  const c = T.newTemplate({ name: 'ג' }, DANA, T0);
   c.def.hidden = true;
   assert.deepStrictEqual(T.listTemplates([a, b, c]).map((x) => x.name), ['א', 'ב']);
   assert.strictEqual(T.listTemplates([a, b, c], { includeHidden: true }).length, 3);
-  assert.deepStrictEqual(Object.keys(T.listTemplates([a])[0]).sort(), ['description', 'hidden', 'id', 'name', 'rev', 'versionType']);
+  assert.deepStrictEqual(Object.keys(T.listTemplates([a])[0]).sort(), ['description', 'hidden', 'id', 'name', 'rev']);
 });
 
 test('reorderPatches moves one step, renumbers 10,20,30.. and returns only changed orders; edges produce no change', () => {
@@ -109,7 +108,7 @@ test('reorderPatches moves one step, renumbers 10,20,30.. and returns only chang
 test('editing a template through a session and saving bumps the file rev; hiding keeps content', async () => {
   const fs = createFakeFs();
   const store = createStorage(fs);
-  const t = T.newTemplate({ name: 'א', versionType: 'minor' }, DANA, T0);
+  const t = T.newTemplate({ name: 'א' }, DANA, T0);
   const st = T.newStage({ title: 's', order: 10 }, DANA, T0);
   st.items.push(T.newItem('task', { label: 'a', order: 10 }, DANA, T0));
   t.stages.push(st);

@@ -98,7 +98,7 @@ VersionTracker/
   "id": "tpl_r3l3as01",
   "rev": 7,
   "def": { "rev": 2, "by": {}, "at": "", "history": [],
-           "name": "שחרור רגיל", "description": "", "versionType": "minor", "hidden": false },
+           "name": "שחרור רגיל", "description": "", "hidden": false },
   "rules": { "rev": 1, "by": {}, "at": "", "history": [],
              "releaseGate": "warn", "requireNoteOnOverride": true },
   "stages": [
@@ -137,7 +137,7 @@ VersionTracker/
     "name":           { "rev": 1, "by": {}, "at": "", "history": [], "value": "גבייה 4.2" },
     "versionNumber":  { "...": "...", "value": "4.2.0" },
     "productId":      { "...": "...", "value": "prd_a1b2c3d4" },
-    "versionType":    { "...": "...", "value": "minor" },
+    "tags":           { "...": "...", "value": ["tag_a1b2c3d4"] },  // ids from settings.tags.list; ids of deleted tags are ignored
     "plannedRelease": { "...": "...", "value": "2026-12-20" },
     "jiraLink":       { "...": "...", "value": "https://jira/…" },
     "notes":          { "...": "...", "value": "" },

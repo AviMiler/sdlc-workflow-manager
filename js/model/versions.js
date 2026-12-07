@@ -10,7 +10,7 @@
   const R = isNode ? require('./rules.js') : root.VT.rules;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
-  const META_FIELDS = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'jiraLink', 'notes', 'status'];
+  const META_FIELDS = ['name', 'versionNumber', 'productId', 'tags', 'plannedRelease', 'jiraLink', 'notes', 'status'];
 
   /** @param {{id:string,name:string}} a @returns {{id:string,name:string}} only id and name (never other user fields) */
   const ref = (a) => ({ id: a.id, name: a.name });
@@ -46,7 +46,7 @@
    * Builds a new version document from a template: full copy of structure, rules and the performers of every field (once, from then on independent), all elements at rev 1
    * by the creator, dueDate computed from dueOffsetDays + planned release. The template is not modified. schemaVersion 3. The creator is the version's only manager; the team holds exactly the picks.
    * @param {Object} tpl template document
-   * @param {{name:string,versionNumber:string,productId:string,versionType?:string,plannedRelease?:string,jiraLink?:string,notes?:string,status?:string}} meta
+   * @param {{name:string,versionNumber:string,productId:string,tags?:string[],plannedRelease?:string,jiraLink?:string,notes?:string,status?:string}} meta
    * @param {{id:string,name:string}} actor creator (only id and name are stored)
    * @param {string} now ISO timestamp
    * @param {{rng?:()=>number, picks?:Object<string,string[]>}} [opts] picks: position id -> user ids chosen at creation; each becomes a visible team element of that position (only for positions
@@ -55,7 +55,7 @@
    */
   function createVersionFromTemplate(tpl, meta, actor, now, opts) {
     const by = ref(actor);
-    const values = Object.assign({ versionType: tpl.def.versionType, plannedRelease: '', jiraLink: '', notes: '', status: 'planning' }, meta);
+    const values = Object.assign({ tags: [], plannedRelease: '', jiraLink: '', notes: '', status: 'planning' }, meta);
     const metaEls = {};
     META_FIELDS.forEach((k) => { metaEls[k] = E.newElement({ value: values[k] === undefined ? '' : values[k] }, by, now); });
     const planned = values.plannedRelease;
@@ -225,20 +225,22 @@
 
   /**
    * One dashboard row for a version.
-   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string}} ctx @param {Date|string|number} now
-   * @returns {{id:string, productName:string, name:string, versionNumber:string, versionType:string, status:string, plannedRelease:string,
+   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string}} ctx tagName: '' for a deleted tag @param {Date|string|number} now
+   * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
    *   progressPercent:number, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number}}
    *   unstaffed = how many positions of the version nobody is assigned to
    */
   function summarize(doc, ctx, now) {
     const st = C.versionState(doc, now);
     const m = (k) => doc.meta[k].value;
+    const tagIds = doc.meta.tags && Array.isArray(doc.meta.tags.value) ? doc.meta.tags.value.filter((x) => typeof x === 'string') : [];
     const alerts = [];
     if (st.blockedItems.length) alerts.push('שדה חסום');
     if (st.overdueItems.length) alerts.push('שדה באיחור');
     if (st.pastDue) alerts.push('תאריך יעד עבר');
     return {
-      id: doc.id, productName: ctx.productName(m('productId')), name: m('name'), versionNumber: m('versionNumber'), versionType: m('versionType'),
+      id: doc.id, productName: ctx.productName(m('productId')), name: m('name'), versionNumber: m('versionNumber'),
+      tagIds, tags: tagIds.map((id) => (ctx.tagName ? ctx.tagName(id) : id)).filter(Boolean),
       status: m('status'), plannedRelease: m('plannedRelease'),
       progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue,
       unstaffed: TEAM.unstaffedPositions(doc).length

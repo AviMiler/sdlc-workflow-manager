@@ -14,7 +14,7 @@
    */
 
   /**
-   * @param {{name:string, description?:string, versionType?:string}} props @param {Actor} actor @param {string} now
+   * @param {{name:string, description?:string}} props @param {Actor} actor @param {string} now
    * @param {{rng?:()=>number, id?:string}} [opts]
    * @returns {Object} a new empty template document (rev 1, default rules)
    */
@@ -24,7 +24,7 @@
       schemaVersion: 3,
       id: o.id || IDS.newId('tpl', o.rng),
       rev: 1,
-      def: E.newElement({ name: props.name, description: props.description || '', versionType: props.versionType || 'minor', hidden: false }, actor, now),
+      def: E.newElement({ name: props.name, description: props.description || '', hidden: false }, actor, now),
       rules: E.newElement(R.DEFAULT_RULES, actor, now),
       stages: []
     };
@@ -87,7 +87,7 @@
       s.items.forEach((i) => { map[i.id] = IDS.newId('itm', rng); });
     });
     const remap = (deps, key) => (deps || []).map((d) => Object.assign({}, d, { [key]: map[d[key]] || d[key] }));
-    const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description, versionType: src.def.versionType }, actor, now, { rng });
+    const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
     const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});
     copy.stages = src.stages.map((s) => ({
@@ -103,13 +103,13 @@
 
   /**
    * @param {Object[]} docs template documents @param {{includeHidden?:boolean}} [opts]
-   * @returns {{id:string,name:string,description:string,versionType:string,hidden:boolean,rev:number}[]} sorted by name
+   * @returns {{id:string,name:string,description:string,hidden:boolean,rev:number}[]} sorted by name
    */
   function listTemplates(docs, opts) {
     const includeHidden = !!(opts && opts.includeHidden);
     return docs
       .filter((d) => includeHidden || !d.def.hidden)
-      .map((d) => ({ id: d.id, name: d.def.name, description: d.def.description || '', versionType: d.def.versionType, hidden: !!d.def.hidden, rev: d.rev }))
+      .map((d) => ({ id: d.id, name: d.def.name, description: d.def.description || '', hidden: !!d.def.hidden, rev: d.rev }))
       .sort((a, b) => a.name.localeCompare(b.name, 'he'));
   }
 

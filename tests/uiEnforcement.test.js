@@ -90,7 +90,7 @@ test('version header: the detail inputs are disabled without version.meta.edit, 
   const no = await openA1([NEUTRAL]);
   const name = () => inputs(rowByLabel(no.$('view'), 'שם'))[0];
   assert.ok(name().disabled);
-  assert.ok(selects(rowByLabel(no.$('view'), 'סוג'))[0].disabled);
+  assert.ok(rowByLabel(no.$('view'), 'תגיות'), 'the tags row is shown');
   const yes = await openA1([NEUTRAL, 'version.meta.edit']);
   assert.ok(on(inputs(rowByLabel(yes.$('view'), 'שם'))[0]));
 });

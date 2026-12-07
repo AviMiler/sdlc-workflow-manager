@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'rol', 'req'];
+  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'rol', 'req', 'tag'];
   const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
   /** @param {number} n @param {() => number} rng @returns {string} n random base36 chars */

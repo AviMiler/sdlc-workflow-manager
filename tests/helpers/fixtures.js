@@ -46,7 +46,7 @@ function makeVersionDoc() {
       name: metaEl('גבייה 4.2'),
       versionNumber: metaEl('4.2.0'),
       productId: metaEl('prd_a1b2c3d4'),
-      versionType: metaEl('minor'),
+      tags: metaEl([]),
       plannedRelease: metaEl('2026-12-20'),
       releaseManager: metaEl(DANA.id),
       jiraLink: metaEl(''),

@@ -9,7 +9,7 @@
 
   const BOM = '﻿';
   const VERSION_HEADER = ['שלב', 'שדה', 'סוג', 'ערך', 'סטטוס השלמה', 'עודכן על ידי', 'מתי', 'הערה'];
-  const DASHBOARD_HEADER = ['מערכת', 'גירסה', 'מספר גירסה', 'סוג', 'סטטוס', 'תאריך יעד', 'התקדמות %', 'התראות'];
+  const DASHBOARD_HEADER = ['מערכת', 'גירסה', 'מספר גירסה', 'תגיות', 'סטטוס', 'תאריך יעד', 'התקדמות %', 'התראות'];
 
   /**
    * One CSV cell. Strings that Excel would execute as formulas (=, +, -, @ ...) get a leading apostrophe,
@@ -84,12 +84,12 @@
   }
 
   /**
-   * @param {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,progressPercent:number,alerts:string[]}[]} summaries
+   * @param {{productName:string,name:string,versionNumber:string,tags:string[],status:string,plannedRelease:string,progressPercent:number,alerts:string[]}[]} summaries
    * @returns {string} the dashboard CSV (the rows given, i.e. the currently filtered ones), BOM included
    */
   function dashboardCsv(summaries) {
     return toCsv([DASHBOARD_HEADER].concat(summaries.map((s) => [
-      s.productName, s.name, s.versionNumber, s.versionType, s.status, s.plannedRelease, s.progressPercent, (s.alerts || []).join('; ')
+      s.productName, s.name, s.versionNumber, (s.tags || []).join('; '), s.status, s.plannedRelease, s.progressPercent, (s.alerts || []).join('; ')
     ])));
   }
 

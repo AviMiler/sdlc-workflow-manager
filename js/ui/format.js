@@ -55,7 +55,7 @@
     blocked: 'חסומים', total: 'סה"כ', dueDate: 'תאריך יעד', assignee: 'אחראי', title: 'כותרת', hidden: 'מוסתר', requirement: 'דרישה',
     order: 'סדר', name: 'שם', roles: 'תפקידים', list: 'רשימה', type: 'סוג', allowNA: 'לא רלוונטי מותר', ownerRole: 'תפקיד אחראי',
     description: 'תיאור', help: 'הסבר', config: 'הגדרות', dependsOn: 'תלויות', releaseGate: 'שער שחרור', requireNoteOnOverride: 'הערה בדריסה',
-    versionType: 'סוג גירסה', dueOffsetDays: 'ימים מהשחרור', stageId: 'שלב',
+    dueOffsetDays: 'ימים מהשחרור', stageId: 'שלב',
     cells: 'תאים', key: 'מפתח', value: 'ערך', seq: 'מס׳', step: 'צעד', performer: 'מבצע', plannedTime: 'זמן מתוכנן', actualTime: 'זמן בפועל',
     severity: 'חומרה', owner: 'בעלים', rollback: 'Rollback', noContent: 'אין תוכן'
   };
@@ -103,10 +103,10 @@
   }
 
   const META_LABELS = {
-    name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', versionType: 'סוג', plannedRelease: 'תאריך שחרור מתוכנן',
+    name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', tags: 'תגיות', plannedRelease: 'תאריך שחרור מתוכנן',
     releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
   };
-  const LIST_LABELS = { products: 'מערכות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
+  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
 
   function itemPathLabel(doc, p, path) {
     const f = P.findItem(doc, p.itemId);

@@ -155,3 +155,21 @@ test('roleUsage counts visible users and the templates / versions whose visible 
   assert.strictEqual(ST.roleUsage('dev', { versions: [withTeam] }).versions, 0, 'a removed (hidden) team entry does not count');
   assert.deepStrictEqual(ST.roleUsage('zzz', {}), { users: 0, templates: 0, versions: 0 });
 });
+
+test('tags: add, rename and delete in the settings catalog; a missing catalog reads as empty; names resolve only for existing tags', () => {
+  const SET = require('../js/model/settings.js');
+  const s = SET.defaultSettings({ id: 'usr_a1b2c3d4', name: 'דנה' }, '2026-12-01T00:00:00Z');
+  const old = Object.assign({}, s); delete old.tags;
+  assert.deepStrictEqual(SET.tagsOf(old), []);
+  const a = SET.addTag(old, '  דחוף ');
+  assert.ok(a.ok);
+  const withA = Object.assign({}, old, { tags: { list: a.content.list } });
+  assert.strictEqual(SET.addTag(withA, 'דחוף').error, 'duplicate');
+  assert.strictEqual(SET.addTag(withA, ' ').error, 'name');
+  const r = SET.renameTag(withA, a.id, 'קריטי');
+  assert.strictEqual(r.content.list[0].name, 'קריטי');
+  assert.deepStrictEqual(SET.tagNames(withA, [a.id, 'tag_gone']), ['דחוף']);
+  const d = SET.deleteTag(withA, a.id);
+  assert.deepStrictEqual(d.content.list, []);
+  assert.strictEqual(SET.deleteTag(withA, 'tag_gone').error, 'unknown');
+});

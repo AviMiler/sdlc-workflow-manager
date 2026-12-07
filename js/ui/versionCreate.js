@@ -88,7 +88,7 @@
     }
 
     const preset = templates.find((t) => t.id === (params && params.templateId)) || templates[0];
-    const f = { productId: products[0].id, templateId: preset.id, name: '', versionNumber: '', versionType: preset.versionType, plannedRelease: '', jiraLink: '', notes: '' };
+    const f = { productId: products[0].id, templateId: preset.id, name: '', versionNumber: '', tags: [], plannedRelease: '', jiraLink: '', notes: '' };
     const picks = {};
     const picksSlot = h('div');
     const createBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה');
@@ -108,7 +108,6 @@
     const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
     const setError = (nodes) => { root.VT.dom.mount(errorBox, nodes); errorBox.hidden = !nodes; };
     const set = (k) => (v) => { f[k] = v; };
-    const typeSel = C.select(O.VERSION_TYPES, f.versionType, set('versionType'));
 
     async function create() {
       if (brokenFields().length) return;
@@ -137,13 +136,11 @@
         C.row('מערכת', C.select(products, f.productId, set('productId'))),
         C.row('תבנית', C.select(templates.map((t) => ({ id: t.id, label: t.name })), f.templateId, (id) => {
           f.templateId = id;
-          f.versionType = templates.find((t) => t.id === id).versionType;
-          typeSel.value = f.versionType;
           drawPicks();
         })),
         C.row('שם הגירסה', C.text('', set('name'))),
         C.row('מספר גירסה', C.text('', set('versionNumber'), { class: 'ltr' })),
-        C.row('סוג', typeSel),
+        C.row('תגיות', C.tagPicker(O.tagOptions(ctx), f.tags, set('tags'))),
         C.row('תאריך שחרור מתוכנן', h('input', { type: 'date', onChange: (e) => { f.plannedRelease = e.target.value; } })),
         C.row('קישור Jira / Epic', C.text('', set('jiraLink'), { class: 'ltr' })),
         C.row('הערות', C.textarea('', set('notes')))),

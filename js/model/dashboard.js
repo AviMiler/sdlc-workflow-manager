@@ -12,16 +12,16 @@
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const FILTER_KEYS = ['product', 'status', 'type', 'assignee', 'from', 'to', 'text', 'kpi', 'scope'];
+  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope'];
   const SCOPES = ['mine', 'all'];
   /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
   const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
   const SOON_DAYS = 7;
   const DATE_KEYS = ['from', 'to'];
-  const REQUIRED_META = ['name', 'versionNumber', 'productId', 'versionType', 'plannedRelease', 'status'];
+  const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, type:string, assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
+   * @typedef {{product:string, status:string, tag:string, assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -72,7 +72,7 @@
   /**
    * Dashboard rows for loaded entries: versions.summarize plus the fields filters need (file, productId, notes, assigneeIds, isMine)
    * and alertList (see alerts). Entries that cannot be summarized become warnings; summarize is never called on them.
-   * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string, isMine?:(doc:Object)=>boolean}} ctx isMine marks the versions of the signed-in user (member or manager); absent = all mine
+   * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, isMine?:(doc:Object)=>boolean}} ctx isMine marks the versions of the signed-in user (member or manager); absent = all mine
    * @param {Date|string|number} now
    * @returns {{rows:Object[], docs:Object[], warnings:Warning[]}} docs are the version documents behind rows (same order), for myTasks
    */
@@ -155,7 +155,7 @@
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
       if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
       if (f.status && r.status !== f.status) return false;
-      if (f.type && r.versionType !== f.type) return false;
+      if (f.tag && !(Array.isArray(r.tagIds) && r.tagIds.indexOf(f.tag) !== -1)) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
       if (f.from || f.to) {
         if (!r.plannedRelease) return false;
@@ -332,12 +332,12 @@
 
   /**
    * Narrows (filtered) dashboard rows to exactly what csv.dashboardCsv reads, with safe defaults; extra row fields (doc, notes, ...) never leak into the file.
-   * @param {Object[]} rows @returns {{productName:string,name:string,versionNumber:string,versionType:string,status:string,plannedRelease:string,progressPercent:number,alerts:string[]}[]}
+   * @param {Object[]} rows @returns {{productName:string,name:string,versionNumber:string,tags:string[],status:string,plannedRelease:string,progressPercent:number,alerts:string[]}[]}
    */
   function dashboardCsvRows(rows) {
     const s = (v) => (v === undefined || v === null ? '' : v);
     return (rows || []).map((r) => ({
-      productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), versionType: s(r.versionType), status: s(r.status),
+      productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), tags: Array.isArray(r.tags) ? r.tags.slice() : [], status: s(r.status),
       plannedRelease: s(r.plannedRelease), progressPercent: typeof r.progressPercent === 'number' ? r.progressPercent : 0,
       alerts: Array.isArray(r.alerts) ? r.alerts.slice() : []
     }));

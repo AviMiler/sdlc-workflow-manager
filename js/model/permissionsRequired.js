@@ -23,7 +23,7 @@
    * invalid = a path or operation that no one may do through this route (always denied when enforcement is on)
    */
 
-  const META_EDIT_FIELDS = ['name', 'versionNumber', 'versionType', 'plannedRelease', 'jiraLink', 'notes'];
+  const META_EDIT_FIELDS = ['name', 'versionNumber', 'tags', 'plannedRelease', 'jiraLink', 'notes'];
   const DECISION_TYPES = ['approval', 'gonogo'];
   const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -228,7 +228,7 @@
 
   function settingsPath(res, path, p, entry) {
     const need = (object) => res.requirements.push({ path, anyOf: [alt(object, null)] });
-    if (p.kind === 'list' && p.name === 'products') need('products.manage');
+    if (p.kind === 'list' && (p.name === 'products' || p.name === 'tags')) need('products.manage');
     else if ((p.kind === 'list' && (p.name === 'positions' || p.name === 'roles')) || (p.kind === 'scalar' && (p.name === 'archiveAfterDays' || p.name === 'refreshSeconds'))) need('settings.manage');
     else if (p.kind === 'owner') {
       if (!onlyKeys(entry.newContent, ['hidden']) || typeof entry.newContent.hidden !== 'boolean') res.invalid.push({ path, reason: 'forbidden-content' });

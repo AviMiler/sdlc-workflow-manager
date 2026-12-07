@@ -31,13 +31,13 @@
    */
   function keyMeta(ctx, meta, st) {
     const item = (iconName, label, value, extra) => h('span', { class: 'wi-meta-item' }, C.icon(iconName), h('span', { class: 'wi-meta-label' }, label), value, extra || null);
-    const type = O.VERSION_TYPES.find((t) => t.id === meta('versionType'));
+    const tagNames = root.VT.settings.tagNames(ctx.settings, meta('tags'));
     const planned = meta('plannedRelease');
     const due = /^\d{4}-\d{2}-\d{2}$/.test(planned || '') && CMP.isActiveStatus(meta('status'))
       ? C.chip(daysText(planned, CMP.todayStr(ctx.now())), st.pastDue ? 'danger' : 'neutral') : null;
     return [
       item('folder', 'מערכת', root.VT.settings.productName(ctx.settings, meta('productId')) || '—'),
-      item('flow', 'סוג', type ? type.label : meta('versionType') || '—'),
+      tagNames.length ? item('flow', 'תגיות', h('span', { class: 'tag-list' }, tagNames.map((t) => C.chip(t, 'primary')))) : null,
       item('calendar', 'שחרור', planned ? dmy(planned) : '—', due)
     ];
   }
@@ -77,7 +77,7 @@
    */
   function create(o) {
     const { session, ctx } = o;
-    const meta = (k) => session.working.meta[k].value;
+    const meta = (k) => (session.working.meta[k] ? session.working.meta[k].value : undefined);
     const rows = {};
     const setMeta = (k) => (v) => {
       session.set('meta.' + k, { value: v });
@@ -96,7 +96,7 @@
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
       field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
-      field('versionType', 'סוג', C.select(O.VERSION_TYPES, meta('versionType'), setMeta('versionType'), dis)),
+      field('tags', 'תגיות', C.tagPicker(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), dis.disabled)),
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('status', 'סטטוס', statusSel),

@@ -78,12 +78,12 @@ test('versionCsv: untouched fields show no editor, hidden fields and stages are 
 
 test('dashboardCsv writes one row per summary with Hebrew headers and a BOM', () => {
   const out = CSV.dashboardCsv([
-    { productName: 'גבייה', name: '4.2', versionNumber: '4.2.0', versionType: 'minor', status: 'development', plannedRelease: '2026-12-20', progressPercent: 40, alerts: ['חסום', 'באיחור'] }
+    { productName: 'גבייה', name: '4.2', versionNumber: '4.2.0', tags: ['דחוף', 'ליבה'], status: 'development', plannedRelease: '2026-12-20', progressPercent: 40, alerts: ['חסום', 'באיחור'] }
   ]);
   const lines = out.slice(1).split('\r\n');
   assert.strictEqual(out.charCodeAt(0), 0xfeff);
-  assert.strictEqual(lines[0], 'מערכת,גירסה,מספר גירסה,סוג,סטטוס,תאריך יעד,התקדמות %,התראות');
-  assert.strictEqual(lines[1], 'גבייה,4.2,4.2.0,minor,development,2026-12-20,40,חסום; באיחור');
+  assert.strictEqual(lines[0], 'מערכת,גירסה,מספר גירסה,תגיות,סטטוס,תאריך יעד,התקדמות %,התראות');
+  assert.strictEqual(lines[1], 'גבייה,4.2,4.2.0,דחוף; ליבה,development,2026-12-20,40,חסום; באיחור');
 });
 
 test('versionCsv leaves out embed fields and never contains a linked screen url', () => {

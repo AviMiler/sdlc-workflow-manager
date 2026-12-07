@@ -21,6 +21,7 @@
     return {
       schemaVersion: 1,
       products: E.newElement({ list: [] }, actor, now),
+      tags: E.newElement({ list: [] }, actor, now),
       roles: E.newElement({ list: DEFAULT_ROLES.map((r) => Object.assign({}, r)) }, actor, now),
       archiveAfterDays: DEFAULT_ARCHIVE_AFTER_DAYS,
       refreshSeconds: DEFAULT_REFRESH_SECONDS
@@ -65,6 +66,52 @@
   /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} products are hidden, never deleted */
   function setProductHidden(settings, id, hidden) {
     return editProduct(settings, id, { hidden: !!hidden });
+  }
+
+  /** @param {Object} settings @returns {{id:string,name:string}[]} the tag catalog (empty for a file saved before tags existed) */
+  function tagsOf(settings) {
+    return settings.tags && Array.isArray(settings.tags.list) ? settings.tags.list : [];
+  }
+
+  /** @param {Object} settings @returns {{id:string,name:string}[]} tags a version can be given */
+  const activeTags = (settings) => tagsOf(settings);
+
+  /** @param {Object} settings @param {string} id @returns {string} tag name, or '' when the tag was deleted */
+  function tagName(settings, id) {
+    const t = tagsOf(settings).find((x) => x.id === id);
+    return t ? t.name : '';
+  }
+
+  /** @param {Object} settings @param {string[]} ids @returns {string[]} names of the ids that still exist in the catalog, in the given order */
+  function tagNames(settings, ids) {
+    return (Array.isArray(ids) ? ids : []).map((id) => tagName(settings, id)).filter(Boolean);
+  }
+
+  /**
+   * Content for session.set('tags', content) with a new tag appended.
+   * @returns {{ok:true, id:string, content:{list:Object[]}} | {ok:false, error:'name'|'duplicate'}}
+   */
+  function addTag(settings, name, rng) {
+    const clean = String(name || '').trim();
+    if (!clean) return { ok: false, error: 'name' };
+    if (tagsOf(settings).some((t) => same(t.name, clean))) return { ok: false, error: 'duplicate' };
+    const id = IDS.newId('tag', rng);
+    return { ok: true, id, content: { list: tagsOf(settings).map((t) => Object.assign({}, t)).concat([{ id, name: clean }]) } };
+  }
+
+  /** @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'name'|'duplicate'|'unknown'}} */
+  function renameTag(settings, id, name) {
+    const clean = String(name || '').trim();
+    if (!tagsOf(settings).some((t) => t.id === id)) return { ok: false, error: 'unknown' };
+    if (!clean) return { ok: false, error: 'name' };
+    if (tagsOf(settings).some((t) => t.id !== id && same(t.name, clean))) return { ok: false, error: 'duplicate' };
+    return { ok: true, content: { list: tagsOf(settings).map((t) => (t.id === id ? Object.assign({}, t, { name: clean }) : Object.assign({}, t))) } };
+  }
+
+  /** @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'unknown'}} a deleted tag simply stops showing on the versions that still hold its id */
+  function deleteTag(settings, id) {
+    if (!tagsOf(settings).some((t) => t.id === id)) return { ok: false, error: 'unknown' };
+    return { ok: true, content: { list: tagsOf(settings).filter((t) => t.id !== id).map((t) => Object.assign({}, t)) } };
   }
 
   /** @param {string} productId @param {string} userId @returns {string} the path of a system-owner element in settings.json */
@@ -191,6 +238,7 @@
 
   const api = {
     DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
+    tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
     positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };
   const VT = (root.VT = root.VT || {});

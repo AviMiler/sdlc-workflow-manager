@@ -1,4 +1,4 @@
-// Dashboard filter bar (SPEC 5.7): keyword search, product/status/type/assignee pill filters, the "mine / all" scope, date range and a clear link, persisted in localStorage; also the shared status and type labels.
+// Dashboard filter bar (SPEC 5.7): keyword search, product/status/tag/assignee pill filters, the "mine / all" scope, date range and a clear link, persisted in localStorage; also the shared status labels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,11 +10,10 @@
     { id: 'planning', label: 'תכנון' }, { id: 'development', label: 'פיתוח' }, { id: 'testing', label: 'בדיקות' }, { id: 'ready', label: 'מוכן' },
     { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }, { id: 'on_hold', label: 'מושהה' }
   ];
-  const TYPES = [{ id: 'major', label: 'Major' }, { id: 'minor', label: 'Minor' }, { id: 'hotfix', label: 'Hotfix' }, { id: 'emergency', label: 'חירום' }];
   const labelIn = (list) => (id) => { const x = list.find((y) => y.id === id); return x ? x.label : id; };
   const ANY = { id: '', label: 'הכל' };
   /** Filter keys that a "clear" resets; any non-empty one marks the bar as filtered. */
-  const KEYS = ['text', 'product', 'status', 'type', 'assignee', 'from', 'to', 'kpi'];
+  const KEYS = ['text', 'product', 'status', 'tag', 'assignee', 'from', 'to', 'kpi'];
   const SCOPES = [{ id: 'mine', label: 'שלי' }, { id: 'all', label: 'הכל' }];
 
   /** @param {Object} ctx @returns {'mine'|'all'} the scope a user starts with: their own versions while permissions are enforced, everything otherwise */
@@ -48,6 +47,7 @@
     if (!filters.scope) filters.scope = defaultScope(ctx);
     const marks = []; // [{el, keys, base}] re-classed when a value changes, without rebuilding (keeps focus while typing)
     const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
+    const tags = root.VT.settings.tagsOf(ctx.settings || {}).map((t) => ({ id: t.id, label: t.name }));
     const users = ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc, { includeHidden: true }).map((u) => ({ id: u.id, label: u.name })) : [];
     let clearBtn = null;
 
@@ -71,7 +71,7 @@
         h('div', { class: 'filter-pills' },
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
-          pill('type', 'סוג', TYPES),
+          pill('tag', 'תגית', tags),
           h('label', { class: 'filter-pill' }, h('span', { class: 'filter-pill-label' }, 'הצגה'), C.select(SCOPES, filters.scope, set('scope'))),
           pill('assignee', 'אחראי', users),
           mark(h('div', { class: 'filter-pill filter-range', role: 'group', 'aria-label': 'טווח תאריכי יעד' }, date('from', 'מתאריך'), date('to', 'עד תאריך')), ['from', 'to'])),
@@ -84,5 +84,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.dashboardFilters = { STATUSES, TYPES, statusText: labelIn(STATUSES), typeText: labelIn(TYPES), loadFilters, saveFilters, createBar };
+  VT.ui.dashboardFilters = { STATUSES, statusText: labelIn(STATUSES), loadFilters, saveFilters, createBar };
 })(window);

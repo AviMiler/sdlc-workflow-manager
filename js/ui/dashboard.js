@@ -19,7 +19,7 @@
     { key: 'soon', label: 'שחרור בשבוע הקרוב', hint: 'תאריך יעד ב־7 הימים הקרובים', icon: 'calendar', tone: 'ok' }
   ];
   const COLUMNS = [
-    { key: 'productName', label: 'מערכת' }, { key: 'versionNumber', label: 'גירסה' }, { key: 'versionType', label: 'סוג' }, { key: 'status', label: 'סטטוס' },
+    { key: 'productName', label: 'מערכת' }, { key: 'versionNumber', label: 'גירסה' }, { key: 'tags', label: 'תגיות' }, { key: 'status', label: 'סטטוס' },
     { key: 'plannedRelease', label: 'תאריך יעד' }, { key: 'progressPercent', label: 'התקדמות' }
   ];
 
@@ -45,7 +45,7 @@
   function rowContext(ctx) {
     const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
     return {
-      productName: (id) => VT.settings.productName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
+      productName: (id) => VT.settings.productName(ctx.settings, id), tagName: (id) => VT.settings.tagName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
       isMine: (doc) => (ctx.access ? ctx.access.mine([doc]).length === 1 : true)
     };
   }
@@ -85,7 +85,7 @@
     return h('tr', { class: 'clickable' + ((row.alertList || []).length ? ' has-alert' : ''), tabindex: '0', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
       h('td', { class: 'cell-secondary' }, row.productName),
       h('td', { class: 'cell-title' }, h('span', { class: 'row-link' }, row.versionNumber), row.name ? h('span', { class: 'row-sub' }, row.name) : null),
-      h('td', null, F.typeText(row.versionType)),
+      h('td', null, h('span', { class: 'tag-list' }, (row.tags || []).map((t) => root.VT.ui.controls.chip(t, 'primary')))),
       h('td', null, h('span', { class: 'status-chip' }, h('span', { class: 'status-dot status-' + row.status, 'aria-hidden': 'true' }), F.statusText(row.status))),
       h('td', { class: 'cell-num' }, dmy(row.plannedRelease)),
       h('td', null, h('span', { class: 'progress' + (row.progressPercent >= 100 ? ' is-done' : '') }, h('span', { style: { width: row.progressPercent + '%' } })), h('span', { class: 'progress-text' }, row.progressPercent + '%')),

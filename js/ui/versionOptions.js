@@ -1,9 +1,8 @@
-// Option lists shared by the version screens: version types, statuses, and product / user pickers built from settings and users.json (no national ids).
+// Option lists shared by the version screens: statuses, and product / user pickers built from settings and users.json (no national ids).
 (function (root) {
   'use strict';
   const U = root.VT.users;
 
-  const VERSION_TYPES = [{ id: 'major', label: 'Major' }, { id: 'minor', label: 'Minor' }, { id: 'hotfix', label: 'Hotfix' }, { id: 'emergency', label: 'חירום' }];
   const STATUSES = [
     { id: 'planning', label: 'תכנון' }, { id: 'development', label: 'פיתוח' }, { id: 'testing', label: 'בדיקות' }, { id: 'ready', label: 'מוכן לשחרור' },
     { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }, { id: 'on_hold', label: 'מושהה' }
@@ -34,7 +33,12 @@
     return list.map((p) => ({ id: p.id, label: p.name }));
   }
 
+  /** @param {{settings:Object}} ctx @returns {{id:string,label:string}[]} the tag catalog as picker options */
+  function tagOptions(ctx) {
+    return root.VT.settings.tagsOf(ctx.settings).map((t) => ({ id: t.id, label: t.name }));
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.versionOptions = { VERSION_TYPES, STATUSES, statusLabel, userOptions, userName, productOptions };
+  VT.ui.versionOptions = { STATUSES, statusLabel, userOptions, userName, productOptions, tagOptions };
 })(window);
