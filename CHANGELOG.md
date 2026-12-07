@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: Documentation only (no code): spec for removing the `embed` stage field, side-drawer UX, link field as button, general UI pass, read-only fields shown as plain data, version-manager grants (settings + Permissions tab), tags as multi-select combo. SPEC §5.2ב/5.3ב/5.3ג/5.10, FIELD_TYPES, DATA_MODEL, VERSION_ACCESS_DESIGN §11. Not built.
+
 - 2026-12-07: Side drawer handle and drawer moved to the left screen edge (physical CSS; logical properties broke under vertical writing-mode and stuck the handle at the top).
 
 - 2026-12-07: Version side drawer (SPEC §5.3ג): fixed edge handle opens one drawer with tabs "רשימות צד" (members add/fill the 8 list_* types, informational only, `member-or-manager` tier on the stored team) and "מסכים מקושרים"; header buttons removed. Verify Go; reviews skipped at owner's request; not browser-tested.

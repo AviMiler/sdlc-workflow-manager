@@ -25,6 +25,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - 2026-12-03: "הרשאות" screen UX redesign (presentation only); Go, 1213 tests.
 
 ## Next Steps
+0. SPEC updated 2026-12-07, NOT built: remove `embed` field type, drawer UX, link field as button, UI pass, read-only fields as plain data, `settings.versionManagerGrants` + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
 1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
 2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
