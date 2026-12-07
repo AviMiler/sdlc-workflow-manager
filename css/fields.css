@@ -1,4 +1,4 @@
-/* Field widgets of the version form (js/ui/fieldRenderers.js, fieldWidgets.js): big task toggle, segmented controls, toggle chips, checklist meter, decision cards, test-result tiles, link row, callouts. Colors come only from the shared tokens in app.css. */
+/* Field widgets of the version form (js/ui/fieldRenderers.js, fieldWidgets.js): big task toggle, segmented controls, toggle chips, checklist meter, decision cards, test-result tiles, link widget (button or text + copy), callouts. Colors come only from the shared tokens in app.css. */
 
 /* ---------- task: big check toggle ---------- */
 .task-toggle {
@@ -177,20 +177,14 @@
 /* ---------- number with unit, link row ---------- */
 .unit-input { display: inline-flex; align-items: center; gap: 8px; }
 .unit-input .unit { padding: 0 10px; line-height: 24px; border-radius: 999px; background: var(--c-hover); color: var(--c-muted); font-size: 12px; }
-.link-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.link-field input { flex: 1 1 200px; min-width: 0; }
-.link-open {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--c-primary);
-  border-radius: var(--radius);
-  color: var(--c-primary);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.link-open:hover { background: var(--c-primary-tint); }
+/* link widget (js/ui/linkButton.js): a valid web url is a button, anything else is text + "העתק"; "שינוי" reveals the inputs; print shows only the plain url text */
+.link-widget { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); max-width: 100%; }
+.link-edit, .link-view { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.link-edit input { flex: 1 1 200px; min-width: 0; }
+.link-btn { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.link-text { overflow-wrap: anywhere; }
+.link-copy { cursor: pointer; }
+.link-print { display: none; }
 
 /* ---------- test results ---------- */
 .test-results { display: grid; gap: 8px; max-width: 520px; }
@@ -264,7 +258,8 @@
   .chip-toggle:not(.is-on) { display: none; }
   .chip-toggle.is-on { background: transparent; border-color: var(--c-text); color: var(--c-text); }
   .decision-actions, .decision-comment:placeholder-shown { display: none; }
-  .link-open { display: none; }
+  .link-edit, .link-view { display: none !important; }
+  .link-print { display: inline; overflow-wrap: anywhere; }
   .tr-bar, .check-track { border: 1px solid var(--c-text); background: transparent; }
 }
 

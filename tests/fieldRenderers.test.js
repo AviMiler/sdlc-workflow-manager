@@ -151,19 +151,95 @@ test('testResults with nothing entered shows an empty bar and a neutral summary 
   assert.match(textOf(withClass(r.el, 'tr-summary')[0]), /טרם/);
 });
 
-test('link: the "open" anchor appears only for http(s) addresses and follows typing; drive paths never become links', async () => {
+const anchorsOf = (el) => findAll(el, (n) => n.tag === 'a');
+const hiddenUp = (n, top) => { for (let x = n; x && x !== top; x = x.parent) if (x.hidden) return true; return false; };
+const shownInputs = (el) => findAll(el, (n) => n.tag === 'input' && !hiddenUp(n, el));
+const copyOf = (el) => withClass(el, 'link-copy')[0];
+
+test('link: a valid url is a button labelled with the caption (else the host) that opens in a new window', async () => {
+  const noCaption = await setup('link', {}, { url: 'https://jira.corp:8443/X-1' });
+  const a = anchorsOf(noCaption.el)[0];
+  assert.strictEqual(textOf(a).trim(), 'jira.corp');
+  assert.strictEqual(a.attrs.href, 'https://jira.corp:8443/X-1');
+  assert.strictEqual(a.attrs.target, '_blank');
+  assert.strictEqual(a.attrs.rel, 'noopener noreferrer');
+  assert.ok(String(a.className).split(' ').indexOf('btn') !== -1, 'styled as a button');
+  assert.strictEqual(shownInputs(noCaption.el).length, 0, 'no typing inside the button: the inputs are hidden');
+  assert.match(textOf(withClass(noCaption.el, 'link-print')[0]), /https:\/\/jira\.corp:8443\/X-1/, 'print shows the url text');
+  const caption = await setup('link', {}, { url: 'https://wiki/x', label: 'הוויקי' });
+  assert.strictEqual(textOf(anchorsOf(caption.el)[0]).trim(), 'הוויקי');
+});
+
+test('link: "שינוי" exists only for editors and reveals url + caption inputs; typing is saved as typed through setData; "סיום" returns to the button', async () => {
+  const ro = await setup('link', {}, { url: 'https://wiki/x' }, {}, { performReadOnly: true });
+  assert.strictEqual(byText(ro.el, 'button', 'שינוי'), undefined);
+  assert.strictEqual(anchorsOf(ro.el).length, 1);
+  const ro2 = await setup('link', {}, { url: 'https://wiki/x' }, {}, { readOnly: true });
+  assert.strictEqual(byText(ro2.el, 'button', 'שינוי'), undefined);
+
+  const r = await setup('link', {}, { url: 'https://wiki/x' });
+  click(byText(r.el, 'button', 'שינוי'));
+  assert.strictEqual(shownInputs(r.el).length, 2);
+  const url = shownInputs(r.el)[0];
+  typeInto(url, ' https://wiki/y ');
+  assert.deepStrictEqual(r.calls, [['data', { url: ' https://wiki/y ' }, undefined]]);
+  click(byText(r.el, 'button', 'סיום'));
+  assert.strictEqual(shownInputs(r.el).length, 0);
+  assert.strictEqual(anchorsOf(r.el)[0].attrs.href, 'https://wiki/y');
+});
+
+test('link: "ביטול" restores the value saved before "שינוי"', async () => {
+  const r = await setup('link', {}, { url: 'https://wiki/x', label: 'א' });
+  click(byText(r.el, 'button', 'שינוי'));
+  typeInto(shownInputs(r.el)[0], 'M:\\other');
+  click(byText(r.el, 'button', 'ביטול'));
+  assert.strictEqual(r.item.value.data.url, 'https://wiki/x');
+  assert.strictEqual(anchorsOf(r.el)[0].attrs.href, 'https://wiki/x');
+});
+
+test('link: an empty value is a plain pair of inputs for editors, and "—" with no inputs for a read-only user', async () => {
+  const r = await setup('link', {}, {});
+  assert.strictEqual(shownInputs(r.el).length, 2);
+  assert.strictEqual(anchorsOf(r.el).length, 0);
+  typeInto(shownInputs(r.el)[0], 'https://wiki/x');
+  assert.strictEqual(shownInputs(r.el).length, 2, 'typing never swaps the input for the button under the cursor');
+  const ro = await setup('link', {}, {}, {}, { performReadOnly: true });
+  assert.strictEqual(shownInputs(ro.el).length, 0);
+  assert.strictEqual(byText(ro.el, 'button', 'שינוי'), undefined);
+  assert.match(textOf(withClass(ro.el, 'link-view')[0]), /—/);
+});
+
+test('link: a drive path or UNC path is text with "העתק", never an anchor; javascript: and user:pass@ urls are not links', async () => {
+  for (const bad of ['M:\\docs\\x.docx', '\\\\server\\share\\f', 'javascript:alert(1)', 'https://trusted.com@evil.com/x', 'file:///c:/x']) {
+    const r = await setup('link', {}, { url: bad });
+    assert.strictEqual(anchorsOf(r.el).length, 0, bad);
+    assert.ok(copyOf(r.el), bad);
+    assert.strictEqual(textOf(copyOf(r.el)).trim(), 'העתק');
+    assert.strictEqual(findAll(r.el, (n) => n.attrs && n.attrs.href !== undefined).length, 0, 'no href anywhere');
+    assert.match(textOf(withClass(r.el, 'link-text')[0]), new RegExp(bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  const ro = await setup('link', {}, { url: 'M:\\docs\\x.docx' }, {}, { performReadOnly: true });
+  assert.ok(copyOf(ro.el));
+  assert.strictEqual(byText(ro.el, 'button', 'שינוי'), undefined);
+  const editor = await setup('link', {}, { url: 'M:\\docs\\x.docx' });
+  assert.ok(byText(editor.el, 'button', 'שינוי'), 'an editor can fix a bad value');
+});
+
+test('link: "העתק" writes the stored text to the clipboard, falls back safely and never throws when no clipboard exists', async () => {
   const r = await setup('link', {}, { url: 'M:\\docs\\x.docx' });
-  const anchor = findAll(r.el, (n) => n.tag === 'a')[0];
-  assert.strictEqual(anchor.hidden, true);
-  const url = findAll(r.el, (n) => n.tag === 'input')[0];
-  typeInto(url, 'https://wiki/x');
-  assert.deepStrictEqual(r.calls, [['data', { url: 'https://wiki/x' }, undefined]]);
-  assert.strictEqual(anchor.hidden, false);
-  assert.strictEqual(anchor.attrs.href, 'https://wiki/x');
-  assert.strictEqual(anchor.attrs.rel, 'noopener noreferrer');
-  typeInto(url, 'javascript:alert(1)');
-  assert.strictEqual(anchor.hidden, true);
-  assert.strictEqual(anchor.attrs.href, undefined, 'a stale web href must not survive an invalid url');
+  const written = [];
+  r.app.win.navigator = { clipboard: { writeText: (t) => { written.push(t); return Promise.resolve(); } } };
+  click(copyOf(r.el));
+  await flush();
+  assert.deepStrictEqual(written, ['M:\\docs\\x.docx']);
+  assert.ok(findAll(r.app.$('toast-root'), (n) => String(n.className).indexOf('toast-success') !== -1).length >= 1);
+  r.app.win.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };
+  click(copyOf(r.el));
+  await flush();
+  r.app.win.navigator = undefined;
+  click(copyOf(r.el));
+  await flush();
+  assert.ok(findAll(r.app.$('toast-root'), (n) => String(n.className).indexOf('toast-warn') !== -1).length >= 2, 'a visible warning instead of a crash');
 });
 
 test('number shows its unit next to the input', async () => {

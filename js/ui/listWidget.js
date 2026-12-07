@@ -7,7 +7,7 @@
   const O = root.VT.ui.versionOptions;
   const W = root.VT.ui.fieldWidgets;
 
-  const U = root.VT.urls;
+  const LB = root.VT.ui.linkButton;
   const rowsText = (n) => (n === 1 ? 'שורה אחת' : n + ' שורות');
   const hiddenText = (n) => (n === 1 ? 'שורה אחת מוסתרת' : n + ' שורות מוסתרות');
 
@@ -86,9 +86,10 @@
     function syncRow(id, exceptKey) {
       const row = rowOf(id);
       if (!row || !controls[id]) return;
+      if (controls[id].url && controls[id].url.widget) controls[id].url.widget.setLabel(row.data.label); // list_links: the button shows the caption column
       Object.keys(controls[id]).forEach((key) => {
         const c = controls[id][key];
-        if (key === exceptKey || c.kind === 'link') return;
+        if (key === exceptKey || c.kind === 'link' || c.kind === 'url') return;
         const v = (L.columnsFor(type, cfg(), { includeHidden: true }).find((x) => x.key === key) || { get: () => undefined }).get(row.data);
         if (c.kind === 'bool') c.el.checked = v === true; else c.el.value = v === null || v === undefined ? '' : String(v);
       });
@@ -104,6 +105,8 @@
       syncRow(id, key);
       paintChrome();
     }
+
+    const canEdit = !env.readOnly && !env.performReadOnly;
 
     function cellEditor(id, col, data) {
       const v = col.get(data);
@@ -121,24 +124,20 @@
           return reg('select', C.select([{ id: '', label: '—' }].concat(offered), v || '', (x) => edit(id, col.key, x || null)));
         }
         case 'url': {
-          const open = h('a', { class: 'link-open', target: '_blank', rel: 'noopener noreferrer' }, 'פתיחה ↗');
-          const sync = (url) => {
-            const ok = U.isWebUrl(url);
-            open.hidden = !ok;
-            if (ok) open.setAttribute('href', String(url).trim()); else open.removeAttribute('href');
-          };
-          sync(v);
-          const input = C.text(v || '', (x) => { edit(id, col.key, x); sync(x); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב' }, label));
-          controls[id][col.key] = { kind: 'url', el: input };
-          return h('span', { class: 'lw-url' }, input, open);
+          const w = LB.create({ url: v, label: data.label, canEdit, onUrl: (x) => edit(id, col.key, x), urlProps: label });
+          controls[id][col.key] = { kind: 'url', el: w.el, widget: w };
+          return w.el;
         }
         case 'link': {
           const val = v || {};
-          const url = C.text(val.url || '', () => push(), { class: 'ltr', placeholder: 'URL או נתיב', 'aria-label': col.label });
-          const text = C.text(val.label || '', () => push(), { placeholder: 'תיאור', 'aria-label': col.label + ' (תיאור)' });
-          const push = () => edit(id, col.key, { url: url.value, label: text.value });
-          controls[id][col.key] = { kind: 'link', el: url };
-          return h('span', { class: 'lw-url' }, url, text);
+          let pair = { url: val.url || '', label: val.label || '' };
+          const push = (patch) => { pair = Object.assign({}, pair, patch); edit(id, col.key, pair); };
+          const w = LB.create({
+            url: pair.url, label: pair.label, withLabel: true, canEdit, onUrl: (x) => push({ url: x }), onLabel: (x) => push({ label: x }),
+            urlProps: { 'aria-label': col.label }, labelProps: { 'aria-label': col.label + ' (תיאור)' }
+          });
+          controls[id][col.key] = { kind: 'link', el: w.el };
+          return w.el;
         }
         default: return reg('text', C.text(v || '', (x) => edit(id, col.key, x), label));
       }

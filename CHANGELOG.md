@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: Link field as button (SPEC §5.10, presentation only): new `linkButton.js` for `link`, `list_links` and `list_table` link cells; valid URL shows a button (caption or host), "שינוי" edit, "העתק" for non-URL values. Go, 1330 tests; not browser-tested.
+
 - 2026-12-07: Side drawer UI/UX (SPEC §5.3ג, presentation only): handle with icon and count badges, header with version name, segmented tabs, resizable width (localStorage), animation, empty states, hover row actions, screen opens in-drawer with back button. Go, 1320 tests; not browser-tested.
 
 - 2026-12-07: Removed the `embed` field type (catalog 26 to 25; SPEC §5.3, acceptance 14); linked screens remain in the side drawer. No migration: old embed items act as an unknown type (damaged, never complete). Go, 1309 tests; not browser-tested.

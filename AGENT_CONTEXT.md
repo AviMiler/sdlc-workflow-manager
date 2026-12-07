@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1320 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1330 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -17,15 +17,15 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-07: link field as button (`js/ui/linkButton.js`; link field, list_links, list_table link cells); Go, 1330 tests.
 - 2026-12-07: side drawer UI/UX (handle badges, header, resize, animation, empty states, hover actions, in-drawer screen); Go, 1320 tests.
 - 2026-12-07: `embed` field type removed (catalog 25, no migration; old embed items = unknown type); `embedFrame.js` kept for linked screens; Go, 1309 tests.
 - 2026-12-07: version side drawer (left-edge handle, tabs "רשימות צד" + "מסכים מקושרים"), `sideLists` + `member-or-manager` tier; tags replace type; Go, 1319 tests.
 - 2026-12-06: "צוות" tab UX polish (cards, not table); Go, 1227 tests.
-- 2026-12-04: version-team model built, old lists/join requests/`version.fill` removed, schema 3; docs synced; Go, 1226 tests.
 
 ## Next Steps
-0. SPEC updated 2026-12-07, NOT built: link field as button, UI pass, read-only fields as plain data, `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
-1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
+0. SPEC updated 2026-12-07, NOT built: UI pass, read-only fields as plain data, `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
+1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, link button/copy in disabled fieldset, print, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
 2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).

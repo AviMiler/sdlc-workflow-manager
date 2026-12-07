@@ -8,7 +8,6 @@
   const VE = root.VT.versionEdit;
   const SET = root.VT.settings;
   const L = root.VT.listTypes;
-  const U = root.VT.urls;
   const TEAM = root.VT.team;
 
   /**
@@ -202,20 +201,13 @@
     return C.select(O.userOptions(env.ctx, dataOf(item).userId, cfgOf(item).role), dataOf(item).userId || '', (v) => env.setData({ userId: v }));
   }
 
-  /** URL (or drive path) + description; a web address also gets an "open" link. Anything else (drive paths, javascript:) is never made clickable. */
+  /** URL (or drive path) + description. A web address shows as a button (caption or host) that opens in a new window; "שינוי" (editors only) reveals the inputs; a drive path is text with "העתק" and is never a link. */
   function link(item, env) {
     const d = dataOf(item);
-    const open = h('a', { class: 'link-open', target: '_blank', rel: 'noopener noreferrer' }, 'פתיחה ↗');
-    const sync = (url) => {
-      const ok = U.isWebUrl(url);
-      open.hidden = !ok;
-      if (ok) open.setAttribute('href', String(url).trim()); else open.removeAttribute('href');
-    };
-    sync(d.url);
-    return h('div', { class: 'link-field' },
-      C.text(d.url, (v) => { env.setData({ url: v }); sync(v); }, ltr({ placeholder: 'URL או נתיב' })),
-      C.text(d.label, (v) => env.setData({ label: v }), { placeholder: 'תיאור (רשות)' }),
-      open);
+    return root.VT.ui.linkButton.create({
+      url: d.url, label: d.label, withLabel: true, canEdit: !env.readOnly && !env.performReadOnly,
+      onUrl: (v) => env.setData({ url: v }), onLabel: (v) => env.setData({ label: v })
+    }).el;
   }
 
   /** Four stat tiles (passed / failed / blocked / total) over a stacked result bar and a pass-rate summary. */
