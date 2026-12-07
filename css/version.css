@@ -220,7 +220,7 @@
 .stage-body > p.muted { margin: var(--sp-2); }
 .stage.is-hidden { opacity: .55; }
 .stage.is-locked .stage-header h3 { color: var(--c-muted); }
-.stage.is-locked .stage-body { opacity: .6; }
+.stage.is-locked .stage-body .field-label, .stage.is-locked .stage-body .field-editor:not(.field-details) { opacity: .6; } /* due date / assignee stay at full strength: they remain editable in a locked stage */
 
 /* ---------- field rows: cards inside the stage, label | control, meta under the control ---------- */
 .field-row {
