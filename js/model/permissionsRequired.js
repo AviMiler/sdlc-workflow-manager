@@ -12,6 +12,7 @@
   const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
   const ACC = isNode ? require('./permissionsRequiredAccess.js') : root.VT.permissionsRequiredAccess;
   const SLR = isNode ? require('./permissionsRequiredSideLists.js') : root.VT.permissionsRequiredSideLists;
+  const MG = isNode ? require('./managerGrants.js') : root.VT.managerGrants;
   const { legacyKeyViolation, modeOfDef, itemNode, effectivePerformers, comboViolation, performersRequirement, addAccessOk, managerRequirement, teamRequirement, createVersion } = ACC;
 
   /**
@@ -233,7 +234,11 @@
     const need = (object) => res.requirements.push({ path, anyOf: [alt(object, null)] });
     if (p.kind === 'list' && (p.name === 'products' || p.name === 'tags')) need('products.manage');
     else if ((p.kind === 'list' && (p.name === 'positions' || p.name === 'roles')) || (p.kind === 'scalar' && (p.name === 'archiveAfterDays' || p.name === 'refreshSeconds'))) need('settings.manage');
-    else if (p.kind === 'owner') {
+    else if (p.kind === 'list' && p.name === 'versionManagerGrants') {
+      // what version managers may do is a permissions decision (permissions.manage, stricter than the settings objects); only an exact {list} of allowed, unique ids is accepted
+      if (!onlyKeys(entry.newContent, ['list']) || !MG.validate(entry.newContent.list).ok) res.invalid.push({ path, reason: 'forbidden-content' });
+      else need('permissions.manage');
+    } else if (p.kind === 'owner') {
       if (!onlyKeys(entry.newContent, ['hidden']) || typeof entry.newContent.hidden !== 'boolean') res.invalid.push({ path, reason: 'forbidden-content' });
       else need('products.manage');
     } else res.invalid.push({ path, reason: 'unknown-path' });

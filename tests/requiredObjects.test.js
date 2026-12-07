@@ -236,6 +236,20 @@ test('settings: products need products.manage; positions, legacy roles and param
   assert.strictEqual(RQ.requiredObjects({ enforcement: d('on') }, {}, ctx).invalid.length, 1);
 });
 
+test('settings: versionManagerGrants needs permissions.manage (not settings.manage); only an exact {list} of allowed unique ids is accepted', () => {
+  const ctx = { file: 'config/settings.json', actor: DANA };
+  const p = 'versionManagerGrants';
+  const ok = RQ.requiredObjects({ [p]: d({ list: ['version.release', 'version.meta.edit'] }) }, {}, ctx);
+  assert.deepStrictEqual(only(ok, p).anyOf, [{ object: 'permissions.manage', scope: null }]);
+  assert.ok(isClean(ok));
+  assert.deepStrictEqual(only(RQ.requiredObjects({ [p]: added({ list: [] }) }, {}, ctx), p).anyOf, [{ object: 'permissions.manage', scope: null }], 'the first write (an empty list) too');
+  [{ list: ['permissions.manage'] }, { list: ['version.release', 'version.release'] }, { list: 'version.release' }, { list: [5] }, {}, { list: [], extra: 1 }, ['version.release'], 'x'].forEach((bad) => {
+    const res = RQ.requiredObjects({ [p]: d(bad) }, {}, ctx);
+    assert.deepStrictEqual(res.invalid, [{ path: p, reason: 'forbidden-content' }], JSON.stringify(bad));
+    assert.deepStrictEqual(res.requirements, [], JSON.stringify(bad));
+  });
+});
+
 // --- users --------------------------------------------------------------------------------------------------------------------
 const usersFresh = () => makeUsers({
   [DANA.id]: { name: 'דנה', positions: ['qa'] },

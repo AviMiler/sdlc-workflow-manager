@@ -107,7 +107,7 @@
     name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', tags: 'תגיות', plannedRelease: 'תאריך שחרור מתוכנן',
     releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
   };
-  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון' };
+  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון', versionManagerGrants: 'הרשאות מנהל גירסה' };
 
   function itemPathLabel(doc, p, path) {
     const f = P.findItem(doc, p.itemId);

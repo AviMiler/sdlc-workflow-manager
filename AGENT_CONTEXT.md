@@ -4,29 +4,29 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1350 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1384 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
 - `stg_vdetails` (`def.kind: 'details'`) is the fixed first field group of every version/template; detect by kind, never position.
 - Nothing is deleted (`hidden: true`, incl. team entries). Exceptions: roles (`deleteRole`, blocked in use); template stages/fields (`template.edit`, never versions or `stg_vdetails`).
 - Field parent stage = `item.def.stageId`. List rows = `item.value.entries.<row_id>`. Side lists = top-level `sideLists.<lst_id>` (informational, never in state calc; `member-or-manager` tier on the stored team). `js/core/urls.js` is the only http/https guard.
-- Permissions: the ONLY enforcement point is the storage authorizer (`authorize.js` -> `permissionsRequired*.js`, tiers in `versionAccess.js` over `js/core/team.js`); UI only hides. No `permissions.json` or `enforcement: off` => open (UI then does not lock unstaffed fields; approve/vote via `applyDecision` still check). Catalog = 16 objects. Identity = localStorage id (weak by design).
+- Permissions: the ONLY enforcement point is the storage authorizer (`authorize.js` -> `permissionsRequired*.js`, tiers in `versionAccess.js` over `js/core/team.js`); UI only hides. No `permissions.json` or `enforcement: off` => open (UI then does not lock unstaffed fields; approve/vote via `applyDecision` still check). Catalog = 16 objects. Identity = localStorage id (weak by design). Manager grants (`settings.versionManagerGrants`, global) add version.* objects to managers of that version in `PERM.can`.
 - Version team: each non-display field has `item.access.performers` = "all" or positions (mandatory); version `team` = `team:<position>:<user>` elements. NO bypass for managers/owners/`scope.all`; unstaffed or damaged performers lock the field for everyone. Approval `def.config.approvalMode` any|all; "all" approvals and go/no-go are per position (`value.entries.<positionId>`, survive replacing a person, new position resets), never "all"/na/noContent. Team writes: manager tier + active holder + a version position; performers edits need `version.structure.edit` (`template.edit` in templates); `createVersion` keeps `def` equal to the template. Reserved words are not position ids. Viewing open; only system owners open versions; no join requests.
 - Version/template files are schemaVersion 3; NO old-schema handling (never deployed; owner 2026-12-04); v4+ = newer = read-only. Settings/users are v2 after Initialize.
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-07: manager grants (`settings.versionManagerGrants`, `js/model/managerGrants.js`, Permissions tab "מנהל גירסה"; SPEC 5.2ב); Go, 1384 tests.
 - 2026-12-07: tags as multi-select combo (`js/ui/multiCombo.js`; version header, create, dashboard filter = any chosen tag; `filters.tag` '' | id | [ids]; deleted ids stay as chips); Go, 1350 tests.
 - 2026-12-07: non-editable fields as plain data (`js/ui/fieldReadOnly.js`; `fieldRow` mounts editor only when editable; decisions result-only when blocked); Go, 1335 tests.
 - 2026-12-07: link field as button (`js/ui/linkButton.js`; link field, list_links, list_table link cells); Go, 1330 tests.
 - 2026-12-07: side drawer UI/UX (handle badges, header, resize, animation, empty states, hover actions, in-drawer screen); Go, 1320 tests.
-- 2026-12-07: `embed` field type removed (catalog 25, no migration; old embed items = unknown type); `embedFrame.js` kept for linked screens; Go, 1309 tests.
 
 ## Next Steps
-0. SPEC updated 2026-12-07, NOT built: `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, general UI pass (SPEC 5.2ב/5.10).
+0. General UI pass (SPEC 5.10).
 1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, link button/copy, read-only field views, print, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
-2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template.
+2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template. Grants: manager-adds-manager delegates all grants (consider requiring active user id); unknown stored grant ids dropped silently on next save; settings save bar shown read-only.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).
 5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption; Draft B needs the owner.

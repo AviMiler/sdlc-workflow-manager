@@ -1,9 +1,10 @@
-// Permissions core (SPEC 5.2א, pure): the 16-object catalog, seed roles, effective objects of a user, can(), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
+// Permissions core (SPEC 5.2א, pure): the 16-object catalog, seed roles, effective objects of a user, can() (incl. the version-manager grants), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const U = isNode ? require('./users.js') : root.VT.users;
+  const MG = isNode ? require('./managerGrants.js') : root.VT.managerGrants;
 
   const GROUPS = ['גירסאות', 'ארכיון', 'תבניות', 'הגדרות', 'הרשאות'];
 
@@ -130,13 +131,24 @@
   }
 
   /**
+   * @param {Object|null} user a user record @param {string} objectId @param {Object|null} scope see scopeOfVersion @param {Object|null} [settings]
+   * @returns {boolean} the object is granted to version managers and the user is an active, visible manager of exactly this version scope
+   */
+  function grantedToManager(user, objectId, scope, settings) {
+    if (!user || user.hidden || U.statusOf(user) !== 'active' || !scope || !Array.isArray(scope.memberIds) || !Array.isArray(scope.managerIds)) return false;
+    return scope.managerIds.indexOf(user.id) !== -1 && MG.isGranted(settings, objectId);
+  }
+
+  /**
    * Is the user allowed this object? (1) enforcement off: yes; locked: no. (2) a missing, hidden or not-active user: no. (3) object not among the user's objects: no.
    * (4) global object: yes. (5) user holds scope.all: yes. (6) a version scope (it lists memberIds): the user must be a member of THAT version (system membership no longer inherits into versions).
    * (7) a system scope (no memberIds): only objects that apply to a system (not version-only ones), for a member of that system.
    * With no scope ("anywhere", for hiding UI): a system-only object needs some membership, any other passes (rows are filtered afterwards).
+   * Version-manager grants (settings.versionManagerGrants, see managerGrants.js): an object the user does NOT hold through roles is still allowed when it is granted and the user is an active manager
+   * of THIS version scope (scope.managerIds); nothing else (no other version, no system scope, no "anywhere", no field performing) is widened.
    * @param {Object|null} user a user record @param {string} objectId
    * @param {{productId?:string, versionId?:string, memberIds?:string[]}|null} scope see scopeOfVersion; a scope that still holds an unresolved `ref` matches nothing
-   * @param {{perms:Object|null, enforcement?:'on'|'off'|'locked'}} ctx enforcement defaults to enforcementOf(perms)
+   * @param {{perms:Object|null, enforcement?:'on'|'off'|'locked', settings?:Object|null}} ctx enforcement defaults to enforcementOf(perms); settings supplies the version-manager grants (missing = none)
    * @returns {boolean}
    */
   function can(user, objectId, scope, ctx) {
@@ -144,7 +156,7 @@
     if (mode === 'off') return true;
     if (mode === 'locked') return false;
     const held = effectiveObjects(user, ctx.perms);
-    if (held.indexOf(objectId) === -1) return false;
+    if (held.indexOf(objectId) === -1) return grantedToManager(user, objectId, scope, ctx.settings);
     const entry = CATALOG_BY_ID[objectId];
     if (entry.scope === 'G' || held.indexOf('scope.all') !== -1) return true;
     if (!scope) return entry.scope === 'P' ? hasAnyMembership(ctx.perms, user.id) : true;
@@ -189,7 +201,7 @@
     const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess; // loaded on first use: versionAccess itself requires this module
     const enforcement = enforcementOf(src.perms, src.permsState);
     const user = userRecord(src.usersDoc, src.userId);
-    const ctx = { perms: src.perms, enforcement };
+    const ctx = { perms: src.perms, enforcement, settings: src.settings || null };
     const tctx = { perms: src.perms, enforcement, settings: src.settings || null, usersDoc: src.usersDoc };
     const objects = effectiveObjects(user, src.perms);
     const seesAll = () => objects.indexOf('scope.all') !== -1;

@@ -143,8 +143,8 @@ function seedLegacyStart(mem) {
 
 /**
  * Writes a tool folder into the in-memory fs before boot (append-only helper; nothing here is needed unless a test seeds a world).
- * @param {Object} mem fake fs (createFakeFs) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean, owners?:string[]}} [o]
- *   users/perms: complete documents; versions: file name -> version doc (versions/<file>); archive: path under archive/ -> doc; products: written into settings; settingsV2: settings.json at schemaVersion 2 (positions + frozen roles); owners: "<prd>:<usr>" keys written as system owners
+ * @param {Object} mem fake fs (createFakeFs) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean, owners?:string[], versionManagerGrants?:string[]}} [o]
+ *   users/perms: complete documents; versions: file name -> version doc (versions/<file>); archive: path under archive/ -> doc; products: written into settings; settingsV2: settings.json at schemaVersion 2 (positions + frozen roles); owners: "<prd>:<usr>" keys written as system owners; versionManagerGrants: the raw list written into settings.versionManagerGrants (garbage allowed)
  * @returns {Object} mem
  */
 function seedWorld(mem, o) {
@@ -153,7 +153,7 @@ function seedWorld(mem, o) {
   if (w.perms) mem.put('config/permissions.json', JSON.stringify(w.perms));
   Object.keys(w.versions || {}).forEach((f) => mem.put('versions/' + f, JSON.stringify(w.versions[f])));
   Object.keys(w.archive || {}).forEach((f) => mem.put('archive/' + f, JSON.stringify(w.archive[f])));
-  if (w.products || w.settingsV2 || w.owners) {
+  if (w.products || w.settingsV2 || w.owners || w.versionManagerGrants) {
     let settings = fixtureSettings();
     if (w.products) settings.products.list = w.products.map((p) => ({ id: p.id, name: p.name, hidden: false }));
     if (w.settingsV2) settings = SCHEMA.upgrade('config/settings.json', settings);
@@ -161,6 +161,7 @@ function seedWorld(mem, o) {
       settings.owners = {};
       w.owners.forEach((k) => { settings.owners[k] = { rev: 1, by: { id: 'system', name: 'מערכת' }, at: '2026-11-30T09:00:00.000Z', note: '', history: [], hidden: false }; });
     }
+    if (w.versionManagerGrants) settings.versionManagerGrants = { rev: 1, by: { id: 'system', name: 'מערכת' }, at: '2026-11-30T09:00:00.000Z', note: '', history: [], list: w.versionManagerGrants.slice() };
     mem.put('config/settings.json', JSON.stringify(settings));
   }
   return mem;

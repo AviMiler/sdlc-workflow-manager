@@ -6,7 +6,7 @@
   const C = VT.ui.controls;
   const SET = VT.settings;
 
-  const TABS = [{ id: 'overview', label: 'סקירה' }, { id: 'users', label: 'משתמשים' }, { id: 'roles', label: 'רולים' }, { id: 'positions', label: 'תפקידים לרולים' }];
+  const TABS = [{ id: 'overview', label: 'סקירה' }, { id: 'users', label: 'משתמשים' }, { id: 'roles', label: 'רולים' }, { id: 'positions', label: 'תפקידים לרולים' }, { id: 'manager', label: 'מנהל גירסה' }];
   const STATUS = { active: ['ok', 'פעיל'], pending: ['warn', 'ממתין לאישור'], provisioned: ['info', 'הוקם מראש'] };
   const SCOPES = { G: ['כללי', 'חל על כל הכלי'], V: ['גירסה', 'חל על גירסה שהמשתמש חבר בה'], P: ['מערכת', 'חל על מערכת'], PV: ['מערכת/גירסה', 'חל על מערכת או על גירסה'] };
 

@@ -103,6 +103,8 @@ table.perm-users th { position: static; }
 .obj-row:last-child { border-bottom: 0; }
 .obj-row:hover { background: var(--c-surface-2); }
 .obj-desc { font-size: var(--fs-sm); }
+.obj-id { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--c-faint); direction: ltr; unicode-bidi: embed; }
+.obj-empty { margin: 0; padding: var(--sp-3) var(--sp-4); }
 @media (max-width: 900px) {
   .perm-split { grid-template-columns: minmax(0, 1fr); }
   .perm-roles-list { position: static; max-height: none; }
