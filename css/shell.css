@@ -154,7 +154,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
   background: url("../assets/icon-192.png") center / cover no-repeat;
   box-shadow: var(--shadow-primary);
 }
-.breadcrumb { display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--c-muted); }
+.breadcrumb { display: flex; align-items: center; gap: var(--sp-0-5); min-width: 0; color: var(--c-muted); }
 .crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumb-current { color: var(--c-text); font-weight: var(--fw-semibold); padding: 0 var(--sp-2); }
 .crumb-link {
@@ -168,7 +168,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
   cursor: pointer;
 }
 .crumb-link:hover { background: var(--c-hover); color: var(--c-text); }
-.crumb-sep { color: var(--c-faint); padding: 0 2px; }
+.crumb-sep { color: var(--c-faint); padding: 0 var(--sp-0-5); }
 .app-header > .badge { margin: 0; }
 
 /* user avatar + menu (the menu itself shares .menu styling in app.css) */
@@ -176,10 +176,10 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 .user-btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-2-5);
   height: 40px;
-  padding: 4px;
-  padding-inline-end: 14px;
+  padding: var(--sp-1);
+  padding-inline-end: var(--sp-3-5);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   background: transparent;
@@ -191,14 +191,14 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 }
 .user-btn:hover, .user-btn[aria-expanded=true] { background: var(--c-hover); border-color: var(--c-border); }
 .user-menu { min-width: 292px; }
-.user-menu-head { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 10px 14px; margin-bottom: 4px; border-bottom: 1px solid var(--c-border); }
+.user-menu-head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2-5) var(--sp-2-5) var(--sp-3-5); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--c-border); }
 .user-menu-name { font-weight: var(--fw-semibold); font-size: var(--fs-lg); line-height: 1.3; }
 .user-menu-roles { font-size: var(--fs-xs); line-height: 1.5; color: var(--c-muted); }
-.user-menu-section { padding: 8px 10px 4px; }
-.user-menu-label { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-muted); margin-bottom: 6px; }
+.user-menu-section { padding: var(--sp-2) var(--sp-2-5) var(--sp-1); }
+.user-menu-label { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-muted); margin-bottom: var(--sp-1-5); }
 /* pinned here: css/fields.css also styles .seg/.seg-btn (wrapping, wider padding) and loads later */
 .user-menu-section .seg { display: flex; flex-wrap: nowrap; border: 0; border-radius: var(--radius-md); background: var(--c-surface-3); }
-.user-menu-section .seg-btn { flex: 1; min-height: 0; padding: 0 8px; border: 0; }
+.user-menu-section .seg-btn { flex: 1; min-height: 0; padding: 0 var(--sp-2); border: 0; }
 .user-menu-section .seg-btn:hover:not(.is-active) { background: transparent; }
 
 /* ---------- side navigation (right edge in RTL) ---------- */
@@ -216,7 +216,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
   overflow-y: auto;
   z-index: 50;
 }
-.tabs { display: flex; flex-direction: column; gap: 4px; }
+.tabs { display: flex; flex-direction: column; gap: var(--sp-1); }
 .tabs-footer { border-top: 1px solid var(--c-border); padding-top: var(--sp-3); }
 .tab {
   position: relative;
@@ -256,7 +256,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
   min-height: 40px;
 }
 .view-header h2 { margin: 0; font-size: var(--fs-2xl); line-height: 1.3; font-weight: var(--fw-bold); }
-.view-title { display: flex; flex-direction: column; gap: 2px; }
+.view-title { display: flex; flex-direction: column; gap: var(--sp-0-5); }
 .view-subtitle { margin: 0; color: var(--c-muted); font-size: var(--fs-md); }
 .view-header > .check, .view-header > .switch { margin-inline-start: var(--sp-2); color: var(--c-text-2); }
 .loading-indicator { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--c-muted); }
@@ -292,7 +292,7 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 }
 .pick-card h1 { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-5); font-size: var(--fs-2xl); line-height: 1.3; font-weight: var(--fw-bold); }
 .pick-card h1 .app-logo { width: 40px; height: 40px; border-radius: var(--radius-lg); }
-.pick-card .btn { margin-inline-end: var(--sp-2); margin-top: var(--sp-4); height: 40px; padding: 0 18px; }
+.pick-card .btn { margin-inline-end: var(--sp-2); margin-top: var(--sp-4); height: 40px; padding: 0 var(--sp-5); }
 
 /* ---------- sign-in / registration screen (no shell around it) ---------- */
 .auth-screen { max-width: 600px; margin: 0 auto; padding-top: var(--sp-8); }
@@ -307,8 +307,8 @@ body:has(#topbar:empty) { background: radial-gradient(1200px 600px at 50% -10%, 
   :root { --nav-width: var(--nav-width-collapsed); }
   .app-brand { width: auto; }
   .app-name, .user-btn-name { display: none; }
-  .user-btn { padding-inline-end: 4px; }
-  .side-nav { padding-inline: 10px; }
+  .user-btn { padding-inline-end: var(--sp-1); }
+  .side-nav { padding-inline: var(--sp-2-5); }
   .tab { justify-content: center; padding: 0; }
   .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   #view { padding: var(--sp-6) var(--sp-6) 56px; }

@@ -148,7 +148,7 @@
       if (built.rows.length) empty = { icon: 'search', title: 'אין גירסאות שמתאימות לסינון', text: 'נסו לשנות את הסינון או לנקות אותו.', action: null };
       else if (memo.loaded) {
         empty = { icon: 'flow', title: 'אין גירסאות פעילות', text: 'גירסה חדשה נוצרת מתבנית וכוללת את השלבים, השדות והאישורים שלה.',
-          action: ctx.readOnly || !VT.ui.access.ownsAny(ctx) ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
+          action: ctx.readOnly || !VT.ui.access.ownsAny(ctx) ? null : h('button', { type: 'button', class: 'btn', onClick: newVersion }, C.icon('add'), 'יצירת גירסה חדשה') };
       }
       const scoped = D.filterRows(built.rows, { scope: filters.scope, text: filters.text }, ctx.now());
       VT.dom.mount(kpis, kpiRow(D.kpiCounts(scoped, ctx.now()), filters.kpi, (key) => {

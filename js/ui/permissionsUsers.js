@@ -94,7 +94,7 @@
         h('td', null, h('div', { class: 'perm-chips' }, direct.length ? chips(direct, 'primary') : h('span', { class: 'muted' }, '—'))),
         h('td', { title: objects.map((o) => PERM.CATALOG_BY_ID[o].label).join(', ') }, objects.length + ' הרשאות'),
         h('td', { class: 'perm-actions' }, h('div', { class: 'perm-row-actions' },
-          pending ? [h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור'),
+          pending ? [h('button', { type: 'button', class: 'btn btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור'),
             h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => hide(u.id, true)) }, 'דחייה')] : null,
           C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
             { label: 'עריכת תפקידים', icon: 'edit', onSelect: run('עריכת תפקידים', () => edit(u.id)) },

@@ -55,7 +55,7 @@
    */
   function render(container, ctx) {
     const body = h('div');
-    const loading = h('span', { class: 'muted' }, 'טוען…');
+    const loading = h('span', { class: 'loading-indicator' }, 'טוען…');
     let busy = false;
 
     function draw(entries) {

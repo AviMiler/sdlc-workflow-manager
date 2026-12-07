@@ -74,7 +74,7 @@
       h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('רוויזיה', String(info.rev)),
         stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—')),
       h('footer', { class: 'tpl-card-foot' },
-        h('button', { type: 'button', class: 'btn btn-primary', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה'),
+        h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה'),
         h('span', { class: 'topbar-spacer' }),
         menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden) })));
   }

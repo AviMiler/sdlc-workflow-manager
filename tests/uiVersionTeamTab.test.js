@@ -34,7 +34,7 @@ const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור'))
 test('the tab opens from params.tab and shows a row per position of the version with its users; a position nobody is assigned to says how many fields are locked', async () => {
   const w = world();
   const app = await openTeam(LEAD, w);
-  assert.ok(has(findAll(app.$('view'), (n) => n.tag === 'button' && /tab-btn/.test(n.className) && textOf(n) === 'צוות')[0], 'btn-primary'), 'the team tab is the selected one');
+  assert.ok(has(findAll(app.$('view'), (n) => n.tag === 'button' && /tab-btn/.test(n.className) && textOf(n) === 'צוות')[0], 'is-active'), 'the team tab is the selected one');
   const positions = TEAM.positionsOfDoc(w.docs.a1);
   assert.deepStrictEqual(findAll(app.$('view'), (n) => has(n, 'team-row')).map((r) => r.dataset.position).sort(), positions.slice().sort());
   assert.match(textOf(teamRow(app, 'dev')), /משתמש מערכת/, 'the team member of dev');

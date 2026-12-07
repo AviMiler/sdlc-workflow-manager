@@ -52,7 +52,7 @@
     let entries = [];
     let text = '';
     const body = h('div');
-    const loading = h('span', { class: 'muted' }, 'טוען…');
+    const loading = h('span', { class: 'loading-indicator' }, 'טוען…');
 
     function rowEl(e) {
       const m = (k) => e.doc.meta[k].value;

@@ -211,7 +211,7 @@
       view.saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, icon('save'), 'שמור');
       view.status = h('span', { class: 'dirty-marker' });
       view.savebar = readOnly ? null : h('div', { class: 'savebar no-print', hidden: true }, h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'), view.saveBtn);
-      const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' btn-primary' : ''), onClick: setTab(id) }, label);
+      const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) }, label);
       buildForm();
       root.VT.dom.mount(container,
         h('div', { class: 'view-header form-commands no-print' }, back, view.status, h('span', { class: 'topbar-spacer' }),

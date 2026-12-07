@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: General UI pass (SPEC §5.10, presentation only): CSS literals moved to tokens (new half-step spacing, `--fs-2xs`; a few sizes shifted, spacing snapped ±2px), one focus ring, one primary per screen header, pivot tabs `is-active`; new cssTokens and uiHeaders tests. Go, 1396 tests; not browser-tested.
+
 - 2026-12-07: Manager grants (SPEC §5.2ב, VERSION_ACCESS_DESIGN §11): global `settings.versionManagerGrants` adds chosen `version.*` objects (incl. release) for managers of that version in `PERM.can`; new "מנהל גירסה" tab in Permissions. A granted structure.edit also allows changing performers. Go, 1384 tests; not browser-tested.
 
 - 2026-12-07: Tags as multi-select combo (SPEC §5.3ב, UI only): new `multiCombo.js` in version header, create form and dashboard filter (now multi-select, match any); deleted tag ids stay as removable chips; `tagPicker` removed. Go, 1350 tests; not browser-tested.
