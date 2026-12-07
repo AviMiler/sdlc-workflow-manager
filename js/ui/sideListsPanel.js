@@ -41,8 +41,9 @@
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command sidelists-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
     const addBtn = h('button', { type: 'button', class: 'btn btn-command sidelists-add', onClick: () => openAddForm() }, '+ הוספת רשימה');
     const printEl = h('section', { class: 'print-block sidelists-print' });
+    const emptyHost = h('div', { class: 'sidelists-empty-host' });
     const el = h('div', { class: 'sidelists-panel' },
-      h('div', { class: 'sidelists-body' }, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost));
+      h('div', { class: 'sidelists-body' }, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost, emptyHost));
 
     const textCtx = { userName: (id) => O.userName(ctx, id) };
     const currentOf = (id) => SL.list(session.working, { includeHidden: true }).find((x) => x.id === id) || null;
@@ -69,6 +70,7 @@
       editing = null;
       root.VT.dom.clear(formHost);
       addBtn.hidden = !canEdit;
+      emptyHost.hidden = false;
     }
 
     function formShell(title, fields, errors, submitLabel, onSubmit) {
@@ -111,6 +113,7 @@
         update();
       };
       addBtn.hidden = true;
+      emptyHost.hidden = true;
       root.VT.dom.mount(formHost, formShell('רשימה חדשה', [picker.el, name, columnsHost], errors, 'הוספה', submit));
     }
 
@@ -126,6 +129,7 @@
         update();
       };
       addBtn.hidden = true;
+      emptyHost.hidden = true;
       root.VT.dom.mount(formHost, formShell('שינוי שם הרשימה', [name], errors, 'שמירה', submit));
     }
 
@@ -141,6 +145,7 @@
         update();
       };
       addBtn.hidden = true;
+      emptyHost.hidden = true;
       root.VT.dom.mount(formHost, formShell('עמודות הטבלה: ' + cur.name, [CE.renderColumns(draft, { roles: [] })], errors, 'שמירה', submit));
     }
 
@@ -170,7 +175,7 @@
         btn('שינוי שם', () => openRenameForm(sl.id)),
         sl.type === 'list_table' ? btn('עריכת עמודות', () => openColumnsForm(sl.id)) : null,
         sl.hidden ? btn('שחזור', () => { restore(sl.id); update(); }) : btn('הסתרה', () => { hide(sl.id); update(); })];
-      return [K.typeTile(sl.type, 'sm'), h('h4', { class: 'sidelist-name' }, sl.name || '(ללא שם)'), h('span', { class: 'sidelist-type muted' }, K.typeLabel(sl.type)), marks, h('span', { class: 'sidelist-actions' }, actions)];
+      return [K.typeTile(sl.type, 'sm'), h('h4', { class: 'sidelist-name' }, sl.name || '(ללא שם)'), h('span', { class: 'sidelist-type muted' }, K.typeLabel(sl.type)), marks, h('span', { class: 'sidelist-actions row-hover-actions' }, actions)];
     }
 
     /** @returns {{el:HTMLElement}} the (cached) card of a list; its head is redrawn when its marks change, its widget only when its columns change */
@@ -222,8 +227,14 @@
       const key = JSON.stringify(shown.map((s) => s.id));
       if (key !== listKey) {
         listKey = key;
-        root.VT.dom.mount(listHost, built.length ? built.map((c) => c.el) : h('li', { class: 'muted' }, 'אין רשימות צד'));
+        root.VT.dom.mount(listHost, built.map((c) => c.el));
+        // empty state: an explanation, and the primary add button only for whoever may add
+        root.VT.dom.mount(emptyHost, built.length ? null : C.emptyState({
+          icon: 'info', title: 'אין רשימות צד', text: 'רשימות צד הן רשימות מידע חופשיות של הגירסה (משימות, קישורים, סיכונים ועוד). הן לא משפיעות על חישוב מצב הגירסה.',
+          action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary sidelists-empty-add', onClick: () => openAddForm() }, 'הוסף') : null
+        }));
       }
+      emptyHost.hidden = editing !== null;
       paintPrint();
     }
 

@@ -47,10 +47,10 @@
 
     const wrapper = h('div', { class: 'embed-frame' });
     const host = h('span', { class: 'embed-host ltr' });
-    const full = h('button', { type: 'button', class: 'btn btn-command embed-full', onClick: () => enter() }, 'מסך מלא');
+    const full = h('button', { type: 'button', class: 'btn btn-primary embed-full', onClick: () => enter() }, 'מסך מלא');
     const close = h('button', { type: 'button', class: 'btn btn-command embed-close', onClick: () => exit() }, 'סגירה');
     close.hidden = true;
-    const open = h('a', { class: 'embed-open', target: '_blank', rel: 'noopener noreferrer' }, 'פתח בחלון חדש ↗');
+    const open = h('a', { class: 'btn btn-command embed-open', target: '_blank', rel: 'noopener noreferrer' }, 'פתח בחלון חדש ↗');
     const head = h('div', { class: 'embed-head' }, h('span', { class: 'embed-title' }, o.title || ''), host, h('span', { class: 'embed-actions' }, full, close, open));
     const body = h('div', { class: 'embed-body' });
     const hint = h('div', { class: 'embed-hint muted' }, HINT);

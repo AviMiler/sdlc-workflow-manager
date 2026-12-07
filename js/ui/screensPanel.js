@@ -34,8 +34,11 @@
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command screens-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
     const addBtn = h('button', { type: 'button', class: 'btn btn-command screens-add', onClick: () => openForm('new') }, '+ הוספת מסך');
     const printEl = h('section', { class: 'print-block screens-print' });
-    const el = h('div', { class: 'screens-panel' },
-      h('div', { class: 'screens-body' }, warning, list, h('div', { class: 'screens-tools' }, o.readOnly ? null : addBtn, hiddenToggle), formHost, viewerHost));
+    const emptyHost = h('div', { class: 'screens-empty-host' });
+    const listView = h('div', { class: 'screens-list-view' }, list, emptyHost, h('div', { class: 'screens-tools' }, o.readOnly ? null : addBtn, hiddenToggle), formHost);
+    const backBtn = h('button', { type: 'button', class: 'btn btn-command screens-back', onClick: () => { state.selectedId = null; update(); } }, C.icon('back'), 'חזרה לרשימה');
+    const viewerView = h('div', { class: 'screens-viewer-view' }, backBtn, viewerHost);
+    const el = h('div', { class: 'screens-panel' }, h('div', { class: 'screens-body' }, warning, listView, viewerView));
 
     const pathOf = (id) => LS.PATH(id);
 
@@ -57,6 +60,7 @@
       editing = null;
       root.VT.dom.clear(formHost);
       addBtn.hidden = !!o.readOnly;
+      emptyHost.hidden = false;
     }
 
     function openForm(which) {
@@ -82,6 +86,7 @@
         update();
       };
       addBtn.hidden = true;
+      emptyHost.hidden = true;
       root.VT.dom.mount(formHost, h('div', { class: 'screens-form' }, name, url, errors,
         h('div', { class: 'screens-form-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', onClick: submit }, 'שמירה'),
@@ -100,7 +105,7 @@
           : h('button', { type: 'button', class: 'btn btn-command', onClick: () => { hide(id); update(); } }, 'הסתרה')];
       return h('li', { class: 'screens-row' + (state.selectedId === id ? ' is-selected' : '') },
         h('button', { type: 'button', class: 'screens-name', onClick: () => { state.selectedId = id; update(); } }, s.name),
-        marks, h('span', { class: 'screens-actions' }, actions));
+        marks, h('span', { class: 'screens-actions row-hover-actions' }, actions));
     }
 
     function paintViewer(rows) {
@@ -110,7 +115,7 @@
       viewerKey = key;
       if (viewer) viewer.destroy();
       viewer = sel ? EF.frame({ url: sel.url, title: sel.name }) : null;
-      root.VT.dom.mount(viewerHost, viewer ? viewer.el : h('p', { class: 'muted' }, 'בחרו מסך מהרשימה כדי להציג אותו כאן'));
+      root.VT.dom.mount(viewerHost, viewer ? viewer.el : null);
     }
 
     function paintPrint() {
@@ -136,8 +141,17 @@
       const key = JSON.stringify([rows.map((s) => [s.id, s.name, s.url, s.hidden, VE.isScreenDirty(session, s.id), o.isStale(s.id)]), state.selectedId, state.showHidden, !!o.readOnly]);
       if (key !== listKey) {
         listKey = key;
-        root.VT.dom.mount(list, rows.length ? rows.map(rowEl) : h('li', { class: 'muted' }, 'אין מסכים מקושרים'));
+        root.VT.dom.mount(list, rows.map(rowEl));
+        // empty state: an explanation, and the primary add button only for whoever may add
+        root.VT.dom.mount(emptyHost, rows.length ? null : C.emptyState({
+          icon: 'info', title: 'אין מסכים מקושרים', text: 'מסך מקושר מציג מערכת חיצונית (כתובת http/https) בתוך הגירסה, בלי לעזוב את הטופס.',
+          action: o.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary screens-empty-add', onClick: () => openForm('new') }, 'הוסף')
+        }));
       }
+      emptyHost.hidden = editing !== null;
+      const viewing = !!state.selectedId;
+      listView.hidden = viewing;
+      viewerView.hidden = !viewing;
       paintViewer(rows);
       paintPrint();
     }

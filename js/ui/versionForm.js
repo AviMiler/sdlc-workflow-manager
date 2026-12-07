@@ -114,6 +114,8 @@
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
 
+    const metaValue = (k) => (session.working.meta && session.working.meta[k] && session.working.meta[k].value) || '';
+
     function updateAll() {
       view.stale = VE.staleDirtyPaths(session);
       view.header.update();
@@ -196,6 +198,7 @@
       if (view.drawer) view.drawer.destroy();
       view.drawer = root.VT.ui.sideDrawer.create({
         state: view.drawerState,
+        title: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
         tabs: [
           { id: 'sidelists', label: 'רשימות צד', count: () => root.VT.sideLists.visibleCount(session.working), panel: view.sideListsPanel },
           { id: 'screens', label: 'מסכים מקושרים', count: () => root.VT.linkedScreens.visibleCount(session.working), panel: view.screensPanel }

@@ -1,10 +1,41 @@
-// The version form's one side drawer: a fixed vertical handle on the screen edge (with the counts) that opens a fixed, scrollable drawer holding two tabs ("רשימות צד", "מסכים מקושרים"). Presentation only: the tabs' content and their rules live in their own panels.
+// The version form's one side drawer: a small fixed handle on the left screen edge (icon, vertical title, count badges, active state) that opens an animated, drag-resizable drawer (header with the version name and a close button, tabs as a segmented control) holding two tabs ("רשימות צד", "מסכים מקושרים"). Presentation only: the tabs' content and their rules live in their own panels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
+  const C = root.VT.ui.controls;
 
   const DRAWER_ID = 'version-side-drawer';
+  const TITLE = 'רשימות ומסכים';
+  const WIDTH_KEY = 'vt.drawerWidth';
+  const MIN_WIDTH = 360;
+  const DEFAULT_WIDTH = 560;
+  const MAX_WIDTH = 960;
+  const VIEWPORT_SHARE = 0.9; // the drawer never covers more than this share of the window
+  const KEY_STEP = 24;
   let lastTab = null; // the last active tab id, kept for the page session (in memory only)
+
+  /**
+   * @param {number} width wanted width in px @param {number} [viewport] window width in px (default 1280)
+   * @returns {number} the width kept between MIN_WIDTH and the smaller of MAX_WIDTH and 90% of the window (a narrow window wins over the minimum)
+   */
+  function clampWidth(width, viewport) {
+    const vw = viewport > 0 ? viewport : 1280;
+    const max = Math.min(MAX_WIDTH, Math.floor(vw * VIEWPORT_SHARE));
+    const w = Number.isFinite(width) ? Math.round(width) : DEFAULT_WIDTH;
+    return Math.max(Math.min(MIN_WIDTH, max), Math.min(max, w));
+  }
+
+  /** @returns {number} the remembered width (localStorage), or the default; storage trouble is never fatal */
+  function storedWidth() {
+    try {
+      const v = parseInt(root.localStorage.getItem(WIDTH_KEY), 10);
+      return Number.isFinite(v) ? v : DEFAULT_WIDTH;
+    } catch (e) { return DEFAULT_WIDTH; }
+  }
+
+  function rememberWidth(w) {
+    try { root.localStorage.setItem(WIDTH_KEY, String(w)); } catch (e) { /* not remembered: the drawer still works */ }
+  }
 
   /**
    * @typedef {Object} DrawerTab
@@ -15,23 +46,33 @@
    */
 
   /**
-   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string}}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version
-   * @returns {{el:HTMLElement, handle:HTMLElement, drawer:HTMLElement, update:()=>void, toggle:()=>boolean, setOpen:(open:boolean)=>void, select:(id:string)=>void, destroy:()=>void}}
-   * update() refreshes the counts, the active tab and the open state, and the tabs' content; Esc closes an open drawer (unless a full-screen screen frame is active).
+   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string}, title?:()=>string}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version; title = the version name shown in the drawer header
+   * @returns {{el:HTMLElement, handle:HTMLElement, drawer:HTMLElement, update:()=>void, toggle:()=>boolean, setOpen:(open:boolean)=>void, select:(id:string)=>void, setWidth:(px:number)=>number, getWidth:()=>number, destroy:()=>void}}
+   * update() refreshes the counts, the active tab, the version name, the open state and the tabs' content; Esc closes an open drawer (unless a full-screen screen frame is active).
    */
   function create(o) {
     const { tabs, state } = o;
     if (!tabs.some((t) => t.id === state.tab)) state.tab = tabs.some((t) => t.id === lastTab) ? lastTab : tabs[0].id;
     const panelId = (t) => DRAWER_ID + '-' + t.id;
     const tabId = (t) => DRAWER_ID + '-tab-' + t.id;
+    const viewport = () => root.innerWidth || 1280;
+    let width = clampWidth(storedWidth(), viewport());
 
-    const handle = h('button', { type: 'button', class: 'btn sidedrawer-handle no-print', 'aria-controls': DRAWER_ID, 'aria-expanded': 'false', onClick: () => setOpen(!state.open) });
-    const tabBtns = tabs.map((t) => h('button', { type: 'button', role: 'tab', id: tabId(t), 'aria-controls': panelId(t), class: 'btn sidedrawer-tab', onClick: () => select(t.id) }));
-    const closeBtn = h('button', { type: 'button', class: 'btn btn-command', 'aria-label': 'סגירת הפאנל', onClick: () => setOpen(false, true) }, 'סגירה');
+    const badges = tabs.map((t) => h('span', { class: 'sidedrawer-count', dataset: { tab: t.id } }));
+    const handle = h('button', { type: 'button', class: 'btn sidedrawer-handle no-print', 'aria-controls': DRAWER_ID, 'aria-expanded': 'false', onClick: () => setOpen(!state.open) },
+      C.icon('flow'), h('span', { class: 'sidedrawer-handle-title' }, TITLE), h('span', { class: 'sidedrawer-counts' }, badges));
+    const tabBtns = tabs.map((t) => h('button', { type: 'button', role: 'tab', id: tabId(t), 'aria-controls': panelId(t), class: 'seg-btn sidedrawer-tab', onClick: () => select(t.id) }));
+    const closeBtn = h('button', { type: 'button', class: 'btn btn-command sidedrawer-close', 'aria-label': 'סגירת הפאנל', onClick: () => setOpen(false, true) }, C.icon('x'), 'סגירה');
+    const titleEl = h('h3', { class: 'sidedrawer-title' });
     const panels = tabs.map((t) => h('div', { class: 'sidedrawer-panel', role: 'tabpanel', id: panelId(t), 'aria-labelledby': tabId(t) }, t.panel.el));
+    // the resize grip sits on the drawer's physical right edge (the drawer is on the left of the screen)
+    const grip = h('div', { class: 'sidedrawer-grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'שינוי רוחב הפאנל', tabIndex: 0, onKeydown: (e) => onGripKey(e), onPointerdown: (e) => startDrag(e) });
     const drawer = h('aside', { class: 'sidedrawer no-print', id: DRAWER_ID, 'aria-label': tabs.map((t) => t.label).join(' ו') },
-      h('div', { class: 'sidedrawer-head' }, h('div', { class: 'sidedrawer-tabs', role: 'tablist', 'aria-label': 'תוכן הפאנל' }, tabBtns), closeBtn),
-      h('div', { class: 'sidedrawer-body' }, panels));
+      h('div', { class: 'sidedrawer-head' },
+        h('div', { class: 'sidedrawer-head-row' }, titleEl, closeBtn),
+        h('div', { class: 'seg sidedrawer-tabs', role: 'tablist', 'aria-label': 'תוכן הפאנל' }, tabBtns)),
+      h('div', { class: 'sidedrawer-body' }, panels),
+      grip);
     const el = h('div', { class: 'sidedrawer-root no-print' }, handle, drawer);
 
     function onKey(e) {
@@ -40,6 +81,33 @@
       setOpen(false, true);
     }
     root.document.addEventListener('keydown', onKey);
+
+    /** @param {number} px wanted width @param {boolean} [remember] keep it in localStorage (end of a drag / key press) @returns {number} the clamped width now in use */
+    function setWidth(px, remember) {
+      width = clampWidth(px, viewport());
+      drawer.style.width = width + 'px';
+      handle.style.left = state.open ? width + 'px' : '';
+      if (remember) rememberWidth(width);
+      return width;
+    }
+
+    function onGripKey(e) {
+      if (!e || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      if (e.preventDefault) e.preventDefault();
+      setWidth(width + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP), true); // the drawer grows towards the right
+    }
+
+    function startDrag(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const move = (ev) => setWidth(ev.clientX, false); // the drawer starts at the screen's left edge: its width is the pointer's x
+      const up = () => {
+        root.document.removeEventListener('pointermove', move);
+        root.document.removeEventListener('pointerup', up);
+        rememberWidth(width);
+      };
+      root.document.addEventListener('pointermove', move);
+      root.document.addEventListener('pointerup', up);
+    }
 
     /** @param {boolean} open @param {boolean} [refocus] return the focus to the handle (closing from inside the drawer) */
     function setOpen(open, refocus) {
@@ -57,15 +125,21 @@
 
     function paint() {
       const counts = tabs.map((t) => t.label + ' (' + t.count() + ')');
-      handle.textContent = counts.join(' · ');
+      tabs.forEach((t, i) => {
+        badges[i].textContent = String(t.count());
+        badges[i].setAttribute('title', t.label);
+      });
+      handle.setAttribute('aria-label', TITLE + ': ' + counts.join(' · '));
       handle.setAttribute('aria-expanded', state.open ? 'true' : 'false');
       handle.className = 'btn sidedrawer-handle no-print' + (state.open ? ' is-open' : '');
+      handle.style.left = state.open ? width + 'px' : '';
+      titleEl.textContent = o.title ? o.title() : '';
       drawer.hidden = !state.open;
       tabs.forEach((t, i) => {
         const active = t.id === state.tab;
         tabBtns[i].textContent = counts[i];
         tabBtns[i].setAttribute('aria-selected', active ? 'true' : 'false');
-        tabBtns[i].className = 'btn sidedrawer-tab' + (active ? ' is-active' : '');
+        tabBtns[i].className = 'seg-btn sidedrawer-tab' + (active ? ' is-active' : '');
         panels[i].hidden = !active;
       });
     }
@@ -75,11 +149,12 @@
       paint();
     }
 
+    drawer.style.width = width + 'px';
     paint();
-    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, destroy: () => root.document.removeEventListener('keydown', onKey) };
+    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, setWidth: (px) => setWidth(px, true), getWidth: () => width, destroy: () => root.document.removeEventListener('keydown', onKey) };
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.sideDrawer = { create };
+  VT.ui.sideDrawer = { create, clampWidth, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH };
 })(window);

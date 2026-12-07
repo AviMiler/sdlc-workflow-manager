@@ -65,7 +65,7 @@ async function addList(app, typeLabel, name) {
 
 test('the drawer handle shows both counts, toggles the drawer (aria-expanded / aria-controls), and the side lists are its first tab', async () => {
   const app = await open({ lst_aaaaaaaa: listEl('list_text', 'א'), lst_bbbbbbbb: listEl('list_text', 'ב', {}, { hidden: true }) });
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (1) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
   assert.strictEqual(handle(app).attrs['aria-controls'], drawer(app).attrs.id);
   assert.strictEqual(handle(app).attrs['aria-expanded'], 'false');
   assert.strictEqual(drawer(app).hidden, true);
@@ -118,7 +118,7 @@ test('the last active tab is remembered, also across a rebuild of the form; the 
 
 test('with no lists the panel says so; the header counts zero', async () => {
   const app = await open();
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (0) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (0)');
   openPanel(app);
   assert.match(textOf(panel(app)), /אין רשימות צד/);
   assert.strictEqual(cards(app).length, 0);
@@ -147,7 +147,7 @@ test('adding a list writes one sidelist:lst_* element (name, type, empty config,
   assert.strictEqual(cards(app).length, 1);
   assert.strictEqual(cardName(cards(app)[0]), 'הערות צד');
   assert.match(textOf(cards(app)[0]), /רשימת טקסט/);
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (1) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
   assert.strictEqual(btn(panel(app), 'הוספה'), undefined, 'the form closed');
   await save(app);
   const id = path.split(':')[1];
@@ -289,7 +289,7 @@ test('hiding a saved list sets hidden (never deletes), drops it from the header 
   assert.strictEqual(app.session.get('sidelist:lst_aaaaaaaa').hidden, true);
   assert.deepStrictEqual(dirty(app), ['sidelist:lst_aaaaaaaa']);
   assert.strictEqual(cards(app).length, 0);
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (0) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (0)');
   click(btn(panel(app), 'הצג מוסתרות (1)'));
   assert.strictEqual(cards(app).length, 1);
   assert.match(textOf(cards(app)[0]), /מוסתרת/);
@@ -398,7 +398,7 @@ test('the refusal message for the side-list tier names who may do it', () => {
 
 test('damaged entries do not stop the form from opening; the panel warns how many were skipped and the header counts only the usable lists', async () => {
   const app = await open({ lst_aaaaaaaa: listEl('list_text', 'תקינה'), lst_nullnull: null, bad_key: listEl('list_text', 'x'), lst_arrarray: [], lst_badtype1: listEl('list_zzz', 'x') });
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (1) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
   openPanel(app);
   assert.strictEqual(cards(app).length, 1);
   assert.match(textOf(ofClass(panel(app), 'sidelists-warning')[0]), /4 רשימות צד פגומות דולגו/);

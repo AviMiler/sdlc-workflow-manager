@@ -58,7 +58,7 @@ async function addScreen(app, name, url) {
 
 test('the linked screens are the second tab of the side drawer: the handle and the tab show the number of visible screens', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_bbbbbbbb: scr('מחסן', { hidden: true }) });
-  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (0) · מסכים מקושרים (1)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (1)');
   assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
   assert.strictEqual(shown(app), false);
   openScreens(app);
