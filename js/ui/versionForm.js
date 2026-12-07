@@ -178,6 +178,7 @@
       Object.assign(rowOptions, {
         screensReadOnly: !p.screens, lockDecisions: enforced(),
         canPerform: (item) => !enforced() || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
+        canEditPlanning: (item) => !enforced() || ctx.access.canManageTeam(session.base) || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
         canActForSlot: (item, key) => !enforced() || (!!baseItem(item) && ctx.access.canActForSlot(session.base, baseItem(item), key)),
         waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : [])
       });

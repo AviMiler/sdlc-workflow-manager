@@ -20,6 +20,7 @@
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
+   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date and assignee of this field (version manager or performer); absent = like canPerform
    * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
@@ -144,7 +145,8 @@
       waitingLine.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
       waitingLine.hidden = !waiting.length;
       editorBox.disabled = locked;
-      details.disabled = locked;
+      // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data
+      details.disabled = !!o.readOnly || (o.canEditPlanning ? !o.canEditPlanning(item()) : env.performReadOnly);
       const info = VE.updateInfo(item());
       updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));

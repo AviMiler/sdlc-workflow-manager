@@ -167,7 +167,17 @@
       res.requirements.push({ path, anyOf: [tier('slot', { spec, team: TI, key: p.key })] });
       return;
     }
-    res.requirements.push({ path, anyOf: [tier('perform', { spec, team: TI })] });
+    const alts = [tier('perform', { spec, team: TI })];
+    // the due date and the assignee of a field are planning data: the version manager may set them even when not a performer
+    if (p.kind === 'itemValue' && f && onlyPlanningChanged(f.item.value, entry && entry.newContent)) alts.push(tier('manager', { scope: V }));
+    res.requirements.push({ path, anyOf: alts });
+  }
+
+  /** @returns {boolean} the new value differs from the stored one in dueDate / assignee only */
+  function onlyPlanningChanged(oldV, newV) {
+    if (!isPlain(newV)) return false;
+    const strip = (v) => { const c = Object.assign({}, isPlain(v) ? v : {}); delete c.dueDate; delete c.assignee; return Object.keys(c).filter((k) => c[k] !== null && c[k] !== undefined).sort().map((k) => [k, c[k]]); };
+    return E.contentEquals(strip(isPlain(oldV) ? E.contentOf(oldV) : {}), strip(newV));
   }
 
   function versionPath(res, path, p, entry, fresh, dirty, ctx, V, TI) {
