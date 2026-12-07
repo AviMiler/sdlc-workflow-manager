@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: Non-editable fields shown as plain data (SPEC §5.10, presentation only): new `fieldReadOnly.js`; `fieldRow` mounts the editor only when editable; decisions result-only when blocked. Side-list panel still uses disabled controls. Go, 1335 tests; not browser-tested.
+
 - 2026-12-07: Link field as button (SPEC §5.10, presentation only): new `linkButton.js` for `link`, `list_links` and `list_table` link cells; valid URL shows a button (caption or host), "שינוי" edit, "העתק" for non-URL values. Go, 1330 tests; not browser-tested.
 
 - 2026-12-07: Side drawer UI/UX (SPEC §5.3ג, presentation only): handle with icon and count badges, header with version name, segmented tabs, resizable width (localStorage), animation, empty states, hover row actions, screen opens in-drawer with back button. Go, 1320 tests; not browser-tested.

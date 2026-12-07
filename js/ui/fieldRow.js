@@ -1,4 +1,4 @@
-// One field row of the version form: label, type editor, "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
+// One field row of the version form: label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -97,9 +97,8 @@
       now: () => ctx.now()
     };
 
-    const editor = root.VT.ui.fieldRenderers.render(item(), env);
     if (display) {
-      const row = h('div', { class: 'field-row field-display' }, editor);
+      const row = h('div', { class: 'field-row field-display' }, root.VT.ui.fieldRenderers.render(item(), env));
       return {
         el: row,
         update() { row.className = 'field-row field-display' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : ''); }
@@ -107,19 +106,52 @@
     }
 
     const def = item().def;
-    const na = item().value && item().value.na;
-    const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
-    reason.hidden = !na;
-    const naBox = def.allowNA ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
-      session.patch(valuePath, { na: on ? { reason: reason.value } : null });
-      reason.hidden = !on;
-      o.onChange();
-    }), reason) : null;
-
-    const editorBox = h('fieldset', { class: 'field-editor' }, editor, naBox);
-    const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
-    const assignee = C.select(O.userOptions(ctx, item().value && item().value.assignee), (item().value && item().value.assignee) || '', (v) => { session.patch(valuePath, { assignee: v || null }); o.onChange(); });
-    const details = h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', assignee);
+    /** The editor (value editor + "not relevant") of a user who may edit: a fieldset built fresh whenever the field opens, so it shows the current value. */
+    function buildEditorBox() {
+      const na = item().value && item().value.na;
+      const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
+      reason.hidden = !na;
+      const naBox = def.allowNA ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
+        session.patch(valuePath, { na: on ? { reason: reason.value } : null });
+        reason.hidden = !on;
+        o.onChange();
+      }), reason) : null;
+      return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), naBox);
+    }
+    /** Due date and assignee inputs of a user who may edit planning data. */
+    function buildDetailsBox() {
+      const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
+      const assignee = C.select(O.userOptions(ctx, item().value && item().value.assignee), (item().value && item().value.assignee) || '', (v) => { session.patch(valuePath, { assignee: v || null }); o.onChange(); });
+      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', assignee);
+    }
+    // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
+    const valueSlot = h('div', { class: 'field-value' });
+    const detailsSlot = h('span', { class: 'field-planning' });
+    const shown = { value: null, details: null };
+    const valueLocked = () => R.itemEditState(session.working, itemId).locked || !!o.readOnly || env.performReadOnly;
+    const detailsLocked = () => !!o.readOnly || (o.canEditPlanning ? !o.canEditPlanning(item()) : env.performReadOnly);
+    function paintValue() {
+      const locked = valueLocked();
+      if (!locked) {
+        if (shown.value === 'edit') return;
+        root.VT.dom.mount(valueSlot, buildEditorBox());
+        shown.value = 'edit';
+        return;
+      }
+      root.VT.dom.mount(valueSlot, h('div', { class: 'field-readonly' }, root.VT.ui.fieldReadOnly.render(item(), env), root.VT.ui.fieldReadOnly.naNote(item())));
+      shown.value = 'view';
+    }
+    function paintDetails() {
+      if (detailsLocked()) {
+        root.VT.dom.mount(detailsSlot, root.VT.ui.fieldReadOnly.planning(item(), env));
+        shown.details = 'view';
+      } else if (shown.details !== 'edit') {
+        root.VT.dom.mount(detailsSlot, buildDetailsBox());
+        shown.details = 'edit';
+      }
+    }
+    paintValue();
+    paintDetails();
     const updated = h('span', null);
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
@@ -128,23 +160,22 @@
       TEAM.performersSpec(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null,
       h('div', { class: 'field-performers' }, 'מבצעים: ', root.VT.ui.teamChips.specChips(ctx, item())));
     const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true });
-    const row = h('div', { class: 'field-row' }, label, editorBox, h('div', { class: 'field-meta' }, updated, history, details), waitingLine, note);
+    const row = h('div', { class: 'field-row' }, label, valueSlot, h('div', { class: 'field-meta' }, updated, history, detailsSlot), waitingLine, note);
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
       const waiting = o.waiting ? o.waiting(item()) : [];
-      const locked = es.locked || !!o.readOnly || env.performReadOnly;
       waitingLine.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
       waitingLine.hidden = !waiting.length;
-      editorBox.disabled = locked;
-      // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data
-      details.disabled = !!o.readOnly || (o.canEditPlanning ? !o.canEditPlanning(item()) : env.performReadOnly);
+      paintValue();
+      // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data; others see them as text
+      paintDetails();
       const info = VE.updateInfo(item());
       updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
       note.textContent = lines.join(' · ');
       note.hidden = lines.length === 0;
-      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (waiting.length ? ' is-waiting' : '');
+      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
     }
     return { el: row, update };
   }

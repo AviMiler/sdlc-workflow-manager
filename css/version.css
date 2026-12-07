@@ -252,6 +252,14 @@ fieldset.field-details { display: inline-flex; align-items: center; gap: 6px; fo
 fieldset.field-details input, fieldset.field-details select { height: 28px; font-size: var(--fs-sm); padding-inline-start: 8px; }
 fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; background-position: left 8px center; background-size: 12px 12px; }
 .na-row { margin-top: var(--sp-2); }
+/* a field the user may not edit is data (SPEC 5.10): plain text, no frame, no hover, no cursor change, no focus ring */
+.field-row.is-readonly:hover { border-color: var(--c-border); }
+.field-readonly { padding-top: 7px; line-height: 1.45; cursor: default; }
+.ro-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ro-lines { white-space: normal; }
+.ro-table { width: 100%; }
+.ro-na { padding-top: var(--sp-2); }
+.field-planning-ro { font-size: var(--fs-sm); color: var(--c-muted); }
 .field-display { display: block; padding: var(--sp-2) var(--sp-3); background: transparent; border-color: transparent; box-shadow: none; }
 .field-display:hover { border-color: transparent; }
 

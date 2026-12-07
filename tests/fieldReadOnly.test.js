@@ -1,0 +1,122 @@
+// Tests for js/ui/fieldReadOnly.js + fieldRow.js (SPEC 5.10 "a field that cannot be edited is data, not a field"): a non-editor gets plain text ("—" when empty), no controls; editors are unchanged.
+'use strict';
+const assert = require('node:assert');
+const { test } = require('./helpers/harness.js');
+const { findAll, textOf } = require('./helpers/fakeDom.js');
+const H = require('./helpers/uiHarness.js');
+const E = require('../js/core/elements.js');
+const L = require('../js/model/listTypes.js');
+const { makeVersionDoc, item, DANA, T0 } = require('./helpers/fixtures.js');
+
+const VFILE = 'ver_ro.json';
+const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, value), DANA, T0); return it; };
+const entry = (data) => E.newElement({ data }, DANA, T0);
+const options = [{ id: 'o1', label: 'אפשרות א', hidden: false }, { id: 'o2', label: 'אפשרות ב', hidden: false }];
+
+/** Items of the representative types; `filled` decides whether they carry values. */
+function items(filled) {
+  const v = (value) => (filled ? value : {});
+  return [
+    withValue(item('itm_text0001', 'text', 'שדה טקסט'), v({ data: { text: 'main' } })),
+    withValue(item('itm_date0001', 'date', 'שדה תאריך'), v({ data: { date: '2026-12-24' } })),
+    withValue(item('itm_sel00001', 'select', 'שדה בחירה', { config: { options, doneOptions: [] } }), v({ data: { selected: 'o2' } })),
+    withValue(item('itm_task0001', 'task', 'שדה משימה'), v({ data: { done: true } })),
+    withValue(item('itm_chk00001', 'checklist', 'שדה צקליסט', { config: { entries: [{ id: 'e1', label: 'פריט ראשון', hidden: false }, { id: 'e2', label: 'פריט שני', hidden: false }] } }),
+      v({ entries: { e1: entry({ checked: true }) } })),
+    withValue(item('itm_list0001', 'list_text', 'שדה רשימה', { config: L.defaultConfig('list_text') }), v({ entries: { row_aaaaaaaa: E.newElement({ hidden: false, order: 10, data: { text: 'שורה ראשונה' } }, DANA, T0) } })),
+    withValue(item('itm_appr0001', 'approval', 'שדה אישור', { performers: ['qa'] }), v({ data: { decision: 'approved' } })),
+    withValue(item('itm_gng00001', 'gonogo', 'שדה החלטה', { performers: ['qa', 'dev'] }), v({ entries: { qa: entry({ vote: 'go' }) } }))
+  ];
+}
+
+/** Opens the version with the given items; `readOnly` = the user may not edit anything (like a newer-schema file). */
+async function open(filled, readOnly) {
+  const app = await H.bootSignedIn();
+  app.win.setTimeout = () => 0;
+  app.VT.ui.app.ctx.readOnly = !!readOnly;
+  const doc = makeVersionDoc();
+  doc.stages[0].items = items(filled);
+  app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  await H.flush();
+  return app;
+}
+const rowOf = (app, label) => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
+const controls = (el) => findAll(el, (n) => ['input', 'select', 'textarea', 'fieldset'].indexOf(n.tag) !== -1 || (n.tag === 'button' && n.className !== 'history-link'));
+const LABELS = ['שדה טקסט', 'שדה תאריך', 'שדה בחירה', 'שדה משימה', 'שדה צקליסט', 'שדה רשימה', 'שדה אישור', 'שדה החלטה'];
+
+test('a non-editor sees every representative type as text: no input, select, button or fieldset (the due date and assignee included)', async () => {
+  const app = await open(true, true);
+  LABELS.forEach((label) => {
+    const row = rowOf(app, label);
+    assert.ok(row, label);
+    assert.deepStrictEqual(controls(row).map((n) => n.tag + '.' + n.className), [], label + ': no controls');
+    assert.match(String(row.className), /is-readonly/);
+  });
+  const text = (label) => textOf(findAll(rowOf(app, label), (n) => n.className === 'field-value')[0]);
+  assert.match(text('שדה טקסט'), /main/);
+  assert.match(text('שדה תאריך'), /2026-12-24/);
+  assert.match(text('שדה בחירה'), /אפשרות ב/);
+  assert.match(text('שדה משימה'), /בוצע/);
+  assert.match(text('שדה צקליסט'), /☑ פריט ראשון/);
+  assert.match(text('שדה צקליסט'), /☐ פריט שני/);
+  assert.match(text('שדה רשימה'), /שורה ראשונה/);
+  assert.match(text('שדה אישור'), /אושר/);
+  assert.match(text('שדה החלטה'), /QA: Go/);
+  assert.match(text('שדה החלטה'), /: ממתין/);
+  assert.match(textOf(rowOf(app, 'שדה טקסט')), /יעד: — · אחראי: —/);
+});
+
+test('an empty value is a dash, for every representative type', async () => {
+  const app = await open(false, true);
+  ['שדה טקסט', 'שדה תאריך', 'שדה בחירה', 'שדה רשימה'].forEach((label) => {
+    assert.strictEqual(textOf(findAll(rowOf(app, label), (n) => n.className === 'field-value')[0]).trim(), '—', label);
+  });
+  assert.match(textOf(findAll(rowOf(app, 'שדה משימה'), (n) => n.className === 'field-value')[0]), /לא בוצע/);
+});
+
+test('a due date and an assignee are text for a user who may not edit them', async () => {
+  const app = await H.bootSignedIn();
+  app.win.setTimeout = () => 0;
+  app.VT.ui.app.ctx.readOnly = true;
+  const doc = makeVersionDoc();
+  doc.stages[0].items = [withValue(item('itm_text0001', 'text', 'שדה טקסט'), { data: { text: 'x' }, dueDate: '2026-12-30', assignee: DANA.id })];
+  app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  await H.flush();
+  const planning = findAll(rowOf(app, 'שדה טקסט'), (n) => n.className === 'field-planning-ro')[0];
+  assert.ok(planning);
+  assert.match(textOf(planning), /יעד: 2026-12-30 · אחראי: .+/);
+  assert.doesNotMatch(textOf(planning), /אחראי: —/);
+});
+
+test('editors see the editors as before: inputs, a fieldset, vote buttons, planning inputs', async () => {
+  const app = await open(true, false);
+  const text = rowOf(app, 'שדה טקסט');
+  assert.ok(findAll(text, (n) => n.tag === 'fieldset' && n.className === 'field-editor').length === 1);
+  assert.ok(H.inputs(text).some((n) => n.attrs.type === 'text'));
+  assert.ok(findAll(text, (n) => n.tag === 'fieldset' && /field-details/.test(n.className)).length === 1);
+  assert.ok(findAll(rowOf(app, 'שדה החלטה'), (n) => n.tag === 'button' && textOf(n) === 'Go').length >= 1);
+  assert.doesNotMatch(String(text.className), /is-readonly/);
+});
+
+test('the link widget stays: a read-only web address is a button, a path is text with "העתק", empty is a dash, and it has no inputs', async () => {
+  const mk = async (url) => {
+    const app = await H.bootSignedIn();
+    app.win.setTimeout = () => 0;
+    app.VT.ui.app.ctx.readOnly = true;
+    const doc = makeVersionDoc();
+    doc.stages[0].items = [withValue(item('itm_link0001', 'link', 'שדה קישור'), { data: { url, label: '' } })];
+    app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+    await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+    await H.flush();
+    return findAll(rowOf(app, 'שדה קישור'), (n) => n.className === 'field-value')[0];
+  };
+  const web = await mk('https://jira.corp/X-1');
+  assert.strictEqual(findAll(web, (n) => n.tag === 'a').length, 1);
+  assert.deepStrictEqual(controls(web).map((n) => n.tag), []);
+  const path = await mk('M:\\docs\\x.docx');
+  assert.match(textOf(path), /העתק/);
+  assert.deepStrictEqual(controls(path).map((n) => n.tag), []);
+  assert.match(textOf(await mk('')), /—/);
+});

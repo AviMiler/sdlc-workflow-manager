@@ -36,6 +36,8 @@ const tabs = (app) => findAll(app.$('topbar'), (n) => n.tag === 'button' && /\bt
 const on = (n) => !!n && !n.disabled;
 const buttonText = (app, label) => byText(app.$('view'), 'button', label);
 const fieldRow = (app, label) => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
+/** the field's value shows no editor: no fieldset, no input / select / button inside it (the due date / assignee are a separate part of the row) */
+const readOnlyData = (row) => { const slot = row && findAll(row, (n) => n.className === 'field-value')[0]; return !!slot && !findAll(slot, (n) => ['fieldset', 'input', 'select', 'button'].indexOf(n.tag) !== -1).length; };
 const editorOf = (row) => findAll(row, (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0];
 const itemByLabel = (doc, label) => { for (const st of doc.stages) for (const i of st.items) if (i.def.label === label) return i; return null; };
 const optionsOf = (sel) => findAll(sel, (n) => n.tag === 'option').map((o) => o.value);
@@ -128,16 +130,17 @@ test('release gate: without version.gate.override a warning gate is a blocking m
 // ---- fields ------------------------------------------------------------------------------------------------------------------
 test('field rows: the value editors and the due/assignee details are disabled for a user who is not on the version team; no object is needed to fill a field', async () => {
   const notMember = await openA1([NEUTRAL], { notMember: true });
-  assert.ok(editorOf(fieldRow(notMember, 'Branch')).disabled, 'an "all members" field needs a place on the team');
+  assert.ok(readOnlyData(fieldRow(notMember, 'Branch')), 'an "all members" field needs a place on the team');
   const no = await openA1(['template.view']);
   assert.ok(on(editorOf(fieldRow(no, 'Branch'))), 'there is no version.fill any more: the team decides');
-  assert.ok(!findAll(fieldRow(no, 'Branch'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0].disabled);
+  assert.ok(findAll(fieldRow(no, 'Branch'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0], 'planning inputs for an editor');
+  assert.ok(!findAll(fieldRow(notMember, 'Branch'), (n) => n.tag === 'fieldset' || n.tag === 'input' || n.tag === 'select').length, 'a non-editor sees no controls, the due date and assignee included');
 });
 
 test('a field performed by positions is editable only for a user on the team in one of them; an unstaffed position locks the field for everyone and says so', async () => {
   const performedBy = (positions) => (w) => { w.docs.a1.stages[1].items.find((i) => i.def.label === 'Branch').access = el({ performers: positions }); };
   const plain = await openA1([NEUTRAL], { mutate: performedBy(['qa']) });
-  assert.ok(editorOf(fieldRow(plain, 'Branch')).disabled, 'on the team, but in dev');
+  assert.ok(readOnlyData(fieldRow(plain, 'Branch')), 'on the team, but in dev');
   assert.ok(on(editorOf(fieldRow(plain, 'Code Review הושלם'))), 'a field of the user\'s own position stays editable');
   const holder = await openA1([NEUTRAL], { mutate: performedBy(['qa']), teamPositions: ['qa'] });
   assert.ok(on(editorOf(fieldRow(holder, 'Branch'))));
@@ -146,28 +149,28 @@ test('a field performed by positions is editable only for a user on the team in 
   const unstaffed = await openA1([NEUTRAL], { mutate: performedBy(['qa']), teamPositions: ['dev', 'qa'], unstaffed: ['qa'] });
   assert.ok(on(editorOf(fieldRow(unstaffed, 'Branch'))), 'the user themself holds qa here, so qa is staffed');
   const nobody = await openA1([NEUTRAL, 'members.manage', 'scope.all'], { mutate: performedBy(['qa']), unstaffed: ['qa'] });
-  assert.ok(editorOf(fieldRow(nobody, 'Branch')).disabled, 'no bypass for scope.all or a manager');
+  assert.ok(readOnlyData(fieldRow(nobody, 'Branch')), 'no bypass for scope.all or a manager');
   assert.match(textOf(fieldRow(nobody, 'Branch')), /ממתין לשיבוץ: QA/);
   assert.ok(String(fieldRow(nobody, 'Branch').className).indexOf('is-waiting') !== -1);
 });
 
 test('a field without valid performers is closed to everyone and shows a banner pointing to the structure tab', async () => {
   const app = await openA1([NEUTRAL], { mutate: (w) => { delete w.docs.a1.stages[1].items.find((i) => i.def.label === 'Branch').access; } });
-  assert.ok(editorOf(fieldRow(app, 'Branch')).disabled);
+  assert.ok(readOnlyData(fieldRow(app, 'Branch')));
   assert.match(textOf(fieldRow(app, 'Branch')), /אין מבצעים תקינים/);
 });
 
 test('approval of kind "any": the buttons are enabled for a user on the team in the field\'s position only (not for another position, not without a place on the team)', async () => {
   const noPos = await openA1([NEUTRAL]);
-  assert.ok(byText(fieldRow(noPos, 'אישור QA'), 'button', 'אשר').disabled, 'on the team in dev, not qa');
+  assert.strictEqual(byText(fieldRow(noPos, 'אישור QA'), 'button', 'אשר'), undefined, 'on the team in dev, not qa');
   const withPos = await openA1([NEUTRAL], { teamPositions: ['qa'] });
   assert.ok(on(byText(fieldRow(withPos, 'אישור QA'), 'button', 'אשר')));
-  assert.ok(byText(fieldRow(withPos, 'אישור CAB'), 'button', 'אשר').disabled, 'but only that position');
+  assert.strictEqual(byText(fieldRow(withPos, 'אישור CAB'), 'button', 'אשר'), undefined, 'but only that position');
   assert.match(textOf(fieldRow(withPos, 'אישור QA')), /נדרש אישור של אחד מ: QA/);
   const outsider = await openA1([NEUTRAL], { notMember: true });
-  assert.ok(byText(fieldRow(outsider, 'אישור QA'), 'button', 'אשר').disabled);
+  assert.strictEqual(byText(fieldRow(outsider, 'אישור QA'), 'button', 'אשר'), undefined);
   const unstaffed = await openA1([NEUTRAL], { teamPositions: ['dev'], unstaffed: ['qa'] });
-  assert.ok(byText(fieldRow(unstaffed, 'אישור QA'), 'button', 'אשר').disabled);
+  assert.strictEqual(byText(fieldRow(unstaffed, 'אישור QA'), 'button', 'אשר'), undefined);
   assert.match(textOf(fieldRow(unstaffed, 'אישור QA')), /ממתין לשיבוץ: QA/);
 });
 
@@ -180,11 +183,10 @@ test('approval of kind "all" and go/no-go: a row per position, enabled only for 
   const app = await openA1([NEUTRAL], { teamPositions: ['qa'], mutate: kindAll });
   const slot = (key) => findAll(fieldRow(app, 'אישור QA'), (n) => n.className === 'list-row approval-slot' && n.dataset.position === key)[0];
   assert.ok(on(byText(slot('qa'), 'button', 'אשר')));
-  assert.ok(byText(slot('dba'), 'button', 'אשר').disabled);
+  assert.strictEqual(byText(slot('dba'), 'button', 'אשר'), undefined);
   assert.match(textOf(fieldRow(app, 'אישור QA')), /נדרש אישור של כל התפקידים: QA, DBA/);
   const gonogo = findAll(fieldRow(app, 'החלטת Go/No-Go'), (n) => n.tag === 'button' && textOf(n) === 'Go');
-  assert.strictEqual(gonogo.length, 3);
-  assert.deepStrictEqual(gonogo.map((b) => !b.disabled), [true, false, false], 'only the qa vote is open to a user assigned to qa');
+    assert.strictEqual(gonogo.length, 1, 'only the qa vote is open to a user assigned to qa; the other positions show text');
 });
 
 test('with enforcement off the approval buttons stay enabled and are refused on click, as before', async () => {

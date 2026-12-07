@@ -40,7 +40,7 @@
   const ltr = (props) => Object.assign({ class: 'ltr' }, props);
   /** Options/entries removed in the builder are hidden, not deleted: offer only visible ones, plus any hidden one that is already chosen. */
   const offered = (list, chosen) => (list || []).filter((o) => !o.hidden || chosen(o.id));
-  const btn = (label, onClick, cls, disabled) => h('button', { type: 'button', class: 'btn btn-small' + (cls ? ' ' + cls : ''), disabled: !!disabled, onClick }, label);
+  const btn = (label, onClick, cls) => h('button', { type: 'button', class: 'btn btn-small' + (cls ? ' ' + cls : ''), onClick }, label);
 
   /** Big check toggle: a real checkbox (keyboard + screen reader) drawn as a large box with the label "בוצע". */
   function task(item, env) {
@@ -101,11 +101,10 @@
         msg.textContent = VE.decisionError(r.reason, roleLabel);
         msg.hidden = false;
       };
-      root.VT.dom.mount(box,
-        h('div', { class: 'decision-head' }, h('span', { class: 'badge ' + state.badge }, state.text), opts.hint ? h('span', { class: 'decision-hint' }, opts.hint) : null),
-        comment,
-        h('div', { class: 'decision-actions' }, buttons.map((b) => btn(b.label, act(b.value), 'decision-btn tone-' + b.tone, opts.blocked && opts.blocked()))),
-        msg);
+      const head = h('div', { class: 'decision-head' }, h('span', { class: 'badge ' + state.badge }, state.text), opts.hint ? h('span', { class: 'decision-hint' }, opts.hint) : null);
+      // a decision the user may not make is shown as a result only (SPEC 5.10): no comment box, no buttons
+      if (opts.blocked && opts.blocked()) { root.VT.dom.mount(box, head, state.comment ? h('div', { class: 'decision-comment-text' }, state.comment) : null); return; }
+      root.VT.dom.mount(box, head, comment, h('div', { class: 'decision-actions' }, buttons.map((b) => btn(b.label, act(b.value), 'decision-btn tone-' + b.tone))), msg);
     }
     draw();
     return box;
@@ -259,5 +258,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldRenderers = { RENDERERS, render };
+  VT.ui.fieldRenderers = { RENDERERS, render, TEXTS: { DECISION_TEXT, VOTE_TEXT } };
 })(window);

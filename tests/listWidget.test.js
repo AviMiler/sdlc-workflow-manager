@@ -236,8 +236,9 @@ test('list_links: an empty value is a plain input for editors and "—" for a re
   assert.strictEqual(anchors(tr).length, 0);
   assert.strictEqual(hiddenUp(textInputs(tr)[0], tr), false);
   const ro = await open('list_links', {}, { row_aaaaaaaa: rowEl({ url: '', label: '' }) }, null, null, (a) => { a.ctx.readOnly = true; });
-  assert.strictEqual(byText(rowsOf(ro)[0], 'button', 'שינוי'), undefined);
-  assert.match(visibleText(rowsOf(ro)[0]), /—/);
+  assert.strictEqual(byText(ro.$('view'), 'button', 'שינוי'), undefined);
+  assert.strictEqual(rowsOf(ro).length, 0, 'a read-only list shows counted rows only: an empty one is not data');
+  assert.match(visibleText(ro.$('view')), /רשימה[\s\S]*—/);
 });
 
 test('list_links: a drive path is text with "העתק" and never an anchor; javascript: and user:pass@ urls are not links either', async () => {
@@ -313,7 +314,7 @@ test('two sessions adding rows to the same field both save with no conflict dial
   assert.deepStrictEqual(texts, ['שלהם', 'שלי'].sort());
 });
 
-test('the history popup of a list field names each row by its content, and a read-only form disables the editor box that holds the list', async () => {
+test('the history popup of a list field names each row by its content, and a read-only form shows the list as data (no editor box, no add button)', async () => {
   const app = await open('list_text', {}, { row_aaaaaaaa: rowEl({ text: 'שורה להיסטוריה' }) });
   let fieldRow = widget(app);
   while (fieldRow && String(fieldRow.className).indexOf('field-row') !== 0) fieldRow = fieldRow.parent;
@@ -332,7 +333,6 @@ test('the history popup of a list field names each row by its content, and a rea
   ro.mem.put('versions/' + VFILE, JSON.stringify(doc));
   await ro.ctx.nav('version', { file: VFILE });
   await flush();
-  const box = findAll(ro.$('view'), (n) => n.tag === 'fieldset' && findAll(n, (x) => /(^| )list-widget( |$)/.test(x.className)).length > 0)[0];
-  assert.ok(box, 'the widget sits inside a fieldset');
-  assert.strictEqual(box.disabled, true);
+  assert.strictEqual(findAll(ro.$('view'), (n) => n.tag === 'fieldset' && findAll(n, (x) => /(^| )list-widget( |$)/.test(x.className)).length > 0).length, 0, 'no editor box');
+  assert.strictEqual(findAll(findAll(ro.$('view'), (n) => cls(n, 'field-row') && textOf(n).indexOf('רשימה') !== -1)[0], (n) => cls(n, 'lw-add')).length, 0, 'no add button in the field');
 });

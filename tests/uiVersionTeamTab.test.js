@@ -162,7 +162,7 @@ test('criterion 17: a user who is neither on the team nor a manager sees a read-
   assert.match(textOf(line), /אינך משובץ בגירסה זו\. המנהלים:/);
   assert.match(textOf(line), /ראש צוות/, 'the managers are named');
   assert.strictEqual(byText(app.$('view'), 'button', 'בקשת הצטרפות'), undefined, 'no join request any more');
-  assert.ok(findAll(app.$('view'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').every((f) => f.disabled));
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0, 'a non-member sees the fields as data');
   const member = await bootAs(SYS, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
   assert.strictEqual(ofClass(member.$('view'), 'team-not-member').length, 0, 'a team member sees no such line');
   const manager = await bootAs(LEAD, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
@@ -175,17 +175,17 @@ test('a manager who assigns themself to a position unlocks its fields only after
   const app = await bootAs(LEAD, { world: w, hash: hashFor(w.files.a1, 'team') });
   const branch = () => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf('Branch') !== -1)[0];
   const editor = () => findAll(branch(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0];
-  assert.ok(editor().disabled, 'qa is unstaffed: locked for everyone, a manager included');
+  assert.ok(!editor(), 'qa is unstaffed: locked for everyone, a manager included');
   assert.match(textOf(ofClass(branch(), 'field-waiting')[0]), /ממתין לשיבוץ: QA/);
   click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הוספה לתפקיד QA')[0]);
   await flush();
   setSelect(selects(app.$('modal-root'))[0], LEAD);
   click(modalBtn(app, 'הוספה'));
   await flush();
-  assert.ok(editor().disabled, 'still locked: the assignment is not saved yet');
+  assert.ok(!editor(), 'still locked: the assignment is not saved yet');
   await save(app);
   assert.deepStrictEqual(app.errorToasts(), []);
-  assert.ok(!editor().disabled, 'saved: the field opens for the new team member');
+  assert.ok(editor(), 'saved: the field opens for the new team member');
 });
 
 test('viewing stays open: a user outside the team still sees the version content (no no-access screen), with enforcement off everyone does, and an archived version opens read-only for anyone', async () => {

@@ -63,18 +63,20 @@
     let editing = canEdit && isEmpty(url);
     let snapshot = { url, label };
 
-    const urlInput = C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב' }, o.urlProps || {}));
-    const labelInput = o.withLabel
+    // a read-only widget has no inputs or buttons of the edit pane at all (SPEC 5.10: a field the user may not edit is data)
+    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב' }, o.urlProps || {})) : null;
+    const labelInput = canEdit && o.withLabel
       ? C.text(label, (v) => { label = v; if (o.onLabel) o.onLabel(v); paintPrint(); }, Object.assign({ placeholder: 'תיאור (רשות)' }, o.labelProps || {}))
       : null;
-    const done = h('button', { type: 'button', class: 'btn btn-small link-done', onClick: () => { editing = false; paint(); } }, 'סיום');
-    const cancel = h('button', { type: 'button', class: 'btn btn-small btn-ghost link-cancel', onClick: revert }, 'ביטול');
-    const editPane = h('span', { class: 'link-edit' }, urlInput, labelInput, done, cancel);
+    const done = canEdit ? h('button', { type: 'button', class: 'btn btn-small link-done', onClick: () => { editing = false; paint(); } }, 'סיום') : null;
+    const cancel = canEdit ? h('button', { type: 'button', class: 'btn btn-small btn-ghost link-cancel', onClick: revert }, 'ביטול') : null;
+    const editPane = canEdit ? h('span', { class: 'link-edit' }, urlInput, labelInput, done, cancel) : null;
     const viewPane = h('span', { class: 'link-view' });
     const printText = h('span', { class: 'link-print ltr' });
     const el = h('span', { class: 'link-widget' }, editPane, viewPane, printText);
 
     function paintDone() {
+      if (!canEdit) return;
       done.hidden = isEmpty(url);
       cancel.hidden = isEmpty(snapshot.url);
     }
@@ -128,7 +130,7 @@
     }
 
     function paint() {
-      editPane.hidden = !(canEdit && editing);
+      if (editPane) editPane.hidden = !(canEdit && editing);
       viewPane.hidden = canEdit && editing;
       paintDone();
       paintPrint();

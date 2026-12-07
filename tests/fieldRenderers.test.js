@@ -275,24 +275,24 @@ test('approval of kind "all": one row per position with "אושר על ידי <n
   const rows = withClass(r.el, 'approval-slot');
   assert.strictEqual(rows.length, 2);
   assert.match(textOf(rows[0]), /אושר על ידי דנה/);
-  assert.ok(buttons(rows[0]).every((b) => b.disabled), 'the QA slot is not one of the user slots');
+  assert.strictEqual(buttons(rows[0]).length, 0, 'the QA slot is not one of the user slots: its result is text, no buttons');
   assert.ok(buttons(rows[1]).every((b) => !b.disabled));
   click(byText(rows[1], 'button', 'אשר'));
   assert.deepStrictEqual(r.calls, [['decide', { entryKey: 'dba', decision: 'approved', comment: '' }]]);
 });
 
-test('approval of kind "any" is one box with the hint; it is disabled while the user is not a performer (performReadOnly)', async () => {
+test('approval of kind "any" is one box with the hint; it shows only the result while the user is not a performer (performReadOnly)', async () => {
   const r = await setup('approval', { roles: ['qa', 'dba'] }, {}, {}, { performReadOnly: true });
   assert.strictEqual(withClass(r.el, 'approval-slot').length, 0);
   assert.match(textOf(r.el), /נדרש אישור של אחד מ: QA, DBA/);
-  assert.ok(buttons(r.el).filter((b) => /אשר|דחה|אפס/.test(textOf(b))).every((b) => b.disabled));
+  assert.strictEqual(buttons(r.el).filter((b) => /אשר|דחה|אפס/.test(textOf(b))).length, 0, 'the result only, no buttons');
 });
 
-test('go/no-go: one row per position of the field, each voting through decide with its own entryKey; a slot the user may not act for is disabled', async () => {
+test('go/no-go: one row per position of the field, each voting through decide with its own entryKey; a slot the user may not act for shows its vote as text', async () => {
   const r = await setup('gonogo', { roles: ['qa', 'dba'] }, {}, {}, { canActForSlot: (key) => key === 'dba' });
   const rows = withClass(r.el, 'list-row');
   assert.strictEqual(rows.length, 2);
-  assert.ok(buttons(rows[0]).every((b) => b.disabled));
+  assert.strictEqual(buttons(rows[0]).length, 0);
   click(byText(rows[1], 'button', 'No-Go'));
   assert.deepStrictEqual(r.calls, [['decide', { entryKey: 'dba', vote: 'no_go', comment: '' }]]);
 });

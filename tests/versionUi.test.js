@@ -162,14 +162,15 @@ test('dependencies: a warn dependency shows a warning, a block dependency locks 
   await openVersion(app, withTeam(app, { qa: ['me'] }, (d) => { d.stages[1].def.dependsOn = [{ stageId: 'stg_aaaaaaaa', mode: 'block' }]; }));
   const smoke = () => rowOf(app, 'Smoke');
   assert.match(textOf(smoke()), /נעול עד להשלמת השלב "פיתוח"/);
-  assert.strictEqual(findAll(smoke(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0].disabled, true);
+  assert.strictEqual(findAll(smoke(), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0, 'locked: shown as data, no editor');
+  assert.strictEqual(inputs(smoke()).filter((n) => n.attrs.type !== 'date').length, 0, 'no value input (the due date is planning data of a performer)');
 
   // complete every counted field of stage 1 (task, text, approval)
   setChecked(inputs(rowOf(app, 'Code Review'))[0], true);
   typeInto(textIn(rowOf(app, 'Branch')), 'main');
   click(byText(rowOf(app, 'אישור QA'), 'button', 'אשר'));
   assert.doesNotMatch(textOf(smoke()), /נעול/);
-  assert.strictEqual(findAll(smoke(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0].disabled, false);
+  assert.strictEqual(findAll(smoke(), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 1, 'unlocked: the editor is back');
 });
 
 test('release gate: enforce blocks the move to released and lists the missing fields; warn asks for confirmation then saves', async () => {
@@ -335,7 +336,7 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   await openVersion(app, (d) => { d.schemaVersion = 99; });
   assert.match(viewText(app), /לקריאה בלבד/);
   assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
-  assert.strictEqual(findAll(rowOf(app, 'Branch'), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0].disabled, true);
+  assert.strictEqual(findAll(rowOf(app, 'Branch'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0);
 
   app.mem.put('versions/bad.json', '{not json');
   await app.ctx.nav('version', { file: 'bad.json' });
