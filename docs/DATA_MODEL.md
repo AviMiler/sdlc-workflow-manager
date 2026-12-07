@@ -137,7 +137,7 @@ VersionTracker/
     "name":           { "rev": 1, "by": {}, "at": "", "history": [], "value": "גבייה 4.2" },
     "versionNumber":  { "...": "...", "value": "4.2.0" },
     "productId":      { "...": "...", "value": "prd_a1b2c3d4" },
-    "tags":           { "...": "...", "value": ["tag_a1b2c3d4"] },  // ids from settings.tags.list; ids of deleted tags are ignored
+    "tags":           { "...": "...", "value": ["tag_a1b2c3d4"] },  // ids from settings.tags.list; ids of deleted tags stay on the version (shown as removable chips)
     "plannedRelease": { "...": "...", "value": "2026-12-20" },
     "jiraLink":       { "...": "...", "value": "https://jira/…" },
     "notes":          { "...": "...", "value": "" },

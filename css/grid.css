@@ -89,6 +89,12 @@
 .filter-pill:has(select:focus-visible), .filter-date:has(input:focus-visible) { box-shadow: var(--ring); border-color: var(--c-primary); }
 .filter-pill.is-active { background: var(--c-primary-tint); border-color: var(--c-primary-soft-border); }
 .filter-pill.is-active .filter-pill-label, .filter-pill.is-active select { color: var(--c-primary-ink); }
+/* tag filter: the multi-select combo (app.css .mc) inside the pill; the pill grows with the chips and the list floats below it */
+.filter-tags { height: auto; min-height: var(--control-h); position: relative; cursor: default; white-space: normal; gap: 6px; padding-inline-end: 6px; }
+.filter-tags .mc { min-width: 120px; }
+.filter-tags .mc-box { border: 0; background: transparent; box-shadow: none; min-height: 32px; padding-inline: 0; }
+.filter-tags .mc:focus-within .mc-box { box-shadow: none; }
+.filter-pill:has(.mc-input:focus-visible) { box-shadow: var(--ring); border-color: var(--c-primary); }
 .filter-range { gap: 2px; padding-inline: 6px; cursor: default; }
 .filter-date { display: inline-flex; align-items: center; gap: 6px; padding-inline: 6px; border-radius: var(--radius-full); }
 .filter-date-label { color: var(--c-muted); font-size: var(--fs-sm); }

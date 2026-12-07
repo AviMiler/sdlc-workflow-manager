@@ -31,20 +31,6 @@
     return h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!checked, disabled: !!disabled, onChange: (e) => onChange(e.target.checked) }), ' ' + label);
   }
 
-  /**
-   * A set of checkboxes for picking several tags.
-   * @param {{id:string,label:string}[]} options @param {string[]} selected ids @param {(ids:string[])=>void} onChange called with the new selection (catalog order)
-   * @param {boolean} [disabled] @returns {HTMLElement}
-   */
-  function tagPicker(options, selected, onChange, disabled) {
-    let current = (selected || []).slice();
-    if (!options.length) return h('span', { class: 'muted' }, 'אין תגיות. אפשר להוסיף בלשונית "הגדרות".');
-    return h('div', { class: 'tag-picker' }, options.map((o) => checkbox(o.label, current.indexOf(o.id) !== -1, (on) => {
-      current = options.map((x) => x.id).filter((id) => (id === o.id ? on : current.indexOf(id) !== -1));
-      onChange(current.slice());
-    }, disabled)));
-  }
-
   /** @param {string} value @param {(text:string)=>void} onInput @param {Object} [props] extra input props (placeholder, class, ...) @returns {HTMLInputElement} */
   function text(value, onInput, props) {
     return h('input', Object.assign({ type: 'text', value: value || '', onInput: (e) => onInput(e.target.value) }, props || {}));
@@ -247,5 +233,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.controls = { select, checkbox, tagPicker, text, textarea, numberInput, roleSelect, row, icon, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState };
+  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState };
 })(window);

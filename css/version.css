@@ -441,6 +441,6 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .field-waiting { font-size: var(--fs-sm); color: var(--c-warn); }
 .field-row.is-waiting { border-inline-start: 3px solid var(--c-warn-accent); }
 
-/* tags: picker and chip lists */
-.tag-picker, .tag-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+/* tags: chip lists (the picker is the multi-select combo, app.css .mc) */
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .tag-list { gap: 4px; }

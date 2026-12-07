@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: Tags as multi-select combo (SPEC §5.3ב, UI only): new `multiCombo.js` in version header, create form and dashboard filter (now multi-select, match any); deleted tag ids stay as removable chips; `tagPicker` removed. Go, 1350 tests; not browser-tested.
+
 - 2026-12-07: Non-editable fields shown as plain data (SPEC §5.10, presentation only): new `fieldReadOnly.js`; `fieldRow` mounts the editor only when editable; decisions result-only when blocked. Side-list panel still uses disabled controls. Go, 1335 tests; not browser-tested.
 
 - 2026-12-07: Link field as button (SPEC §5.10, presentation only): new `linkButton.js` for `link`, `list_links` and `list_table` link cells; valid URL shows a button (caption or host), "שינוי" edit, "העתק" for non-URL values. Go, 1330 tests; not browser-tested.

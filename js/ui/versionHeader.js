@@ -96,7 +96,7 @@
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
       field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
-      field('tags', 'תגיות', C.tagPicker(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), dis.disabled)),
+      field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('status', 'סטטוס', statusSel),

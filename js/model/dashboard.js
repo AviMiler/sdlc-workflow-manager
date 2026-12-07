@@ -22,7 +22,7 @@
   const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, tag:string, assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
+   * @typedef {{product:string, status:string, tag:string|string[], assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -111,6 +111,11 @@
     if (!isObj(raw)) return f;
     FILTER_KEYS.forEach((k) => {
       const v = raw[k];
+      if (k === 'tag' && Array.isArray(v)) {
+        const ids = v.filter((x, i, all) => typeof x === 'string' && x.trim() !== '' && all.indexOf(x) === i).map((x) => x.trim().slice(0, TEXT_LIMIT));
+        f.tag = ids.length ? ids : '';
+        return;
+      }
       if (typeof v !== 'string') return;
       const s = v.trim().slice(0, TEXT_LIMIT);
       if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
@@ -156,7 +161,7 @@
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
       if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
       if (f.status && r.status !== f.status) return false;
-      if (f.tag && !(Array.isArray(r.tagIds) && r.tagIds.indexOf(f.tag) !== -1)) return false;
+      if (f.tag && !(Array.isArray(r.tagIds) && [].concat(f.tag).some((t) => r.tagIds.indexOf(t) !== -1))) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
       if (f.from || f.to) {
         if (!r.plannedRelease) return false;

@@ -59,6 +59,9 @@
     const mark = (el, keys) => { marks.push({ el, keys, base: el.className }); return el; };
     const pill = (key, label, options) => mark(h('label', { class: 'filter-pill' },
       h('span', { class: 'filter-pill-label' }, label), C.select([ANY].concat(options), filters[key], set(key))), [key]);
+    const tagFilter = () => mark(h('div', { class: 'filter-pill filter-tags', role: 'group', 'aria-label': 'תגיות' },
+      h('span', { class: 'filter-pill-label' }, 'תגיות'),
+      root.VT.ui.multiCombo.create(tags, [].concat(filters.tag || []), (ids) => set('tag')(ids.length ? ids : ''), { label: 'סינון לפי תגיות', placeholder: 'הכל', emptyCatalogText: 'אין תגיות' })), ['tag']);
     const date = (key, label) => h('label', { class: 'filter-date' }, h('span', { class: 'filter-date-label' }, label),
       h('input', { type: 'date', value: filters[key], onChange: (e) => set(key)(e.target.value) }));
 
@@ -71,7 +74,7 @@
         h('div', { class: 'filter-pills' },
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
-          pill('tag', 'תגית', tags),
+          tagFilter(),
           h('label', { class: 'filter-pill' }, h('span', { class: 'filter-pill-label' }, 'הצגה'), C.select(SCOPES, filters.scope, set('scope'))),
           pill('assignee', 'אחראי', users),
           mark(h('div', { class: 'filter-pill filter-range', role: 'group', 'aria-label': 'טווח תאריכי יעד' }, date('from', 'מתאריך'), date('to', 'עד תאריך')), ['from', 'to'])),

@@ -140,7 +140,7 @@
         })),
         C.row('שם הגירסה', C.text('', set('name'))),
         C.row('מספר גירסה', C.text('', set('versionNumber'), { class: 'ltr' })),
-        C.row('תגיות', C.tagPicker(O.tagOptions(ctx), f.tags, set('tags'))),
+        C.row('תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), f.tags, set('tags'), { label: 'תגיות' })),
         C.row('תאריך שחרור מתוכנן', h('input', { type: 'date', onChange: (e) => { f.plannedRelease = e.target.value; } })),
         C.row('קישור Jira / Epic', C.text('', set('jiraLink'), { class: 'ltr' })),
         C.row('הערות', C.textarea('', set('notes')))),

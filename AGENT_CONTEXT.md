@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1335 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1350 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -17,14 +17,14 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-07: tags as multi-select combo (`js/ui/multiCombo.js`; version header, create, dashboard filter = any chosen tag; `filters.tag` '' | id | [ids]; deleted ids stay as chips); Go, 1350 tests.
 - 2026-12-07: non-editable fields as plain data (`js/ui/fieldReadOnly.js`; `fieldRow` mounts editor only when editable; decisions result-only when blocked); Go, 1335 tests.
 - 2026-12-07: link field as button (`js/ui/linkButton.js`; link field, list_links, list_table link cells); Go, 1330 tests.
 - 2026-12-07: side drawer UI/UX (handle badges, header, resize, animation, empty states, hover actions, in-drawer screen); Go, 1320 tests.
 - 2026-12-07: `embed` field type removed (catalog 25, no migration; old embed items = unknown type); `embedFrame.js` kept for linked screens; Go, 1309 tests.
-- 2026-12-07: version side drawer (left-edge handle, tabs "רשימות צד" + "מסכים מקושרים"), `sideLists` + `member-or-manager` tier; tags replace type; Go, 1319 tests.
 
 ## Next Steps
-0. SPEC updated 2026-12-07, NOT built: UI pass, `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
+0. SPEC updated 2026-12-07, NOT built: `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, general UI pass (SPEC 5.2ב/5.10).
 1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, link button/copy, read-only field views, print, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
 2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
