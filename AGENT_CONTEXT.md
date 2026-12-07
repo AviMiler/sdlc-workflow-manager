@@ -17,7 +17,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
-- 2026-12-07: version side drawer (edge handle, tabs "רשימות צד" + "מסכים מקושרים"), `sideLists` + `member-or-manager` tier; tags replace type; Go, 1319 tests.
+- 2026-12-07: version side drawer (left-edge handle, tabs "רשימות צד" + "מסכים מקושרים"), `sideLists` + `member-or-manager` tier; tags replace type; Go, 1319 tests.
 - 2026-12-06: "צוות" tab UX polish (cards, not table); Go, 1227 tests.
 - 2026-12-04: version-team model built, old lists/join requests/`version.fill` removed, schema 3; docs synced; Go, 1226 tests.
 - 2026-12-04: template delete of stages/fields; Go, 1255 tests.

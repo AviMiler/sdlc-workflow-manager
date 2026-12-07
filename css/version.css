@@ -296,43 +296,44 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   .wi-header { padding: var(--sp-5); }
 }
 
-/* ---------- the version side drawer (js/ui/sideDrawer.js): a fixed vertical handle on the inline-end screen edge (the side nav is on the inline-start edge, the save bar in the top header) that opens a fixed, scrollable drawer below the app header with two tabs ---------- */
+/* ---------- the version side drawer (js/ui/sideDrawer.js): a fixed vertical handle on the LEFT screen edge (the side nav is on the right, the save bar in the top header) that opens a fixed, scrollable drawer below the app header with two tabs. Physical properties on purpose: with writing-mode vertical, logical inset/border properties resolve against the vertical axis ---------- */
 .sidedrawer-handle {
   position: fixed;
   top: 50%;
-  inset-inline-end: 0;
-  translate: 0 -50%;
-  z-index: 54;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  transform: translateY(-50%) rotate(180deg); /* vertical-rl turned over: reads bottom-to-top on the left edge */
+  z-index: 56;
   writing-mode: vertical-rl;
-  padding: var(--sp-3) var(--sp-2);
+  padding: var(--sp-4) var(--sp-2);
   height: auto;
+  min-height: 0;
   line-height: 1.3;
   white-space: nowrap;
   background: var(--c-surface);
   color: var(--c-primary-ink);
   font-weight: var(--fw-semibold);
   border: 1px solid var(--c-border);
-  border-inline-end: 0;
-  border-start-start-radius: var(--radius-lg);
-  border-end-start-radius: var(--radius-lg);
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+  border-right: 0; /* rotated 180deg: this is the side touching the screen edge */
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   box-shadow: var(--shadow-md);
   cursor: pointer;
 }
 .sidedrawer-handle:hover { background: var(--c-hover); }
-.sidedrawer-handle.is-open { inset-inline-end: min(720px, 90vw); background: var(--c-primary-tint-2); }
+.sidedrawer-handle.is-open { left: min(720px, 90vw); background: var(--c-primary-tint-2); }
 .sidedrawer {
   position: fixed;
   top: var(--header-height);
   bottom: 0;
-  inset-inline-end: 0;
+  left: 0;
+  right: auto;
   z-index: 55;
   display: flex;
   flex-direction: column;
   width: min(720px, 90vw);
   background: var(--c-surface);
-  border-inline-start: 1px solid var(--c-border);
+  border-right: 1px solid var(--c-border);
   box-shadow: var(--shadow-md);
 }
 .sidedrawer[hidden] { display: none; }
