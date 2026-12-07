@@ -1,0 +1,237 @@
+// Tab "רשימות צד" of the version side drawer (js/ui/sideDrawer.js): the version's informational lists (add by type + name, fill with the list-field widget, rename / hide / restore, edit table columns), and their print section. All logic lives in VT.sideLists.
+(function (root) {
+  'use strict';
+  const h = root.VT.dom.h;
+  const P = root.VT.paths;
+  const SL = root.VT.sideLists;
+  const VE = root.VT.versionEdit;
+  const F = root.VT.fieldTypes;
+  const C = root.VT.ui.controls;
+  const O = root.VT.ui.versionOptions;
+  const K = root.VT.ui.builderKit;
+  const CE = root.VT.ui.configEditors;
+  const LW = root.VT.ui.listWidget;
+  const E = root.VT.elements;
+
+  /**
+   * View state that survives the form being rebuilt (it lives in versionForm's `view`).
+   * @typedef {{showHidden:boolean}} SideListsState
+   */
+
+  /**
+   * @param {{session:Object, ctx:Object, readOnly:boolean, editable:boolean, notice?:string|null, state:SideListsState, onChange:()=>void, isStale:(id:string)=>boolean}} o
+   *   readOnly: archived / newer file (nobody edits); editable: the signed-in user may use the side lists (member or manager, judged on the saved team); notice: the line shown to a user who may not
+   * @returns {{el:HTMLElement, update:()=>void, printSection:()=>HTMLElement}} el is the tab's content (the drawer owns the chrome: handle, tabs, close, open state)
+   * update() refreshes the cards, the marks and the print section without rebuilding a list widget (typing keeps its focus); a widget is rebuilt only when its list's columns change.
+   * printSection() is one persistent element that update() keeps in sync; it is empty (and prints nothing) while no list is visible.
+   */
+  function create(o) {
+    const { session, state, ctx } = o;
+    const canEdit = !o.readOnly && !!o.editable;
+    const cards = {}; // list id -> { el, headHost, body, headKey, widgetKey, last }
+    let editing = null; // null (no form) | 'new' | { rename: id } | { columns: id }
+    let listKey = null;
+    let printKey = null;
+
+    const warning = h('div', { class: 'banner banner-warn sidelists-warning', role: 'alert' });
+    warning.hidden = true;
+    const notice = !o.readOnly && !o.editable ? h('div', { class: 'banner banner-readonly sidelists-notice', role: 'status' }, o.notice || 'עריכת רשימות צד אינה מותרת כרגע.') : null;
+    const listHost = h('ul', { class: 'sidelists-list' });
+    const formHost = h('div', { class: 'sidelists-form-host' });
+    const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command sidelists-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
+    const addBtn = h('button', { type: 'button', class: 'btn btn-command sidelists-add', onClick: () => openAddForm() }, '+ הוספת רשימה');
+    const printEl = h('section', { class: 'print-block sidelists-print' });
+    const el = h('div', { class: 'sidelists-panel' },
+      h('div', { class: 'sidelists-body' }, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost));
+
+    const textCtx = { userName: (id) => O.userName(ctx, id) };
+    const currentOf = (id) => SL.list(session.working, { includeHidden: true }).find((x) => x.id === id) || null;
+
+    // ---------- changes (all through the version session: the same save bar and save algorithm) ----------
+
+    function writeList(id, content) {
+      session.set(SL.PATH(id), content);
+      o.onChange();
+    }
+
+    function hide(id) {
+      if (P.getAt(session.base, SL.PATH(id))) writeList(id, Object.assign(SL.contentOf(session.get(SL.PATH(id))), { hidden: true }));
+      else { session.discard(SL.PATH(id)); o.onChange(); } // never saved: it (and the rows added to it) just disappears
+    }
+
+    function restore(id) {
+      writeList(id, Object.assign(SL.contentOf(session.get(SL.PATH(id))), { hidden: false }));
+    }
+
+    // ---------- forms ----------
+
+    function closeForm() {
+      editing = null;
+      root.VT.dom.clear(formHost);
+      addBtn.hidden = !canEdit;
+    }
+
+    function formShell(title, fields, errors, submitLabel, onSubmit) {
+      return h('div', { class: 'sidelists-form' }, h('h4', null, title), fields, errors,
+        h('div', { class: 'sidelists-form-actions' },
+          h('button', { type: 'button', class: 'btn btn-primary', onClick: onSubmit }, submitLabel),
+          h('button', { type: 'button', class: 'btn btn-command', onClick: () => closeForm() }, 'ביטול')));
+    }
+
+    function showErrors(errors, problems) {
+      errors.textContent = problems.join(' · ');
+      errors.hidden = problems.length === 0;
+      return problems.length > 0;
+    }
+
+    /** The type picker: one tile per list type with the builder palette's icon, label and description. */
+    function typePicker(onPick) {
+      const tiles = F.catalog().filter((t) => t.group === 'lists').map((t) => h('button', { type: 'button', class: 'tp-tile sidelists-type', 'aria-pressed': 'false', dataset: { type: t.id }, onClick: () => onPick(t.id) },
+        K.typeTile(t.id, 'lg'), h('span', { class: 'tp-text' }, h('span', { class: 'tp-label' }, t.label), h('span', { class: 'tp-desc' }, t.description || ''))));
+      return { el: h('div', { class: 'tp-grid sidelists-types', role: 'group', 'aria-label': 'סוג הרשימה' }, tiles), tiles };
+    }
+
+    function openAddForm() {
+      editing = 'new';
+      const draft = { type: null, config: { columns: [] } };
+      const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
+      const name = C.text('', () => {}, { 'aria-label': 'שם הרשימה', placeholder: 'שם הרשימה' });
+      const columnsHost = h('div', { class: 'sidelists-columns' });
+      const picker = typePicker((type) => {
+        draft.type = type;
+        picker.tiles.forEach((t) => { const on = t.dataset.type === type; t.setAttribute('aria-pressed', on ? 'true' : 'false'); t.className = 'tp-tile sidelists-type' + (on ? ' is-selected' : ''); });
+        root.VT.dom.mount(columnsHost, type === 'list_table' ? CE.renderColumns(draft.config, { roles: [] }) : null);
+      });
+      const submit = () => {
+        const input = { name: name.value, type: draft.type, config: draft.config };
+        if (showErrors(errors, SL.validate(input))) return;
+        const created = SL.newList(session.working, input);
+        writeList(created.id, created.content);
+        closeForm();
+        update();
+      };
+      addBtn.hidden = true;
+      root.VT.dom.mount(formHost, formShell('רשימה חדשה', [picker.el, name, columnsHost], errors, 'הוספה', submit));
+    }
+
+    function openRenameForm(id) {
+      editing = { rename: id };
+      const cur = SL.contentOf(session.get(SL.PATH(id)));
+      const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
+      const name = C.text(cur.name, () => {}, { 'aria-label': 'שם הרשימה', placeholder: 'שם הרשימה' });
+      const submit = () => {
+        if (showErrors(errors, SL.validate({ name: name.value, type: cur.type, config: cur.config }))) return;
+        writeList(id, Object.assign(cur, { name: name.value.trim() }));
+        closeForm();
+        update();
+      };
+      addBtn.hidden = true;
+      root.VT.dom.mount(formHost, formShell('שינוי שם הרשימה', [name], errors, 'שמירה', submit));
+    }
+
+    function openColumnsForm(id) {
+      editing = { columns: id };
+      const cur = SL.contentOf(session.get(SL.PATH(id)));
+      const draft = { columns: E.deepClone(cur.config.columns || []) };
+      const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
+      const submit = () => {
+        if (showErrors(errors, SL.validate({ name: cur.name, type: cur.type, config: draft }))) return;
+        writeList(id, Object.assign(cur, { config: SL.configFor(cur.type, draft) }));
+        closeForm();
+        update();
+      };
+      addBtn.hidden = true;
+      root.VT.dom.mount(formHost, formShell('עמודות הטבלה: ' + cur.name, [CE.renderColumns(draft, { roles: [] })], errors, 'שמירה', submit));
+    }
+
+    // ---------- cards ----------
+
+    /** The list widget of one list (the same editor as a list field), over the working copy; every row edit is its own element under the list. */
+    function buildWidget(sl) {
+      const id = sl.id;
+      const env = {
+        ctx, item: () => { const c = currentOf(id); if (c) cards[id].last = SL.asItem(c); return cards[id].last; }, doc: () => session.working, readOnly: !canEdit,
+        setRow(rowId, content, note) { session.set(SL.ENTRY_PATH(id, rowId), content, note); o.onChange(); },
+        patchValue() { /* a side list has no value element: no "no content" mark */ },
+        discardRow(rowId) { session.discard(SL.ENTRY_PATH(id, rowId)); o.onChange(); },
+        isSavedRow: (rowId) => !!P.getAt(session.base, SL.ENTRY_PATH(id, rowId)),
+        now: () => ctx.now()
+      };
+      return LW.render(SL.asItem(sl), env);
+    }
+
+    function headParts(sl) {
+      const marks = [];
+      if (VE.isSideListDirty(session, sl.id)) marks.push(h('span', { class: 'dirty-marker' }, '● לא נשמר'));
+      if (o.isStale(sl.id)) marks.push(h('span', { class: 'badge badge-overdue' }, 'השתנה ברקע'));
+      if (sl.hidden) marks.push(h('span', { class: 'badge badge-readonly' }, 'מוסתרת'));
+      const btn = (label, fn) => h('button', { type: 'button', class: 'btn btn-command', onClick: fn }, label);
+      const actions = !canEdit ? [] : [
+        btn('שינוי שם', () => openRenameForm(sl.id)),
+        sl.type === 'list_table' ? btn('עריכת עמודות', () => openColumnsForm(sl.id)) : null,
+        sl.hidden ? btn('שחזור', () => { restore(sl.id); update(); }) : btn('הסתרה', () => { hide(sl.id); update(); })];
+      return [K.typeTile(sl.type, 'sm'), h('h4', { class: 'sidelist-name' }, sl.name || '(ללא שם)'), h('span', { class: 'sidelist-type muted' }, K.typeLabel(sl.type)), marks, h('span', { class: 'sidelist-actions' }, actions)];
+    }
+
+    /** @returns {{el:HTMLElement}} the (cached) card of a list; its head is redrawn when its marks change, its widget only when its columns change */
+    function cardFor(sl) {
+      let c = cards[sl.id];
+      if (!c) {
+        c = { headHost: h('div', { class: 'sidelist-head' }), body: h('fieldset', { class: 'sidelist-body', disabled: !canEdit || sl.hidden }), headKey: null, widgetKey: null, last: SL.asItem(sl) };
+        c.el = h('li', { class: 'sidelist-card' }, c.headHost, c.body);
+        cards[sl.id] = c;
+      }
+      const headKey = JSON.stringify([sl.name, sl.type, sl.hidden, VE.isSideListDirty(session, sl.id), o.isStale(sl.id), canEdit]);
+      if (headKey !== c.headKey) { c.headKey = headKey; root.VT.dom.mount(c.headHost, headParts(sl)); }
+      c.el.className = 'sidelist-card' + (sl.hidden ? ' is-hidden' : '');
+      c.body.disabled = !canEdit || sl.hidden;
+      const widgetKey = JSON.stringify([sl.type, sl.config]);
+      if (widgetKey !== c.widgetKey) { c.widgetKey = widgetKey; root.VT.dom.mount(c.body, buildWidget(sl)); }
+      return c;
+    }
+
+    function paintPrint() {
+      const sections = SL.printSections(session.working, textCtx);
+      const key = JSON.stringify(sections);
+      if (key === printKey) return;
+      printKey = key;
+      root.VT.dom.clear(printEl);
+      if (!sections.length) return;
+      printEl.appendChild(h('h3', null, 'רשימות צד'));
+      sections.forEach((s) => printEl.appendChild(h('div', { class: 'sidelists-print-item' },
+        h('h4', null, s.name + ' (' + s.typeLabel + ')'),
+        h('table', { class: 'data lw-print' },
+          h('thead', null, h('tr', null, s.headers.map((x) => h('th', null, x)))),
+          h('tbody', null, s.rows.length ? s.rows.map((r) => h('tr', null, r.map((x) => h('td', null, x)))) : h('tr', null, h('td', { colspan: String(Math.max(1, s.headers.length)) }, '(אין שורות)')))))));
+    }
+
+    function update() {
+      const doc = session.working;
+      const all = SL.list(doc, { includeHidden: true });
+      const hiddenCount = all.filter((s) => s.hidden).length;
+      const shown = state.showHidden ? all : all.filter((s) => !s.hidden);
+      const skipped = SL.skippedCount(doc);
+      warning.hidden = skipped === 0;
+      warning.textContent = skipped ? skipped + ' רשימות צד פגומות דולגו' : '';
+      hiddenToggle.hidden = hiddenCount === 0;
+      hiddenToggle.textContent = (state.showHidden ? 'הסתר מוסתרות (' : 'הצג מוסתרות (') + hiddenCount + ')';
+      if (editing === null) addBtn.hidden = !canEdit;
+      const live = {};
+      const built = shown.map((sl) => { live[sl.id] = true; return cardFor(sl); });
+      Object.keys(cards).forEach((id) => { if (!live[id]) delete cards[id]; });
+      const key = JSON.stringify(shown.map((s) => s.id));
+      if (key !== listKey) {
+        listKey = key;
+        root.VT.dom.mount(listHost, built.length ? built.map((c) => c.el) : h('li', { class: 'muted' }, 'אין רשימות צד'));
+      }
+      paintPrint();
+    }
+
+    update();
+    return { el, update, printSection: () => printEl };
+  }
+
+  const VT = (root.VT = root.VT || {});
+  VT.ui = VT.ui || {};
+  VT.ui.sideListsPanel = { create };
+})(window);

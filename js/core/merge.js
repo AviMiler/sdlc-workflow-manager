@@ -16,9 +16,9 @@
   /** Content of the value element created implicitly under a dynamic-list row (same shape as a fresh item value). */
   const EMPTY_VALUE = { data: {}, na: null, dueDate: null, assignee: null };
 
-  /** @param {string} path @returns {number} processing order: stages/users first, then items, then the rest */
+  /** @param {string} path @returns {number} processing order: stages/users first, then items and side lists (a list before its rows), then the rest */
   function rank(path) {
-    return /^(stage|user):[a-z0-9_]+$/.test(path) ? 0 : /^item:[a-z0-9_]+$/.test(path) ? 1 : 2;
+    return /^(stage|user):[a-z0-9_]+$/.test(path) ? 0 : /^(item:[a-z0-9_]+|sidelist:lst_[a-z0-9]{8})$/.test(path) ? 1 : 2;
   }
 
   /**
@@ -54,7 +54,7 @@
 
   /**
    * Merges the dirty map into `fresh` (never mutated) following DATA_MODEL §7 steps 2 and 6.
-   * A linked screen (`screen:<id>`, a non-whole element path) takes the missing-element branch when absent, so two parallel adds never conflict.
+   * A linked screen (`screen:<id>`) or side list (`sidelist:<id>`, non-whole element paths) takes the missing-element branch when absent, so two parallel adds never conflict; so does a side-list row (`sidelist:<id>.entries.<row>`) as long as its list exists.
    * @param {Object} fresh freshly read document
    * @param {Object<string,DirtyEntry>} dirty
    * @param {{actor:{id:string,name:string}, now:string, requireNoteOnOverride:boolean, resolutions?:Object<string,Resolution>}} ctx
@@ -137,7 +137,7 @@
       let note = entry.note || '';
       let override = false;
       if (existing.rev === entry.baseRev) {
-        const isValue = p.kind === 'itemValue' || p.kind === 'entry';
+        const isValue = p.kind === 'itemValue' || p.kind === 'entry' || p.kind === 'sideEntry';
         override = !mine && !!(existing.by && existing.by.id) && !(isValue && E.isEmptyValueContent(E.contentOf(existing)));
       } else {
         const res = resolutions[path];

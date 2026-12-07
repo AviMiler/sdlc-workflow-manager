@@ -94,12 +94,14 @@
       if (saved) P.setAt(s.working, path, E.deepClone(saved));
       else {
         const p = P.parsePath(path);
-        const holder = p.kind === 'entry' ? P.getAt(s.working, 'item:' + p.itemId + '.value') : null;
+        const holder = p.kind === 'entry' ? P.getAt(s.working, 'item:' + p.itemId + '.value') : p.kind === 'sideEntry' ? P.getAt(s.working, 'sidelist:' + p.listId) : null;
         const slot = P.mapSlot(path);
         const accessHolder = p.kind === 'stageAccess' ? P.getAt(s.working, 'stage:' + p.stageId) : p.kind === 'itemAccess' ? P.getAt(s.working, 'item:' + p.itemId) : null;
         if (holder && holder.entries) delete holder.entries[p.key];
         else if (accessHolder) delete accessHolder.access;
         else if (slot && s.working[slot.map]) delete s.working[slot.map][slot.key];
+        // a never-saved side list takes the rows added to it in this session along
+        if (p.kind === 'sideList') Object.keys(s.dirty).forEach((k) => { if (k.indexOf(path + '.entries.') === 0) delete s.dirty[k]; });
       }
       foldIntoPendingAdd(path);
     };
@@ -152,7 +154,8 @@
       s.base = E.deepClone(fresh);
       s.working = E.deepClone(fresh);
       s.dirty = {};
-      Object.keys(keep).sort((a, b) => (/^(stage|item):[a-z0-9_]+$/.test(a) ? 0 : 1) - (/^(stage|item):[a-z0-9_]+$/.test(b) ? 0 : 1)).forEach((path) => {
+      const wholeFirst = (x) => (/^(stage|item):[a-z0-9_]+$/.test(x) ? 0 : /^sidelist:lst_[a-z0-9]{8}$/.test(x) ? 1 : 2); // stages and items, then side lists (before their rows), then the rest
+      Object.keys(keep).sort((a, b) => wholeFirst(a) - wholeFirst(b)).forEach((path) => {
         const entry = keep[path];
         const p = P.parsePath(path);
         if (entry.deleted) { P.removeWhole(s.working, path); s.dirty[path] = entry; return; }

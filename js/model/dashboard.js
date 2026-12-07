@@ -6,6 +6,7 @@
   const V = isNode ? require('./versions.js') : root.VT.versions;
   const A = isNode ? require('./archive.js') : root.VT.archive;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
+  const SL = isNode ? require('./sideLists.js') : root.VT.sideLists;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   /** versionAccess is read lazily (it needs permissions, which needs this layer's neighbours at load time) */
   const VA = () => (isNode ? require('./versionAccess.js') : root.VT.versionAccess);
@@ -289,7 +290,7 @@
   /**
    * Open fields of active versions that are mine: I am its assignee, or I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open).
    * An unstaffed field is nobody's task. In addition every open counted row of a list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date),
-   * placed before the field's own entry; and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
+   * placed before the field's own entry; every open row of a visible side list_tasks assigned to me follows the field entries (kind 'row', sideList: true, stageName "רשימות צד", itemId = the list id, label = the list name); and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
    * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null}} [opts] settings supply the system owners (for staff tasks)
    * @returns {({kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
@@ -318,6 +319,10 @@
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
           dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason
         });
+      }));
+      SL.openTasksFor(doc, user.id).forEach((t) => out.push({
+        kind: 'row', sideList: true, versionId: doc.id, versionName: doc.meta.name.value, stageId: null, stageName: 'רשימות צד', itemId: t.listId, label: t.listName,
+        rowId: t.rowId, rowTitle: t.title, dueDate: t.dueDate, overdue: !!t.dueDate && t.dueDate < C.todayStr(now), blocked: false, assignee: user.id, reason: 'assignee'
       }));
       if (managesVersion(doc, user, settings)) {
         TEAM.unstaffedPositions(doc, idx).forEach((p) => out.push({

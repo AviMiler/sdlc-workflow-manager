@@ -60,10 +60,16 @@
 
   /* embedded screens print as a link line, never as a page; the linked-screens panel prints as a closing list */
   .print-block { display: block !important; }
-  .embed-frame, .embed-change, .screens-panel, iframe { display: none !important; }
+  .embed-frame, .embed-change, .sidedrawer-root, .sidedrawer, .sidedrawer-handle, iframe { display: none !important; }
   .screens-print { margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--print-text); }
   .screens-print:empty { display: none !important; }
   .screens-print h3 { margin: 0 0 2mm; font-size: 12pt; }
   .screens-print ul { margin: 0; padding-inline-start: 6mm; }
   .screens-print li { break-inside: avoid; page-break-inside: avoid; }
+  /* side lists print as a closing section before the linked screens: a heading and one table per list */
+  .sidelists-print { margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--print-text); }
+  .sidelists-print:empty { display: none !important; }
+  .sidelists-print h3 { margin: 0 0 2mm; font-size: 12pt; }
+  .sidelists-print h4 { margin: 2mm 0 1mm; font-size: 11pt; }
+  .sidelists-print-item { break-inside: avoid; page-break-inside: avoid; }
 }

@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-07: Version side drawer (SPEC §5.3ג): fixed edge handle opens one drawer with tabs "רשימות צד" (members add/fill the 8 list_* types, informational only, `member-or-manager` tier on the stored team) and "מסכים מקושרים"; header buttons removed. Verify Go; reviews skipped at owner's request; not browser-tested.
+
 - 2026-12-07: Field due date (יעד) and assignee (אחראי) stay editable at all times (not closed by dependency locks or N/A) for the version manager and the field's performers; a save touching only dueDate/assignee also accepts the manager tier. 1228 tests; no new test, not browser-tested.
 
 - 2026-12-06: "צוות" tab UX polish (presentation only): summary line, position cards instead of a table (unstaffed first), initials avatars, per-person "×" remove, separate non-assignable unused-positions group, managers empty state, read-only hint. Go, 1227 tests; not browser-tested.

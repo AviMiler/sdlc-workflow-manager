@@ -5,6 +5,7 @@
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
+  const SLR = isNode ? require('./permissionsRequiredSideLists.js') : root.VT.permissionsRequiredSideLists;
 
   const DECISION_TYPES = ['approval', 'gonogo'];
   const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
@@ -142,7 +143,7 @@
   /**
    * A new version file: only an owner of its system (or scope.all) opens one, from a template that exists, as its creator and only manager, at schemaVersion 3 with no members list. Every stage and
    * field is the template's, def included; each field's performers are exactly the template's; the team holds only {hidden:false} elements of positions the version uses, each user holding that position
-   * (one holders requirement per position).
+   * (one holders requirement per position). `sideLists` must be absent or empty.
    */
   function createVersion(res, file, doc, actor, facts) {
     const bad = () => res.invalid.push({ path: file, reason: 'forbidden-document' });
@@ -150,6 +151,7 @@
     const managers = isPlain(doc.managers) ? doc.managers : {};
     if (facts.templateExists !== true) return res.invalid.push({ path: file, reason: 'forbidden-document', cause: 'template-missing' });
     if (!actor || doc.schemaVersion !== 3 || by !== actor.id || !doc.meta || !doc.meta.productId || has(doc, 'members')) return bad();
+    if (!SLR.startsEmpty(doc)) return bad(); // a new version starts without side lists
     if (!isPlain(facts.templatePerformers) || !isPlain(facts.templatePerformers.stages) || !isPlain(facts.templatePerformers.items)) return bad();
     const exact = (el, want) => isPlain(el) && E.contentEquals(E.contentOf(el), want);
     if (Object.keys(managers).length !== 1 || !has(managers, actor.id) || !exact(managers[actor.id], { hidden: false })) return bad();

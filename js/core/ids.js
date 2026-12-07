@@ -1,8 +1,8 @@
-// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, rol_, req_), the 4-char file-name suffix, and the fixed id of the version-details group stage.
+// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, lst_ for side lists, rol_, req_), the 4-char file-name suffix, and the fixed id of the version-details group stage.
 (function (root) {
   'use strict';
 
-  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'rol', 'req', 'tag'];
+  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'lst', 'rol', 'req', 'tag'];
   const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
   /** @param {number} n @param {() => number} rng @returns {string} n random base36 chars */

@@ -296,9 +296,33 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   .wi-header { padding: var(--sp-5); }
 }
 
-/* ---------- linked screens side panel (js/ui/screensPanel.js): a drawer on the inline-end edge, below the app header ---------- */
-.wi-screens { margin-inline-start: auto; }
-.screens-panel {
+/* ---------- the version side drawer (js/ui/sideDrawer.js): a fixed vertical handle on the inline-end screen edge (the side nav is on the inline-start edge, the save bar in the top header) that opens a fixed, scrollable drawer below the app header with two tabs ---------- */
+.sidedrawer-handle {
+  position: fixed;
+  top: 50%;
+  inset-inline-end: 0;
+  translate: 0 -50%;
+  z-index: 54;
+  writing-mode: vertical-rl;
+  padding: var(--sp-3) var(--sp-2);
+  height: auto;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--c-surface);
+  color: var(--c-primary-ink);
+  font-weight: var(--fw-semibold);
+  border: 1px solid var(--c-border);
+  border-inline-end: 0;
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+.sidedrawer-handle:hover { background: var(--c-hover); }
+.sidedrawer-handle.is-open { inset-inline-end: min(720px, 90vw); background: var(--c-primary-tint-2); }
+.sidedrawer {
   position: fixed;
   top: var(--header-height);
   bottom: 0;
@@ -311,9 +335,15 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   border-inline-start: 1px solid var(--c-border);
   box-shadow: var(--shadow-md);
 }
-.screens-panel[hidden] { display: none; }
-.screens-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--c-border); }
-.screens-head h3 { margin: 0; font-size: var(--fs-lg); }
+.sidedrawer[hidden] { display: none; }
+.sidedrawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--c-border); }
+.sidedrawer-tabs { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
+.sidedrawer-tab { background: transparent; border-color: transparent; font-weight: var(--fw-semibold); }
+.sidedrawer-tab.is-active { background: var(--c-primary-tint-2); color: var(--c-primary-ink); border-color: var(--c-primary); }
+.sidedrawer-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.sidedrawer-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.sidedrawer-panel[hidden] { display: none; }
+.screens-panel, .sidelists-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .screens-body { display: flex; flex-direction: column; gap: var(--sp-3); flex: 1 1 auto; min-height: 0; padding: var(--sp-3) var(--sp-4); overflow-y: auto; }
 .screens-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 .screens-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius); }
@@ -324,6 +354,19 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .screens-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
 .screens-form-actions { display: flex; gap: var(--sp-2); }
 .screens-viewer { flex: 1 1 320px; display: flex; flex-direction: column; min-height: 320px; }
+
+/* ---------- side lists tab (js/ui/sideListsPanel.js) ---------- */
+.sidelists-body { display: flex; flex-direction: column; gap: var(--sp-3); flex: 1 1 auto; min-height: 0; padding: var(--sp-3) var(--sp-4); overflow-y: auto; }
+.sidelists-tools { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.sidelists-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
+.sidelists-form-actions { display: flex; gap: var(--sp-2); }
+.sidelists-list { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.sidelist-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); }
+.sidelist-card.is-hidden { background: var(--c-surface-2); border-style: dashed; color: var(--c-muted); }
+.sidelist-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.sidelist-name { flex: 1 1 auto; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.sidelist-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.sidelist-body { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* ---------- access tab (Layer B): who manages, who is a member, who fills / approves what ---------- */
 .team-tab { display: grid; gap: var(--sp-4); }

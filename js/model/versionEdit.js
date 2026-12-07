@@ -76,6 +76,12 @@
     return !!session.dirty['screen:' + screenId];
   }
 
+  /** @param {{dirty:Object}} session @param {string} listId @returns {boolean} true if that side list, or one of its rows, has a pending edit or add */
+  function isSideListDirty(session, listId) {
+    const own = 'sidelist:' + listId;
+    return Object.keys(session.dirty).some((p) => p === own || p.indexOf(own + '.') === 0);
+  }
+
   /** @param {{dirty:Object}} session @param {string} itemId @returns {boolean} true if the field's value, entries, definition or whole add is pending */
   function isItemDirty(session, itemId) {
     const own = 'item:' + itemId;
@@ -123,7 +129,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, isItemDirty, isScreenDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

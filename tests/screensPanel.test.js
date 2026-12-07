@@ -36,7 +36,12 @@ async function open(screens, opts) {
 }
 
 const panel = (app) => ofClass(app.$('view'), 'screens-panel')[0];
-const headerBtn = (app) => findAll(app.$('view'), (n) => n.tag === 'button' && /^מסכים מקושרים \(\d+\)$/.test(textOf(n).trim()))[0];
+const handle = (app) => ofClass(app.$('view'), 'sidedrawer-handle')[0];
+const drawer = (app) => ofClass(app.$('view'), 'sidedrawer')[0];
+const screensTab = (app) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && /^מסכים מקושרים \(\d+\)$/.test(textOf(n).trim()))[0];
+/** opens the drawer (if closed) on the linked screens tab (the second tab of the one side drawer) */
+const openScreens = (app) => { if (drawer(app).hidden) click(handle(app)); click(screensTab(app)); };
+const shown = (app) => !drawer(app).hidden && panel(app).parent.hidden === false;
 const rows = (app) => ofClass(panel(app), 'screens-row');
 const input = (app, label) => findAll(panel(app), (n) => n.tag === 'input' && n.attrs['aria-label'] === label)[0];
 const btn = (root, label) => byText(root, 'button', label);
@@ -51,20 +56,21 @@ async function addScreen(app, name, url) {
   await flush();
 }
 
-test('the header button shows the number of visible screens and toggles the panel', async () => {
+test('the linked screens are the second tab of the side drawer: the handle and the tab show the number of visible screens', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_bbbbbbbb: scr('מחסן', { hidden: true }) });
-  assert.strictEqual(textOf(headerBtn(app)).trim(), 'מסכים מקושרים (1)');
-  assert.strictEqual(panel(app).hidden, true);
-  click(headerBtn(app));
-  assert.strictEqual(panel(app).hidden, false);
-  assert.strictEqual(headerBtn(app).attrs['aria-expanded'], 'true');
-  click(headerBtn(app));
-  assert.strictEqual(panel(app).hidden, true);
+  assert.strictEqual(textOf(handle(app)).trim(), 'רשימות צד (0) · מסכים מקושרים (1)');
+  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
+  assert.strictEqual(shown(app), false);
+  openScreens(app);
+  assert.strictEqual(shown(app), true);
+  assert.strictEqual(handle(app).attrs['aria-expanded'], 'true');
+  click(handle(app));
+  assert.strictEqual(shown(app), false);
 });
 
 test('an invalid add shows the problems and marks nothing dirty; javascript: and file: are refused', async () => {
   const app = await open();
-  click(headerBtn(app));
+  openScreens(app);
   for (const bad of ['javascript:alert(1)', 'file:///C:/x', '']) {
     await addScreen(app, 'קופה', bad);
     assert.deepStrictEqual(dirty(app), [], bad);
@@ -75,13 +81,13 @@ test('an invalid add shows the problems and marks nothing dirty; javascript: and
 
 test('a valid add creates a screen:scr_* element, shows it, and saving writes it to disk', async () => {
   const app = await open();
-  click(headerBtn(app));
+  openScreens(app);
   await addScreen(app, 'קופה', 'https://pos.example/app');
   assert.strictEqual(dirty(app).length, 1);
   assert.match(dirty(app)[0], /^screen:scr_[a-z0-9]{8}$/);
   assert.strictEqual(rows(app).length, 1);
   assert.match(textOf(rows(app)[0]), /קופה/);
-  assert.strictEqual(textOf(headerBtn(app)).trim(), 'מסכים מקושרים (1)');
+  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
   click(byText(app.$('view'), 'button', 'שמור'));
   await flush();
   const disk = app.mem.peek('versions/' + VFILE).linkedScreens;
@@ -94,7 +100,7 @@ test('a valid add creates a screen:scr_* element, shows it, and saving writes it
 
 test('selecting a screen shows it in a sandboxed iframe inside the panel', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה', { url: 'https://pos.example/app' }) });
-  click(headerBtn(app));
+  openScreens(app);
   assert.strictEqual(iframes(app).length, 0);
   click(btn(rows(app)[0], 'קופה'));
   assert.strictEqual(iframes(app).length, 1);
@@ -105,7 +111,7 @@ test('selecting a screen shows it in a sandboxed iframe inside the panel', async
 
 test('editing a screen rewrites name and url on the same element and keeps its place', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
-  click(headerBtn(app));
+  openScreens(app);
   click(btn(rows(app)[0], 'עריכה'));
   assert.strictEqual(input(app, 'שם המסך').value, 'קופה');
   typeInto(input(app, 'שם המסך'), 'קופה חדשה');
@@ -119,12 +125,12 @@ test('editing a screen rewrites name and url on the same element and keeps its p
 
 test('hiding a saved screen sets hidden (never deletes); "הצג מוסתרים" lists it and "שחזור" brings it back', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
-  click(headerBtn(app));
+  openScreens(app);
   click(btn(rows(app)[0], 'הסתרה'));
   assert.strictEqual(app.session.get('screen:scr_aaaaaaaa').hidden, true);
   assert.deepStrictEqual(dirty(app), ['screen:scr_aaaaaaaa']);
   assert.strictEqual(rows(app).length, 0);
-  assert.strictEqual(textOf(headerBtn(app)).trim(), 'מסכים מקושרים (0)');
+  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (0)');
   click(btn(panel(app), 'הצג מוסתרים (1)'));
   assert.strictEqual(rows(app).length, 1);
   click(btn(rows(app)[0], 'שחזור'));
@@ -134,7 +140,7 @@ test('hiding a saved screen sets hidden (never deletes); "הצג מוסתרים"
 
 test('hiding a screen that was never saved just drops it', async () => {
   const app = await open();
-  click(headerBtn(app));
+  openScreens(app);
   await addScreen(app, 'זמני', 'https://tmp.example');
   click(btn(rows(app)[0], 'הסתרה'));
   assert.deepStrictEqual(dirty(app), []);
@@ -144,7 +150,7 @@ test('hiding a screen that was never saved just drops it', async () => {
 
 test('a read-only version can view screens but has no add, edit or hide controls', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') }, { readOnly: true });
-  click(headerBtn(app));
+  openScreens(app);
   assert.strictEqual(btn(panel(app), '+ הוספת מסך'), undefined);
   assert.strictEqual(btn(rows(app)[0], 'עריכה'), undefined);
   assert.strictEqual(btn(rows(app)[0], 'הסתרה'), undefined);
@@ -158,14 +164,14 @@ test('the print section lists visible screens only, and is empty when there are 
   assert.match(textOf(section()), /מסכים מקושרים/);
   assert.deepStrictEqual(ofClass(section(), 'screens-print-item').map((n) => textOf(n).trim()), ['קופה — https://pos.example/app']);
   assert.ok(cls(section(), 'print-block'));
-  click(headerBtn(app));
+  openScreens(app);
   click(btn(rows(app)[0], 'הסתרה'));
   assert.strictEqual(section().children.length, 0, 'nothing to print: the section is empty');
 });
 
 test('an open full-screen frame blocks the auto-refresh from rebuilding the form; once it is closed the refresh goes through', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
-  click(headerBtn(app));
+  openScreens(app);
   click(btn(rows(app)[0], 'קופה'));
   click(btn(panel(app), 'מסך מלא'));
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), true);
@@ -184,19 +190,19 @@ test('an open full-screen frame blocks the auto-refresh from rebuilding the form
   assert.notStrictEqual(panel(app), first, 'rebuilt after the screen was closed');
 });
 
-test('closing the panel with its own button also updates the header button (aria-expanded)', async () => {
+test('closing the drawer with its own button updates the handle (aria-expanded)', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
-  click(headerBtn(app));
-  assert.strictEqual(headerBtn(app).attrs['aria-expanded'], 'true');
-  click(btn(panel(app), 'סגירה'));
-  assert.strictEqual(panel(app).hidden, true);
-  assert.strictEqual(headerBtn(app).attrs['aria-expanded'], 'false');
+  openScreens(app);
+  assert.strictEqual(handle(app).attrs['aria-expanded'], 'true');
+  click(btn(drawer(app), 'סגירה'));
+  assert.strictEqual(shown(app), false);
+  assert.strictEqual(handle(app).attrs['aria-expanded'], 'false');
 });
 
 test('a damaged linkedScreens entry does not stop the form from opening; the panel warns how many were skipped', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_nullnull: null, bad_key: scr('x'), scr_arrarray: [] });
-  assert.strictEqual(textOf(headerBtn(app)).trim(), 'מסכים מקושרים (1)');
-  click(headerBtn(app));
+  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
+  openScreens(app);
   assert.strictEqual(rows(app).length, 1);
   assert.match(textOf(ofClass(panel(app), 'screens-warning')[0]), /3 מסכים מקושרים פגומים דולגו/);
   assert.strictEqual(ofClass(panel(app), 'screens-warning')[0].hidden, false);
@@ -204,13 +210,13 @@ test('a damaged linkedScreens entry does not stop the form from opening; the pan
 
 test('no warning is shown when every entry is sound', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
-  click(headerBtn(app));
+  openScreens(app);
   assert.strictEqual(ofClass(panel(app), 'screens-warning')[0].hidden, true);
 });
 
 test('an unrelated update keeps the same iframe node; editing the selected screen url swaps it', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה', { url: 'https://pos.example/app' }) });
-  click(headerBtn(app));
+  openScreens(app);
   click(btn(rows(app)[0], 'קופה'));
   const first = iframes(app)[0];
   const nameBox = findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'text' && !panel(app).contains(n))[0];
@@ -228,7 +234,7 @@ test('an unrelated update keeps the same iframe node; editing the selected scree
 test('rebuilding the form (save) closes an open overlay: no key listener left, auto-refresh allowed again', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
   const keys = () => (app.doc.listeners.keydown || []).length;
-  click(headerBtn(app));
+  openScreens(app);
   await addScreen(app, 'חדש', 'https://new.example/a');
   const baseline = keys();
   click(btn(rows(app)[0], 'קופה'));
@@ -238,19 +244,19 @@ test('rebuilding the form (save) closes an open overlay: no key listener left, a
   click(byText(app.$('view'), 'button', 'שמור'));
   await flush();
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
-  assert.strictEqual(keys(), baseline);
+  assert.strictEqual(keys(), baseline, 'the overlay listener is gone (the rebuilt drawer has its single listener again)');
 });
 
 test('leaving the version view closes an open overlay too', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה') });
   const keys = () => (app.doc.listeners.keydown || []).length;
-  const baseline = keys();
-  click(headerBtn(app));
+  const baseline = keys(); // includes the side drawer's own Escape listener
+  openScreens(app);
   click(btn(rows(app)[0], 'קופה'));
   click(btn(panel(app), 'מסך מלא'));
   assert.strictEqual(keys(), baseline + 1);
   await app.ctx.nav('dashboard');
   await flush();
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
-  assert.strictEqual(keys(), baseline);
+  assert.strictEqual(keys(), baseline - 1, 'the overlay listener and the drawer listener are both removed');
 });

@@ -1,4 +1,4 @@
-// Side panel "מסכים מקושרים" of the version form: list of linked screens (add / edit / hide / restore), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
+// Tab "מסכים מקושרים" of the version side drawer (js/ui/sideDrawer.js): list of linked screens (add / edit / hide / restore), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,12 +10,12 @@
 
   /**
    * View state that survives the form being rebuilt (it lives in versionForm's `view`).
-   * @typedef {{open:boolean, selectedId:string|null, showHidden:boolean}} ScreensState
+   * @typedef {{selectedId:string|null, showHidden:boolean}} ScreensState
    */
 
   /**
-   * @param {{session:Object, readOnly:boolean, state:ScreensState, onChange:()=>void, isStale:(id:string)=>boolean, onClose?:()=>void}} o
-   * @returns {{el:HTMLElement, update:()=>void, toggle:()=>boolean, printSection:()=>HTMLElement}}
+   * @param {{session:Object, readOnly:boolean, state:ScreensState, onChange:()=>void, isStale:(id:string)=>boolean}} o
+   * @returns {{el:HTMLElement, update:()=>void, printSection:()=>HTMLElement}} el is the tab's content (the drawer owns the chrome: handle, tabs, close, open state)
    * update() refreshes the list, the viewer and the print list without rebuilding the add/edit form (typing keeps its focus) or reloading an unchanged viewer.
    * printSection() is one persistent element that update() keeps in sync; it is empty (and prints nothing) while no screen is visible.
    */
@@ -34,11 +34,8 @@
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command screens-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
     const addBtn = h('button', { type: 'button', class: 'btn btn-command screens-add', onClick: () => openForm('new') }, '+ הוספת מסך');
     const printEl = h('section', { class: 'print-block screens-print' });
-    const closeBtn = h('button', { type: 'button', class: 'btn btn-command', 'aria-label': 'סגירת הפאנל', onClick: () => { state.open = false; el.hidden = true; if (o.onClose) o.onClose(); } }, 'סגירה');
-    const el = h('aside', { class: 'screens-panel no-print', 'aria-label': 'מסכים מקושרים' },
-      h('div', { class: 'screens-head' }, h('h3', null, 'מסכים מקושרים'), closeBtn),
+    const el = h('div', { class: 'screens-panel' },
       h('div', { class: 'screens-body' }, warning, list, h('div', { class: 'screens-tools' }, o.readOnly ? null : addBtn, hiddenToggle), formHost, viewerHost));
-    el.hidden = !state.open;
 
     const pathOf = (id) => LS.PATH(id);
 
@@ -145,15 +142,8 @@
       paintPrint();
     }
 
-    /** @returns {boolean} the new open state */
-    function toggle() {
-      state.open = !state.open;
-      el.hidden = !state.open;
-      return state.open;
-    }
-
     update();
-    return { el, update, toggle, printSection: () => printEl };
+    return { el, update, printSection: () => printEl };
   }
 
   const VT = (root.VT = root.VT || {});

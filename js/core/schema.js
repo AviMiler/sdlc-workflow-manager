@@ -46,6 +46,7 @@
       if (!Array.isArray(d.stages)) err.push('stages must be an array');
       if (typeof d.id !== 'string') err.push('id must be a string');
       if (d.linkedScreens !== undefined && !isObject(d.linkedScreens)) err.push('linkedScreens must be an object');
+      if (d.sideLists !== undefined && !isObject(d.sideLists)) err.push('sideLists must be an object');
       if (d.team !== undefined && !isObject(d.team)) err.push('team must be an object');
       if (d.managers !== undefined && !isObject(d.managers)) err.push('managers must be an object');
     },

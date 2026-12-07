@@ -4,6 +4,7 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
+  const SL = isNode ? require('../model/sideLists.js') : root.VT.sideLists;
 
   const MIN = 60000;
   const HOUR = 60 * MIN;
@@ -73,7 +74,7 @@
 
   function linesOf(content) {
     const lines = [];
-    const isScreen = 'hidden' in content && 'order' in content && 'url' in content && 'name' in content; // a linked screen: hidden/order are bookkeeping
+    const isScreen = 'hidden' in content && 'order' in content && 'name' in content && ('url' in content || ('type' in content && 'config' in content)); // a linked screen or a side list: hidden/order are bookkeeping
     const isRow = isScreen || ('hidden' in content && 'order' in content && 'data' in content); // a dynamic list row: hidden/order are bookkeeping, not content
     Object.keys(content).forEach((k) => {
       const v = content[k];
@@ -140,6 +141,12 @@
     if (p.kind === 'owner') return 'אחראי מערכת: ' + p.key;
     if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
     if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
+    if (p.kind === 'sideList' || p.kind === 'sideEntry') {
+      const sl = SL.list(doc, { includeHidden: true }).find((x) => x.id === p.listId);
+      const base = 'רשימת צד: ' + (sl && sl.name ? sl.name : p.listId);
+      if (p.kind === 'sideList') return base;
+      return base + ' (שורה: ' + (sl && sl.el.entries && sl.el.entries[p.key] ? L.rowTitle(SL.asItem(sl), p.key) : p.key) + ')';
+    }
     if (p.kind === 'screen') { const sc = doc.linkedScreens && doc.linkedScreens[p.screenId]; return 'מסך מקושר: ' + ((sc && sc.name) || p.screenId); }
     if (p.kind === 'user') { const u = doc.users && doc.users[p.userId]; return u ? 'משתמש: ' + u.name : path; }
     if (p.kind === 'stage' || p.kind === 'stageDef' || p.kind === 'stageAccess') {

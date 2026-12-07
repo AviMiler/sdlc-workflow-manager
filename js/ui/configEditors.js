@@ -1,4 +1,4 @@
-// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted.
+// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -168,7 +168,15 @@
     return host;
   }
 
+  /**
+   * The list_table columns editor alone (the side lists have no minRows / "no content" settings): the very editor of the builder.
+   * @param {{columns?:Object[]}} config draft edited in place @param {ConfigEnv} env @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
+   */
+  function renderColumns(config, env, refresh) {
+    return columnsEditor({ key: 'columns', label: 'עמודות' }, config, refresh || (() => {}), env);
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.configEditors = { render };
+  VT.ui.configEditors = { render, renderColumns };
 })(window);

@@ -19,7 +19,7 @@
 
   const KEPT = '\nהשינויים נשארו בטופס.';
   /** What the access tiers are called in a refusal (see permissionsRequired.evaluate: a tier shows as "@<tier>"). */
-  const TIER_LABELS = { '@manager': 'מנהל הגירסה', '@owner': 'אחראי המערכת', '@holders': 'מחזיק בתפקיד', '@perform': 'משובץ לתפקיד המבצע', '@slot': 'משובץ לתפקיד המבצע' };
+  const TIER_LABELS = { '@manager': 'מנהל הגירסה', '@owner': 'אחראי המערכת', '@holders': 'מחזיק בתפקיד', '@perform': 'משובץ לתפקיד המבצע', '@slot': 'משובץ לתפקיד המבצע', '@member-or-manager': 'חבר בצוות הגירסה או מנהל הגירסה' };
 
   /** @param {{reason?:string, denied?:{objects:string[], reason:string}[]}} result a 'forbidden' save result @returns {string} Hebrew message naming what is missing */
   function forbiddenMessage(result) {

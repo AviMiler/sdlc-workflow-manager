@@ -7,7 +7,7 @@
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
    * kinds: meta, rules, templateDef, list (products|tags|roles|positions), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
-   * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), and the map-element kinds team
+   * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), sideList (`sidelist:<lst_id>`) and sideEntry (`sidelist:<lst_id>.entries.<row_id>`, a row of a side list), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
    */
@@ -32,6 +32,9 @@
       return { kind: 'item', itemId: m[1], whole: true };
     }
     if ((m = /^screen:(scr_[a-z0-9]{8})$/.exec(path))) return { kind: 'screen', screenId: m[1], whole: false };
+    if ((m = /^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?$/.exec(path))) {
+      return m[2] ? { kind: 'sideEntry', listId: m[1], key: m[2], whole: false } : { kind: 'sideList', listId: m[1], whole: false };
+    }
     const mapKind = /^(team|manager|owner|membership|positionRole):(.+)$/.exec(path);
     if (mapKind && MAP_KEYS[mapKind[1]].test(mapKind[2])) {
       mapKind[2].split(':').forEach((part) => safe(path, part));
@@ -57,15 +60,17 @@
     return !!v && typeof v === 'object' && !Array.isArray(v);
   }
 
-  /** @param {{kind:string, screenId?:string, map?:string, key?:string}} p parsed path @returns {{map:string, key:string}} the document map and key of a map-element path (linked screens included) */
+  /** @param {{kind:string, screenId?:string, listId?:string, map?:string, key?:string}} p parsed path @returns {{map:string, key:string}} the document map and key of a map-element path (linked screens and side lists included) */
   function slotOf(p) {
-    return p.kind === 'screen' ? { map: 'linkedScreens', key: p.screenId } : { map: p.map, key: p.key };
+    if (p.kind === 'screen') return { map: 'linkedScreens', key: p.screenId };
+    if (p.kind === 'sideList') return { map: 'sideLists', key: p.listId };
+    return { map: p.map, key: p.key };
   }
 
-  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, team, manager, owner, membership, positionRole) lives in the document; null for any other kind */
+  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, side list, team, manager, owner, membership, positionRole) lives in the document; null for any other kind (a side-list row lives inside its list) */
   function mapSlot(path) {
     const p = parsePath(path);
-    return p.kind === 'screen' || p.map ? slotOf(p) : null;
+    return p.kind === 'screen' || p.kind === 'sideList' || p.map ? slotOf(p) : null;
   }
 
   /** @param {Object} doc @param {string} stageId @returns {Object|null} the stage object */
@@ -94,9 +99,13 @@
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'stageAccess': { const s = findStage(doc, p.stageId); return s ? s.access : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
         const slot = slotOf(p);
         return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
+      }
+      case 'sideEntry': {
+        const list = getAt(doc, 'sidelist:' + p.listId);
+        return isPlain(list) && isPlain(list.entries) && Object.prototype.hasOwnProperty.call(list.entries, p.key) ? list.entries[p.key] : undefined;
       }
       default: {
         const f = findItem(doc, p.itemId);
@@ -141,10 +150,17 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': {
         const slot = slotOf(p);
         if (!isPlain(doc[slot.map])) doc[slot.map] = {};
         doc[slot.map][slot.key] = el;
+        return true;
+      }
+      case 'sideEntry': {
+        const list = getAt(doc, 'sidelist:' + p.listId);
+        if (!isPlain(list)) return false;
+        if (!isPlain(list.entries)) list.entries = {};
+        list.entries[p.key] = el;
         return true;
       }
       case 'stage': {

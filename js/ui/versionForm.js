@@ -108,7 +108,7 @@
     };
     const first = perm();
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
-      screens: { open: false, selectedId: null, showHidden: false }, screensPanel: null, teamTab: null };
+      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, teamTab: null };
     if (params && TABS.indexOf(params.tab) !== -1) view.tab = params.tab;
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
@@ -117,7 +117,7 @@
     function updateAll() {
       view.stale = VE.staleDirtyPaths(session);
       view.header.update();
-      view.screensPanel.update();
+      view.drawer.update();
       if (view.teamTab) view.teamTab.update();
       view.stepper.update();
       view.stages.forEach((s) => s.update());
@@ -135,7 +135,7 @@
       let n = 0;
       const stages = shown.map((s) => stageCard(s, IDS.isDetailsStage(s) ? 0 : ++n, session, rowOptions, view.collapsed));
       view.stages = stages;
-      root.VT.dom.mount(view.formArea, stages.length ? stages.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.screensPanel.printSection());
+      root.VT.dom.mount(view.formArea, stages.length ? stages.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.sideListsPanel.printSection(), view.screensPanel.printSection());
     }
 
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
@@ -182,10 +182,24 @@
         canActForSlot: (item, key) => !enforced() || (!!baseItem(item) && ctx.access.canActForSlot(session.base, baseItem(item), key)),
         waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : [])
       });
-      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), onClose: () => view.header.update(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
+      // side lists: judged on the SAVED team (session.base), like the performers of a field: a team change made in this session grants nothing until it is saved (the store judges the same)
+      const sideListsEditable = !archived && (!ctx.access || ctx.access.canUseSideLists(session.base));
+      view.sideListsPanel = root.VT.ui.sideListsPanel.create({
+        session, ctx, readOnly, editable: sideListsEditable, notice: notOnTeam() ? 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine() : null, state: view.sideLists, onChange: () => updateAll(),
+        isStale: (id) => view.stale.some((p) => p === 'sidelist:' + id || p.indexOf('sidelist:' + id + '.') === 0)
+      });
+      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, perm: p, onChange: () => updateAll(), screensOpen: () => view.screens.open,
-        onScreens: () => { view.screensPanel.toggle(); view.header.update(); }
+        session, ctx, readOnly, perm: p, onChange: () => updateAll()
+      });
+      // one drawer per version (the fixed handle on the screen edge opens it): tab 1 the side lists, tab 2 the linked screens
+      if (view.drawer) view.drawer.destroy();
+      view.drawer = root.VT.ui.sideDrawer.create({
+        state: view.drawerState,
+        tabs: [
+          { id: 'sidelists', label: 'רשימות צד', count: () => root.VT.sideLists.visibleCount(session.working), panel: view.sideListsPanel },
+          { id: 'screens', label: 'מסכים מקושרים', count: () => root.VT.linkedScreens.visibleCount(session.working), panel: view.screensPanel }
+        ]
       });
       view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
@@ -210,7 +224,7 @@
         h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('team', 'צוות')),
         view.stepper.el,
         view.formArea,
-        view.screensPanel.el,
+        view.drawer.el,
         h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
         h('div', { hidden: view.tab !== 'team' }, view.teamTab.el),
         view.savebar);
@@ -238,6 +252,7 @@
     if (!archived) schedule();
     return () => {
       view.closed = true;
+      if (view.drawer) view.drawer.destroy();
       root.VT.ui.embedFrame.closeAll();
       if (root.clearTimeout && view.timer) root.clearTimeout(view.timer);
       ctx.untrackSession(session);

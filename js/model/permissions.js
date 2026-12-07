@@ -181,7 +181,7 @@
    * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
    * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean,
    *   isManager:(doc:Object)=>boolean, isOwner:(productId:string)=>boolean, ownsAny:()=>boolean, isMember:(doc:Object)=>boolean,
-   *   canPerform:(doc:Object, item:Object)=>boolean, canActForSlot:(doc:Object, item:Object, key:string)=>boolean, canManageTeam:(doc:Object)=>boolean,
+   *   canPerform:(doc:Object, item:Object)=>boolean, canActForSlot:(doc:Object, item:Object, key:string)=>boolean, canManageTeam:(doc:Object)=>boolean, canUseSideLists:(doc:Object)=>boolean,
    *   mine:(list:Object[])=>Object[]}}
    *   mine keeps the versions (documents or loaded entries) the user is a member or manager of; entries that did not load are kept only for a scope.all holder; enforcement off keeps everything.
    */
@@ -206,6 +206,7 @@
       canPerform: (doc, item) => VA.canPerform(user, item, doc, tctx),
       canActForSlot: (doc, item, key) => VA.canActForSlot(user, item, key, doc, tctx),
       canManageTeam: (doc) => VA.canManageTeam(user, scopeOfVersion(doc), tctx),
+      canUseSideLists: (doc) => VA.canUseSideLists(user, doc, tctx),
       mine: (list) => {
         if (enforcement === 'off') return list.slice();
         if (enforcement === 'locked') return [];

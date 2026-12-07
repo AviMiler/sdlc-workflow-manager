@@ -72,7 +72,7 @@
   }
 
   /**
-   * @param {{session:Object, ctx:Object, readOnly:boolean, onChange:()=>void, onScreens?:()=>void, screensOpen?:()=>boolean}} o onScreens adds the "מסכים מקושרים (N)" button (screensOpen gives its aria-expanded state)
+   * @param {{session:Object, ctx:Object, readOnly:boolean, onChange:()=>void}} o
    * @returns {{el:HTMLElement, update:()=>void}} update() refreshes title, computed state and dirty marks without rebuilding the inputs
    */
   function create(o) {
@@ -108,7 +108,6 @@
     const state = h('div', { class: 'version-state' });
     const ringSlot = h('span', { class: 'wi-ring' });
     const progressValue = h('div', { class: 'wi-progress-value' });
-    const screensBtn = o.onScreens ? h('button', { type: 'button', class: 'btn btn-command no-print wi-screens', onClick: () => o.onScreens() }) : null;
 
     function update() {
       title.textContent = meta('name') + ' ' + meta('versionNumber');
@@ -125,10 +124,6 @@
         st.pastDue ? h('span', { class: 'badge badge-overdue' }, 'תאריך יעד עבר') : null,
         unstaffed ? h('span', { class: 'badge badge-warn badge-unstaffed' }, unstaffed === 1 ? 'תפקיד אחד לא משובץ' : unstaffed + ' תפקידים לא משובצים') : null);
       state.hidden = !state.firstChild;
-      if (screensBtn) {
-        screensBtn.textContent = 'מסכים מקושרים (' + root.VT.linkedScreens.visibleCount(session.working) + ')';
-        screensBtn.setAttribute('aria-expanded', o.screensOpen && o.screensOpen() ? 'true' : 'false');
-      }
       Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty['meta.' + k] ? ' dirty' : ''); });
     }
 
@@ -136,7 +131,7 @@
       el: h('div', { class: 'wi-header' },
         h('div', { class: 'wi-top' },
           h('div', { class: 'wi-heading' },
-            h('div', { class: 'wi-title-row' }, h('span', { class: 'wi-kind' }, 'גירסה'), title, statusPill, screensBtn),
+            h('div', { class: 'wi-title-row' }, h('span', { class: 'wi-kind' }, 'גירסה'), title, statusPill),
             metaLine, state),
           h('div', { class: 'wi-progress' }, ringSlot, h('div', null, h('div', { class: 'wi-progress-label' }, 'התקדמות'), progressValue))),
         h('details', { class: 'wi-details', open: true }, h('summary', { class: 'wi-details-summary' }, 'פרטי הגירסה'), grid)),

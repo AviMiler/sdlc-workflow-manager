@@ -1,4 +1,4 @@
-// Version access rules (pure): system owners, version managers, and the access tiers (manager, owner, holders, perform, slot) asked by both the authorizer and the UI.
+// Version access rules (pure): system owners, version managers, and the access tiers (manager, owner, holders, perform, slot, member-or-manager) asked by both the authorizer and the UI.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -11,8 +11,8 @@
    * @typedef {{perms:Object|null, enforcement?:'on'|'off'|'locked', settings?:Object|null, usersDoc?:Object|null}} AccessCtx
    * @typedef {{productId?:string, versionId?:string, memberIds?:string[], managerIds?:string[]}} VersionScope see PERM.scopeOfVersion
    * @typedef {{tier:'manager', scope:VersionScope} | {tier:'owner', productId:string} | {tier:'holders', userIds:string[], positions:string[]}
-   *   | {tier:'perform', spec:Object, team:Object} | {tier:'slot', spec:Object, team:Object, key:string}} Tier one requirement: who may do it
-   *   spec = TEAM.performersSpec of the field and team = TEAM.teamIndex of the version the field is in
+   *   | {tier:'perform', spec:Object, team:Object} | {tier:'slot', spec:Object, team:Object, key:string} | {tier:'member-or-manager', scope:VersionScope, team:Object}} Tier one requirement: who may do it
+   *   spec = TEAM.performersSpec of the field and team = TEAM.teamIndex of the version the field (or side list) is in
    */
 
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -67,6 +67,7 @@
    * manager: a scope.all holder, a listed manager of the version, or an owner of its system. owner: scope.all or an owner of the system. holders: about the listed users (not the actor).
    * perform: the user is assigned on the version team to one of the field's positions (or to any position for "all"); a damaged or unstaffed field is closed for everyone. slot: the user is
    * assigned to that very position of a go/no-go or "all" approval field. No catalog object and no scope.all is involved in perform/slot: the assignment alone decides (design 4.3).
+   * member-or-manager (the side lists): the user has a visible entry on the version's team (alt.team, the STORED one: a damaged team has no members), or passes the manager tier.
    * @param {Object|null} user a user record (PERM.userRecord) @param {Tier} alt @param {AccessCtx} ctx @returns {boolean}
    */
   function tierAllows(user, alt, ctx) {
@@ -79,9 +80,11 @@
     if (alt.tier === 'slot') return TEAM.slotAllows(user.id, alt.spec, alt.key, alt.team);
     const all = PERM.effectiveObjects(user, ctx.perms).indexOf('scope.all') !== -1;
     const scope = alt.scope || {};
+    const managerOk = () => all || (scope.managerIds || []).indexOf(user.id) !== -1 || ownersOf(ctx.settings, scope.productId).indexOf(user.id) !== -1;
     switch (alt.tier) {
-      case 'manager': return all || (scope.managerIds || []).indexOf(user.id) !== -1 || ownersOf(ctx.settings, scope.productId).indexOf(user.id) !== -1;
+      case 'manager': return managerOk();
       case 'owner': return all || ownersOf(ctx.settings, alt.productId).indexOf(user.id) !== -1;
+      case 'member-or-manager': return (!!alt.team && Array.isArray(alt.team.members) && alt.team.members.indexOf(user.id) !== -1) || managerOk();
       default: return false;
     }
   }
@@ -107,7 +110,10 @@
   /** @param {string} key a position id @returns {boolean} may act for that slot of a go/no-go or "all" approval field */
   const canActForSlot = (user, item, key, doc, ctx) => tierAllows(user, { tier: 'slot', spec: TEAM.performersSpec(item), team: TEAM.teamIndex(doc), key }, ctx);
 
-  const api = { ownersOf, managersOf, malformedOwners, malformedManagers, isMine, tierAllows, ownsAny, isManager, canManageTeam, isOwner, canPerform, canActForSlot };
+  /** @param {Object|null} user @param {Object} doc a version document (its team and managers are read) @param {AccessCtx} ctx @returns {boolean} may use the version's side lists: on its team, or a manager (incl. owner, scope.all) */
+  const canUseSideLists = (user, doc, ctx) => tierAllows(user, { tier: 'member-or-manager', scope: PERM.scopeOfVersion(doc), team: TEAM.teamIndex(doc) }, ctx);
+
+  const api = { ownersOf, managersOf, malformedOwners, malformedManagers, isMine, tierAllows, ownsAny, isManager, canManageTeam, isOwner, canPerform, canActForSlot, canUseSideLists };
   const VT = (root.VT = root.VT || {});
   VT.versionAccess = api;
   if (isNode) module.exports = api;

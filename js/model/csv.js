@@ -1,4 +1,4 @@
-// CSV export (SPEC §5.9): cell escaping with formula guard, UTF-8 BOM, per-version rows (one per field, the details group first), dashboard rows.
+// CSV export (SPEC §5.9): cell escaping with formula guard, UTF-8 BOM, per-version rows (one per field, the details group first, then one per side list), dashboard rows.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -6,9 +6,12 @@
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
+  const SL = isNode ? require('./sideLists.js') : root.VT.sideLists;
 
   const BOM = '﻿';
   const VERSION_HEADER = ['שלב', 'שדה', 'סוג', 'ערך', 'סטטוס השלמה', 'עודכן על ידי', 'מתי', 'הערה'];
+  /** The "stage" cell of the rows of the version's side lists. */
+  const SIDE_LISTS_STAGE = 'רשימות צד';
   const DASHBOARD_HEADER = ['מערכת', 'גירסה', 'מספר גירסה', 'תגיות', 'סטטוס', 'תאריך יעד', 'התקדמות %', 'התראות'];
 
   /**
@@ -53,7 +56,23 @@
   }
 
   /**
-   * Rows of the version CSV (without header): one per visible field of a visible stage; display-only types skipped. The details group ("פרטי גירסה") comes first.
+   * One row per visible side list (the informational lists of the version): stage "רשימות צד", the list name as the field, its type label, its counted rows through the per-type text of the list fields.
+   * The completion cell is empty, or "(closed/total)" for a type with a row status: a side list is never "complete". Updated-by is the latest edit of the list or one of its rows.
+   * @returns {string[][]} same columns as versionRows
+   */
+  function sideListRows(doc, ctx, typeLabel) {
+    return SL.list(doc).map((sl) => {
+      const item = SL.asItem(sl);
+      const p = F.rowProgress(item);
+      const cands = [sl.el].concat(Object.keys(item.value.entries).map((k) => item.value.entries[k]).filter((r) => r && typeof r === 'object'));
+      const edit = cands.filter((c) => c.by && c.at).reduce((best, c) => (!best || c.at > best.at ? c : best), null);
+      return [SIDE_LISTS_STAGE, sl.name, typeLabel[sl.type] || sl.type, F.csvValue(item, ctx), p && p.total > 0 ? '(' + p.closed + '/' + p.total + ')' : '',
+        edit ? edit.by.name : '', edit ? edit.at : '', edit ? edit.note || '' : ''];
+    });
+  }
+
+  /**
+   * Rows of the version CSV (without header): one per visible field of a visible stage; display-only types skipped. The details group ("פרטי גירסה") comes first; the side lists come last.
    * @param {Object} doc version document
    * @param {{userName:(id:string)=>string, roleName:(id:string)=>string}} ctx
    * @returns {string[][]} [stage, field, type, value, completion, updatedBy, when, note]
@@ -75,7 +94,7 @@
         ]);
       });
     });
-    return rows;
+    return rows.concat(sideListRows(doc, ctx, typeLabel));
   }
 
   /** @param {Object} doc @param {Object} ctx see versionRows @returns {string} the version CSV, BOM included */

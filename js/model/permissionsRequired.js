@@ -1,4 +1,4 @@
-// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, perform, slot) a dirty map or a whole-file operation needs, which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
+// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, perform, slot, member-or-manager) a dirty map or a whole-file operation needs, which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -11,11 +11,12 @@
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
   const ACC = isNode ? require('./permissionsRequiredAccess.js') : root.VT.permissionsRequiredAccess;
+  const SLR = isNode ? require('./permissionsRequiredSideLists.js') : root.VT.permissionsRequiredSideLists;
   const { legacyKeyViolation, modeOfDef, itemNode, effectivePerformers, comboViolation, performersRequirement, addAccessOk, managerRequirement, teamRequirement, createVersion } = ACC;
 
   /**
    * @typedef {{object:string, scope:Object|null}} ObjectAlternative one acceptable object in a scope (null = global; {ref:'version', file, productId} is resolved by the authorizer)
-   * @typedef {{tier:'manager'|'owner'|'holders'|'perform'|'slot', scope?:Object, productId?:string, spec?:Object, team?:Object, key?:string, userIds?:string[], positions?:string[]}} TierAlternative
+   * @typedef {{tier:'manager'|'owner'|'holders'|'perform'|'slot'|'member-or-manager', scope?:Object, productId?:string, spec?:Object, team?:Object, key?:string, userIds?:string[], positions?:string[]}} TierAlternative
    *   an access tier (versionAccess.tierAllows): manager/owner come from the version managers and the settings owners, perform/slot from the STORED performers of the field and the STORED team of the version, holders is about listed users
    * @typedef {ObjectAlternative|TierAlternative} Alternative
    * @typedef {{path:string, anyOf:Alternative[], gate?:'blocked'}} Requirement all of a result's requirements must hold; inside one, any alternative will do
@@ -92,7 +93,7 @@
     return out;
   }
 
-  const rank = (path) => (/^(stage|user):[a-z0-9_]+$/.test(path) ? 0 : /^item:[a-z0-9_]+$/.test(path) ? 1 : 2);
+  const rank = (path) => (/^(stage|user):[a-z0-9_]+$/.test(path) ? 0 : /^(item:[a-z0-9_]+|sidelist:lst_[a-z0-9]{8})$/.test(path) ? 1 : 2);
 
   /** The document as it would look with the dirty edits applied on top of `fresh` (no conflict handling: only used to preview the release gate). */
   function previewApply(fresh, dirty, actor) {
@@ -210,6 +211,7 @@
       case 'itemAccess': performersRequirement(res, path, p, entry, fresh, dirty, V, 'version'); return;
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
+      case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the member-or-manager tier, no catalog object
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });
