@@ -1,4 +1,4 @@
-// The single http/https guard for every user-supplied link (list links, link fields, embedded screens, linked screens).
+// The single http/https guard for every user-supplied link (list links, link fields, linked screens).
 (function (root) {
   'use strict';
 

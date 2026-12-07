@@ -209,14 +209,14 @@ test('validateDef rejects unknown types and bad requirement values', () => {
 
 test('every catalog entry carries a label, its group and a one-line Hebrew description for the type palette', () => {
   const cat = F.catalog();
-  assert.strictEqual(cat.length, 26);
+  assert.strictEqual(cat.length, 25);
   cat.forEach((t) => {
     assert.ok(t.label.trim() !== '', t.id + ' label');
     assert.ok(['tracking', 'approval', 'data', 'lists', 'display'].indexOf(t.group) !== -1, t.id + ' group');
     assert.match(t.description, /[א-ת]/, t.id + ' description');
     assert.ok(t.description.indexOf('\n') === -1 && t.description.length <= 80, t.id + ' is one short line');
   });
-  assert.strictEqual(new Set(cat.map((t) => t.description)).size, 26, 'descriptions are distinct');
+  assert.strictEqual(new Set(cat.map((t) => t.description)).size, 25, 'descriptions are distinct');
 });
 
 test('defaultConfig returns a fresh config for the type', () => {
@@ -231,18 +231,4 @@ test('checklist: a hidden entry no longer counts toward completion; with only hi
   const cfg = { entries: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', hidden: true }] };
   assert.strictEqual(F.isComplete(mk('checklist', cfg, {}, { a: entry({ checked: true }) })), true);
   assert.strictEqual(F.isComplete(mk('checklist', { entries: [{ id: 'b', label: 'B', hidden: true }] }, {}, { b: entry({ checked: true }) })), false);
-});
-
-test('embed is a display-only field: no value, never complete, blocked or filled, empty csv text', () => {
-  assert.strictEqual(F.isKnown('embed'), true);
-  assert.strictEqual(F.isDisplayOnly('embed'), true);
-  assert.deepStrictEqual(F.defaultConfig('embed'), { url: '', height: 480 });
-  const it = { id: 'itm_e', def: { type: 'embed', label: 'מסך', config: { url: 'https://a.b/x', height: 480 } } };
-  assert.strictEqual(F.isComplete(it), false);
-  assert.strictEqual(F.isBlocked(it), false);
-  assert.strictEqual(F.isFilled(it), false);
-  assert.strictEqual(F.csvValue(it, { settings: {} }), '');
-  const entry = F.catalog().find((t) => t.id === 'embed');
-  assert.strictEqual(entry.group, 'display');
-  assert.strictEqual(entry.label, 'מסך מוטמע');
 });

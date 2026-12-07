@@ -121,7 +121,7 @@
     const showErrors = (list) => { errorBox.textContent = list.join(' · '); errorBox.hidden = list.length === 0; };
 
     const general = [
-      C.row(d.type === 'embed' ? 'כותרת המסך' : display ? 'שם פנימי (לא מוצג בטופס)' : 'שם השדה', C.text(d.label, (v) => { d.label = v; })),
+      C.row(display ? 'שם פנימי (לא מוצג בטופס)' : 'שם השדה', C.text(d.label, (v) => { d.label = v; })),
       C.row('הסבר', C.textarea(d.help, (v) => { d.help = v; }, { rows: '2', placeholder: 'טקסט עזרה שמוצג מתחת לשם השדה' }))
     ];
     if (!display) {

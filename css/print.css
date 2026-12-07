@@ -58,9 +58,9 @@
   table.lw-print th, table.lw-print td { border: 1px solid var(--print-border); padding: 1mm 2mm; text-align: start; }
   table.lw-print tr { break-inside: avoid; page-break-inside: avoid; }
 
-  /* embedded screens print as a link line, never as a page; the linked-screens panel prints as a closing list */
+  /* the linked-screens panel prints as a closing list, never as a page (frames and iframes are hidden) */
   .print-block { display: block !important; }
-  .embed-frame, .embed-change, .sidedrawer-root, .sidedrawer, .sidedrawer-handle, iframe { display: none !important; }
+  .embed-frame, .sidedrawer-root, .sidedrawer, .sidedrawer-handle, iframe { display: none !important; }
   .screens-print { margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--print-text); }
   .screens-print:empty { display: none !important; }
   .screens-print h3 { margin: 0 0 2mm; font-size: 12pt; }

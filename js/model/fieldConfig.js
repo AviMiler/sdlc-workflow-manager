@@ -4,7 +4,6 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
-  const U = isNode ? require('../core/urls.js') : root.VT.urls;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
 
   /**
@@ -47,8 +46,7 @@
     list_kv: listControls(),
     list_risks: listControls(),
     heading: [{ key: 'text', kind: 'text', label: 'טקסט הכותרת' }],
-    info: [{ key: 'text', kind: 'textarea', label: 'טקסט ההנחיה' }, { key: 'tone', kind: 'select', label: 'סוג', options: [{ id: 'info', label: 'מידע' }, { id: 'warning', label: 'אזהרה' }] }],
-    embed: [{ key: 'url', kind: 'text', label: 'כתובת המסך (http/https)', ltr: true }, num('height', 'גובה המסגרת (פיקסלים)', { int: true, min: 200, max: 1200 })]
+    info: [{ key: 'text', kind: 'textarea', label: 'טקסט ההנחיה' }, { key: 'tone', kind: 'select', label: 'סוג', options: [{ id: 'info', label: 'מידע' }, { id: 'warning', label: 'אזהרה' }] }]
   };
 
   /** @param {string} type @returns {Control[]} editor controls for the type's config ([] for unknown types) */
@@ -86,7 +84,6 @@
       out.options = labelled(out.options);
       if (out.doneOptions) out.doneOptions = out.doneOptions.filter((id) => out.options.some((o) => o.id === id));
     }
-    if (type === 'embed') out.url = String(out.url || '').trim();
     if (L.isList(type)) return L.cleanConfig(type, out);
     return out;
   }
@@ -103,12 +100,6 @@
     text: (c) => {
       if (!c.pattern) return [];
       try { new RegExp(c.pattern); return []; } catch (e) { return ['תבנית התקינות אינה ביטוי רגולרי חוקי']; }
-    },
-    embed: (c) => {
-      const errs = [];
-      if (!blank(c.url) && !U.isWebUrl(c.url)) errs.push('כתובת המסך חייבת להתחיל ב-http:// או https://');
-      if (!(Number.isInteger(c.height) && c.height >= 200 && c.height <= 1200)) errs.push('גובה המסגרת חייב להיות מספר שלם בין 200 ל-1200');
-      return errs;
     },
     number: (c) => (typeof c.min === 'number' && typeof c.max === 'number' && c.min > c.max ? ['המינימום גדול מהמקסימום'] : [])
   };

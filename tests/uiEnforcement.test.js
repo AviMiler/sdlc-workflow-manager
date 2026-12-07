@@ -195,16 +195,13 @@ test('with enforcement off the approval buttons stay enabled and are refused on 
   assert.ok(textOf(fieldRow(app, 'אישור CAB')).indexOf('אינך משובץ לתפקיד שמבצע את השדה') !== -1);
 });
 
-// ---- embed, screens, structure, rules, pull ----------------------------------------------------------------------------------
-const withEmbed = (w) => { w.docs.a1.stages[0].items.push(item('itm_embd0001', 'embed', 'לוח בקרה', { config: { url: 'https://example.com/board' } })); };
+// ---- screens, structure, rules, pull ----------------------------------------------------------------------------------------
 
-test('embed "שנה כתובת" and the linked-screens panel editing need version.screens.edit', async () => {
-  const no = await openA1([NEUTRAL], { mutate: withEmbed });
-  assert.strictEqual(byText(fieldRow(no, 'לוח בקרה'), 'button', 'שנה כתובת'), undefined);
+test('the linked-screens panel editing needs version.screens.edit', async () => {
+  const no = await openA1([NEUTRAL]);
   click(byText(no.$('view'), 'button', 'מסכים מקושרים (0)'));
   assert.ok(findAll(no.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').every((b) => b.hidden));
-  const yes = await openA1([NEUTRAL, 'version.screens.edit'], { mutate: withEmbed });
-  assert.ok(byText(fieldRow(yes, 'לוח בקרה'), 'button', 'שנה כתובת'));
+  const yes = await openA1([NEUTRAL, 'version.screens.edit']);
   click(byText(yes.$('view'), 'button', 'מסכים מקושרים (0)'));
   assert.ok(findAll(yes.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').some((b) => !b.hidden));
 });

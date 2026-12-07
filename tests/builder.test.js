@@ -54,7 +54,8 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
   await flush();
   const palette = ofClass(app.$('modal-root'), 'type-palette')[0];
-  assert.strictEqual(ofClass(palette, 'tp-tile').length, 26);
+  assert.strictEqual(ofClass(palette, 'tp-tile').length, 25);
+  assert.strictEqual(ofClass(palette, 'tp-label').some((n) => textOf(n).trim() === 'מסך מוטמע'), false, 'no embed type to add');
   typeInto(findAll(palette, (n) => n.tag === 'input')[0], 'אישור');
   const labels = ofClass(palette, 'tp-label').map((n) => textOf(n).trim());
   assert.ok(labels.indexOf('אישור') !== -1);
@@ -384,30 +385,4 @@ test('in a live preview a list row can be added and edited, and nothing becomes 
   typeInto(inputs(ofClass(el, 'lw-row')[0])[0], 'DB');
   assert.match(textOf(ofClass(el, 'lw-count')[0]), /שורה אחת/);
   assert.strictEqual(savebar(app).hidden, true);
-});
-
-test('embed field in the builder: the label row reads "כותרת המסך", validation rejects javascript:, the preview never loads a page, and save writes the url in the template', async () => {
-  const app = await openBuilder();
-  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
-  await flush();
-  H.pickType(app, 'מסך מוטמע');
-  await flush();
-  const insp = inspector(app);
-  assert.ok(rowByLabel(insp, 'כותרת המסך'), 'label row renamed for embed');
-  typeInto(inputs(rowByLabel(insp, 'כותרת המסך'))[0], 'מסך הדוחות');
-  click(byText(insp, 'button', 'הגדרות סוג'));
-  const urlBox = findAll(insp, (n) => n.tag === 'input' && n.attrs.type === 'text' && n.className.indexOf('ltr') !== -1)[0] || inputs(rowByLabel(insp, 'כתובת המסך (http/https)'))[0];
-  typeInto(urlBox, 'javascript:alert(1)');
-  click(btn(inspector(app), 'הוספה'));
-  assert.match(errors(inspector(app)), /חייבת להתחיל ב-http/);
-  typeInto(urlBox, 'https://reports.example/app');
-  assert.strictEqual(findAll(inspector(app), (n) => n.tag === 'iframe').length, 0);
-  click(btn(inspector(app), 'הוספה'));
-  await flush();
-  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'iframe').length, 0, 'no third-party page in the builder');
-  await save(app);
-  const saved = diskItem(app, 'מסך הדוחות');
-  assert.strictEqual(saved.item.def.type, 'embed');
-  assert.strictEqual(saved.item.def.config.url, 'https://reports.example/app');
-  assert.strictEqual(saved.item.value, undefined);
 });

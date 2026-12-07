@@ -93,35 +93,6 @@ test('validate needs at least one visible option or entry: hidden ones do not co
   assert.strictEqual(FC.validate('checklist', { entries: [{ id: 'e1', label: 'x', hidden: true }] }).length, 1);
 });
 
-test('embed editor controls: url (ltr text) and an integer height bounded 200-1200', () => {
-  const ctl = FC.schemaFor('embed');
-  assert.deepStrictEqual(ctl.map((c) => c.key), ['url', 'height']);
-  assert.strictEqual(ctl[0].ltr, true);
-  assert.strictEqual(ctl[1].kind, 'number');
-  assert.strictEqual(ctl[1].int, true);
-  assert.strictEqual(ctl[1].min, 200);
-  assert.strictEqual(ctl[1].max, 1200);
-});
-
-test('embed validate: empty or http/https url is fine, javascript:/file: are errors', () => {
-  assert.deepStrictEqual(FC.validate('embed', { url: '', height: 480 }), []);
-  assert.deepStrictEqual(FC.validate('embed', { url: 'https://a.b/x', height: 480 }), []);
-  assert.deepStrictEqual(FC.validate('embed', { url: 'http://a.b', height: 200 }), []);
-  assert.strictEqual(FC.validate('embed', { url: 'javascript:alert(1)', height: 480 }).length, 1);
-  assert.strictEqual(FC.validate('embed', { url: 'file:///C:/x', height: 480 }).length, 1);
-  assert.strictEqual(FC.validate('embed', { url: 'M:\\x', height: 480 }).length, 1);
-});
-
-test('embed validate: height must be an integer from 200 to 1200', () => {
-  [199, 1201, 450.5, null, 'abc'].forEach((height) => assert.strictEqual(FC.validate('embed', { url: '', height }).length, 1, String(height)));
-  [200, 1200, 480].forEach((height) => assert.deepStrictEqual(FC.validate('embed', { url: '', height }), [], String(height)));
-});
-
-test('embed clean trims the url and leaves other keys alone', () => {
-  assert.deepStrictEqual(FC.clean('embed', { url: '  https://a.b/x  ', height: 300 }), { url: 'https://a.b/x', height: 300 });
-  assert.deepStrictEqual(FC.clean('embed', { url: null, height: 300 }), { url: '', height: 300 });
-});
-
 test('clean drops the old approval / go-no-go keys (role, roles): who approves is the performers of the field, never the config; a person field keeps its role', () => {
   assert.deepStrictEqual(FC.clean('approval', { role: 'qa', requireCommentOnReject: true }), { requireCommentOnReject: true });
   assert.deepStrictEqual(FC.clean('gonogo', { roles: ['qa'], rule: 'all' }), { rule: 'all' });

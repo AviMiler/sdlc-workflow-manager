@@ -79,7 +79,7 @@ test('criterion 3: an empty position stays unstaffed, with "יישאר לא מש
 });
 
 test('a template with a field that has no performers shows a blocking banner and a disabled "צור גירסה"; no version is written', async () => {
-  const app = await openNew(world(), (doc) => { delete doc.stages.reduce((f, s) => f || s.items.find((i) => i.def.type !== 'heading' && i.def.type !== 'info' && i.def.type !== 'embed'), null).access; });
+  const app = await openNew(world(), (doc) => { delete doc.stages.reduce((f, s) => f || s.items.find((i) => i.def.type !== 'heading' && i.def.type !== 'info'), null).access; });
   const view = app.$('view');
   assert.ok(findAll(view, (n) => has(n, 'banner-error') && /לא ניתן לפתוח גירסה מהתבנית/.test(textOf(n))).length === 1);
   const btn = byText(view, 'button', 'צור גירסה');

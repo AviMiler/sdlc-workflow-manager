@@ -354,3 +354,19 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
   assert.strictEqual(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'), undefined);
 });
+
+test('an old embed item in a version file renders as an unknown type: a note, no iframe, no "שנה כתובת", and the form still opens', async () => {
+  const app = await boot2b();
+  await openVersion(app, (d) => {
+    d.stages[0].items.push({
+      id: 'itm_emb00001', origin: { templateItemId: 'itm_emb00001' },
+      def: E.newElement({ type: 'embed', label: 'מסך הקופה', help: '', requirement: 'optional', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 99, config: { url: 'https://embed.example/x', height: 480 }, hidden: false }, YOSI, T0)
+    });
+  });
+  const row = rowOf(app, 'מסך הקופה');
+  assert.ok(row, 'the old item still has a row');
+  assert.match(textOf(row), /סוג שדה לא מוכר: embed/);
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'iframe').length, 0);
+  assert.strictEqual(byText(row, 'button', 'שנה כתובת'), undefined);
+  assert.ok(byText(app.$('view'), 'button', 'שמור'), 'the form is fully built');
+});

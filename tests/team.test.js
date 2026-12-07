@@ -6,7 +6,7 @@ const TEAM = require('../js/core/team.js');
 
 const meta = { rev: 1, by: { id: 'usr_x', name: 'x' }, at: '2026-12-04T09:00:00.000Z', note: '', history: [] };
 const acc = (performers) => Object.assign({}, meta, { performers });
-const field = (id, type, performers, over) => Object.assign({ id, def: Object.assign({ type, label: id, hidden: false, config: {} }, over || {}), access: acc(performers) }, type === 'heading' || type === 'info' || type === 'embed' ? { access: undefined } : {});
+const field = (id, type, performers, over) => Object.assign({ id, def: Object.assign({ type, label: id, hidden: false, config: {} }, over || {}), access: acc(performers) }, type === 'heading' || type === 'info' ? { access: undefined } : {});
 const stage = (id, items, hidden) => ({ id, def: { title: id, hidden: !!hidden }, items });
 const member = (hidden) => Object.assign({}, meta, { hidden: !!hidden });
 const docOf = (stages, team) => ({ stages, team: team || {} });
@@ -20,7 +20,7 @@ test('performersSpec reads "all" and a position list; the element metadata is no
 });
 
 test('performersSpec: a display-only field has no performers and is not damaged', () => {
-  ['heading', 'info', 'embed'].forEach((type) => assert.deepStrictEqual(TEAM.performersSpec(field('h', type, undefined)), { mode: 'none', positions: [], damaged: false }, type));
+  ['heading', 'info'].forEach((type) => assert.deepStrictEqual(TEAM.performersSpec(field('h', type, undefined)), { mode: 'none', positions: [], damaged: false }, type));
 });
 
 test('performersSpec: a value field without an access element, or with a malformed one, is damaged (closed for everyone)', () => {
@@ -65,7 +65,6 @@ test('validatePerformers: exactly {performers}; "all" or 1..50 unique position i
   ok({ performers: 'all' }, { type: 'approval', approvalMode: 'any' });
   ok({ performers: ['qa'] }, { type: 'gonogo' });
   bad({ performers: ['qa'] }, { type: 'heading' });
-  bad({ performers: 'all' }, { type: 'embed' });
 });
 
 // ---------- team keys and index ----------

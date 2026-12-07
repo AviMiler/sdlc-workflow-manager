@@ -112,7 +112,6 @@
 .icon-ft-list_risks { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M8 2.2l6 10.6H2z'/><path d='M8 6.6v3M8 11.4v.1'/></svg>"); }
 .icon-ft-heading { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><path d='M3.5 3v10M12.5 3v10M3.5 8h9'/></svg>"); }
 .icon-ft-info { --icon: var(--icon-info); }
-.icon-ft-embed { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='3' width='12' height='10' rx='1.5'/><path d='M2 6.5h12'/></svg>"); }
 
 /* ---------- layout: fixed header + side nav, content offset ---------- */
 body { padding-top: var(--header-height); padding-inline-start: var(--nav-width); }

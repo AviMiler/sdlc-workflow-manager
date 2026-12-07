@@ -104,18 +104,14 @@ test('rules, structure and field-definition edits need their version objects', (
   });
 });
 
-test('an embed field whose ONLY change is config.url needs version.screens.edit; any other change is a structure edit', () => {
+test('no def write opens a path around version.structure.edit: even a url-only change of an old embed item is a structure edit', () => {
   const doc = fresh();
   doc.stages[0].items.push(item('itm_embd0001', 'embed', 'Dash', { config: { url: 'https://a.example', height: 400 } }));
   const base = E.contentOf(doc.stages[0].items[3].def);
   const urlOnly = Object.assign({}, base, { config: Object.assign({}, base.config, { url: 'https://b.example' }) });
-  assert.deepStrictEqual(only(run({ 'item:itm_embd0001.def': d(urlOnly) }, doc), 'item:itm_embd0001.def').anyOf, [{ object: 'version.screens.edit', scope: V }]);
-  const urlAndLabel = Object.assign({}, urlOnly, { label: 'renamed' });
-  assert.deepStrictEqual(only(run({ 'item:itm_embd0001.def': d(urlAndLabel) }, doc), 'item:itm_embd0001.def').anyOf, [{ object: 'version.structure.edit', scope: V }]);
-  const urlAndHeight = Object.assign({}, base, { config: { url: 'https://b.example', height: 900 } });
-  assert.deepStrictEqual(only(run({ 'item:itm_embd0001.def': d(urlAndHeight) }, doc), 'item:itm_embd0001.def').anyOf, [{ object: 'version.structure.edit', scope: V }]);
+  assert.deepStrictEqual(only(run({ 'item:itm_embd0001.def': d(urlOnly) }, doc), 'item:itm_embd0001.def').anyOf, [{ object: 'version.structure.edit', scope: V }]);
   const textUrl = Object.assign({}, E.contentOf(doc.stages[0].items[1].def), { config: { url: 'x' } });
-  assert.deepStrictEqual(only(run({ 'item:itm_text0001.def': d(textUrl) }, doc), 'item:itm_text0001.def').anyOf, [{ object: 'version.structure.edit', scope: V }], 'a non-embed field never gets the url shortcut');
+  assert.deepStrictEqual(only(run({ 'item:itm_text0001.def': d(textUrl) }, doc), 'item:itm_text0001.def').anyOf, [{ object: 'version.structure.edit', scope: V }]);
 });
 
 test('linked screens need version.screens.edit', () => {

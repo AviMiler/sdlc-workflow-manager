@@ -123,15 +123,6 @@
 
   // --- version files -----------------------------------------------------------------------------------------------------------
 
-  const withoutUrl = (def) => { const c = E.deepClone(def) || {}; if (c.config && typeof c.config === 'object') delete c.config.url; return c; };
-
-  /** An embed field whose only change is config.url is a screens edit, not a structure edit. */
-  function isUrlOnlyEmbedEdit(fresh, itemId, newDef) {
-    const f = P.findItem(fresh, itemId);
-    if (!f || f.item.def.type !== 'embed' || !newDef || newDef.type !== 'embed') return false;
-    return E.contentEquals(withoutUrl(E.contentOf(f.item.def)), withoutUrl(newDef));
-  }
-
   function statusRequirements(res, path, entry, V, fresh, dirty, actor) {
     const value = entry.newContent && entry.newContent.value;
     if (value !== 'released') { res.requirements.push({ path, anyOf: [alt('version.status.set', V)] }); return; }
@@ -206,7 +197,7 @@
       case 'stageDef': need('version.structure.edit'); return;
       case 'itemDef':
         if (itemDefViolation(entry.newContent, fresh, dirty, p.itemId)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
-        need(isUrlOnlyEmbedEdit(fresh, p.itemId, entry.newContent) ? 'version.screens.edit' : 'version.structure.edit'); return;
+        need('version.structure.edit'); return;
       case 'stageAccess': res.invalid.push({ path, reason: 'forbidden-content' }); return; // a stage derives its positions from its fields: there is no stage-level list
       case 'itemAccess': performersRequirement(res, path, p, entry, fresh, dirty, V, 'version'); return;
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;

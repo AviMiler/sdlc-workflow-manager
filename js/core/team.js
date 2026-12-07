@@ -3,7 +3,7 @@
   'use strict';
 
   /** Field types that carry no value and so no performers (kept in step with fieldTypes.isDisplayOnly). */
-  const DISPLAY_ONLY = ['heading', 'info', 'embed'];
+  const DISPLAY_ONLY = ['heading', 'info'];
   const META_KEYS = ['rev', 'by', 'at', 'note', 'history'];
   const MAX_POSITIONS = 50;
   const POSITION_RE = /^[a-z][a-z0-9_]*$/;

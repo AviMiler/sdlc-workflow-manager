@@ -9,7 +9,7 @@ const T1 = '2026-11-30T09:10:00.000Z';
 const T2 = '2026-11-30T09:20:00.000Z';
 const T3 = '2026-11-30T09:30:00.000Z';
 
-const DISPLAY_ONLY = ['heading', 'info', 'embed'];
+const DISPLAY_ONLY = ['heading', 'info'];
 
 /** The performers a test field gets when the test names none: approvals belong to qa, go/no-go to qa + dba (counted per position), everything else to dev. */
 const defaultPerformers = (type) => (type === 'approval' ? ['qa'] : type === 'gonogo' ? ['qa', 'dba'] : ['dev']);

@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1319 pass. Verify: Go; security delta re-review was still running. Never opened in real Chrome on M:. Draft B (device identity) still draft.
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). `node tests/run.js`: 1309 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -17,20 +17,19 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-07: `embed` field type removed (catalog 25, no migration; old embed items = unknown type); `embedFrame.js` kept for linked screens; Go, 1309 tests.
 - 2026-12-07: version side drawer (left-edge handle, tabs "רשימות צד" + "מסכים מקושרים"), `sideLists` + `member-or-manager` tier; tags replace type; Go, 1319 tests.
 - 2026-12-06: "צוות" tab UX polish (cards, not table); Go, 1227 tests.
 - 2026-12-04: version-team model built, old lists/join requests/`version.fill` removed, schema 3; docs synced; Go, 1226 tests.
 - 2026-12-04: template delete of stages/fields; Go, 1255 tests.
-- 2026-12-04: "פרטי גירסה" group (`stg_vdetails`); Go, 1248 tests.
-- 2026-12-03: "הרשאות" screen UX redesign (presentation only); Go, 1213 tests.
 
 ## Next Steps
-0. SPEC updated 2026-12-07, NOT built: remove `embed` field type, drawer UX, link field as button, UI pass, read-only fields as plain data, `settings.versionManagerGrants` + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
+0. SPEC updated 2026-12-07, NOT built: drawer UX, link field as button, UI pass, read-only fields as plain data, `settings.versionManagerGrants` (global, includes release; owner 2026-12-07) + Permissions tab, tags multi-select combo (SPEC 5.2ב/5.3ג/5.10).
 1. Real-Chrome run from M: (folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
 2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).
 5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption; Draft B needs the owner.
-6. Details group: limit `session.rebase` whole-add guard to `stg_vdetails`; builder outline row not highlighted for an existing details field.
-7. Auto-refresh reloads iframes; dashboard search skips list rows; hiding a `list_table` column drops rows; conflict dialog shows raw JSON.
-8. Permissions screen: users table no horizontal scroll when narrow; tab not in URL hash; `versionForm.refreshOnce` ignores a non-ok re-read; hash routing untested on file://.
+6. Minor UI gaps: details group (limit `session.rebase` whole-add guard to `stg_vdetails`; outline row not highlighted); auto-refresh reloads iframes; dashboard search skips list rows; hiding a `list_table` column drops rows; conflict dialog shows raw JSON.
+7. Permissions screen: users table no horizontal scroll when narrow; tab not in URL hash; `versionForm.refreshOnce` ignores a non-ok re-read; hash routing untested on file://.
+8. `embed` follow-ups: old embed items show as damaged/unstaffed in team UI and may block a stage; no authorizer test for a screens-only actor on itemDef; linked-screen sandbox has allow-scripts+allow-same-origin.

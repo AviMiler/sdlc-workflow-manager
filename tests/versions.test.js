@@ -325,16 +325,6 @@ test('a new version starts with an empty linkedScreens map and the schema accept
   assert.deepStrictEqual(SCH.validateShape('version', v), { ok: true, errors: [] });
 });
 
-test('an embed field is copied from the template with its default url and no value element', () => {
-  const tpl = regular();
-  const stage0 = tpl.stages[0];
-  stage0.items.push(T.newItem('embed', { label: 'מסך הבדיקות', config: { url: 'https://qa.example/run' } }, DANA, T0));
-  const v = make(tpl);
-  const copy = label(v, 'מסך הבדיקות');
-  assert.strictEqual(copy.def.config.url, 'https://qa.example/run');
-  assert.strictEqual(copy.value, undefined);
-});
-
 test('templates never carry linkedScreens, and pulling from a template leaves a version\'s linkedScreens alone', () => {
   const tpl = regular();
   assert.strictEqual(tpl.linkedScreens, undefined);

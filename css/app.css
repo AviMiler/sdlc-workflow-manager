@@ -834,5 +834,5 @@ tr.is-hidden { opacity: .55; }
 
 /* Print-only blocks (e.g. the dynamic list print table): hidden on screen, shown by css/print.css. */
 .print-only { display: none; }
-/* Print-only text lines (embedded screen link, linked-screens list): hidden on screen, shown by css/print.css. */
+/* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */
 .print-block { display: none; }

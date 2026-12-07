@@ -19,7 +19,7 @@
     { id: 'version.gate.override', group: GROUPS[0], label: 'עקיפת שער שחרור', description: 'שחרור למרות אזהרת שער השחרור', scope: 'V' },
     { id: 'version.structure.edit', group: GROUPS[0], label: 'עריכת מבנה גירסה', description: 'שלבים ושדות בטאב "מבנה"', scope: 'V' },
     { id: 'version.rules.edit', group: GROUPS[0], label: 'עריכת כללי אכיפה בגירסה', description: 'כללי האכיפה ברמת הגירסה', scope: 'V' },
-    { id: 'version.screens.edit', group: GROUPS[0], label: 'מסכים מקושרים', description: 'מסכים מקושרים וכתובת שדה embed', scope: 'V' },
+    { id: 'version.screens.edit', group: GROUPS[0], label: 'מסכים מקושרים', description: 'מסכים מקושרים', scope: 'V' },
     { id: 'version.archive', group: GROUPS[1], label: 'ארכיון ושחזור', description: 'מסך הארכיון ושחזור גירסה לפעילות', scope: 'V' },
     { id: 'template.view', group: GROUPS[2], label: 'צפייה בתבניות', description: 'צפייה ברשימת התבניות ובתוכנן', scope: 'G' },
     { id: 'template.create', group: GROUPS[2], label: 'יצירת תבניות', description: 'יצירה ושכפול של תבנית', scope: 'G' },

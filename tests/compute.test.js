@@ -171,11 +171,3 @@ test('isActiveStatus: everything except released and cancelled', () => {
   ['planning', 'development', 'testing', 'ready', 'on_hold'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), true, s));
   ['released', 'cancelled'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), false, s));
 });
-
-test('an embed field changes neither version progress nor stage state', () => {
-  const doc = makeVersionDoc();
-  const before = JSON.stringify([C.versionProgress(doc), C.stageState(P.findStage(doc, 'stg_aaaaaaaa'))]);
-  P.findStage(doc, 'stg_aaaaaaaa').items.push(item('itm_emb00001', 'embed', 'מסך', { requirement: 'block', config: { url: 'https://a.b', height: 480 } }));
-  assert.strictEqual(C.isCounted(P.findItem(doc, 'itm_emb00001').item), false);
-  assert.strictEqual(JSON.stringify([C.versionProgress(doc), C.stageState(P.findStage(doc, 'stg_aaaaaaaa'))]), before);
-});

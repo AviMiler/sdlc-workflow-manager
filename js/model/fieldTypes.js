@@ -118,13 +118,12 @@
     list_kv: listType('מפתח וערך', 'זוגות של מפתח וערך, כמו הגדרות או גרסאות', 'list_kv'),
     list_risks: listType('סיכונים ובעיות', 'סיכונים עם חומרה; סיכון פתוח בחומרה גבוהה חוסם', 'list_risks'),
     heading: { label: 'כותרת', group: 'display', description: 'כותרת משנה שמחלקת את השלב לקבוצות', displayOnly: true, defaultConfig: () => ({ text: '' }) },
-    info: { label: 'הנחיה', group: 'display', description: 'הנחיה או אזהרה למי שממלא את הטופס', displayOnly: true, defaultConfig: () => ({ text: '', tone: 'info' }) },
-    embed: { label: 'מסך מוטמע', group: 'display', description: 'מסך של מערכת אחרת בתוך הטופס, עם מסך מלא ופתיחה בחלון חדש', displayOnly: true, defaultConfig: () => ({ url: '', height: 480 }) }
+    info: { label: 'הנחיה', group: 'display', description: 'הנחיה או אזהרה למי שממלא את הטופס', displayOnly: true, defaultConfig: () => ({ text: '', tone: 'info' }) }
   };
 
   /** @param {string} type @returns {boolean} */
   const isKnown = (type) => Object.prototype.hasOwnProperty.call(TYPES, type);
-  /** @param {string} type @returns {boolean} true for heading/info/embed (no value, never counted) */
+  /** @param {string} type @returns {boolean} true for heading/info (no value, never counted) */
   const isDisplayOnly = (type) => isKnown(type) && !!TYPES[type].displayOnly;
   /** @param {string} type @returns {boolean} true for types whose value has per-key entries (checklist, gonogo, approval of kind "all") */
   const hasEntries = (type) => isKnown(type) && !!TYPES[type].hasEntries;

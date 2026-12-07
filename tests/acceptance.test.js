@@ -470,31 +470,18 @@ test('criterion 13: an open list_tasks row appears in the assignee My Tasks and 
   assert.deepStrictEqual(myTasks({ id: YOSI.id, roles: [] }), []);
 });
 
-test('criterion 14 (logic part): an embed field carries its url in the field definition, has no value, and never affects progress or the CSV', async () => {
-  const w = await world();
-  const stageId = w.doc.stages[0].id;
-  const before = C.versionProgress(w.doc);
-  const emb = T.newItem('embed', { label: 'מסך הבדיקות', config: { url: 'https://qa.example/run', height: 600 } }, DANA, T0, { id: 'itm_emb00001' });
-  const a = await client(w, DANA);
-  a.session.addItem(stageId, emb);
-  assert.strictEqual((await a.save()).status, 'saved');
-  const disk = w.fs.peek(w.path);
-  const saved = item(disk, 'מסך הבדיקות');
-  assert.strictEqual(saved.def.config.url, 'https://qa.example/run');
-  assert.strictEqual(saved.value, undefined);
-  assert.deepStrictEqual(C.versionProgress(disk), before);
-  assert.strictEqual(CSV.versionCsv(disk, { userName: (i) => i, roleName: (i) => i }).indexOf('qa.example'), -1);
-
-  const b = await client(w, YOSI);
-  const def = E.contentOf(b.session.get('item:itm_emb00001.def'));
-  b.session.set('item:itm_emb00001.def', Object.assign(def, { config: Object.assign({}, def.config, { url: 'https://qa.example/v2' }) }), 'המערכת עברה כתובת');
-  assert.strictEqual((await b.save()).status, 'saved');
-  assert.strictEqual(item(w.fs.peek(w.path), 'מסך הבדיקות').def.config.url, 'https://qa.example/v2');
+test('criterion 14 (logic part): there is no embed field type; a screen with an unsafe address is refused as a linked screen', () => {
+  const LS = require('../js/model/linkedScreens.js');
+  const F = require('../js/model/fieldTypes.js');
+  assert.strictEqual(F.isKnown('embed'), false);
+  assert.strictEqual(F.catalog().some((t) => t.id === 'embed'), false);
+  assert.throws(() => T.newItem('embed', { label: 'מסך הבדיקות' }, DANA, T0), /Unknown field type/);
+  ['javascript:alert(1)', 'file:///C:/x', 'M:\\screens', 'https://user:pw@qa.example/run'].forEach((bad) => assert.strictEqual(LS.validate({ name: 'x', url: bad }).length, 1, bad));
+  assert.deepStrictEqual(LS.validate({ name: 'x', url: 'https://qa.example/run' }), []);
 });
 
 test('criterion 15: two users add linked screens at the same time without a conflict; edit and hide work; javascript: and file: addresses are refused', async () => {
   const LS = require('../js/model/linkedScreens.js');
-  const FC = require('../js/model/fieldConfig.js');
   const w = await world();
   const a = await client(w, YOSI);
   const b = await client(w, RINA);
@@ -522,6 +509,5 @@ test('criterion 15: two users add linked screens at the same time without a conf
 
   ['javascript:alert(1)', 'file:///C:/x', 'M:\screens'].forEach((bad) => {
     assert.strictEqual(LS.validate({ name: 'x', url: bad }).length, 1, bad);
-    assert.strictEqual(FC.validate('embed', { url: bad, height: 480 }).length, 1, bad);
   });
 });

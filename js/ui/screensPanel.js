@@ -109,7 +109,7 @@
       if (key === viewerKey) return;
       viewerKey = key;
       if (viewer) viewer.destroy();
-      viewer = sel ? EF.frame({ url: sel.url, title: sel.name, fill: true }) : null;
+      viewer = sel ? EF.frame({ url: sel.url, title: sel.name }) : null;
       root.VT.dom.mount(viewerHost, viewer ? viewer.el : h('p', { class: 'muted' }, 'בחרו מסך מהרשימה כדי להציג אותו כאן'));
     }
 

@@ -13,7 +13,6 @@
   const C = root.VT.ui.controls;
   const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
-  const E = root.VT.elements;
   const TEAM = root.VT.team;
 
   /**
@@ -24,7 +23,6 @@
    * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
-   * @property {boolean} [screensReadOnly] the user lacks version.screens.edit: an embed field's "change address" is hidden
    * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user who is not a performer (or not on that slot's position)
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
    * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
@@ -62,7 +60,7 @@
     const display = F.isDisplayOnly(item().def.type);
 
     const env = {
-      ctx, item, doc: () => session.working, readOnly: !!o.readOnly, screensReadOnly: !!o.screensReadOnly, lockDecisions: !!o.lockDecisions,
+      ctx, item, doc: () => session.working, readOnly: !!o.readOnly, lockDecisions: !!o.lockDecisions,
       /** per field: no valid performers (damaged), or the user is not one of them (a position nobody is assigned to locks the field for everyone) */
       get performReadOnly() { return TEAM.performersSpec(item()).damaged || (o.canPerform ? !o.canPerform(item()) : false); },
       /** @param {string} key a position id @returns {boolean} the user may act for that position's slot of an "all" approval / go-no-go */
@@ -96,12 +94,6 @@
         o.onChange();
       },
       isSavedRow: (rowId) => !!P.getAt(session.base, valuePath + '.entries.' + rowId),
-      // embed field (embedFrame.js): the address lives in the field definition, not in a value
-      setEmbedUrl(url, note) {
-        const d = E.contentOf(item().def);
-        session.set('item:' + itemId + '.def', Object.assign(d, { config: Object.assign({}, d.config, { url }) }), note);
-        o.onChange();
-      },
       now: () => ctx.now()
     };
 

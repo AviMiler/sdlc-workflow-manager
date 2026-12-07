@@ -251,8 +251,7 @@
   /** One renderer per type id of VT.fieldTypes.catalog(). */
   const RENDERERS = {
     task, status, checklist, approval, gonogo, text, textarea, number, date: dateInput('date', 'date'), datetime: dateInput('datetime-local', 'datetime'),
-    select, multiselect, person, link, testResults, heading, info,
-    embed: (item, env) => root.VT.ui.embedFrame.field(item, env)
+    select, multiselect, person, link, testResults, heading, info
   };
 
   L.LIST_TYPES.forEach((t) => { RENDERERS[t] = (item, env) => root.VT.ui.listWidget.render(item, env); });

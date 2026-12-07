@@ -108,13 +108,3 @@ test('columns editor: a select column embeds the options editor (add an option, 
   H.click(byText(optRow, 'button', 'הסרה'));
   assert.strictEqual(r.config.columns[1].options[0].hidden, true);
 });
-
-test('embed config editor: the height box carries the 200-1200 bounds from the schema and the url box edits config.url', async () => {
-  const r = await setup('embed', { url: '', height: 480 });
-  const inputs = findAll(r.el, (n) => n.tag === 'input');
-  const num = inputs.find((n) => n.attrs.type === 'number');
-  assert.strictEqual(num.attrs.min, '200');
-  assert.strictEqual(num.attrs.max, '1200');
-  H.typeInto(inputs.find((n) => n.attrs.type !== 'number'), 'https://a.b/x');
-  assert.strictEqual(r.config.url, 'https://a.b/x');
-});

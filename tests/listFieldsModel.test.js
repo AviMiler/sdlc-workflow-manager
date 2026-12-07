@@ -32,13 +32,13 @@ const task = (title, assignee, status, dueDate, over) => rowEl({ title, assignee
 
 // ---------- registry ----------
 
-test('the catalog lists 26 types; the eight list types sit in the "lists" group with distinct one-line Hebrew descriptions', () => {
+test('the catalog lists 25 types; the eight list types sit in the "lists" group with distinct one-line Hebrew descriptions', () => {
   const cat = F.catalog();
-  assert.strictEqual(cat.length, 26);
+  assert.strictEqual(cat.length, 25);
   const lists = cat.filter((t) => t.group === 'lists');
   assert.deepStrictEqual(lists.map((t) => t.id), L.LIST_TYPES);
   lists.forEach((t) => assert.match(t.description, /[א-ת]/, t.id));
-  assert.strictEqual(new Set(cat.map((t) => t.description)).size, 26);
+  assert.strictEqual(new Set(cat.map((t) => t.description)).size, 25);
   L.LIST_TYPES.forEach((t) => { assert.strictEqual(F.isKnown(t), true); assert.strictEqual(F.hasEntries(t), true); assert.strictEqual(F.isDisplayOnly(t), false); });
 });
 

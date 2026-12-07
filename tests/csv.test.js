@@ -86,14 +86,10 @@ test('dashboardCsv writes one row per summary with Hebrew headers and a BOM', ()
   assert.strictEqual(lines[1], 'גבייה,4.2,4.2.0,דחוף; ליבה,development,2026-12-20,40,חסום; באיחור');
 });
 
-test('versionCsv leaves out embed fields and never contains a linked screen url', () => {
+test('versionCsv never contains a linked screen url or name', () => {
   const doc = makeVersionDoc();
-  P.findStage(doc, 'stg_aaaaaaaa').items.push({ id: 'itm_emb00001', origin: {}, def: E.newElement({ type: 'embed', label: 'מסך הקופה', config: { url: 'https://embed.example/x', height: 480 }, hidden: false, order: 99, requirement: 'optional' }, DANA, T1) });
   doc.linkedScreens = { scr_aaaaaaaa: E.newElement({ hidden: false, order: 10, name: 'דוחות', url: 'https://linked.example/y' }, DANA, T1) };
-  const rows = CSV.versionRows(doc, ctx);
-  assert.strictEqual(rows.find((r) => r[1] === 'מסך הקופה'), undefined);
   const out = CSV.versionCsv(doc, ctx);
-  assert.ok(out.indexOf('embed.example') === -1);
   assert.ok(out.indexOf('linked.example') === -1);
   assert.ok(out.indexOf('דוחות') === -1);
 });

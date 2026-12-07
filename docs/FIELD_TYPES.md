@@ -54,7 +54,7 @@
 8 סוגים שבהם **הממלא** מוסיף, עורך ומסיר שורות בזמן העבודה בגירסה (לא רק בונה התבנית). בתבנית מוגדר רק ה־`config`; אין שורות בתבנית, ושכפול שדה לא מעתיק שורות.
 
 ### עקרונות משותפים
-- **מזהה סוג:** קידומת `list_`. שמונת הסוגים: `list_table`, `list_checklist`, `list_links`, `list_text`, `list_tasks`, `list_runbook`, `list_kv`, `list_risks`. סך הכול 26 סוגי שדות (17 + 8 + `embed`, ראו "תצוגה בלבד").
+- **מזהה סוג:** קידומת `list_`. שמונת הסוגים: `list_table`, `list_checklist`, `list_links`, `list_text`, `list_tasks`, `list_runbook`, `list_kv`, `list_risks`. סך הכול 25 סוגי שדות (17 + 8).
 - **שורה = אלמנט** (DATA_MODEL §2) בנתיב `item.value.entries.<rowId>`, עם מזהה `row_` + 8 תווי base36. מבנה שורה:
   `{ "rev", "by", "at", "note", "history", "hidden": false, "order": 10, "data": { … } }`.
   `data` נקבע לפי הסוג (טבלאות למטה). שורה חדשה נוצרת עם `rev: 1`.

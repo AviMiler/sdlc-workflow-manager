@@ -291,9 +291,8 @@
 .lw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .lw-empty { margin: 0; }
 
-/* ---- Embedded screens (js/ui/embedFrame.js): header, sandboxed iframe, full-screen overlay. Tokens only. ---- */
-.embed-field { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; width: 100%; }
-.embed-frame { display: flex; flex-direction: column; width: 100%; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); overflow: hidden; }
+/* ---- Embedded screens (js/ui/embedFrame.js, linked-screens panel): header, sandboxed iframe, full-screen overlay. Tokens only. ---- */
+.embed-frame { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); overflow: hidden; }
 .embed-head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-2); border-bottom: 1px solid var(--c-border); }
 .embed-title { font-weight: var(--fw-semibold); }
 .embed-host { color: var(--c-muted); font-size: var(--fs-sm); }
@@ -301,12 +300,9 @@
 .embed-open { color: var(--c-primary); font-size: var(--fs-sm); text-decoration: none; }
 .embed-open:hover { text-decoration: underline; }
 .embed-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.embed-iframe { display: block; width: 100%; border: 0; background: var(--c-surface); }
+.embed-iframe { display: block; flex: 1 1 auto; width: 100%; height: 100%; min-height: 320px; border: 0; background: var(--c-surface); }
 .embed-empty { padding: var(--sp-5); text-align: center; }
 .embed-hint { padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); border-top: 1px solid var(--c-border-subtle); }
-.embed-frame.is-fill { height: 100%; }
-.embed-frame.is-fill .embed-iframe { flex: 1 1 auto; min-height: 320px; height: 100%; }
 .embed-frame.is-overlay { position: fixed; inset: 0; z-index: 90; border: 0; border-radius: 0; background: var(--c-surface); }
 .embed-frame.is-overlay .embed-iframe, .embed-frame.is-fullscreen .embed-iframe { flex: 1 1 auto; height: 100% !important; min-height: 0; }
 .embed-frame.is-fullscreen { height: 100%; border-radius: 0; }
-.embed-preview { border-style: dashed; }
