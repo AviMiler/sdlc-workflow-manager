@@ -71,7 +71,7 @@ VersionTracker/
 - תפקיד יכול להיות `hidden: true`, וגם ניתן למחיקה (`deleteRole`). רשימת התפקידים הפעילים (`activeRoles`) לא כוללת מוסתרים; תפקיד מוסתר שכבר משויך נשמר.
 - **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (מזהי תפקיד ב־`performers` של `item.access` ובמפתחות `team`, §11). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים, משתמשים מוסתרים וקבצים לא קריאים. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. מזהה שנמחק אינו נוצר מחדש. מערכות: הסתרה בלבד.
 - `archiveAfterDays` ו־`refreshSeconds` הם ערכים סקלריים בקובץ, ללא `rev`: האחרון שכותב גובר (last-writer-wins).
-- **מתוכנן (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2.
+- **נבנה (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2 (ב"אתחול").
 
 ## 4. `config/users.json`
 ```json
@@ -90,7 +90,7 @@ VersionTracker/
 ```
 כל משתמש הוא אלמנט נפרד. שני רישומים בו־זמנית לא מתנגשים.
 
-**מתוכנן (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `provisioned` / `active`); `schemaVersion` 2.
+**נבנה (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `provisioned` / `active`); `schemaVersion` 2.
 
 ## 5. `templates/<templateId>.json`
 > **מבנה v3 (נוכחי):** `schemaVersion: 3`; אין `ownerRole` ואין `stage.access`; לכל שדה שאינו לתצוגה בלבד אלמנט `item.access` = `{ "performers": "all" | [positionId] }` (חובה, §11), ובשדה `approval` גם `def.config.approvalMode`. הדוגמה שלהלן מציגה צורה ישנה לצורך המבנה הכללי בלבד (בלי `access` ו־`ownerRole`): אין עוד טיפול בסכמה ישנה.

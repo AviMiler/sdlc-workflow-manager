@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Documentation only: stale "planned"/"not yet planned" wording updated to built/decided in DATA_MODEL §3-4, PERMISSIONS_DESIGN §12.1 and FEATURES_DRAFT §A.
+
 - 2026-12-08: Small UI gaps closed (owner-approved, in spec): "פרטי גירסה" outline highlight, version redraw keeps drawer iframes, read-only side lists as plain data, permissions tab in the URL hash, non-ok re-read banner, horizontal scroll of the users table, 4 new tests. 1430 tests.
 
 - 2026-12-08: Authorizer: removed the dead exemption that let anyone create a template identical to a built-in default without `template.create` (no template install since the owner dropped sample templates). Other Layer A follow-ups marked not needed (owner).
