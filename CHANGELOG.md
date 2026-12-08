@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Documentation only: owner marked the team UI gaps (AGENT_CONTEXT Next Steps 3) not needed.
+
 - 2026-12-08: Documentation only: owner marked all team security follow-ups (AGENT_CONTEXT Next Steps 2) not needed: they need hand-edited requests or files, or have no visible effect, and permissions prevent mistakes rather than enforce security. SPEC §5.2ב known limitations note the decision.
 
 - 2026-12-08: Documentation only: the owner ran the tool in real Chrome from the network drive (M:) and it works. AGENT_CONTEXT Next Steps 1 closed.

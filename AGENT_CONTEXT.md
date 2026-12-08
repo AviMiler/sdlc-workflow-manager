@@ -18,6 +18,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-08: owner marked Next Steps 3 (team UI gaps) not needed.
 - 2026-12-08: owner marked all Next Steps 2 (team security follow-ups) not needed.
 - 2026-12-08: owner confirmed a real-Chrome run from the network drive works (Next Steps 1 closed).
 - 2026-12-08: interactive setup tour (`tour.js` engine + `setupTours.js`; `data-tour` anchors; first-run welcome); rest of docs/IMPROVEMENTS.md marked not needed by the owner; 1418 tests; full flow verified in headless Chromium.
@@ -31,7 +32,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 ## Next Steps
 1. Done 2026-12-08: owner ran the tool in real Chrome from the network drive, works. Side lists still skipped review-code/security/tests (owner asked to shorten).
 2. Not needed (owner 2026-12-08): team security follow-ups (nested by/at/rev in whole adds and `createVersion`; performers repoint then fill; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta; grants drop unknown ids; grants save bar created read-only). Only reachable by hand-edited requests/files or invisible in the UI; permissions are for preventing mistakes, not security.
-3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); cause `template-missing` misleading for newer templates.
+3. Not needed (owner 2026-12-08): team UI gaps (dashboard shows a generic warning for a non-object team, the team tab explains it; `template-missing` wording for a newer-schema template, never happens with one shared tracker.html).
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).
 5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption.
 6. Minor UI gaps: details group (limit `session.rebase` whole-add guard to `stg_vdetails`; outline row not highlighted); auto-refresh reloads iframes; dashboard search skips list rows; side-list panel read-only still disabled controls; no test for locked→open keeping typed value; no UI test that `fieldRow` hides NA on a slotted field. Hiding a `list_table` column stops counting rows only filled there: documented (FIELD_TYPES), changing it needs the owner.
