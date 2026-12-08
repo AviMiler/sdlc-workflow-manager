@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Dashboard free-text search now also matches the counted rows of visible list fields (CSV wording, assignees by name); side lists stay out per SPEC 5.3ג. `embed` follow-ups closed: the tool was not used before 2026-12-07 (owner).
+
 - 2026-12-08: Documentation only: stale "planned"/"not yet planned" wording updated to built/decided in DATA_MODEL §3-4, PERMISSIONS_DESIGN §12.1 and FEATURES_DRAFT §A.
 
 - 2026-12-08: Small UI gaps closed (owner-approved, in spec): "פרטי גירסה" outline highlight, version redraw keeps drawer iframes, read-only side lists as plain data, permissions tab in the URL hash, non-ok re-read banner, horizontal scroll of the users table, 4 new tests. 1430 tests.

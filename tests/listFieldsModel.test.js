@@ -223,3 +223,20 @@ test('pathLabel of a list row names the row by its content; a row id the doc doe
   assert.strictEqual(FMT.pathLabel(doc, 'item:itm_list0001.value.entries.row_zzzzzzzz'), 'פיתוח › רשימה (ערך: row_zzzzzzzz)');
   assert.strictEqual(FMT.pathLabel(makeVersionDoc(), 'item:itm_gng00001.value.entries.qa'), 'שחרור › Go/No-Go (ערך: qa)');
 });
+
+test('dashboard search: words in counted rows of a list field find the version (with assignee names); hidden or empty rows and hidden fields do not', () => {
+  const doc = docWith('list_tasks', {
+    row_aaaaaaaa: task('לעדכן DNS', YOSI.id, 'open'),
+    row_bbbbbbbb: task('שורה מוסתרת', null, 'open', null, { hidden: true })
+  });
+  const ctx = { productName: (i) => i, userName: (id) => (id === YOSI.id ? YOSI.name : id) };
+  const rows = D.buildDashboard([{ file: 'f.json', state: 'ok', doc }], ctx, NOW).rows;
+  const found = (text) => D.filterRows(rows, { text }, NOW).length;
+  assert.strictEqual(found('dns'), 1, 'row title, case-insensitive');
+  assert.strictEqual(found(YOSI.name.split(' ')[0]), 1, 'assignee shown by name');
+  assert.strictEqual(found('dns ' + rows[0].name), 1, 'words may come from the row and the version name');
+  assert.strictEqual(found('מוסתרת'), 0, 'hidden row');
+  listOf(doc).def = E.applyChange(listOf(doc).def, Object.assign({}, E.contentOf(listOf(doc).def), { hidden: true }), DANA, T0, '');
+  const hiddenRows = D.buildDashboard([{ file: 'f.json', state: 'ok', doc }], ctx, NOW).rows;
+  assert.strictEqual(D.filterRows(hiddenRows, { text: 'dns' }, NOW).length, 0, 'hidden field');
+});

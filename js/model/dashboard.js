@@ -71,6 +71,18 @@
   }
 
   /**
+   * The text of the counted rows of every visible list field (visible stages), one row per line, as in the version CSV (FIELD_TYPES "חיפוש בדשבורד").
+   * Searched by the free-text filter only. Side lists are left out (SPEC 5.3ג: not in the dashboard search). A damaged list never costs the dashboard row: its text is skipped.
+   * @param {Object} doc version document @param {{userName?:(id:string)=>string}} ctx @returns {string}
+   */
+  function listTextOf(doc, ctx) {
+    const tctx = { userName: ctx && typeof ctx.userName === 'function' ? ctx.userName : (id) => id };
+    const items = [];
+    C.visibleStages(doc).forEach((s) => C.visibleValueItems(s).forEach((i) => { if (L.isList(i.def.type)) items.push(i); }));
+    return items.map((i) => { try { return L.csvValue(i, tctx); } catch (e) { return ''; } }).filter(Boolean).join('\n');
+  }
+
+  /**
    * Dashboard rows for loaded entries: versions.summarize plus the fields filters need (file, productId, notes, assigneeIds, isMine)
    * and alertList (see alerts). Entries that cannot be summarized become warnings; summarize is never called on them.
    * @param {Entry[]} entries @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, isMine?:(doc:Object)=>boolean}} ctx isMine marks the versions of the signed-in user (member or manager); absent = all mine
@@ -85,7 +97,8 @@
         const m = (k) => doc.meta[k].value;
         const row = Object.assign(V.summarize(doc, ctx, now), {
           file, productId: m('productId'), notes: doc.meta.notes && doc.meta.notes.value ? String(doc.meta.notes.value) : '',
-          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now), isMine: ctx.isMine ? !!ctx.isMine(doc) : true
+          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now), isMine: ctx.isMine ? !!ctx.isMine(doc) : true,
+          listText: listTextOf(doc, ctx)
         });
         out.rows.push(row);
         out.docs.push(doc);
@@ -143,13 +156,13 @@
 
   /** @param {Object} row @param {string[]} keys @returns {string} lower-cased text of the given row fields */
   const haystack = (row, keys) => keys.map((k) => (row[k] === undefined || row[k] === null ? '' : String(row[k]))).join('\n').toLowerCase();
-  const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'notes'];
+  const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'notes', 'listText'];
 
   /**
    * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. scope "mine" keeps rows with isMine !== false, except
    * while a text search is set (searching shows everything).
    * Date range is inclusive on plannedRelease; rows without a date are excluded while a range is set. Text: every whitespace-separated word must occur,
-   * case-insensitively, in name, version number, product or notes.
+   * case-insensitively, in name, version number, product, notes or the rows of the version's list fields (listText; not side lists); words may come from different places.
    * kpi: see matchesKpi.
    * @param {Object[]} rows @param {Partial<Filters>|null} filters @param {Date|string|number} [now] today's date for the "soon" KPI
    * @returns {Object[]} new array, input untouched
