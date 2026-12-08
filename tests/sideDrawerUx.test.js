@@ -194,3 +194,26 @@ test('a stored width outside the clamp is corrected when the drawer is built', a
   await flush();
   assert.strictEqual(widthPx(app), SD.MAX_WIDTH);
 });
+
+test('a window resize re-clamps the drawer width without changing the remembered width; widening restores it', async () => {
+  const app = await bootSignedIn();
+  app.win.innerWidth = 1600;
+  app.win.localStorage.setItem('vt.drawerWidth', '640');
+  app.ctx = app.VT.ui.app.ctx;
+  app.ctx.settings.products.list.push(PRODUCT);
+  const doc = makeVersionDoc();
+  doc.meta.productId.value = PRODUCT.id;
+  app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+  await app.ctx.nav('version', { file: VFILE });
+  await flush();
+  assert.strictEqual(widthPx(app), 640);
+  const resize = () => (app.handlers.resize || []).forEach((fn) => fn());
+  app.win.innerWidth = 500;
+  resize();
+  assert.strictEqual(widthPx(app), app.VT.ui.sideDrawer.clampWidth(640, 500));
+  assert.ok(widthPx(app) < 640);
+  assert.strictEqual(app.win.localStorage.getItem('vt.drawerWidth'), '640');
+  app.win.innerWidth = 1600;
+  resize();
+  assert.strictEqual(widthPx(app), 640);
+});

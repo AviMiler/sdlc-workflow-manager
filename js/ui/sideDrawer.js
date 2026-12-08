@@ -149,9 +149,17 @@
       paint();
     }
 
+    /** A window resize re-clamps the remembered width (so a narrowed window never keeps an over-wide drawer, and widening restores it); the remembered value is not changed. */
+    const onResize = () => { setWidth(storedWidth(), false); };
+    if (root.addEventListener) root.addEventListener('resize', onResize);
+
     drawer.style.width = width + 'px';
     paint();
-    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, setWidth: (px) => setWidth(px, true), getWidth: () => width, destroy: () => root.document.removeEventListener('keydown', onKey) };
+    function destroy() {
+      root.document.removeEventListener('keydown', onKey);
+      if (root.removeEventListener) root.removeEventListener('resize', onResize);
+    }
+    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, setWidth: (px) => setWidth(px, true), getWidth: () => width, destroy };
   }
 
   const VT = (root.VT = root.VT || {});
