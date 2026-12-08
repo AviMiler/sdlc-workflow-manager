@@ -25,6 +25,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - 2026-12-08: interactive setup tour (`tour.js` + `setupTours.js`; `data-tour` anchors); rest of docs/IMPROVEMENTS.md not needed (owner).
 
 ## Next Steps
+0. 2026-12-08: owner checked today's changes on M: in Chrome (team-damaged alert, list-row search, iframes kept on refresh, users table scroll, permissions tab after F5): all work.
 1. Not needed (owner 2026-12-08): team security follow-ups (nested by/at/rev, performers repoint, `createVersion` skipping rules/linkedScreens/meta, grants edge cases), nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW, `template-missing` wording. Permissions prevent mistakes, not attacks. Side lists skipped review-code/security/tests (owner asked to shorten).
 2. Done 2026-12-08: outline highlight for "פרטי גירסה", iframes kept on redraw, read-only side lists as data, locked->open and slotted-NA tests, users table scroll, permissions tab in hash (`#/permissions?tab=<id>`), non-ok re-read banner, screens-only authorizer test; hash routing on file:// works (owner on M:).
 3. Done 2026-12-08: dashboard search over list-field rows (not side lists). Closed: old `embed` items (tool never used before 2026-12-07, owner).
