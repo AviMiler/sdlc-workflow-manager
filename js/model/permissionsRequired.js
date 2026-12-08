@@ -6,7 +6,6 @@
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const R = isNode ? require('./rules.js') : root.VT.rules;
-  const D = isNode ? require('./defaults.js') : root.VT.defaults;
   const U = isNode ? require('./users.js') : root.VT.users;
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
@@ -312,17 +311,8 @@
 
   // --- whole-file operations ------------------------------------------------------------------------------------------------
 
-  /** @returns {boolean} the document is exactly one of the shipped default templates (rebuilt from the code with the document's own timestamp) at its own path: nothing the caller says is trusted */
-  function isGenuineDefault(file, doc) {
-    try {
-      const built = D.buildDefaultTemplates(doc.def.at).find((t) => t.doc.id === doc.id);
-      return !!built && built.path === file && E.contentEquals(built.doc, doc);
-    } catch (e) { return false; }
-  }
-
-  function createTemplate(res, file, doc) {
-    if (isGenuineDefault(file, doc)) res.exempt.push({ path: file, reason: 'default-template' });
-    else res.requirements.push({ path: file, anyOf: [alt('template.create', null)] });
+  function createTemplate(res, file) {
+    res.requirements.push({ path: file, anyOf: [alt('template.create', null)] });
   }
 
   /**
@@ -343,7 +333,7 @@
     const bad = () => res.invalid.push({ path: file, reason: 'unknown-path' });
     if (op === 'create') {
       if (kind === 'version') { if (facts.archiveNameTaken === true) res.invalid.push({ path: file, reason: 'forbidden-document' }); else createVersion(res, file, doc, ctx.actor, facts); }
-      else if (kind === 'template') createTemplate(res, file, doc);
+      else if (kind === 'template') createTemplate(res, file);
       else if (kind === 'settings' || kind === 'users' || kind === 'permissions') res.requirements.push({ path: file, anyOf: [alt('permissions.manage', null)] }); // only reached while permissions are enforced
       else bad();
     } else if (op === 'write') {

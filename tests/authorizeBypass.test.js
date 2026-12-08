@@ -231,14 +231,14 @@ test('1. an archived version of another system cannot be deleted through a forge
   assert.strictEqual(fs.files.has(AF), true, 'the archived copy survives');
 });
 
-test('2. a forged default template (wrong path, tampered content) is refused; the genuine install still works', async () => {
+test('2. creating a template needs template.create, even one identical to a built-in default (no default-template exemption)', async () => {
   const { store } = world();
   const genuine = D.buildDefaultTemplates(NOW)[0];
   const forged = E.deepClone(genuine.doc);
   forged.stages[0].items[0].def.label = 'forged';
   assert.strictEqual((await store.createDocument(genuine.path, forged, { actor: OUT })).status, 'forbidden');
   assert.strictEqual((await store.createDocument('templates/other.json', genuine.doc, { actor: OUT })).status, 'forbidden');
-  assert.strictEqual((await store.createDocument(genuine.path, genuine.doc)).status, 'created');
+  assert.strictEqual((await store.createDocument(genuine.path, genuine.doc, { actor: OUT })).status, 'forbidden', 'an exact default at its own path is no longer exempt');
 });
 
 test('3. a restore cannot set an arbitrary status: it needs version.status.set, or version.release for released', async () => {

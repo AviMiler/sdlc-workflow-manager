@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Authorizer: removed the dead exemption that let anyone create a template identical to a built-in default without `template.create` (no template install since the owner dropped sample templates). Other Layer A follow-ups marked not needed (owner).
+
 - 2026-12-08: Deleted the stale `.claude/preview.html` and `preview-seed.json` (old model, loaded deleted scripts, unused); owner's choice over regenerating.
 
 - 2026-12-08: Dashboard alert "צוות פגום" (`teamDamaged`) for a version with a damaged team; no `unstaffed` count when the whole team map is damaged (owner-approved spec extension, SPEC §5.7). Damaged `performers` stay version-only. 1420 tests.

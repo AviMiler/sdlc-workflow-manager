@@ -467,16 +467,13 @@ test('creating a version: the team holds only visible {hidden:false} elements of
   assert.strictEqual(bad(notMap), 1);
 });
 
-test('creating a template needs template.create, except the system default templates', () => {
+test('creating a template needs template.create, a built-in default included (no exemption)', () => {
   const tpl = { schemaVersion: 2, id: 'tpl_ab12cd34', rev: 1, def: el({ name: 'x' }), rules: el({}), stages: [] };
   assert.deepStrictEqual(RQ.requiredForDocument('create', 'templates/tpl_ab12cd34.json', tpl, wctx(DANA)).requirements, [{ path: 'templates/tpl_ab12cd34.json', anyOf: [{ object: 'template.create', scope: null }] }]);
   const genuine = require('../js/model/defaults.js').buildDefaultTemplates(T0)[0];
-  const exempt = RQ.requiredForDocument('create', genuine.path, genuine.doc, wctx(undefined));
-  assert.deepStrictEqual(exempt.requirements, []);
-  assert.strictEqual(exempt.exempt.length, 1);
-  const claimed = { schemaVersion: 1, id: 'tpl_default_regular', rev: 1, def: E.newElement({ name: 'x' }, { id: 'system', name: 'מערכת' }, T0), rules: el({}), stages: [] };
-  assert.strictEqual(RQ.requiredForDocument('create', genuine.path, claimed, wctx(DANA)).exempt.length, 0, 'default id and system author claimed, content is not the shipped template');
-  assert.strictEqual(RQ.requiredForDocument('create', 'templates/other.json', genuine.doc, wctx(DANA)).exempt.length, 0, 'genuine content at another path');
+  const res = RQ.requiredForDocument('create', genuine.path, genuine.doc, wctx(undefined));
+  assert.strictEqual(res.exempt.length, 0);
+  assert.deepStrictEqual(res.requirements, [{ path: genuine.path, anyOf: [{ object: 'template.create', scope: null }] }]);
 });
 
 test('creating a config file needs permissions.manage (the authorizer only asks while permissions are enforced; first-run bootstrap runs with none)', () => {

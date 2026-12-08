@@ -182,10 +182,10 @@ test('versions created from a template pass; a team member who does not hold the
   assert.strictEqual((await w.store.createDocument('versions/bad3.json', doc, { actor: EDITOR })).status, 'forbidden', 'no members list in a new version');
 });
 
-test('templates: the default install is exempt with enforcement on; a user template needs template.create', async () => {
+test('templates: with enforcement on, creating any template (a built-in default included) needs template.create', async () => {
   const w = world();
   const inst = await DEF.installDefaults(w.store, NOW);
-  assert.strictEqual(inst.created.length, 3);
+  assert.strictEqual(inst.created.length, 0, 'no default-template exemption: an actor-less install is refused');
   const tpl = { schemaVersion: 3, id: 'tpl_ab12cd34', rev: 1, def: el({ name: 'x' }), rules: el({}), stages: [] };
   assert.strictEqual((await w.store.createDocument('templates/tpl_ab12cd34.json', tpl, { actor: VIEWER })).status, 'forbidden');
   assert.strictEqual((await w.store.createDocument('templates/tpl_ab12cd34.json', tpl, { actor: EDITOR })).status, 'created');
