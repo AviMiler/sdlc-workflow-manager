@@ -58,17 +58,33 @@
     description: 'תיאור', help: 'הסבר', config: 'הגדרות', dependsOn: 'תלויות', releaseGate: 'שער שחרור', requireNoteOnOverride: 'הערה בדריסה',
     dueOffsetDays: 'ימים מהשחרור', stageId: 'שלב',
     cells: 'תאים', key: 'מפתח', value: 'ערך', seq: 'מס׳', step: 'צעד', performer: 'מבצע', plannedTime: 'זמן מתוכנן', actualTime: 'זמן בפועל',
-    severity: 'חומרה', owner: 'בעלים', rollback: 'Rollback', noContent: 'אין תוכן'
+    severity: 'חומרה', owner: 'בעלים', rollback: 'Rollback', noContent: 'אין תוכן', performers: 'מבצעים', itemId: 'שדה', approvalMode: 'סוג אישור',
+    entries: 'פריטים', options: 'אפשרויות', columns: 'עמודות', kind: 'סוג', rule: 'כלל', reason: 'סיבה', id: 'מזהה'
   };
 
   function isEmpty(v) {
     return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
   }
 
-  function formatValue(v) {
+  /** Nesting depth past which a value is summarised instead of spelled out (hand-edited or deeply nested data must not flood the dialog). */
+  const MAX_DEPTH = 3;
+
+  /**
+   * Readable text for any stored value, never raw JSON: a link {url,label} as "label — url", a named object by its name, any other object as "label: value; …" (Hebrew key labels, empty parts skipped), arrays joined by ", ".
+   * @param {*} v @param {number} [depth] @returns {string}
+   */
+  function formatValue(v, depth) {
+    const d = depth || 0;
     if (typeof v === 'boolean') return v ? 'כן' : 'לא';
-    if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' ? x.name || x.label || x.title || JSON.stringify(x) : String(x))).join(', ');
-    if (v && typeof v === 'object') return JSON.stringify(v);
+    if (v === null || v === undefined) return '';
+    if (Array.isArray(v)) return v.map((x) => formatValue(x, d + 1)).filter((x) => x !== '').join(', ');
+    if (typeof v === 'object') {
+      if (typeof v.url === 'string' && Object.keys(v).every((k) => k === 'url' || k === 'label')) return v.label && String(v.label).trim() ? v.label + ' — ' + v.url : v.url;
+      const named = v.name || v.label || v.title;
+      if (typeof named === 'string' && named.trim()) return named;
+      if (d >= MAX_DEPTH) return '…';
+      return Object.keys(v).filter((k) => !isEmpty(v[k])).map((k) => (KEY_LABELS[k] || k) + ': ' + formatValue(v[k], d + 1)).join('; ');
+    }
     return String(v);
   }
 

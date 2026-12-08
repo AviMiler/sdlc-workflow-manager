@@ -86,3 +86,19 @@ test('pathLabel names the performers, team, manager and owner paths', () => {
   assert.ok(F.pathLabel(doc, 'manager:usr_a').indexOf('מנהל גירסה') !== -1);
   assert.ok(F.pathLabel({}, 'owner:prd_a:usr_a').indexOf('אחראי מערכת') !== -1);
 });
+
+test('describeContent never shows raw JSON: links, table cells, nested config and dependency lists read as text', () => {
+  const noJson = (s) => assert.ok(!/[{}"]/.test(s), s);
+  const link = F.describeContent({ data: { url: 'https://x.y/1', label: 'טיקט' } });
+  assert.strictEqual(link, 'קישור: https://x.y/1\nתווית: טיקט');
+  const row = F.describeContent({ hidden: false, order: 10, data: { cells: { col_a: 'שרת', col_b: { url: 'https://x.y', label: 'לוג' } } } });
+  noJson(row);
+  assert.match(row, /תאים: col_a: שרת; col_b: לוג — https:\/\/x\.y/);
+  const def = F.describeContent({ label: 'אישור', config: { approvalMode: 'all', options: [{ id: 'o1', label: 'א' }] }, dependsOn: [{ itemId: 'itm_1' }] });
+  noJson(def);
+  assert.match(def, /הגדרות: סוג אישור: all; אפשרויות: א/);
+  assert.match(def, /תלויות: שדה: itm_1/);
+  const deep = F.describeContent({ data: { a: { b: { c: { d: { e: 1 } } } } } });
+  noJson(deep);
+  assert.match(deep, /…/);
+});
