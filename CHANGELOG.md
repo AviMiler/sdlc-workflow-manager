@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: App icon (assets/): browser-tab favicon + apple-touch icon, and the same image replaces the CSS-drawn logo in the top bar and login screens. Presentation only; not browser-tested.
+
 - 2026-12-08: Documentation only: owner verified today's changes on M: in Chrome; all work.
 
 - 2026-12-08: Documentation only: owner kept the `session.rebase` whole-add guard and the `list_table` hidden-column counting as they are. No open items left.
