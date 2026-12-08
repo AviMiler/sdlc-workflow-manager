@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). The 2026-12-07 spec batch (embed removal, drawer UX, link button, read-only as data, tags combo, manager grants, UI pass) is built. `node tests/run.js`: 1396 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B (device identity) still draft.
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). The 2026-12-07 spec batch (embed removal, drawer UX, link button, read-only as data, tags combo, manager grants, UI pass) is built. `node tests/run.js`: 1396 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B closed 2026-12-08: no device id (identity = ת"ז + localStorage, impersonation accepted).
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -17,6 +17,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-08: owner decisions (docs only): no device id; manager-adds-manager delegating grants accepted; linked-screen sandbox (allow-scripts+allow-same-origin) kept as is.
 - 2026-12-07: general UI pass (SPEC 5.10): tokens everywhere (half-step `--sp-*`, `--fs-2xs`), one focus ring, one primary per header, pivot tabs `is-active`; `cssTokens` + `uiHeaders` tests; Go, 1396 tests.
 - 2026-12-07: manager grants (`settings.versionManagerGrants`, `js/model/managerGrants.js`, Permissions tab "מנהל גירסה"; SPEC 5.2ב); Go, 1384 tests.
 - 2026-12-07: tags as multi-select combo (`js/ui/multiCombo.js`; `filters.tag` '' | id | [ids]; deleted ids stay as chips); Go, 1350 tests.
@@ -25,10 +26,10 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 
 ## Next Steps
 1. Real-Chrome run from M: (UI pass visuals (dark-theme active pivot tab contrast, focus ring, ±2px spacing), folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, link button/copy, read-only field views, print, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
-2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template. Grants: manager-adds-manager delegates all grants (consider requiring active user id); unknown stored grant ids dropped silently on next save; settings save bar shown read-only.
+2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template. Grants: unknown stored grant ids dropped silently on next save; settings save bar shown read-only.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); `pullDialog` ignores `res.skipped`; `csv.js` uses `na` not `C.hasValidNA`; builder/`fieldRow` offer `allowNA` on slotted types; cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).
-5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption; Draft B needs the owner.
+5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption.
 6. Minor UI gaps: details group (limit `session.rebase` whole-add guard to `stg_vdetails`; outline row not highlighted); auto-refresh reloads iframes; dashboard search skips list rows; hiding a `list_table` column drops rows; conflict dialog shows raw JSON; window resize doesn't re-clamp drawer width; side-list panel read-only still disabled controls; no test for locked→open keeping typed value.
 7. Permissions screen: users table no horizontal scroll when narrow; tab not in URL hash; `versionForm.refreshOnce` ignores a non-ok re-read; hash routing untested on file://.
-8. `embed` follow-ups: old embed items show as damaged/unstaffed in team UI and may block a stage; no authorizer test for a screens-only actor on itemDef; linked-screen sandbox has allow-scripts+allow-same-origin.
+8. `embed` follow-ups: old embed items show as damaged/unstaffed in team UI and may block a stage; no authorizer test for a screens-only actor on itemDef.

@@ -27,7 +27,7 @@
     { id: 'template.edit', group: GROUPS[2], label: 'עריכת תבניות', description: 'עריכה, הסתרה ושחזור של תבנית', scope: 'G' },
     { id: 'products.manage', group: GROUPS[3], label: 'ניהול מערכות ותגיות', description: 'הוספה, שינוי שם והסתרה של מערכת; הוספה, שינוי שם ומחיקה של תגית', scope: 'G' },
     { id: 'settings.manage', group: GROUPS[3], label: 'ניהול תפקידים והגדרות', description: 'תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים', scope: 'G' },
-    { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים, אכיפה וקישור מכשיר מחדש', scope: 'G' },
+    { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים ואכיפה', scope: 'G' },
     { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת', scope: 'PV' },
     { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)', scope: 'G' }
   ];
