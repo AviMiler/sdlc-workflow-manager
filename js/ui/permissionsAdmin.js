@@ -36,7 +36,7 @@
     return h('div', { class: 'savebar', hidden: !dirty },
       h('span', { class: 'savebar-text', role: 'status' }, dirty ? '● שינויים שלא נשמרו: ' + label : ''),
       h('button', { type: 'button', class: 'btn btn-ghost', disabled: !dirty, onClick: discard }, 'ביטול שינויי ' + label),
-      h('button', { type: 'button', class: 'btn btn-primary', disabled: !dirty, onClick: save }, 'שמירת ' + label));
+      h('button', Object.assign({ type: 'button', class: 'btn btn-primary', disabled: !dirty, onClick: save }, root.VT.ui.shortcuts.saveAttrs()), 'שמירת ' + label));
   }
 
   async function adminScreen(container, ctx) {

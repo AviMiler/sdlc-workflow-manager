@@ -322,3 +322,44 @@ body:has(#topbar:empty) { background: radial-gradient(1200px 600px at 50% -10%, 
 .savebar[hidden] { display: none; }
 .no-access { max-width: 640px; }
 .perm-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius-lg); }
+
+/* ---------- setup guide (js/ui/setupGuide.js): numbered steps on a rail; done = green check, current = primary ring and open body ---------- */
+.setup-slot:empty { display: none; }
+.setup-slot { margin-bottom: var(--sp-5); }
+.setup-card { padding: var(--sp-6); background: linear-gradient(180deg, var(--c-primary-tint) 0, var(--c-surface) 140px); }
+.setup-head { display: flex; align-items: flex-start; gap: var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-5); }
+.setup-head-text { flex: 1 1 320px; }
+.setup-head h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--c-text); }
+.setup-progress { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1-5); min-width: 200px; }
+.setup-progress-text { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-primary-ink); }
+.setup-bar { display: block; width: 200px; height: 8px; border-radius: var(--radius-full); background: var(--c-surface-3); overflow: hidden; }
+.setup-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--c-brand-1), var(--c-brand-2)); transition: width var(--t) var(--ease); }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.setup-step { position: relative; display: flex; gap: var(--sp-4); padding-bottom: var(--sp-5); }
+.setup-step:last-child { padding-bottom: 0; }
+.setup-step::before { content: ""; position: absolute; inset-inline-start: 15px; top: 34px; bottom: var(--sp-1); width: 2px; border-radius: var(--radius-full); background: var(--c-border); }
+.setup-step:last-child::before { display: none; }
+.setup-step.is-done::before { background: var(--c-ok); }
+.setup-num {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--c-border-strong); background: var(--c-surface); color: var(--c-muted);
+  font-size: var(--fs-sm); font-weight: var(--fw-bold);
+}
+.setup-step.is-done .setup-num { border-color: var(--c-ok); background: var(--c-ok); color: var(--c-on-primary); }
+.setup-step.is-current .setup-num { border-color: var(--c-primary); background: var(--c-primary); color: var(--c-on-primary); box-shadow: 0 0 0 4px var(--c-primary-tint-2); }
+.setup-step.is-optional:not(.is-done) .setup-num { border-style: dashed; }
+.setup-body { flex: 1; min-width: 0; padding-top: var(--sp-1); }
+.setup-step-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.setup-step-head > .icon { color: var(--c-muted); }
+.setup-step-title { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--c-text); }
+.setup-step.is-done .setup-step-title { color: var(--c-text-2); }
+.setup-step.is-current .setup-step-head > .icon { color: var(--c-primary); }
+.setup-state { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-primary-ink); background: var(--c-primary-tint); border-radius: var(--radius-full); padding: var(--sp-0-5) var(--sp-2); }
+.setup-state-done { color: var(--c-ok-ink); background: var(--bg-ok); }
+.setup-detail { font-size: var(--fs-sm); color: var(--c-muted); }
+.setup-detail::before { content: "· "; }
+.setup-text { margin: var(--sp-2) 0 0; max-width: 680px; color: var(--c-text-2); line-height: 1.6; }
+.setup-tips { margin: var(--sp-2) 0 0; padding-inline-start: var(--sp-5); color: var(--c-muted); font-size: var(--fs-sm); line-height: 1.7; }
+.setup-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-3); }
+.setup-blocked { font-size: var(--fs-sm); color: var(--c-warn); }
+.setup-step.is-current .setup-body { background: var(--c-surface); border: 1px solid var(--c-primary-soft-border); border-radius: var(--radius-lg); padding: var(--sp-3) var(--sp-4); margin-top: calc(-1 * var(--sp-1)); box-shadow: var(--shadow-xs); }

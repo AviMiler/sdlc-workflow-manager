@@ -208,7 +208,7 @@
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
       view.stepper = root.VT.ui.stageStepper.create({ session, onPick: (id) => { const card = view.stages.find((s) => s.id === id); if (card) card.reveal(); } });
       view.stepper.el.hidden = view.tab !== 'form';
-      view.saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, icon('save'), 'שמור');
+      view.saveBtn = h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, root.VT.ui.shortcuts.saveAttrs()), icon('save'), 'שמור');
       view.status = h('span', { class: 'dirty-marker' });
       view.savebar = readOnly ? null : h('div', { class: 'savebar no-print', hidden: true }, h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'), view.saveBtn);
       const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) }, label);

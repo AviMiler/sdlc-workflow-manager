@@ -133,6 +133,7 @@
     const newVersion = () => Promise.resolve(ctx.nav('versionNew')).catch((e) => toast.reportError('גירסה חדשה', e));
     const results = h('div');
     const kpis = h('div');
+    const setupSlot = h('div', { class: 'setup-slot' });
     const barSlot = h('div');
     const drawBar = () => VT.dom.mount(barSlot, F.createBar(ctx, filters, drawResults));
 
@@ -235,7 +236,10 @@
         h('div', { class: 'command-bar' },
           VT.ui.access.ownsAny(ctx) ? h('button', { type: 'button', class: 'btn btn-primary', onClick: newVersion }, h('span', { class: 'icon icon-add', 'aria-hidden': 'true' }), 'גירסה חדשה') : null,
           h('button', { type: 'button', class: 'btn btn-command', onClick: exportCsv }, h('span', { class: 'icon icon-download', 'aria-hidden': 'true' }), 'ייצוא CSV'))),
-      kpis, barSlot, results);
+      setupSlot, kpis, barSlot, results);
+    // first run: while setup is incomplete no version exists, so the empty KPIs, filters and table give way to the guide
+    VT.ui.setupGuide.mountIfIncomplete(setupSlot, ctx).then((shown) => { [kpis, barSlot, results].forEach((n) => { n.hidden = shown; }); })
+      .catch((e) => toast.reportError('מדריך ההקמה', e));
     drawBar();
     drawResults();
     load();

@@ -13,6 +13,8 @@ function createFakeDocument() {
       set value(v) { n.valueSetWithChildren = n.children.length; n.rawValue = v; },
       get value() { return n.rawValue; },
       focus() { doc.focused = n; },
+      blur() { if (doc.focused === n) doc.focused = null; },
+      click() { fire(n, 'click'); },
       contains(x) { for (let c = x; c; c = c.parent) if (c === n) return true; return false; },
       remove() { if (n.parent) n.parent.removeChild(n); },
       setAttribute(k, v) { n.attrs[k] = String(v); },

@@ -252,6 +252,7 @@
 
   VT.ui.app = { ctx, start };
   installGlobalGuards();
+  VT.ui.shortcuts.install(root.document, toast);
   start().catch((e) => {
     toast.reportError('אתחול הכלי נכשל', e);
     VT.dom.mount($('view'), h('div', { class: 'banner banner-error', role: 'alert' }, 'אתחול הכלי נכשל: ' + toast.messageOf(e)));

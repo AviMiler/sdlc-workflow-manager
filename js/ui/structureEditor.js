@@ -129,7 +129,7 @@
     const savebar = o.onSave && !o.readOnly ? h('div', { class: 'savebar', hidden: true },
       saveText,
       h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => discard().catch((e) => toast.reportError('ביטול שינויים', e)) }, 'ביטול'),
-      h('button', { type: 'button', class: 'btn btn-primary', onClick: () => Promise.resolve().then(o.onSave).catch((e) => toast.reportError('שמירה', e)) }, 'שמור')) : null;
+      h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: () => Promise.resolve().then(o.onSave).catch((e) => toast.reportError('שמירה', e)) }, root.VT.ui.shortcuts.saveAttrs()), 'שמור')) : null;
 
     function updateSavebar() {
       if (!savebar) return;

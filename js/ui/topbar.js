@@ -13,7 +13,7 @@
     { id: 'permissions', label: 'הרשאות' }
   ];
   /** Breadcrumb labels for views that are not tabs (shown under the last highlighted tab). */
-  const SUB_VIEWS = { version: 'גירסה', versionNew: 'גירסה חדשה' };
+  const SUB_VIEWS = { version: 'גירסה', versionNew: 'גירסה חדשה', setup: 'הקמת המערכת' };
   const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'מערכת', icon: 'monitor' }];
 
   /** @param {Object} ctx @param {string} tabId @returns {boolean} whether the signed-in user may use the tab (a tab whose screen would only refuse is not offered) */
@@ -68,6 +68,7 @@
         root.VT.ui.controls.seg(THEME_OPTIONS, theme.get(), (mode) => theme.set(mode), { label: 'ערכת נושא' })),
       h('div', { class: 'menu-sep', role: 'separator' }),
       item('person', 'התפקידים שלי', ctx.editRoles),
+      item('flow', 'מדריך הקמה', () => ctx.nav('setup')),
       item('switch', 'החלף משתמש', ctx.switchUser),
       item('folder', 'החלף תיקייה', ctx.changeFolder));
     listenDocument();

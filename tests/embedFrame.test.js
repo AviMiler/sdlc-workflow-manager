@@ -81,12 +81,13 @@ test('the full-screen button asks the wrapper for real full screen when the brow
 
 test('when real full screen is refused the frame falls back to an overlay', async () => {
   const { f, app } = await frameOf({ url: 'https://a.b', title: 't' });
+  const base = (app.doc.listeners.keydown || []).length; // app-wide listeners (the Ctrl+S shortcut) stay
   f.el.requestFullscreen = () => Promise.reject(new Error('denied'));
   click(fullBtn(f.el));
   await flush();
   assert.ok(cls(f.el, 'is-overlay'));
   f.destroy();
-  assert.strictEqual((app.doc.listeners.keydown || []).length, 0);
+  assert.strictEqual((app.doc.listeners.keydown || []).length, base);
 });
 
 test('without the Fullscreen API the overlay opens, Escape or the close button ends it, and the key listener is removed', async () => {

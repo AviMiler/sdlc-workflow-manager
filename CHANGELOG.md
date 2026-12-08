@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Setup guide and Ctrl+S (SPEC §5.11, §5.12). New `js/model/setupSteps.js` and `js/ui/setupGuide.js`: view `#/setup` and a guide card on the dashboard while no version exists. The guide has 7 numbered steps (the permissions step is optional) and marks progress from the folder's state. It is reachable from the user menu and from "גירסה חדשה" when that is blocked. New `js/ui/shortcuts.js`: Ctrl/Cmd+S presses the visible save button and always blocks the browser's save dialog. No sample-templates button (owner). Two tests adjusted: an app-wide keydown listener; one primary action on the dashboard. 1412 tests. Checked in headless Chromium, not on M:.
+
 - 2026-12-08: Bug fixes from Next Steps: CSV shows "לא רלוונטי" only when valid (`hasValidNA`); no NA switch on go/no-go and "all" approvals (builder, form); pull dialog names skipped fields; side drawer re-clamps on window resize; conflict dialog shows nested values as text, not JSON. Not browser-tested.
 
 - 2026-12-08: Documentation only: owner closed Draft B and open decisions. No device id (identity stays ת"ז + localStorage, works from any machine, impersonation accepted); a version manager adding a manager also delegates grants (accepted); linked-screen iframe keeps allow-scripts+allow-same-origin. FEATURES_DRAFT §B, SPEC §5.2א, PERMISSIONS_DESIGN, VERSION_ACCESS_DESIGN §11, AGENT_CONTEXT.
