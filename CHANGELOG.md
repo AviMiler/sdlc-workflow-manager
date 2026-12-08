@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Documentation only: owner marked all team security follow-ups (AGENT_CONTEXT Next Steps 2) not needed: they need hand-edited requests or files, or have no visible effect, and permissions prevent mistakes rather than enforce security. SPEC §5.2ב known limitations note the decision.
+
 - 2026-12-08: Documentation only: the owner ran the tool in real Chrome from the network drive (M:) and it works. AGENT_CONTEXT Next Steps 1 closed.
 
 - 2026-12-08: Interactive guided tour for setup (SPEC §5.11). New `js/ui/tour.js` (spotlight + bubble engine in `#tour-root`; auto-advances on a polled `done`, prev/skip/Esc, hides under dialogs, checks done before enforcing the step's view) and `js/ui/setupTours.js` (tours for products, roles, people, template builder, permissions, first version; parts chain; first-run welcome). Tour anchors via `data-tour` in settings, templates, builder, version create, permissions. All other items of `docs/IMPROVEMENTS.md` marked not needed (owner). 1418 tests; full run from an empty folder to the first version in headless Chromium.

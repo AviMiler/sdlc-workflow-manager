@@ -18,6 +18,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-08: owner marked all Next Steps 2 (team security follow-ups) not needed.
 - 2026-12-08: owner confirmed a real-Chrome run from the network drive works (Next Steps 1 closed).
 - 2026-12-08: interactive setup tour (`tour.js` engine + `setupTours.js`; `data-tour` anchors; first-run welcome); rest of docs/IMPROVEMENTS.md marked not needed by the owner; 1418 tests; full flow verified in headless Chromium.
 - 2026-12-08: setup guide `#/setup` (SPEC 5.11; `setupSteps.js` model + `setupGuide.js`; dashboard card only while no version exists) and Ctrl/Cmd+S (`shortcuts.js`; buttons marked via `shortcuts.saveAttrs()`); no sample templates (owner); 1412 tests; checked in headless Chromium.
@@ -29,7 +30,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 
 ## Next Steps
 1. Done 2026-12-08: owner ran the tool in real Chrome from the network drive, works. Side lists still skipped review-code/security/tests (owner asked to shorten).
-2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template. Grants: unknown stored grant ids dropped silently on next save; settings save bar shown read-only.
+2. Not needed (owner 2026-12-08): team security follow-ups (nested by/at/rev in whole adds and `createVersion`; performers repoint then fill; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta; grants drop unknown ids; grants save bar created read-only). Only reachable by hand-edited requests/files or invisible in the UI; permissions are for preventing mistakes, not security.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).
 5. Layer A: nested META_KEYS in whole adds fake attribution; archive move has no age/path check; `storage.migrate` whole-file RMW; dead `isGenuineDefault` exemption.
