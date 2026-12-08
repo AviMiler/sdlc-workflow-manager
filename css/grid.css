@@ -229,7 +229,7 @@ tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* R
 
 /* alert pills: icon + text */
 .alert-list { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; }
-.badge-blocked::before, .badge-rejected::before, .badge-overdue::before, .badge-warn::before {
+.badge-blocked::before, .badge-rejected::before, .badge-overdue::before, .badge-teamDamaged::before, .badge-warn::before {
   content: "";
   width: 12px;
   height: 12px;
@@ -241,6 +241,7 @@ tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* R
 .badge-blocked { --badge-icon: var(--icon-block); }
 .badge-rejected { --badge-icon: var(--icon-error); }
 .badge-overdue { --badge-icon: var(--icon-clock); }
+.badge-teamDamaged { --badge-icon: var(--icon-error); }
 
 /* ---------- empty state inside a grid ---------- */
 table.data tr.empty-row td { height: auto; padding: 0; border: 0; white-space: normal; }

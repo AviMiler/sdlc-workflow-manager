@@ -45,6 +45,7 @@ function addVersion(app, over) {
   const members = o.members || ['usr_fill0001'];
   if (o.members !== null) TEAM.positionsOfDoc(doc).forEach((p) => members.forEach((u) => { doc.team[TEAM.teamKey(p, u)] = E.newElement({ hidden: false }, DANA, T1); }));
   if (o.statusAt) doc.meta.status.at = o.statusAt;
+  if (o.edit) o.edit(doc);
   const file = V.versionFileName(PRODUCT, meta.versionNumber);
   app.mem.put((o.dir || 'versions') + '/' + file, JSON.stringify(doc));
   return file;
@@ -77,6 +78,18 @@ test('dashboard: a past-due version gets an alert badge and the has-alert row cl
   assert.strictEqual(alerted.length, 1);
   assert.match(textOf(alerted[0]), /1\.0\.0/);
   assert.match(textOf(alerted[0]), /תאריך יעד עבר/);
+});
+
+test('dashboard: a version with a damaged team shows a "צוות פגום" badge with an explaining tooltip, and no unstaffed badge for a non-object team', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0' }, edit: (d) => { d.team = 'x'; } });
+  await open(app, 'דשבורד');
+  const row = trs(app)[0];
+  assert.match(textOf(row), /צוות פגום/);
+  assert.doesNotMatch(textOf(row), /עמדות ללא משובץ/);
+  const badge = findAll(row, (n) => String(n.className).indexOf('badge-teamDamaged') !== -1)[0];
+  assert.match(badge.attrs.title, /רשימת הצוות בקובץ פגומה/);
+  assert.deepStrictEqual(app.errorToasts(), []);
 });
 
 test('dashboard: corrupt and newer-schema files are warned about visibly, left untouched, and the other versions still show', async () => {

@@ -592,7 +592,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .chip .icon, .badge .icon { width: 12px; height: 12px; }
 .chip-ok, .badge-ok { background: var(--bg-ok); color: var(--c-ok-ink); }
 .chip-warn, .badge-warn { background: var(--bg-warn); color: var(--c-warn); }
-.chip-danger, .badge-blocked, .badge-rejected, .badge-overdue { background: var(--bg-error); color: var(--c-danger-dark); }
+.chip-danger, .badge-blocked, .badge-rejected, .badge-overdue, .badge-teamDamaged { background: var(--bg-error); color: var(--c-danger-dark); }
 .chip-info { background: var(--bg-info); color: var(--c-info-ink); }
 .chip-primary { background: var(--c-primary-tint); color: var(--c-primary-ink); }
 .chip-neutral, .badge-readonly { background: var(--c-surface-3); color: var(--c-muted); }

@@ -37,6 +37,7 @@ function mk(meta, team) {
   (team || FILLER).forEach((k) => { d.team[k] = E.newElement({ hidden: false }, DANA, T1); });
   return d;
 }
+const TEAM3_KEYS = ['dev:usr_a', 'qa:usr_b', 'dba:usr_c'];
 const summarize = (doc) => V.summarize(doc, ctx, NOW);
 const rowOf = (doc, extra) => Object.assign(summarize(doc), extra || {});
 
@@ -189,6 +190,25 @@ test('alerts: the number of positions nobody is assigned to is its own kind; non
   assert.deepStrictEqual(un, { kind: 'unstaffed', count: 3 }, 'dev, qa and dba');
   assert.strictEqual(D.alerts(mk({}, ['dev:usr_a', 'qa:usr_b', 'dba:usr_c']), NOW).some((a) => a.kind === 'unstaffed'), false);
   assert.deepStrictEqual(D.alerts(summarize(mk({}, ['dev:usr_a'])), NOW).find((a) => a.kind === 'unstaffed'), { kind: 'unstaffed', count: 2 });
+});
+
+test('alerts: a damaged team raises teamDamaged before unstaffed; a non-object team raises no unstaffed; a healthy team raises neither damage; a summarize row gives the same', () => {
+  const kinds = (x) => D.alerts(x, NOW).map((a) => a.kind);
+  const whole = mk({}, []);
+  whole.team = 'x';
+  assert.deepStrictEqual(D.alerts(whole, NOW), [{ kind: 'teamDamaged' }]);
+  assert.deepStrictEqual(D.alerts(summarize(whole), NOW), [{ kind: 'teamDamaged' }]);
+  const keys = mk({}, []);
+  keys.team['bad key'] = E.newElement({ hidden: false }, DANA, T1);
+  assert.deepStrictEqual(D.alerts(keys, NOW), [{ kind: 'teamDamaged' }, { kind: 'unstaffed', count: 3 }]);
+  assert.deepStrictEqual(D.alerts(summarize(keys), NOW), [{ kind: 'teamDamaged' }, { kind: 'unstaffed', count: 3 }]);
+  const nonObj = mk({}, TEAM3_KEYS);
+  nonObj.team['dev:usr_zzzz0001'] = 5;
+  assert.deepStrictEqual(kinds(nonObj), ['teamDamaged']);
+  assert.strictEqual(summarize(mk({})).teamDamaged, false);
+  assert.strictEqual(kinds(mk({})).indexOf('teamDamaged'), -1);
+  assert.strictEqual(kinds(summarize(mk({}, []))).indexOf('teamDamaged'), -1);
+  assert.deepStrictEqual([summarize(whole).teamDamaged, summarize(whole).teamMapDamaged, summarize(keys).teamMapDamaged], [true, true, false]);
 });
 
 // ---------- myTasks ----------

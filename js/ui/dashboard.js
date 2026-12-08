@@ -9,7 +9,8 @@
   const toast = VT.ui.toast;
 
   const STAGE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם', hidden: 'מוסתר' };
-  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר', unstaffed: 'עמדות ללא משובץ' };
+  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר', unstaffed: 'עמדות ללא משובץ', teamDamaged: 'צוות פגום' };
+  const ALERT_TITLE = { teamDamaged: 'רשימת הצוות בקובץ פגומה. פרטים בלשונית "צוות" של הגירסה' };
   /** KPI tiles in display order (keys = dashboard.KPIS): label, icon (css/shell.css) and color tone (css/grid.css). */
   const KPI_TILES = [
     { key: 'active', label: 'פעילות', hint: 'לא שוחררו ולא בוטלו', icon: 'flow', tone: 'primary' },
@@ -74,7 +75,7 @@
     (row.alertList || []).forEach((a) => { (groups[a.kind] = groups[a.kind] || []).push(a.label || ''); });
     return Object.keys(groups).map((kind) => {
       const labels = groups[kind].filter(Boolean);
-      return h('span', { class: 'badge badge-' + (kind === 'pastDue' ? 'warn' : kind), title: labels.join(', ') },
+      return h('span', { class: 'badge badge-' + (kind === 'pastDue' ? 'warn' : kind), title: ALERT_TITLE[kind] || labels.join(', ') },
         ALERT_TEXT[kind] + (groups[kind].length > 1 ? ' ×' + groups[kind].length : ''));
     });
   }

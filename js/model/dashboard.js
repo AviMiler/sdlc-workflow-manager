@@ -234,8 +234,9 @@
    * Alert list that flags a dashboard row (SPEC §5.7). Hidden stages/fields raise nothing (computed by compute.versionState).
    * @param {Object} docOrRow a version document, or a summarize row (then "rejected" cannot be told apart from "blocked")
    * @param {Date|string|number} now
-   * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string}|{kind:'unstaffed', count:number})[]}
-   *   unstaffed (last, only when count > 0) = how many positions of the version nobody is assigned to
+   * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string}|{kind:'teamDamaged'}|{kind:'unstaffed', count:number})[]}
+   *   teamDamaged (before unstaffed) = the team list in the file is damaged (a whole non-object `team`, or malformed keys/elements); row: summarize's teamDamaged
+   *   unstaffed (last, only when count > 0) = how many positions of the version nobody is assigned to; not raised when the whole team map is damaged (the count means nothing then)
    */
   function alerts(docOrRow, now) {
     let blocked;
@@ -243,6 +244,8 @@
     let pastDue;
     let planned;
     let unstaffed;
+    let teamDamaged;
+    let mapDamaged;
     const typeOf = {};
     if (Array.isArray(docOrRow.stages)) {
       const st = C.versionState(docOrRow, now);
@@ -250,7 +253,10 @@
       overdue = st.overdueItems;
       pastDue = st.pastDue;
       planned = docOrRow.meta.plannedRelease.value;
-      unstaffed = TEAM.unstaffedPositions(docOrRow).length;
+      const idx = TEAM.teamIndex(docOrRow);
+      unstaffed = TEAM.unstaffedPositions(docOrRow, idx).length;
+      mapDamaged = idx.damagedMap;
+      teamDamaged = idx.damagedMap || idx.damagedKeys.length > 0;
       C.visibleStages(docOrRow).forEach((s) => C.visibleValueItems(s).forEach((i) => { typeOf[i.id] = i.def.type; }));
     } else {
       blocked = docOrRow.blockedItems || [];
@@ -258,12 +264,15 @@
       pastDue = !!docOrRow.pastDue;
       planned = docOrRow.plannedRelease;
       unstaffed = typeof docOrRow.unstaffed === 'number' ? docOrRow.unstaffed : 0;
+      mapDamaged = docOrRow.teamMapDamaged === true;
+      teamDamaged = docOrRow.teamDamaged === true || mapDamaged;
     }
     const out = [];
     blocked.forEach((r) => out.push({ kind: typeOf[r.itemId] === 'approval' ? 'rejected' : 'blocked', stageId: r.stageId, itemId: r.itemId, label: r.label }));
     overdue.forEach((r) => out.push({ kind: 'overdue', stageId: r.stageId, itemId: r.itemId, label: r.label }));
     if (pastDue) out.push({ kind: 'pastDue', plannedRelease: planned });
-    if (unstaffed > 0) out.push({ kind: 'unstaffed', count: unstaffed });
+    if (teamDamaged) out.push({ kind: 'teamDamaged' });
+    if (unstaffed > 0 && !mapDamaged) out.push({ kind: 'unstaffed', count: unstaffed });
     return out;
   }
 
