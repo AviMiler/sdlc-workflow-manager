@@ -4,7 +4,7 @@
 Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 users, up to ~10 editors per version. JSON files via File System Access API, no server. Spec: `SPEC.md` + `docs/`. Layout: `PROJECT_MAP.md`. Repo: github.com/AviMiler/sdlc-workflow-manager (main).
 
 ## Current State
-All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). The 2026-12-07 spec batch (embed removal, drawer UX, link button, read-only as data, tags combo, manager grants, UI pass) is built. `node tests/run.js`: 1418 pass. Verify: Go; review-code and review-security: 0 blocking. Never opened in real Chrome on M:. Draft B closed 2026-12-08: no device id (identity = ת"ז + localStorage, impersonation accepted).
+All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissions, "פרטי גירסה" group, template stage/field delete, and (2026-12-04) the version-team model replacing Layer B (SPEC §5.2ב, DATA_MODEL §11, docs/VERSION_TEAM_DESIGN.md). The 2026-12-07 spec batch (embed removal, drawer UX, link button, read-only as data, tags combo, manager grants, UI pass) is built. `node tests/run.js`: 1418 pass. Verify: Go; review-code and review-security: 0 blocking. Owner ran it in real Chrome from the network drive (2026-12-08): works. Draft B closed 2026-12-08: no device id (identity = ת"ז + localStorage, impersonation accepted).
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -18,6 +18,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - Classic scripts (file://), `window.VT.<name>` + `module.exports`; order in `tracker.html` = `tests/helpers/uiHarness.js`. DOM only via `VT.dom.h`. Version view takes a `tab` route param.
 
 ## Last Changes
+- 2026-12-08: owner confirmed a real-Chrome run from the network drive works (Next Steps 1 closed).
 - 2026-12-08: interactive setup tour (`tour.js` engine + `setupTours.js`; `data-tour` anchors; first-run welcome); rest of docs/IMPROVEMENTS.md marked not needed by the owner; 1418 tests; full flow verified in headless Chromium.
 - 2026-12-08: setup guide `#/setup` (SPEC 5.11; `setupSteps.js` model + `setupGuide.js`; dashboard card only while no version exists) and Ctrl/Cmd+S (`shortcuts.js`; buttons marked via `shortcuts.saveAttrs()`); no sample templates (owner); 1412 tests; checked in headless Chromium.
 - 2026-12-08: bug fixes: CSV NA via `hasValidNA`, no NA on slotted fields, pull dialog warns on skipped, drawer re-clamps on resize, conflict values never raw JSON; 1401 tests.
@@ -27,7 +28,7 @@ All SPEC §10 steps built, plus list fields, embedded screens, Layer A permissio
 - 2026-12-07: tags as multi-select combo (`js/ui/multiCombo.js`; `filters.tag` '' | id | [ids]; deleted ids stay as chips); Go, 1350 tests.
 
 ## Next Steps
-1. Real-Chrome run from M: (UI pass visuals (dark-theme active pivot tab contrast, focus ring, ±2px spacing), folder, registration, template/version with team table, two-user conflict, CSV, print, RTL, builder, lists, iframe, side drawer handle/tabs/animation/resize/hover actions, link button/copy, read-only field views, print, enforcement on). Side lists skipped review-code/security/tests (owner asked to shorten).
+1. Done 2026-12-08: owner ran the tool in real Chrome from the network drive, works. Side lists still skipped review-code/security/tests (owner asked to shorten).
 2. Team security follow-ups: forged by/at/rev on nested elements of whole adds and `createVersion`; structure-edit holders can repoint performers then fill in a second save; perform/slot ignore `def.hidden`; `createVersion` skips rules/linkedScreens/meta vs template. Grants: unknown stored grant ids dropped silently on next save; settings save bar shown read-only.
 3. Team UI gaps: no dashboard "damaged" alert (non-object team = generic warning); cause `template-missing` misleading for newer templates.
 4. Delete or regenerate stale untracked `.claude/preview.html` + `preview-seed.json` (old model).

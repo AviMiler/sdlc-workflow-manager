@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Documentation only: the owner ran the tool in real Chrome from the network drive (M:) and it works. AGENT_CONTEXT Next Steps 1 closed.
+
 - 2026-12-08: Interactive guided tour for setup (SPEC §5.11). New `js/ui/tour.js` (spotlight + bubble engine in `#tour-root`; auto-advances on a polled `done`, prev/skip/Esc, hides under dialogs, checks done before enforcing the step's view) and `js/ui/setupTours.js` (tours for products, roles, people, template builder, permissions, first version; parts chain; first-run welcome). Tour anchors via `data-tour` in settings, templates, builder, version create, permissions. All other items of `docs/IMPROVEMENTS.md` marked not needed (owner). 1418 tests; full run from an empty folder to the first version in headless Chromium.
 
 - 2026-12-08: Setup guide and Ctrl+S (SPEC §5.11, §5.12). New `js/model/setupSteps.js` and `js/ui/setupGuide.js`: view `#/setup` and a guide card on the dashboard while no version exists. The guide has 7 numbered steps (the permissions step is optional) and marks progress from the folder's state. It is reachable from the user menu and from "גירסה חדשה" when that is blocked. New `js/ui/shortcuts.js`: Ctrl/Cmd+S presses the visible save button and always blocks the browser's save dialog. No sample-templates button (owner). Two tests adjusted: an app-wide keydown listener; one primary action on the dashboard. 1412 tests. Checked in headless Chromium, not on M:.
