@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Bug fixes from Next Steps: CSV shows "לא רלוונטי" only when valid (`hasValidNA`); no NA switch on go/no-go and "all" approvals (builder, form); pull dialog names skipped fields; side drawer re-clamps on window resize; conflict dialog shows nested values as text, not JSON. Not browser-tested.
+
 - 2026-12-08: Documentation only: owner closed Draft B and open decisions. No device id (identity stays ת"ז + localStorage, works from any machine, impersonation accepted); a version manager adding a manager also delegates grants (accepted); linked-screen iframe keeps allow-scripts+allow-same-origin. FEATURES_DRAFT §B, SPEC §5.2א, PERMISSIONS_DESIGN, VERSION_ACCESS_DESIGN §11, AGENT_CONTEXT.
 
 - 2026-12-07: General UI pass (SPEC §5.10, presentation only): CSS literals moved to tokens (new half-step spacing, `--fs-2xs`; a few sizes shifted, spacing snapped ±2px), one focus ring, one primary per screen header, pivot tabs `is-active`; new cssTokens and uiHeaders tests. Go, 1396 tests; not browser-tested.
