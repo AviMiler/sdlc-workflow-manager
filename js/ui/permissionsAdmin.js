@@ -27,7 +27,7 @@
       h('p', null, 'ניהול ההרשאות מגדיר מי רשאי לראות ולעשות מה, לפי רולים וחברות במערכת או בגירסה. ההפעלה יוצרת את קובץ ההרשאות עם רולים ראשוניים ומשדרגת את קובצי ההגדרות והמשתמשים.'),
       h('p', { class: 'banner banner-warn' }, 'אחרי ההפעלה, גירסאות ישנות של הכלי יפתחו את קובצי ההגדרות והמשתמשים לקריאה בלבד עד לעדכון.'),
       h('p', { class: 'muted' }, 'ההפעלה אינה מפעילה אכיפה: הכלי ממשיך לפעול כרגיל עד שתגדירו הרשאות ותדליקו את מתג האכיפה.'),
-      h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: run }, 'הפעל ניהול הרשאות')));
+      h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'perms-init', onClick: run }, 'הפעל ניהול הרשאות')));
   }
 
   /** A save bar: dirty marker, save, discard. */

@@ -160,7 +160,7 @@
       class: 'b-stage' + (details ? ' b-stage-details' : '') + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : ''), dataset: { stageId: stage.id },
       'aria-label': details ? d.title : 'שלב ' + (i + 1) + ': ' + d.title
     }, head, body,
-    b.readOnly ? null : h('footer', { class: 'b-stage-foot' }, h('button', { type: 'button', class: 'btn btn-ghost b-add-field', onClick: () => b.addField(stage.id) }, '+ הוספת שדה')));
+    b.readOnly ? null : h('footer', { class: 'b-stage-foot' }, h('button', { type: 'button', class: 'btn btn-ghost b-add-field', 'data-tour': details ? null : 'field-add', onClick: () => b.addField(stage.id) }, '+ הוספת שדה')));
     b.stageEls[stage.id] = el;
     return el;
   }
@@ -185,7 +185,7 @@
       details ? stageCard(b, details, 0, stages, stageSib) : null,
       stages.length ? stages.map((s, i) => stageCard(b, s, i, stages, stageSib))
         : C.emptyState({ icon: 'templates', title: 'אין עדיין שלבים', text: 'תהליך בנוי משלבים, ובכל שלב שדות למילוי. התחילו בהוספת השלב הראשון.',
-          action: b.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: () => b.select({ kind: 'new-stage' }) }, '+ שלב ראשון') }));
+          action: b.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'stage-add', onClick: () => b.select({ kind: 'new-stage' }) }, '+ שלב ראשון') }));
   }
 
   const VT = (root.VT = root.VT || {});

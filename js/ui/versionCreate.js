@@ -91,8 +91,8 @@
     const preset = templates.find((t) => t.id === (params && params.templateId)) || templates[0];
     const f = { productId: products[0].id, templateId: preset.id, name: '', versionNumber: '', tags: [], plannedRelease: '', jiraLink: '', notes: '' };
     const picks = {};
-    const picksSlot = h('div');
-    const createBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה');
+    const picksSlot = h('div', { 'data-tour': 'version-team' });
+    const createBtn = h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'version-create', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה');
     /** @returns {{stageId:string,itemId:string,label:string}[]} fields of the chosen template that have no valid performers (a version cannot be opened from it) */
     const brokenFields = () => TEAM.itemsWithoutPerformers(tpls.find((t) => t.id === f.templateId));
     const drawPicks = () => {
@@ -133,14 +133,14 @@
 
     root.VT.dom.mount(container,
       h('div', { class: 'view-header' }, back, h('h2', null, 'גירסה חדשה')),
-      h('div', { class: 'card form-grid' },
+      h('div', { class: 'card form-grid', 'data-tour': 'version-form' },
         C.row('מערכת', C.select(products, f.productId, set('productId'))),
         C.row('תבנית', C.select(templates.map((t) => ({ id: t.id, label: t.name })), f.templateId, (id) => {
           f.templateId = id;
           drawPicks();
         })),
-        C.row('שם הגירסה', C.text('', set('name'))),
-        C.row('מספר גירסה', C.text('', set('versionNumber'), { class: 'ltr' })),
+        C.row('שם הגירסה', C.text('', set('name'), { 'data-tour': 'version-name' })),
+        C.row('מספר גירסה', C.text('', set('versionNumber'), { class: 'ltr', 'data-tour': 'version-number' })),
         C.row('תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), f.tags, set('tags'), { label: 'תגיות' })),
         C.row('תאריך שחרור מתוכנן', h('input', { type: 'date', onChange: (e) => { f.plannedRelease = e.target.value; } })),
         C.row('קישור Jira / Epic', C.text('', set('jiraLink'), { class: 'ltr' })),

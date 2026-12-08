@@ -175,3 +175,113 @@ test('first-run dashboard hides the empty KPIs, filters and table while the guid
   for (let n = kpiRow; n; n = n.parent) if (n.hidden) hidden = true;
   assert.strictEqual(hidden, true);
 });
+
+// ---------- guided tour (js/ui/tour.js, js/ui/setupTours.js) ----------
+const tourRoot = (app) => app.$('tour-root');
+const tourTitle = (app) => { const t = findAll(tourRoot(app), (n) => n.tag === 'h4')[0]; return t ? textOf(t).trim() : null; };
+const tourBtn = (app, text) => findAll(tourRoot(app), (n) => n.tag === 'button' && textOf(n).trim().indexOf(text) === 0)[0];
+const tick = async (app) => { await app.VT.ui.tour.tick(); await flush(); };
+
+test('tour: a fresh folder greets once with a welcome bubble; starting it opens settings on the product name field', async () => {
+  const app = await bootClean();
+  assert.strictEqual(tourTitle(app), 'ברוכים הבאים למעקב גירסאות');
+  click(tourBtn(app, 'התחלת ההדרכה'));
+  await flush();
+  assert.strictEqual(app.store.get('vt.setup.welcomed'), '1');
+  assert.strictEqual(tourTitle(app), 'שם המערכת');
+  assert.match(app.win.location.hash, /^#\/settings/);
+  assert.ok(app.VT.ui.tour.findTarget('product-name'), 'the spotlighted field exists');
+  app.VT.ui.tour.stop('closed');
+  await app.VT.ui.app.ctx.nav('dashboard');
+  await flush();
+  assert.strictEqual(app.VT.ui.tour.isActive(), false, 'no second welcome');
+});
+
+test('tour: the products part advances by itself (type, add, Ctrl+S) and ends with a bubble that chains to roles', async () => {
+  const app = await bootClean();
+  click(tourBtn(app, 'התחלת ההדרכה'));
+  await flush();
+  typeInto(app.VT.ui.tour.findTarget('product-name'), 'שכר');
+  await tick(app);
+  assert.strictEqual(tourTitle(app), 'הוספה לרשימה');
+  click(app.VT.ui.tour.findTarget('product-add'));
+  await flush();
+  await tick(app);
+  assert.strictEqual(tourTitle(app), 'שמירה');
+  assert.strictEqual(app.VT.ui.tour.findTarget('save').getAttribute('data-shortcut'), 'save');
+  keydown(app, { ctrlKey: true, key: 's', code: 'KeyS' });
+  await flush();
+  await tick(app);
+  assert.strictEqual(tourTitle(app), 'הוספת מערכות: הושלם');
+  click(tourBtn(app, 'המשך: הגדרת תפקידים'));
+  await flush();
+  assert.strictEqual(tourTitle(app), 'מזהה התפקיד');
+});
+
+test('tour: Escape ends it; it hides while a dialog is open; "הקודם" and "דלג" move between steps', async () => {
+  const app = await bootClean();
+  const T = app.VT.ui.tour;
+  const ctx = app.VT.ui.app.ctx;
+  let ended = null;
+  await T.start(ctx, [{ title: 'א', text: '' }, { title: 'ב', text: '', done: () => false }, { title: 'ג', text: '' }], { onEnd: (how) => { ended = how; } });
+  await flush();
+  assert.strictEqual(tourTitle(app), 'א');
+  click(tourBtn(app, 'הבא'));
+  await flush();
+  assert.strictEqual(tourTitle(app), 'ב');
+  assert.match(textOf(tourRoot(app)), /ממתין לפעולה שלכם/);
+  click(tourBtn(app, 'הקודם'));
+  await flush();
+  assert.strictEqual(tourTitle(app), 'א');
+  await T.next();
+  click(tourBtn(app, 'דלג'));
+  await flush();
+  assert.strictEqual(tourTitle(app), 'ג');
+  app.$('modal-root').appendChild(app.doc.createElement('div'));
+  await tick(app);
+  assert.strictEqual(tourRoot(app).hidden, true, 'hidden under a dialog');
+  app.$('modal-root').children.length = 0;
+  await tick(app);
+  assert.strictEqual(tourRoot(app).hidden, false);
+  (app.doc.listeners.keydown || []).slice().forEach((fn) => fn({ key: 'Escape', preventDefault() {} }));
+  assert.strictEqual(T.isActive(), false);
+  assert.strictEqual(ended, 'closed');
+  assert.strictEqual(tourRoot(app).children.length, 0);
+});
+
+test('tour: a step is checked before its view is enforced (an action that opens another screen still completes the step)', async () => {
+  const app = await bootClean();
+  const T = app.VT.ui.tour;
+  const ctx = app.VT.ui.app.ctx;
+  let hits = 0;
+  await T.start(ctx, [{ title: 'א', text: '', view: 'settings', done: () => { hits += 1; return hits > 1; } }, { title: 'סוף', text: '' }]);
+  await flush();
+  assert.match(app.win.location.hash, /^#\/settings/);
+  await ctx.nav('archive');
+  await tick(app);
+  assert.strictEqual(tourTitle(app), 'סוף');
+  assert.match(app.win.location.hash, /^#\/archive/, 'not dragged back to settings');
+  T.stop('closed');
+});
+
+test('tour: the performers step counts a chosen position or "all members", never the "not relevant" switch', async () => {
+  const app = await bootClean();
+  const h = app.VT.dom.h;
+  const P = app.VT.ui.setupTours.performersChosen;
+  const block = (allOn, posOn, naOn) => h('div', null,
+    h('input', { type: 'checkbox', role: 'switch', checked: allOn }), h('input', { type: 'checkbox', checked: posOn }), h('input', { type: 'checkbox', role: 'switch', checked: naOn }));
+  assert.strictEqual(P(block(false, false, true)), false);
+  assert.strictEqual(P(block(false, true, false)), true);
+  assert.strictEqual(P(block(true, false, false)), true);
+  assert.strictEqual(P(null), false);
+});
+
+test('tour: every setup step with a screen has spotlight steps whose targets exist in the code', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readdirSync(path.join(__dirname, '..', 'js', 'ui')).map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', 'ui', f), 'utf8')).join('\n');
+  const tours = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui', 'setupTours.js'), 'utf8');
+  const targets = Array.from(tours.matchAll(/target: '([\w-]+)'/g)).map((m) => m[1]).filter((t) => t !== 'save');
+  assert.ok(targets.length >= 15);
+  targets.forEach((t) => assert.ok(src.indexOf("'data-tour': '" + t + "'") !== -1 || src.indexOf("? null : '" + t + "'") !== -1, 'no element tagged ' + t));
+});

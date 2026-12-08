@@ -102,7 +102,7 @@
         const doc = T.newTemplate({ name }, ctx.user, ctx.now());
         if (await createTemplate(ctx, doc, 'נוצרה תבנית')) ctx.nav('templates', { templateId: doc.id });
       };
-      const newCard = ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.create') ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
+      const newCard = ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.create') ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', 'data-tour': 'tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
         h('span', { class: 'tpl-new-icon', 'aria-hidden': 'true' }, C.icon('add')), '+ תבנית חדשה');
       root.VT.dom.mount(container,
         h('div', { class: 'view-header' },

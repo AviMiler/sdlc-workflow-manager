@@ -99,9 +99,9 @@
     }
 
     function productForm() {
-      const input = C.text('', () => {}, { placeholder: 'שם מערכת חדשה' });
+      const input = C.text('', () => {}, { placeholder: 'שם מערכת חדשה', 'data-tour': 'product-name' });
       const add = () => { if (applyResult(session, 'products', SET.addProduct(settings(), input.value), PRODUCT_ERRORS)) input.value = ''; };
-      return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת מערכת', add) }, '+ הוספה'));
+      return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'product-add', onClick: guard('הוספת מערכת', add) }, '+ הוספה'));
     }
 
     function tagForm() {
@@ -111,10 +111,10 @@
     }
 
     function roleForm() {
-      const id = C.text('', () => {}, { placeholder: 'מזהה (למשל team_lead)', class: 'ltr' });
-      const name = C.text('', () => {}, { placeholder: 'שם תפקיד' });
+      const id = C.text('', () => {}, { placeholder: 'מזהה (למשל team_lead)', class: 'ltr', 'data-tour': 'role-id' });
+      const name = C.text('', () => {}, { placeholder: 'שם תפקיד', 'data-tour': 'role-name' });
       const add = () => { if (applyResult(session, SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
-      return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
+      return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'role-add', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
     }
 
     function paramsCard() {

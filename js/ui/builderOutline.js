@@ -108,7 +108,7 @@
     return h('aside', { class: 'b-outline', 'aria-label': 'מתאר התהליך' },
       h('div', { class: 'b-panel-head' }, h('span', { class: 'b-panel-title' }, 'שלבים'), h('span', { class: 'b-panel-count' }, String(stages.length))),
       stages.length || detailsLi ? list : h('p', { class: 'muted b-outline-empty' }, 'אין עדיין שלבים'),
-      b.readOnly ? null : h('button', { type: 'button', class: 'btn btn-secondary b-add-stage', onClick: () => b.select({ kind: 'new-stage' }) }, '+ שלב'));
+      b.readOnly ? null : h('button', { type: 'button', class: 'btn btn-secondary b-add-stage', 'data-tour': 'stage-add', onClick: () => b.select({ kind: 'new-stage' }) }, '+ שלב'));
   }
 
   const VT = (root.VT = root.VT || {});

@@ -79,7 +79,7 @@
    * @param {Object} b builder @param {FieldDraft} d @returns {HTMLElement}
    */
   function performersRows(b, d) {
-    const host = h('div', { class: 'b-performers' });
+    const host = h('div', { class: 'b-performers', 'data-tour': 'field-performers' });
     const TC = root.VT.ui.teamChips;
     function draw() {
       const per = slotted(d);
@@ -123,7 +123,7 @@
     const showErrors = (list) => { errorBox.textContent = list.join(' · '); errorBox.hidden = list.length === 0; };
 
     const general = [
-      C.row(display ? 'שם פנימי (לא מוצג בטופס)' : 'שם השדה', C.text(d.label, (v) => { d.label = v; })),
+      C.row(display ? 'שם פנימי (לא מוצג בטופס)' : 'שם השדה', C.text(d.label, (v) => { d.label = v; }, { 'data-tour': 'field-label' })),
       C.row('הסבר', C.textarea(d.help, (v) => { d.help = v; }, { rows: '2', placeholder: 'טקסט עזרה שמוצג מתחת לשם השדה' }))
     ];
     if (!display) {
@@ -193,7 +193,7 @@
       form,
       errorBox,
       b.readOnly ? null : h('div', { class: 'b-inspector-foot' },
-        h('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, adding ? 'הוספה' : 'החל'),
+        h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'field-apply', onClick: apply }, adding ? 'הוספה' : 'החל'),
         h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.cancel() }, 'ביטול'),
         adding ? null : h('span', { class: 'muted b-inspector-hint' }, 'סוג השדה אינו ניתן לשינוי. להחלפה: הסתירו והוסיפו שדה חדש.')));
   }

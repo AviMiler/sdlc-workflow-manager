@@ -7,7 +7,7 @@ const { createFakeDocument, findAll, textOf, fire, byText } = require('./fakeDom
 const { createFakeFs } = require('./fakeFs.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const IDS = ['topbar', 'view', 'modal-root', 'toast-root', 'banner-root', 'pick-screen', 'pick-error', 'pick-btn', 'restore-btn'];
+const IDS = ['topbar', 'view', 'modal-root', 'toast-root', 'tour-root', 'banner-root', 'pick-screen', 'pick-error', 'pick-btn', 'restore-btn'];
 
 const scriptList = () => Array.from(fs.readFileSync(path.join(ROOT, 'tracker.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)).map((m) => m[1]);
 

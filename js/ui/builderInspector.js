@@ -55,7 +55,7 @@
         K.iconBtn('close', 'סגירת הפאנל', () => b.cancel())),
       stale,
       h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
-        C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA' })),
+        C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA', 'data-tour': 'stage-title' })),
         C.row('תיאור', C.textarea(d.description, (v) => { d.description = v; }, { rows: '2' })),
         stage ? C.row('תפקידים בשלב', h('span', { class: 'chip-group', role: 'group' }, positions.length ? positions.map((p) => C.chip(root.VT.settings.roleName(b.ctx.settings, p), 'info')) : h('span', { class: 'muted' }, 'אין תפקידים בשדות השלב')), 'נגזר מהשדות של השלב. משנים אותם בכל שדה') : null,
         root.VT.ui.depsEditor.render({
@@ -64,7 +64,7 @@
         })),
       errorBox,
       b.readOnly ? null : h('div', { class: 'b-inspector-foot' },
-        h('button', { type: 'button', class: 'btn btn-primary', onClick: apply }, adding ? 'הוספה' : 'החל'),
+        h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'stage-apply', onClick: apply }, adding ? 'הוספה' : 'החל'),
         h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.cancel() }, 'ביטול')));
   }
 

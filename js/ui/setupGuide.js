@@ -1,4 +1,4 @@
-// Setup guide UI (SPEC 5.11): view 'setup' (#/setup) and the guide card the dashboard shows until the first version exists; steps and their state come from VT.setupSteps.
+// Setup guide UI (SPEC 5.11): view 'setup' (#/setup) and the guide card the dashboard shows until the first version exists; steps and their state come from VT.setupSteps, each step offers its guided tour (VT.ui.setupTours) or just the screen.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -60,7 +60,9 @@
           open ? h('p', { class: 'setup-text' }, s.text) : null,
           open && s.tips.length ? h('ul', { class: 'setup-tips' }, s.tips.map((t) => h('li', null, t))) : null,
           s.action && (open || !s.done) ? h('div', { class: 'setup-actions' },
-            h('button', { type: 'button', class: 'btn' + (current && o.primary !== false ? ' btn-primary' : ''), disabled: !!blocked, onClick: () => runAction(ctx, s, o.onChange) }, s.actionLabel),
+            h('button', { type: 'button', class: 'btn ' + (current && o.primary !== false ? 'btn-primary' : current ? 'btn-secondary' : ''), disabled: !!blocked,
+              onClick: () => Promise.resolve(VT.ui.setupTours.startPart(ctx, s.id)).catch((e) => toast.reportError('הדרכה', e)) }, C.icon('flow'), 'הדרכה צעד אחר צעד'),
+            h('button', { type: 'button', class: 'btn btn-ghost', disabled: !!blocked, onClick: () => runAction(ctx, s, o.onChange) }, s.actionLabel),
             blocked ? h('span', { class: 'setup-blocked' }, blocked) : null) : null));
     };
     return h('section', { class: 'card setup-card', 'aria-label': 'הקמת המערכת' },
@@ -85,6 +87,7 @@
     const model = VT.setupSteps.computeSteps(facts);
     if (model.complete || facts.hasVersion) { VT.dom.clear(slot); return false; }
     VT.dom.mount(slot, card(ctx, model, { primary: false, onChange: () => { mountIfIncomplete(slot, ctx).catch((e) => toast.reportError('מדריך ההקמה', e)); } }));
+    if (model.done <= 1 && !ctx.readOnly) await VT.ui.setupTours.welcome(ctx); // a fresh folder: offer the guided tour once
     return true;
   }
 
