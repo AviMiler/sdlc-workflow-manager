@@ -107,6 +107,12 @@
   /** @param {string} name @param {Object} [params] @returns {Promise<void>} switch view (user navigation: adds a history entry) */
   ctx.nav = async function nav(name, params) { await navigate(name, params, 'push'); };
 
+  /** @param {Object} params the current view's new route params (e.g. its tab): replaces the address-bar hash without a new history entry and without re-rendering */
+  ctx.setRouteParams = function setRouteParams(params) {
+    state.params = params || {};
+    writeHash(VT.ui.routeHash.formatHash(state.name, state.params), 'replace');
+  };
+
   /** @param {Object} route parsed hash @returns {Promise<string|null>} Hebrew problem text when the file the route points at is unusable, else null */
   async function routeProblem(route) {
     const p = route.params;

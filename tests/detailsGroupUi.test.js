@@ -75,6 +75,20 @@ test('builder: the first field added to the group creates it (fixed id, kind) on
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
+test('builder: while a new field is being added to the group its outline row is highlighted (is-selected, aria-current) like a stage row, and not otherwise', async () => {
+  const app = await openBuilder();
+  const row = () => ofClass(app.$('view'), 'b-outline-item').find((n) => has(n, 'b-outline-details'));
+  assert.ok(!has(row(), 'is-selected'));
+  click(btn(detailsCard(app), '+ הוספת שדה'));
+  await flush();
+  pickType(app, 'טקסט');
+  await flush();
+  assert.ok(has(row(), 'is-selected'), 'highlighted');
+  assert.strictEqual(ofClass(row(), 'b-outline-btn')[0].attrs['aria-current'], 'true');
+  const others = ofClass(app.$('view'), 'b-outline-item').filter((n) => !has(n, 'b-outline-details'));
+  assert.ok(others.every((n) => !has(n, 'is-selected')), 'no other row is highlighted');
+});
+
 test('builder: a field cannot be dragged into or out of the group (no drop indicator, nothing moves) and its menu offers no stage moves', async () => {
   const app = await openBuilder();
   await addDetailsField(app, 'מספר פנייה');

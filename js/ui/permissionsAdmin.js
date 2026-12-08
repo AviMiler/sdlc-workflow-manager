@@ -39,12 +39,12 @@
       h('button', Object.assign({ type: 'button', class: 'btn btn-primary', disabled: !dirty, onClick: save }, root.VT.ui.shortcuts.saveAttrs()), 'שמירת ' + label));
   }
 
-  async function adminScreen(container, ctx) {
+  async function adminScreen(container, ctx, params) {
     const perms = await ctx.store.readJson(PERMS_PATH);
     const users = await ctx.store.readJson(USERS_PATH);
     const settings = await ctx.store.readJson(SETTINGS_PATH); // only the version-manager tab needs it: an unreadable file leaves that tab read-only
     if (perms.state !== 'ok' || (users.state !== 'ok' && users.state !== 'newer')) throw new Error('קובצי ההרשאות או המשתמשים אינם קריאים');
-    const env = { ctx, nodes: {}, state: { tab: 'overview', selectedRole: null, usersFilter: 'all', usersQuery: '', rolesQuery: '', newRoleName: '' } };
+    const env = { ctx, nodes: {}, state: { tab: K.TABS.some((t) => t.id === (params && params.tab)) ? params.tab : 'overview', selectedRole: null, usersFilter: 'all', usersQuery: '', rolesQuery: '', newRoleName: '' } };
     env.permsSession = S.createSession(perms.doc, { actor: ctx.user, now: ctx.now });
     env.usersSession = S.createSession(users.doc, { actor: ctx.user, now: ctx.now });
     env.settingsSession = settings.state === 'ok' ? S.createSession(settings.doc, { actor: ctx.user, now: ctx.now }) : null;
@@ -108,6 +108,7 @@
     env.redraw = () => env.draw().catch((e) => toast.reportError('רענון מסך הרשאות', e));
     env.show = (tab) => {
       env.state.tab = tab;
+      if (ctx.setRouteParams) ctx.setRouteParams(tab === 'overview' ? {} : { tab }); // the tab lives in the hash (F5 keeps it); a tab switch replaces the history entry
       return env.draw().catch((e) => toast.reportError('רענון מסך הרשאות', e));
     };
     await env.draw();
@@ -116,9 +117,9 @@
 
   /**
    * View renderer for 'permissions'. Needs permissions.manage while enforcement is on.
-   * @param {HTMLElement} container @param {Object} ctx @returns {Promise<function():void|undefined>} cleanup
+   * @param {HTMLElement} container @param {Object} ctx @param {{tab?:string}} [params] route params (tab: the permissions tab to open) @returns {Promise<function():void|undefined>} cleanup
    */
-  async function render(container, ctx) {
+  async function render(container, ctx, params) {
     const note = (cls, text) => VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'הרשאות')), h('div', { class: 'banner ' + cls, role: 'alert' }, text));
     if (ctx.permsState !== 'ok' && ctx.permsState !== 'missing') { note('banner-error', 'קובץ ההרשאות פגום, לא קריא או נכתב בגירסה חדשה יותר, ולכן ההרשאות נעולות. הקובץ לא נדרס. יש לתקן אותו ידנית או לעדכן את הכלי.'); return undefined; }
     if (!VT.ui.access.can(ctx, 'permissions.manage')) { note('banner-error', 'אין לך הרשאה לנהל הרשאות.'); return undefined; }
@@ -127,7 +128,7 @@
       return undefined;
     }
     if (ctx.readOnly) { note('banner-readonly', 'הכלי פתוח לקריאה בלבד, לא ניתן לערוך הרשאות.'); return undefined; }
-    return adminScreen(container, ctx);
+    return adminScreen(container, ctx, params);
   }
 
   VT.ui.permissionsAdmin = { render };

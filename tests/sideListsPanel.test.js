@@ -345,6 +345,20 @@ test('a read-only form (archived / newer file) shows the lists but offers no add
   assert.ok(findAll(cards(app)[0], (n) => n.tag === 'fieldset').every((f) => f.disabled === true));
 });
 
+test('a read-only side list is plain data: its rows are text (a "—" when empty), with no input, select, textarea or button in the card', async () => {
+  const cols = [{ id: 'col_aaaaaaaa', label: 'שם', kind: 'text' }];
+  const app = await open({
+    lst_aaaaaaaa: listEl('list_table', 'טבלה', { row_aaaaaaaa: rowEl({ cells: { col_aaaaaaaa: 'ערך ראשון' } }) }, { config: { columns: cols } }),
+    lst_bbbbbbbb: listEl('list_text', 'הערות', {}, { order: 20 })
+  }, { readOnly: true });
+  openPanel(app);
+  assert.strictEqual(cards(app).length, 2);
+  cards(app).forEach((c) => assert.deepStrictEqual(findAll(c, (n) => ['input', 'select', 'textarea', 'button'].indexOf(n.tag) !== -1), [], 'no control in ' + cardName(c)));
+  assert.match(textOf(cards(app)[0]), /ערך ראשון/);
+  assert.match(textOf(ofClass(cards(app)[1], 'sidelist-body')[0]), /—/);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
 const NONE = 'usr_none0001';
 const SYS = 'usr_sys00001';
 const LEAD = 'usr_lead0001';
@@ -365,6 +379,8 @@ test('with permissions on, a user who is not on the team and not a manager sees 
   assert.strictEqual(btn(panel(outsider), '+ הוספת רשימה'), undefined);
   assert.strictEqual(btn(panel(outsider), 'שינוי שם'), undefined);
   assert.ok(findAll(cards(outsider)[0], (n) => n.tag === 'fieldset').every((f) => f.disabled === true));
+  assert.match(textOf(cards(outsider)[0]), /שורה/, 'the row is shown as text');
+  assert.deepStrictEqual(findAll(cards(outsider)[0], (n) => ['input', 'select', 'textarea', 'button'].indexOf(n.tag) !== -1), [], 'plain data, no controls');
   for (const who of [SYS, LEAD]) {
     const app = await bootAs(who, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
     openPanel(app);

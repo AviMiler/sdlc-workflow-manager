@@ -17,6 +17,15 @@
   const P = root.VT.paths;
   const TABS = ['form', 'structure', 'team'];
 
+  /** What the auto-refresh tells the user when the file cannot be re-read (the user's unsaved edits are kept). */
+  const READ_PROBLEM = {
+    missing: 'הקובץ לא נמצא בעת הרענון האוטומטי (ייתכן שהועבר או נמחק). השינויים שלכם נשמרו כאן ולא נדרסו.',
+    corrupt: 'הקובץ פגום ולא נקרא ברענון האוטומטי. השינויים שלכם נשמרו כאן ולא נדרסו.',
+    newer: 'הקובץ נכתב בינתיים בגירסה חדשה יותר של הכלי ולא נקרא ברענון האוטומטי. השינויים שלכם נשמרו כאן.',
+    unreadable: 'הקובץ לא ניתן לקריאה כרגע, הרענון האוטומטי דילג עליו. השינויים שלכם נשמרו כאן.',
+    other: 'הרענון האוטומטי לא הצליח לקרוא את הקובץ. השינויים שלכם נשמרו כאן.'
+  };
+
   const STATE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
 
   /** @param {string} file bare file name in versions/ (dashboard, my tasks, versionNew) or a full path such as "archive/2026/x.json" (archive view, with archived:true) @returns {string} storage path */
@@ -83,6 +92,19 @@
     return tag === 'textarea' || (tag === 'input' && ['checkbox', 'radio', 'button'].indexOf(a.type) === -1);
   }
 
+  /**
+   * Replaces the container's content with `keepEl` (first) and `nodes`; when `keep` is true `keepEl` is already in the container and is NOT detached (an iframe inside it would reload).
+   * @param {HTMLElement} container @param {HTMLElement} keepEl @param {boolean} keep @param {Array<Node|null>} nodes
+   */
+  function mountKeeping(container, keepEl, keep, nodes) {
+    if (!keep || keepEl.parentNode !== container && keepEl.parent !== container) { root.VT.dom.mount(container, keepEl, nodes); return; }
+    const win = typeof root.scrollTo === 'function' ? root : null;
+    const at = win ? { x: root.scrollX, y: root.scrollY } : null;
+    Array.from(container.childNodes || container.children).forEach((c) => { if (c !== keepEl) container.removeChild(c); });
+    nodes.forEach((n) => { if (n) container.appendChild(n); });
+    if (at && (root.scrollX !== at.x || root.scrollY !== at.y)) root.scrollTo(at.x, at.y);
+  }
+
   /** The version form for params.file. Returns a cleanup function (stops the auto-refresh and the unsaved-changes tracking). */
   async function render(container, ctx, params) {
     const path = pathFor(params && params.file);
@@ -108,7 +130,7 @@
     };
     const first = perm();
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
-      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, teamTab: null };
+      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, readProblem: null, problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
     if (params && TABS.indexOf(params.tab) !== -1) view.tab = params.tab;
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
@@ -186,24 +208,33 @@
       });
       // side lists: judged on the SAVED team (session.base), like the performers of a field: a team change made in this session grants nothing until it is saved (the store judges the same)
       const sideListsEditable = !archived && (!ctx.access || ctx.access.canUseSideLists(session.base));
-      view.sideListsPanel = root.VT.ui.sideListsPanel.create({
-        session, ctx, readOnly, editable: sideListsEditable, notice: notOnTeam() ? 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine() : null, state: view.sideLists, onChange: () => updateAll(),
-        isStale: (id) => view.stale.some((p) => p === 'sidelist:' + id || p.indexOf('sidelist:' + id + '.') === 0)
-      });
-      view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
+      const notice = notOnTeam() ? 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine() : null;
+      // the drawer (with its linked-screen iframes) is kept across redraws while what its panels were built with is unchanged: moving or re-creating an iframe reloads it and loses where the user navigated
+      const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens]);
+      const keepDrawer = !!view.drawer && view.drawerKey === drawerKey;
+      if (!keepDrawer) {
+        view.drawerKey = drawerKey;
+        view.sideListsPanel = root.VT.ui.sideListsPanel.create({
+          session, ctx, readOnly, editable: sideListsEditable, notice, state: view.sideLists, onChange: () => updateAll(),
+          isStale: (id) => view.stale.some((p) => p === 'sidelist:' + id || p.indexOf('sidelist:' + id + '.') === 0)
+        });
+        view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
+      }
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, perm: p, onChange: () => updateAll()
       });
       // one drawer per version (the fixed handle on the screen edge opens it): tab 1 the side lists, tab 2 the linked screens
-      if (view.drawer) view.drawer.destroy();
-      view.drawer = root.VT.ui.sideDrawer.create({
-        state: view.drawerState,
-        title: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
-        tabs: [
-          { id: 'sidelists', label: 'רשימות צד', count: () => root.VT.sideLists.visibleCount(session.working), panel: view.sideListsPanel },
-          { id: 'screens', label: 'מסכים מקושרים', count: () => root.VT.linkedScreens.visibleCount(session.working), panel: view.screensPanel }
-        ]
-      });
+      if (!keepDrawer) {
+        if (view.drawer) view.drawer.destroy();
+        view.drawer = root.VT.ui.sideDrawer.create({
+          state: view.drawerState,
+          title: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
+          tabs: [
+            { id: 'sidelists', label: 'רשימות צד', count: () => root.VT.sideLists.visibleCount(session.working), panel: view.sideListsPanel },
+            { id: 'screens', label: 'מסכים מקושרים', count: () => root.VT.linkedScreens.visibleCount(session.working), panel: view.screensPanel }
+          ]
+        });
+      }
       view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
       view.stepper = root.VT.ui.stageStepper.create({ session, onPick: (id) => { const card = view.stages.find((s) => s.id === id); if (card) card.reveal(); } });
@@ -213,7 +244,7 @@
       view.savebar = readOnly ? null : h('div', { class: 'savebar no-print', hidden: true }, h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'), view.saveBtn);
       const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) }, label);
       buildForm();
-      root.VT.dom.mount(container,
+      const nodes = [
         h('div', { class: 'view-header form-commands no-print' }, back, view.status, h('span', { class: 'topbar-spacer' }),
           h('div', { class: 'command-bar' },
             readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
@@ -223,22 +254,37 @@
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
+        view.problemBanner,
         view.header.el,
         h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('team', 'צוות')),
         view.stepper.el,
         view.formArea,
-        view.drawer.el,
         h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
         h('div', { hidden: view.tab !== 'team' }, view.teamTab.el),
-        view.savebar);
+        view.savebar];
+      mountKeeping(container, view.drawer.el, keepDrawer, nodes);
       updateAll();
+    }
+
+    /**
+     * Shows (once per change of state, not every interval) a non-blocking line when the auto-refresh could not read the file; the user's edits stay untouched. An ok read clears it.
+     * @param {string} state result state of the re-read ('ok' | 'missing' | 'corrupt' | 'newer' | 'unreadable' ...)
+     */
+    function reportReadState(state) {
+      const next = state === 'ok' || (state === 'newer' && r.state === 'newer') ? null : state; // a file opened as newer already shows its own banner
+      if (next === view.readProblem) return;
+      view.readProblem = next;
+      view.problemBanner.textContent = next ? READ_PROBLEM[next] || READ_PROBLEM.other : '';
+      view.problemBanner.hidden = !next;
     }
 
     /** Auto-refresh (SPEC 5.6): adopt the file if someone else changed it; untouched fields update, edited ones are marked "changed in the background". */
     async function refreshOnce() {
       if (view.busy || view.closed || root.VT.ui.embedFrame.isActive()) return;
       const fresh = await ctx.store.readJson(path);
-      if (fresh.state !== 'ok' || view.closed || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) return;
+      if (view.closed) return;
+      reportReadState(fresh.state);
+      if (fresh.state !== 'ok' || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) return;
       session.rebase(fresh.doc);
       editor.refresh();
       draw();

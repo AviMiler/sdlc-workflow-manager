@@ -90,11 +90,11 @@ test('saving over a stored list with garbage drops the garbage; "select all" and
   assert.deepStrictEqual(settingsOf(app).versionManagerGrants.list, ['version.screens.edit', 'version.release']);
 });
 
-test('the tab is not in the URL: switching to it adds no history entry and keeps the permissions hash', async () => {
+test('the tab is in the URL: switching to it replaces the history entry (no push) and writes ?tab=manager', async () => {
   const app = await bossApp();
-  assert.strictEqual(app.win.location.hash, '#/permissions');
-  assert.ok(!app.win.history.calls.some((c) => c.join(' ').indexOf('manager') !== -1));
+  assert.strictEqual(app.win.location.hash, '#/permissions?tab=manager');
   assert.strictEqual(app.win.history.calls.filter((c) => c[0] === 'push').length, 1, 'only the navigation to the screen itself');
+  assert.ok(app.win.history.calls.some((c) => c[0] === 'replace' && c.join(' ').indexOf('tab=manager') !== -1));
 });
 
 test('without permissions.manage (or without a writable settings file) the tab is plain data: granted objects as text, no checkboxes, no save', async () => {

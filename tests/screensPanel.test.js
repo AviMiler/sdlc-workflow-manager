@@ -187,7 +187,8 @@ test('an open full-screen frame blocks the auto-refresh from rebuilding the form
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
   await app.timers.filter((t) => t.ms === 30000).pop().fn();
   await flush();
-  assert.notStrictEqual(panel(app), first, 'rebuilt after the screen was closed');
+  assert.strictEqual(panel(app), first, 'the drawer is kept across the refresh (its iframes must not reload)');
+  assert.strictEqual(app.session.base.meta.notes.value, 'שונה על ידי אחר', 'the refresh went through once the screen was closed');
 });
 
 test('closing the drawer with its own button updates the handle (aria-expanded)', async () => {

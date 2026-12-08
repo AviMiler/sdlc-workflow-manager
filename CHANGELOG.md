@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-08: Small UI gaps closed (owner-approved, in spec): "פרטי גירסה" outline highlight, version redraw keeps drawer iframes, read-only side lists as plain data, permissions tab in the URL hash, non-ok re-read banner, horizontal scroll of the users table, 4 new tests. 1430 tests.
+
 - 2026-12-08: Authorizer: removed the dead exemption that let anyone create a template identical to a built-in default without `template.create` (no template install since the owner dropped sample templates). Other Layer A follow-ups marked not needed (owner).
 
 - 2026-12-08: Deleted the stale `.claude/preview.html` and `preview-seed.json` (old model, loaded deleted scripts, unused); owner's choice over regenerating.

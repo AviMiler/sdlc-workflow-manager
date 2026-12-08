@@ -5,6 +5,7 @@ const { test } = require('./helpers/harness.js');
 const { createStorage } = require('../js/core/storage.js');
 const AUTH = require('../js/model/authorize.js');
 const M = require('../js/core/merge.js');
+const E = require('../js/core/elements.js');
 const { createFakeFs } = require('./helpers/fakeFs.js');
 const { el, makePerms, makeUsers, makeVersion, PRD } = require('./helpers/permFixtures.js');
 
@@ -111,6 +112,16 @@ test('each granted object opens exactly its own paths: structure, rules, screens
   assert.strictEqual(await status(save(w, VF, MGR, { 'meta.status': { value: 'testing' } })), 'saved', 'status.set');
   await refused(save(w, VF, MGR, { 'meta.status': { value: 'released' } }), 'meta.status', 'version.release'); // release not granted
   await refused(save(w, VF, MGR, META), 'meta.notes', 'version.meta.edit'); // meta.edit not granted
+});
+
+test('an actor who holds only version.screens.edit may change linked screens but not a field\'s definition (item:<id>.def needs version.structure.edit)', async () => {
+  const w = world(['version.screens.edit']);
+  assert.strictEqual(await status(save(w, VF, MGR, { 'screen:scr_abcdefgh': { name: 'מסך', url: 'https://example.com/x', order: 10, hidden: false } })), 'saved', 'the screens grant works');
+  const cur = disk(w, VF).stages[0].items.find((i) => i.id === 'itm_text0001').def;
+  const content = Object.assign(E.contentOf(cur), { label: 'שם אחר' });
+  const r = await refused(save(w, VF, MGR, { 'item:itm_text0001.def': content }), 'item:itm_text0001.def', 'version.structure.edit');
+  assert.ok(r.denied.every((x) => x.objects.indexOf('version.screens.edit') === -1), 'screens.edit is not an acceptable object for a def');
+  assert.strictEqual(disk(w, VF).stages[0].items.find((i) => i.id === 'itm_text0001').def.label, cur.label, 'nothing was written');
 });
 
 test('a manager granted version.structure.edit may repoint a field\'s performers (item:<id>.access): SPEC 5.2ב counts the performers change as part of version.structure.edit; it still does not let them fill the field', async () => {

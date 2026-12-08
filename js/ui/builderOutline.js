@@ -68,10 +68,10 @@
     if (b.readOnly && !shown) return null;
     const dirty = !!stage && (b.isDirty('stage:' + stage.id) || b.isDirty('stage:' + stage.id + '.def'));
     const sel = b.state.selection;
-    const selected = !!sel && sel.kind === 'new-item' && sel.stageId === IDS.DETAILS_STAGE_ID;
+    const selected = !!sel && (sel.kind === 'new-item' && sel.stageId === IDS.DETAILS_STAGE_ID || sel.kind === 'stage' && sel.id === IDS.DETAILS_STAGE_ID);
     const bad = stage ? K.invalidCount(b.session.working, stage.id) : 0;
     return h('li', { class: 'b-outline-item b-outline-details' + (selected ? ' is-selected' : '') + (dirty ? ' is-dirty' : '') + (bad ? ' is-invalid' : ''), dataset: { stageId: IDS.DETAILS_STAGE_ID } },
-      h('button', { type: 'button', class: 'b-outline-btn', onClick: () => b.reveal(IDS.DETAILS_STAGE_ID) },
+      h('button', { type: 'button', class: 'b-outline-btn', 'aria-current': selected ? 'true' : null, onClick: () => b.reveal(IDS.DETAILS_STAGE_ID) },
         h('span', { class: 'b-num' }, K.icon('templates')),
         h('span', { class: 'b-outline-text' }, h('span', { class: 'b-outline-title' }, ST.DETAILS_TITLE), h('span', { class: 'b-outline-count' }, fieldsText(shown), bad ? h('span', { class: 'b-outline-invalid' }, ' · ' + bad + ' ללא מבצעים') : null)),
         dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null));

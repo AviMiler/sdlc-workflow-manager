@@ -55,7 +55,8 @@
 /* ---------- users ---------- */
 .perm-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }
 .perm-toolbar-gap { flex: 1 1 0; }
-.table-wrap.perm-table-wrap { overflow: visible; }
+.table-wrap.perm-table-wrap { overflow: visible; } /* wide window: the row "more" menu may extend past the table */
+@media (max-width: 1200px) { .table-wrap.perm-table-wrap { overflow-x: auto; } } /* narrow window: the table scrolls sideways instead of cutting columns */
 table.perm-users td { white-space: normal; }
 table.perm-users th { position: static; }
 .perm-users td.perm-id { color: var(--c-muted); font-variant-numeric: tabular-nums; }

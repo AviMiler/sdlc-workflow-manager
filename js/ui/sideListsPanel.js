@@ -11,6 +11,7 @@
   const K = root.VT.ui.builderKit;
   const CE = root.VT.ui.configEditors;
   const LW = root.VT.ui.listWidget;
+  const FR = root.VT.ui.fieldReadOnly;
   const E = root.VT.elements;
 
   /**
@@ -162,7 +163,7 @@
         isSavedRow: (rowId) => !!P.getAt(session.base, SL.ENTRY_PATH(id, rowId)),
         now: () => ctx.now()
       };
-      return LW.render(SL.asItem(sl), env);
+      return canEdit ? LW.render(SL.asItem(sl), env) : FR.render(SL.asItem(sl), env); // not editable: plain data (SPEC 5.10), like a read-only field
     }
 
     function headParts(sl) {
@@ -190,7 +191,7 @@
       if (headKey !== c.headKey) { c.headKey = headKey; root.VT.dom.mount(c.headHost, headParts(sl)); }
       c.el.className = 'sidelist-card' + (sl.hidden ? ' is-hidden' : '');
       c.body.disabled = !canEdit || sl.hidden;
-      const widgetKey = JSON.stringify([sl.type, sl.config]);
+      const widgetKey = JSON.stringify(canEdit ? [sl.type, sl.config] : [sl.type, sl.config, SL.asItem(sl).value.entries]); // plain data is static: rebuilt whenever the rows change
       if (widgetKey !== c.widgetKey) { c.widgetKey = widgetKey; root.VT.dom.mount(c.body, buildWidget(sl)); }
       return c;
     }
