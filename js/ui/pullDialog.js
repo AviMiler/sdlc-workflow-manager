@@ -36,6 +36,23 @@
   }
 
   /**
+   * The fields applyPull left out although they were chosen: no valid performers in the template (they would be locked, unsaveable fields), or their new stage was not chosen.
+   * @param {{id:string, reason:string}[]} skipped @param {Object} tpl the template @returns {string|null} a Hebrew warning naming them, or null
+   */
+  function skippedWarning(skipped, tpl) {
+    if (!skipped || !skipped.length) return null;
+    const labels = {};
+    (tpl.stages || []).forEach((s) => (s.items || []).forEach((i) => { labels[i.id] = itemLabel(i); }));
+    const names = (reason) => skipped.filter((x) => x.reason === reason).map((x) => '"' + (labels[x.id] || x.id) + '"');
+    const parts = [];
+    const noPerformers = names('no-performers');
+    if (noPerformers.length) parts.push('אין להם מבצעים תקינים בתבנית (יש לתקן בתבנית ולמשוך שוב): ' + noPerformers.join(', '));
+    const noStage = names('stage-not-selected');
+    if (noStage.length) parts.push('השלב החדש שלהם לא נבחר: ' + noStage.join(', '));
+    return parts.length ? 'שדות שלא נוספו. ' + parts.join('. ') : null;
+  }
+
+  /**
    * Reads the version's template, lets the user choose what to add, and adds it to the session (not saved yet).
    * @param {Object} session version session @param {{store:Object, user:Object, now:()=>string}} ctx
    * @returns {Promise<boolean>} true if something was added to the session
@@ -54,7 +71,9 @@
     });
     if (!choice) return false;
     const res = V.applyPull(session, r.doc, choice, ctx.user, ctx.now());
-    if (!res.addedStages.length && !res.addedItems.length) { toast.show('info', 'לא נבחר דבר להוספה'); return false; }
+    const warning = skippedWarning(res.skipped, r.doc);
+    if (warning) toast.show('warn', warning);
+    if (!res.addedStages.length && !res.addedItems.length) { if (!warning) toast.show('info', 'לא נבחר דבר להוספה'); return false; }
     toast.show('success', 'נוספו ' + res.addedStages.length + ' שלבים ו-' + res.addedItems.length + ' שדות. יש לשמור כדי לשמור אותם בקובץ.');
     return true;
   }

@@ -314,6 +314,27 @@ test('pull from template: only the chosen stages/fields are added and saved; exi
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
+test('pull from template: a chosen field without valid performers in the template is not added, and a warning toast names it', async () => {
+  const app = await boot2b();
+  const tpl = TPL.newTemplate({ name: 'מקור' }, YOSI, T0);
+  const stg = TPL.newStage({ title: 'שלב חדש', order: 30 }, YOSI, T0);
+  const good = TPL.newItem('text', { label: 'שדה תקין', order: 10, access: { performers: ['dev'] } }, YOSI, T0);
+  const bad = TPL.newItem('text', { label: 'שדה בלי מבצעים', order: 20, access: { performers: ['dev'] } }, YOSI, T0);
+  bad.access = E.applyChange(bad.access, { performers: [] }, YOSI, T0, '');
+  stg.items.push(good, bad);
+  tpl.stages.push(stg);
+  app.mem.put('templates/' + tpl.id + '.json', JSON.stringify(tpl));
+  await openVersion(app, (d) => { d.origin.templateId = tpl.id; });
+  click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
+  await flush();
+  click(modalBtn(app, 'הוסף את הנבחרים'));
+  await flush();
+  assert.match(viewText(app), /שדה תקין/);
+  assert.doesNotMatch(viewText(app), /שדה בלי מבצעים/);
+  const warns = findAll(app.$('toast-root'), (n) => String(n.className).indexOf('toast-warn') !== -1).map(textOf).join(' ');
+  assert.match(warns, /אין להם מבצעים תקינים.*"שדה בלי מבצעים"/);
+});
+
 test('export CSV downloads a BOM-prefixed file and print calls window.print', async () => {
   const app = await boot2b();
   await openVersion(app);
