@@ -76,6 +76,25 @@ test('versionCsv: untouched fields show no editor, hidden fields and stages are 
   assert.strictEqual(CSV.versionRows(doc, ctx).find((r) => r[1] === 'Smoke'), undefined);
 });
 
+test('versionCsv: NA counts only when valid (non-blank reason, not a per-position field), like the progress count', () => {
+  const doc = makeVersionDoc();
+  const allowNA = (it) => { it.def = E.applyChange(it.def, Object.assign(E.contentOf(it.def), { allowNA: true }), DANA, T1, ''); };
+  const dev = P.findItem(doc, 'itm_task0001').item;
+  allowNA(dev);
+  dev.value = E.applyChange(dev.value, { data: {}, na: { reason: '   ' } }, DANA, T1, '');
+  const gng = P.findItem(doc, 'itm_gng00001').item;
+  allowNA(gng);
+  gng.value = E.applyChange(gng.value, { data: {}, na: { reason: 'לא צריך' } }, DANA, T1, '');
+  const rows = CSV.versionRows(doc, ctx);
+  const find = (label) => rows.find((r) => r[1] === label);
+  assert.notStrictEqual(find('Code Review')[4], 'לא רלוונטי');
+  assert.ok(find('Code Review')[3].indexOf('לא רלוונטי') === -1);
+  assert.notStrictEqual(find('Go/No-Go')[4], 'לא רלוונטי');
+  assert.ok(find('Go/No-Go')[3].indexOf('לא רלוונטי') === -1);
+  dev.value = E.applyChange(dev.value, { data: {}, na: { reason: '  אין צורך ' } }, DANA, T1, '');
+  assert.strictEqual(CSV.versionRows(doc, ctx).find((r) => r[1] === 'Code Review')[3], 'לא רלוונטי: אין צורך');
+});
+
 test('dashboardCsv writes one row per summary with Hebrew headers and a BOM', () => {
   const out = CSV.dashboardCsv([
     { productName: 'גבייה', name: '4.2', versionNumber: '4.2.0', tags: ['דחוף', 'ליבה'], status: 'development', plannedRelease: '2026-12-20', progressPercent: 40, alerts: ['חסום', 'באיחור'] }

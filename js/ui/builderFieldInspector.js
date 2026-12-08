@@ -43,7 +43,7 @@
   /** @param {FieldDraft} d @returns {Object} def props for structure.addField / patchDef */
   function toProps(d) {
     const props = { label: String(d.label || '').trim(), help: d.help || '', config: FC.clean(d.type, d.config) };
-    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA, dueOffsetDays: d.dueOffsetDays, dependsOn: d.dependsOn });
+    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA && !slotted(d), dueOffsetDays: d.dueOffsetDays, dependsOn: d.dependsOn });
     return props;
   }
 
@@ -74,7 +74,7 @@
   }
 
   /**
-   * The "who performs" controls: the approval kind (approval fields), the "כל חברי הגירסה" switch (off and disabled where the field is counted per position) and the position checks.
+   * The "who performs" controls: the approval kind (approval fields), the "כל חברי הגירסה" switch (off and disabled where the field is counted per position), the position checks and the "not relevant" switch (likewise off and disabled there).
    * Redrawn when the kind or the switch changes (they constrain each other). Same in the template and the version builder; the version one is read-only without version.structure.edit (the whole form is then a disabled fieldset).
    * @param {Object} b builder @param {FieldDraft} d @returns {HTMLElement}
    */
@@ -94,7 +94,9 @@
         C.row('מי מבצע', h('div', null,
           C.switch('כל חברי הגירסה', d.performers === 'all', (on) => { d.performers = on ? 'all' : null; draw(); }, per),
           d.performers === 'all' ? null : TC.positionChecks(b.ctx, list, { onChange: setList })),
-        per ? 'שדה שנספר לפי תפקיד (אישור של כולם, go/no-go): חובה לבחור תפקידים' : 'תפקידים: כל משובץ לאחד מהם. כל חברי הגירסה: כל מי ששובץ לצוות'));
+        per ? 'שדה שנספר לפי תפקיד (אישור של כולם, go/no-go): חובה לבחור תפקידים' : 'תפקידים: כל משובץ לאחד מהם. כל חברי הגירסה: כל מי ששובץ לצוות'),
+        // "Not relevant" never applies to a field counted per position (one position cannot clear the others, compute.hasValidNA): off and disabled there.
+        C.switch('מותר לסמן "לא רלוונטי" (עם סיבה)', !per && d.allowNA, (on) => { d.allowNA = on; }, per));
     }
     draw();
     return host;
@@ -130,7 +132,6 @@
       if (b.kind === 'template') {
         general.push(C.row('מועד יעד (ימים ביחס לתאריך השחרור)', C.numberInput(d.dueOffsetDays, (n) => { d.dueOffsetDays = n; }, { int: true }), 'למשל ‎-5 = חמישה ימים לפני השחרור. ריק = ללא מועד.'));
       }
-      general.push(C.switch('מותר לסמן "לא רלוונטי" (עם סיבה)', d.allowNA, (on) => { d.allowNA = on; }));
     }
     const schema = FC.schemaFor(d.type);
     const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })

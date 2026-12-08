@@ -111,7 +111,7 @@
       const na = item().value && item().value.na;
       const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
       reason.hidden = !na;
-      const naBox = def.allowNA ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
+      const naBox = def.allowNA && !TEAM.isSlotted(item()) ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
         session.patch(valuePath, { na: on ? { reason: reason.value } : null });
         reason.hidden = !on;
         o.onChange();

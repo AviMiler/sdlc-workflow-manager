@@ -137,6 +137,29 @@ test('go/no-go cannot be given to "כל חברי הגירסה": the switch is di
   assert.match(errors(insp), /יש לבחור מי מבצע/);
 });
 
+test('"not relevant" is off and disabled for a field counted per position (go/no-go, "all" approval) and never saved there', async () => {
+  const NA = 'מותר לסמן "לא רלוונטי" (עם סיבה)';
+  const app = await openBuilder();
+  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
+  await flush();
+  pickType(app, 'אישור');
+  await flush();
+  let insp = inspector(app);
+  typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'אישור NA');
+  assert.ok(!switchNamed(insp, NA).disabled, 'allowed for the ordinary approval');
+  setChecked(switchNamed(insp, NA), true);
+  click(btn(rowByLabel(inspector(app), 'סוג האישור'), 'אישור של כולם'));
+  insp = inspector(app);
+  assert.strictEqual(switchNamed(insp, NA).disabled, true);
+  assert.ok(!switchNamed(insp, NA).checked);
+  setChecked(checkOf(insp, 'QA'), true);
+  click(btn(insp, 'הוספה'));
+  await flush();
+  click(btn(savebar(app), 'שמור'));
+  await flush();
+  assert.strictEqual(diskItem(app, 'אישור NA').item.def.allowNA, false);
+});
+
 test('an invalid combination in stored data (go/no-go performed by "all") is shown invalid and blocks the save (8a)', async () => {
   const app = await openBuilder((doc) => {
     const g = doc.stages.reduce((found, s) => found || s.items.find((i) => i.def.type === 'gonogo'), null);

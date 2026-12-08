@@ -45,8 +45,7 @@
 
   /** @param {Object} item @returns {string} completion status in Hebrew */
   function statusText(item) {
-    const na = item.value && item.value.na;
-    if (na && na.reason && item.def.allowNA) return 'לא רלוונטי';
+    if (C.hasValidNA(item)) return 'לא רלוונטי';
     const p = F.rowProgress(item);
     const ratio = p && p.total > 0 ? ' (' + p.closed + '/' + p.total + ')' : '';
     if (C.isItemBlocked(item)) return 'חסום' + ratio;
@@ -84,8 +83,7 @@
     const stages = C.visibleStages(doc);
     stages.filter(IDS.isDetailsStage).concat(stages.filter((s) => !IDS.isDetailsStage(s))).forEach((stage) => {
       C.visibleValueItems(stage).forEach((item) => {
-        const na = item.value && item.value.na;
-        const value = na && na.reason && item.def.allowNA ? 'לא רלוונטי: ' + na.reason
+        const value = C.hasValidNA(item) ? 'לא רלוונטי: ' + item.value.na.reason.trim()
           : C.hasValidNoContent(item) ? 'אין תוכן: ' + item.value.noContent.reason.trim() : F.csvValue(item, ctx);
         const edit = lastEdit(item);
         rows.push([
