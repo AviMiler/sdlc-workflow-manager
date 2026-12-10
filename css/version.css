@@ -16,17 +16,16 @@
 
 /* ---------- header ---------- */
 .wi-header {
-  background: linear-gradient(180deg, var(--c-header-tint) 0, var(--c-surface) 160px);
+  background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xs);
+  border-radius: var(--radius-lg);
   padding: var(--sp-6) var(--sp-8) var(--sp-2);
 }
 .wi-top { display: flex; align-items: flex-start; gap: var(--sp-6); flex-wrap: wrap; }
 .wi-heading { flex: 1 1 420px; min-width: 0; }
 .wi-title-row { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-height: 36px; }
 .wi-kind { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2-5); border-radius: var(--radius-full); background: var(--c-primary-tint); color: var(--c-primary-ink); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
-.wi-title { margin: 0; font-size: var(--fs-3xl); line-height: 1.2; font-weight: var(--fw-bold); }
+.wi-title { margin: 0; font-size: var(--fs-2xl); line-height: var(--lh-head); font-weight: var(--fw-semibold); }
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -37,8 +36,7 @@
   border-radius: var(--radius-full);
   background: var(--c-surface);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  box-shadow: var(--shadow-xs);
+  font-weight: var(--fw-medium);
 }
 .wi-meta { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); margin-top: var(--sp-4); color: var(--c-text); }
 .wi-meta-item { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
@@ -53,14 +51,13 @@
   gap: var(--sp-3-5);
   flex: none;
   padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--sp-3);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
 }
 .wi-progress-label { font-size: var(--fs-xs); color: var(--c-muted); font-weight: var(--fw-medium); }
 .wi-progress-value { font-size: var(--fs-md); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
-.wi-details { margin-top: var(--sp-5); border-top: 1px solid var(--c-border); }
+.wi-details { margin-top: var(--sp-5); border-top: 1px solid var(--c-border-subtle); }
 .wi-details-summary {
   display: flex;
   align-items: center;
@@ -93,10 +90,10 @@
 /* ---------- pivot tabs (segmented look) ---------- */
 .pivot-bar { display: inline-flex; gap: var(--sp-0-5); margin: var(--sp-6) 0 var(--sp-4); padding: var(--sp-1); background: var(--c-surface-3); border-radius: var(--radius-lg); }
 .tab-btn.btn {
-  height: 34px;
+  height: 30px;
   padding: 0 var(--sp-5);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
   background: transparent;
   box-shadow: none;
   color: var(--c-muted);
@@ -116,14 +113,14 @@
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow);
   overflow-x: auto;
 }
 .stepper-list { display: flex; align-items: center; width: max-content; min-width: 100%; margin: 0; padding: 0; list-style: none; }
 /* steps keep their natural width; with many stages the strip scrolls sideways instead of squeezing */
 .stepper-item { display: flex; align-items: center; flex: 1 0 auto; }
 .stepper-item:last-child { flex: 0 0 auto; }
-.stepper-item:not(:last-child)::after { content: ""; flex: 1 0 24px; height: 2px; margin: 0 var(--sp-1); border-radius: var(--radius-sm); background: var(--c-border); }
+.stepper-item:not(:last-child)::after { content: ""; flex: 1 0 24px; height: 2px; margin: 0 var(--sp-1); border-radius: var(--radius-sm); background: var(--c-border-strong); }
 .stepper-item.st-done:not(:last-child)::after { background: var(--st-done); }
 .stepper-item.st-in_progress:not(:last-child)::after { background: linear-gradient(to left, var(--st-in_progress), var(--c-border)); }
 /* .st-* sets a background (grid.css stage colors); the stepper items and steps are plain */
@@ -163,7 +160,7 @@
   font-variant-numeric: tabular-nums;
   transition: background-color var(--t) var(--ease), border-color var(--t) var(--ease), color var(--t) var(--ease);
 }
-.step.st-in_progress .step-num { border-color: var(--st-in_progress); background: var(--c-primary-tint); color: var(--c-primary-ink); }
+.step.st-in_progress .step-num { border-color: var(--st-in_progress); background: var(--st-in_progress); color: var(--c-on-primary); box-shadow: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-primary-soft-border); }
 .step.st-blocked .step-num { border-color: var(--st-blocked); background: var(--st-blocked); color: var(--c-on-primary); }
 .step.st-blocked .step-title { color: var(--c-danger-dark); }
 .step.st-done .step-num { border-color: var(--st-done); background: var(--st-done); color: transparent; }
@@ -175,23 +172,23 @@
   -webkit-mask: var(--icon-check) center / contain no-repeat;
   mask: var(--icon-check) center / contain no-repeat;
 }
-.step.st-done .step-title, .step.st-in_progress .step-title { color: var(--c-text); }
+.step.st-done .step-title { color: var(--c-text); }
+.step.st-in_progress .step-title { color: var(--c-text); font-weight: var(--fw-semibold); }
 
 /* ---------- stage cards ---------- */
 .stage {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
   margin-bottom: var(--sp-4);
   scroll-margin-top: calc(var(--header-height) + 88px);
   overflow: hidden;
 }
 .stage-details { border-inline-start: 3px solid var(--c-primary); }
-.stage-header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-height: 64px; padding: var(--sp-3) var(--sp-5); padding-inline-start: var(--sp-3); border-bottom: 1px solid var(--c-border); }
-.stage-header h3 { margin: 0; font-size: var(--fs-lg); line-height: 1.4; font-weight: var(--fw-semibold); }
+.stage-header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-height: 56px; padding: var(--sp-3) var(--sp-5); padding-inline-start: var(--sp-3); border-bottom: 1px solid var(--c-border-subtle); }
+.stage-header h3 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-head); font-weight: var(--fw-semibold); }
 .stage-header > .muted { font-size: var(--fs-sm); }
-.stage-num { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: var(--radius-md); background: var(--c-primary-tint); color: var(--c-primary-ink); font-size: var(--fs-sm); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.stage-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-full); background: var(--c-surface-3); color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
 .stage-toggle {
   display: inline-flex;
   align-items: center;
@@ -216,7 +213,7 @@
 .state-pill.state-done { background: var(--bg-ok); color: var(--c-ok-ink); font-weight: var(--fw-semibold); }
 .stage-count { font-size: var(--fs-sm); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 .stage-note { padding: var(--sp-2-5) var(--sp-5); background: var(--bg-warn); border-bottom: 1px solid var(--bd-warn); color: var(--c-warn); font-size: var(--fs-sm); }
-.stage-body { display: flex; flex-direction: column; gap: var(--sp-2-5); padding: var(--sp-4); background: var(--c-surface-2); }
+.stage-body { display: flex; flex-direction: column; gap: var(--sp-2-5); padding: var(--sp-4); background: var(--c-surface); }
 .stage-body > p.muted { margin: var(--sp-2); }
 .stage.is-hidden { opacity: .55; }
 .stage.is-locked .stage-header h3 { color: var(--c-muted); }
@@ -230,21 +227,20 @@
   gap: var(--sp-2) 28px;
   padding: var(--sp-4) var(--sp-5);
   background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
   transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease), background-color var(--t) var(--ease);
 }
 .field-row:hover { border-color: var(--c-border-strong); }
-.field-label { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--sp-2); font-weight: var(--fw-semibold); padding-top: var(--sp-1-5); line-height: 1.45; }
+.field-label { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--sp-2); font-weight: var(--fw-medium); color: var(--c-text-2); padding-top: var(--sp-1-5); line-height: var(--lh-body); }
 .field-label > .muted { flex-basis: 100%; font-weight: var(--fw-regular); font-size: var(--fs-sm); line-height: 1.5; margin-top: var(--sp-1); padding-inline-start: 34px; }
-.field-type-icon { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: -3px; border-radius: var(--radius); background: var(--c-primary-tint); color: var(--c-primary); }
+.field-type-icon { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: -3px; border-radius: var(--radius); background: transparent; color: var(--c-muted); }
 .field-type-icon .icon { width: 14px; height: 14px; }
 .field-meta { grid-column: 2; font-size: var(--fs-sm); line-height: 1.5; color: var(--c-muted); display: flex; gap: var(--sp-1-5) var(--sp-4); flex-wrap: wrap; align-items: center; padding-top: var(--sp-1-5); border-top: 1px dashed var(--c-border); }
 .field-meta .history-link { color: var(--c-primary); cursor: pointer; background: none; border: 0; padding: 0; font: inherit; font-weight: var(--fw-medium); }
 .field-meta .history-link:hover { text-decoration: underline; }
 .field-row.is-hidden { opacity: .5; }
-.field-row.is-disabled { background: var(--c-surface-2); box-shadow: none; }
+.field-row.is-disabled { background: var(--c-surface-2); }
 .field-row.is-disabled .field-label { color: var(--c-muted); }
 .field-note { grid-column: 2; font-size: var(--fs-sm); line-height: 1.5; color: var(--c-warn); }
 fieldset.field-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -263,8 +259,8 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .field-display { display: block; padding: var(--sp-2) var(--sp-3); background: transparent; border-color: transparent; box-shadow: none; }
 .field-display:hover { border-color: transparent; }
 
-/* dirty = edited, not yet saved: indigo edge + tint + label */
-.field-row.dirty { border-color: var(--c-primary-soft-border); background: var(--bg-dirty); box-shadow: inset -4px 0 0 var(--c-dirty), var(--shadow-xs); }
+/* dirty = edited, not yet saved: blue edge + tint + label */
+.field-row.dirty { border-color: var(--c-primary-soft-border); background: var(--bg-dirty); box-shadow: inset -4px 0 0 var(--c-dirty); }
 .field-row.dirty .field-meta::before {
   content: "שונה · לא נשמר";
   display: inline-flex;
@@ -278,7 +274,7 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   font-size: var(--fs-xs);
 }
 /* changed in background = someone else saved a new value while I am editing: amber edge + tint + label */
-.field-row.bg-changed { border-color: var(--bd-warn); background: var(--bg-changed); box-shadow: inset -4px 0 0 var(--c-bg-changed), var(--shadow-xs); }
+.field-row.bg-changed { border-color: var(--bd-warn); background: var(--bg-changed); box-shadow: inset -4px 0 0 var(--c-bg-changed); }
 .field-row.bg-changed .field-meta::after {
   content: "השתנה ברקע";
   display: inline-flex;
@@ -329,7 +325,7 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   border: 1px solid var(--c-border);
   border-right: 0; /* rotated 180deg: this is the side touching the screen edge */
   border-radius: var(--radius-md) 0 0 var(--radius-md);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow);
   cursor: pointer;
   transition: left var(--t) var(--ease), background-color var(--t-fast) var(--ease);
 }

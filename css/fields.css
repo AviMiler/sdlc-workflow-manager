@@ -24,7 +24,7 @@
   width: 28px;
   height: 28px;
   border: 2px solid var(--c-muted);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   background: var(--c-surface);
 }
 .task-box::after {
@@ -65,7 +65,7 @@
 .fseg-btn:hover { background: var(--c-surface); color: var(--c-text); }
 .fseg-btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .fseg-btn:disabled { opacity: .55; cursor: not-allowed; }
-.fseg-btn.is-on { font-weight: 600; box-shadow: var(--shadow); border-color: currentColor; }
+.fseg-btn.is-on { font-weight: var(--fw-semibold); box-shadow: var(--shadow-xs); border-color: currentColor; }
 .fseg-btn.is-on.tone-ok { background: var(--bg-ok); color: var(--c-ok); }
 .fseg-btn.is-on.tone-danger { background: var(--bg-error); color: var(--c-danger); }
 .fseg-btn.is-on.tone-warn { background: var(--bg-warn); color: var(--c-warn); }
@@ -87,7 +87,7 @@
 .chip-toggle:hover { background: var(--c-hover); }
 .chip-toggle:focus-visible { outline: none; box-shadow: var(--ring); }
 .chip-toggle:disabled { opacity: .55; cursor: not-allowed; }
-.chip-toggle.is-on { background: var(--c-primary-tint); border-color: var(--c-primary); color: var(--c-primary); font-weight: 600; }
+.chip-toggle.is-on { background: var(--c-primary-tint); border-color: var(--c-primary-soft-border); color: var(--c-primary-ink); font-weight: var(--fw-semibold); }
 .chip-toggle.is-on::before { content: "✓ "; }
 
 /* ---------- checklist ---------- */

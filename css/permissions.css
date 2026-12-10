@@ -10,7 +10,7 @@
 @media (max-width: 1100px) { .perm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- tabs ---------- */
-.perm-tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-5); border-bottom: 1px solid var(--c-border); overflow-x: auto; overflow-y: hidden; }
+.perm-tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-5); border-bottom: 1px solid var(--c-border-subtle); overflow-x: auto; overflow-y: hidden; }
 .perm-tab {
   position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); height: 42px; padding: 0 var(--sp-4);
   font: inherit; font-weight: var(--fw-medium); color: var(--c-muted); white-space: nowrap; cursor: pointer;
@@ -18,7 +18,7 @@
   transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
 .perm-tab:hover { color: var(--c-text); background: var(--c-hover); }
-.perm-tab.is-active { color: var(--c-primary-ink); }
+.perm-tab.is-active { color: var(--c-primary-ink); font-weight: var(--fw-semibold); }
 .perm-tab.is-active::after { content: ""; position: absolute; inset-inline: var(--sp-2); bottom: -1px; height: 2px; border-radius: var(--radius-full); background: var(--c-primary); }
 .perm-tab:focus-visible { outline: none; box-shadow: var(--ring); }
 .perm-tab-badge { min-width: 18px; height: 18px; padding: 0 var(--sp-1-5); justify-content: center; }
