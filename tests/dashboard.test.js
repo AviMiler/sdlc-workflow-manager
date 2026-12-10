@@ -394,7 +394,7 @@ test('dashboardCsvRows: missing fields become safe defaults; empty input gives a
 // ---------- filter persistence ----------
 
 test('defaultFilters: every key present and empty', () => {
-  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', tag: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '' });
+  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', tag: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '', view: '' });
 });
 
 test('serializeFilters/parseFilters: round trip', () => {

@@ -213,7 +213,7 @@ test('new version form: the tags field is the combo and the created file stores 
   assert.deepStrictEqual(app.mem.peek(file).meta.tags.value, ['tag_a', 'tag_c']);
 });
 
-const dataRows = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && findAll(n, (c) => c.tag === 'td').length > 0);
+const dataRows = (app) => findAll(app.$('view'), (n) => / vrow( |$)/.test(' ' + n.className));
 
 test('dashboard filter: the tags filter is the combo; one tag gives the same rows as the old single select, several match any of them, "×" clears', async () => {
   const app = await bootWorld((w) => { w.docs.a1.meta.tags.value = ['tag_a']; w.docs.a2.meta.tags.value = ['tag_b']; w.docs.b1.meta.tags.value = ['tag_c']; });

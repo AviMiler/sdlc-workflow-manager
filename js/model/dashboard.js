@@ -1,10 +1,11 @@
-// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, KPI tile counts and filters, row alerts, "my tasks", CSV rows, filter persistence, archive candidates, side-rail counts.
+// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, the segmented views with counts (dashboardViews.js), the KPI filter, row alerts, "my tasks", CSV rows, filter persistence, archive candidates, side-rail counts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const V = isNode ? require('./versions.js') : root.VT.versions;
   const A = isNode ? require('./archive.js') : root.VT.archive;
+  const W = isNode ? require('./dashboardViews.js') : root.VT.dashboardViews;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('./sideLists.js') : root.VT.sideLists;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
@@ -13,16 +14,15 @@
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope'];
+  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope', 'view'];
   const SCOPES = ['mine', 'all'];
   /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
   const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
-  const SOON_DAYS = 7;
   const DATE_KEYS = ['from', 'to'];
   const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, tag:string|string[], assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
+   * @typedef {{product:string, status:string, tag:string|string[], assignee:string, from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -134,8 +134,11 @@
       if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
       else if (k === 'kpi' && KPIS.indexOf(s) === -1) f[k] = '';
       else if (k === 'scope' && SCOPES.indexOf(s) === -1) f[k] = '';
+      else if (k === 'view' && W.VIEWS.indexOf(s) === -1) f[k] = '';
       else f[k] = s;
     });
+    if (f.view !== '') f.scope = '';
+    else if (f.scope !== '') f.view = f.scope;
     return f;
   }
 
@@ -159,8 +162,8 @@
   const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'notes', 'listText'];
 
   /**
-   * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. scope "mine" keeps rows with isMine !== false, except
-   * while a text search is set (searching shows everything).
+   * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. view: see dashboardViews.matchesView ("mine" keeps rows with isMine !== false, except
+   * while a text search is set: searching shows everything); the legacy scope "mine" does the same.
    * Date range is inclusive on plannedRelease; rows without a date are excluded while a range is set. Text: every whitespace-separated word must occur,
    * case-insensitively, in name, version number, product, notes or the rows of the version's list fields (listText; not side lists); words may come from different places.
    * kpi: see matchesKpi.
@@ -173,6 +176,7 @@
     return (rows || []).filter((r) => {
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
       if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
+      if (!W.matchesView(r, f.view, now, f.text)) return false;
       if (f.status && r.status !== f.status) return false;
       if (f.tag && !(Array.isArray(r.tagIds) && [].concat(f.tag).some((t) => r.tagIds.indexOf(t) !== -1))) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
@@ -208,11 +212,7 @@
       case 'testing': return row.status === 'testing';
       case 'blocked': return count(row.blockedItems) > 0;
       case 'overdue': return count(row.overdueItems) > 0 || !!row.pastDue;
-      case 'soon': {
-        if (!DATE_RE.test(row.plannedRelease || '')) return false;
-        const today = C.todayStr(now);
-        return row.plannedRelease >= today && row.plannedRelease <= C.addDays(today, SOON_DAYS);
-      }
+      case 'soon': return W.inWeek(row, now);
       default: return false;
     }
   }
@@ -221,6 +221,19 @@
   function kpiCounts(rows, now) {
     const out = {};
     KPIS.forEach((k) => { out[k] = (rows || []).filter((r) => matchesKpi(r, k, now)).length; });
+    return out;
+  }
+
+  /**
+   * The number on each segmented view: rows that pass every other filter (text, system, status, tags, assignee, dates, KPI) and belong to the view, so the number equals the list a click shows.
+   * @param {Object[]} rows @param {Partial<Filters>|null} filters the current filters (their view and legacy scope are ignored) @param {Date|string|number} now
+   * @returns {{all:number, mine:number, attention:number, week:number}}
+   */
+  function viewCounts(rows, filters, now) {
+    const f = normalizeFilters(filters);
+    const base = filterRows(rows, Object.assign({}, f, { view: '', scope: '' }), now);
+    const out = {};
+    W.VIEWS.forEach((v) => { out[v] = base.filter((r) => W.matchesView(r, v, now, f.text)).length; });
     return out;
   }
 
@@ -406,7 +419,7 @@
   }
 
   const api = {
-    KPIS, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
+    KPIS, VIEWS: W.VIEWS, needsAttention: W.needsAttention, inWeek: W.inWeek, narrative: W.narrative, groupBySystem: W.groupBySystem, viewCounts, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
     alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts
   };
   const VT = (root.VT = root.VT || {});

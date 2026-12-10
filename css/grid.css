@@ -1,4 +1,4 @@
-/* Data grids and list filtering: dashboard KPI tiles, filter bar, generic filters, grid caption and legend, table rows (sticky header, hover), status chips, progress bars, stage pipeline, alert pills and the empty state inside a grid. */
+/* Data grids and list filtering: KPI tiles (permissions overview), the dashboard's "more filters" panel, generic filters, table rows (sticky header, hover), progress bars, stage cells, alert badges and the empty state inside a grid. The dashboard itself is in dashboard.css. */
 
 /* ---------- KPI tiles ---------- */
 .kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-5); }
@@ -116,24 +116,7 @@
   border-radius: var(--radius-lg);
 }
 /* the dashboard grid is its own scroll area (both ways): its header row stays visible while the rows scroll */
-.table-wrap:has(> .grid-caption) { display: flex; flex-direction: column; max-height: calc(100vh - var(--header-height) - var(--sp-6)); }
-.table-scroll { overflow: auto; min-height: 0; border-end-start-radius: var(--radius-lg); border-end-end-radius: var(--radius-lg); }
-.table-wrap:not(:has(> .grid-caption)) { overflow-x: auto; }
-.grid-caption {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  min-height: 48px;
-  padding: var(--sp-2) var(--sp-5);
-  border-bottom: 1px solid var(--c-border);
-  font-size: var(--fs-sm);
-  color: var(--c-muted);
-  flex-wrap: wrap;
-}
-.grid-count { font-weight: var(--fw-semibold); color: var(--c-text); }
-.status-legend { display: flex; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--c-muted); flex-wrap: wrap; align-items: center; }
-.status-legend > span { display: inline-flex; align-items: center; gap: var(--sp-1-5); }
-.status-legend .stage-cell { width: 10px; height: 10px; border-radius: var(--radius-sm); }
+.table-wrap { overflow-x: auto; }
 
 /* ---------- data grid: sticky header (sticks under the app header while the page scrolls), hover rows ---------- */
 table.data { width: 100%; border-collapse: separate; border-spacing: 0; }
@@ -175,29 +158,12 @@ table.data tr.clickable:hover { background: var(--c-row-hover); }
 table.data tr.clickable:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
 table.data tr.clickable:hover .row-link { color: var(--c-primary-hover); text-decoration: underline; }
 table.data td.wrap { white-space: normal; min-width: 220px; color: var(--c-text-2); }
-.cell-secondary { color: var(--c-muted); }
 table.data td { font-variant-numeric: tabular-nums; }
 .cell-num { font-variant-numeric: tabular-nums; color: var(--c-text-2); }
-.row-link, .row-sub { unicode-bidi: isolate; }
-.row-link { color: var(--c-primary); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; transition: color var(--t-fast) var(--ease); }
-.row-sub { color: var(--c-muted); margin-inline-start: var(--sp-2); }
 tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* RTL: the first cell's start edge */
 
-/* version status: chip with a colored dot */
-.status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1-5);
-  height: 24px;
-  padding: 0 var(--sp-3) 0 var(--sp-2-5);
-  border-radius: var(--radius-full);
-  background: var(--c-surface-3);
-  color: var(--c-text-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-}
+/* version status dot (version header) */
 .status-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: var(--sp-2); vertical-align: 1px; background: var(--status-planning); }
-.status-chip .status-dot, .status-pill .status-dot { margin: 0; }
 .status-planning { background: var(--status-planning); }
 .status-development { background: var(--status-development); }
 .status-testing { background: var(--status-testing); }
@@ -207,7 +173,6 @@ tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* R
 .status-on_hold { background: var(--status-on_hold); }
 
 /* ---------- stage status cells: five distinct states; in the grid they join into a pipeline ---------- */
-.stage-cells { display: inline-flex; gap: var(--sp-1); vertical-align: middle; }
 .stage-cell {
   display: inline-block;
   flex: none;
@@ -222,14 +187,8 @@ tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* R
 .stage-cell.blocked, .st-blocked { background: var(--st-blocked); }
 .stage-cell.done, .st-done { background: var(--st-done); }
 .stage-cell.hidden, .st-hidden { background: repeating-linear-gradient(45deg, var(--st-hidden-stripe) 0 2px, var(--st-hidden) 2px 4px); }
-.pipeline { gap: var(--sp-0-5); }
-.pipeline .stage-cell { width: 16px; height: 8px; border-radius: 0; transition: transform var(--t-fast) var(--ease); }
-.pipeline .stage-cell:first-child { border-start-start-radius: var(--radius-full); border-end-start-radius: var(--radius-full); }
-.pipeline .stage-cell:last-child { border-start-end-radius: var(--radius-full); border-end-end-radius: var(--radius-full); }
-.pipeline .stage-cell:hover { transform: scaleY(1.5); }
 
-/* alert pills: icon + text */
-.alert-list { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; }
+/* alert badges: icon + text (the dashboard list keeps them for assistive technology) */
 .badge-blocked::before, .badge-rejected::before, .badge-overdue::before, .badge-teamDamaged::before, .badge-warn::before {
   content: "";
   width: 12px;

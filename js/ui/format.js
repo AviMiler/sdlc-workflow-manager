@@ -1,8 +1,9 @@
-// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, and a stable tone index for avatar / system colours.
+// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, a stable tone index for avatar / system colours, and the dashboard's date wording (day difference, short date, relative due text).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
+  const C = isNode ? require('../model/compute.js') : root.VT.compute;
   const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('../model/sideLists.js') : root.VT.sideLists;
 
@@ -179,7 +180,31 @@
     return hash % n;
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex };
+  const MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+  const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const dayDiff = C.dayDiff;
+
+  /** @param {string} ymd "YYYY-MM-DD" @returns {string} "3 דצמ׳" ('' for anything else) */
+  const shortDate = (ymd) => (YMD_RE.test(ymd || '') ? +ymd.slice(8) + ' ' + MONTHS[+ymd.slice(5, 7) - 1] : '');
+
+  /**
+   * Relative wording of a planned date: "איחור של יום / N ימים", "היום", "מחר", "בעוד יומיים", "בעוד N ימים" (to 13), "בעוד N שבועות" (to 27), "בעוד כחודש" (to 44), "בעוד N חודשים".
+   * @param {string} planned "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} '' when either date is not a valid "YYYY-MM-DD"
+   */
+  function dueText(planned, today) {
+    if (!YMD_RE.test(planned || '') || !YMD_RE.test(today || '')) return '';
+    const d = dayDiff(planned, today);
+    if (d < 0) return d === -1 ? 'איחור של יום' : 'איחור של ' + -d + ' ימים';
+    if (d === 0) return 'היום';
+    if (d === 1) return 'מחר';
+    if (d === 2) return 'בעוד יומיים';
+    if (d < 14) return 'בעוד ' + d + ' ימים';
+    if (d < 28) return 'בעוד ' + Math.round(d / 7) + ' שבועות';
+    if (d < 45) return 'בעוד כחודש';
+    return 'בעוד ' + Math.round(d / 30) + ' חודשים';
+  }
+
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex, dayDiff, shortDate, dueText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

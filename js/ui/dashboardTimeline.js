@@ -1,0 +1,58 @@
+// Dashboard release timeline (SPEC 5.7): seven weeks (a week back, six ahead), one lane per system, a health-coloured pill per active version at its planned date (click opens it), the today line, markers for versions before/after the window, and a note for versions without a date.
+(function (root) {
+  'use strict';
+  const VT = root.VT;
+  const h = VT.dom.h;
+  const FMT = VT.format;
+  const HEALTH = () => VT.ui.dashboardList.HEALTH;
+  const toast = VT.ui.toast;
+
+  const LEGEND = [{ cls: 'h-ok', label: 'בזמן' }, { cls: 'h-risk', label: 'בסיכון' }, { cls: 'h-late', label: 'באיחור' }, { cls: 'h-hold', label: 'מושהה' }];
+  const pctStyle = (pct) => 'inset-inline-start:' + pct.toFixed(2) + '%';
+  const dateLabel = (m) => (m.versionNumber || '') + (m.name ? ' ' + m.name : '') + ' · ' + FMT.shortDate(m.date);
+
+  /** Opens a version, reporting a failure as a toast. */
+  const openIn = (ctx, file) => () => Promise.resolve(ctx.nav('version', { file })).catch((e) => toast.reportError('פתיחת גירסה', e));
+
+  function pillEl(ctx, p) {
+    const hp = HEALTH()[p.health] || HEALTH().ok;
+    const folded = p.folded || [];
+    return h('button', {
+      type: 'button', class: 'tl-pill ' + hp.cls, style: pctStyle(p.pct) + ';--row:' + p.rowIndex, dataset: { file: p.file },
+      'aria-label': p.versionNumber + ' ' + (p.name || '') + ' · ' + hp.label + ' · ' + FMT.shortDate(p.date),
+      title: [dateLabel(p)].concat(folded.map(dateLabel)).join('\n'), onClick: openIn(ctx, p.file)
+    }, h('span', { class: 'tl-pill-num' }, p.versionNumber), folded.length ? h('span', { class: 'tl-pill-more' }, '+' + folded.length) : null);
+  }
+
+  /** A marker for versions outside the window (an arrow outward, then the count; time runs right to left, so "before" sits at the right edge); one version opens it, several open the one nearest the window. */
+  function outEl(ctx, list, side) {
+    if (!list.length) return null;
+    const nearest = side === 'before' ? list[list.length - 1] : list[0];
+    return h('button', {
+      type: 'button', class: 'tl-out is-' + side, title: list.map(dateLabel).join('\n'), 'aria-label': (side === 'before' ? 'לפני הטווח: ' : 'אחרי הטווח: ') + list.length + ' גירסאות',
+      onClick: openIn(ctx, nearest.file)
+    }, side === 'before' ? [h('span', { class: 'tl-out-arrow', 'aria-hidden': 'true' }, '→'), String(list.length)] : [String(list.length), h('span', { class: 'tl-out-arrow', 'aria-hidden': 'true' }, '←')]);
+  }
+
+  /**
+   * @param {Object} ctx @param {Object} model timeline.build result @returns {HTMLElement} the timeline box
+   */
+  function createTimeline(ctx, model) {
+    const ticks = model.ticks.map((t) => (t.isToday ? null : h('span', { class: 'tl-tick', style: pctStyle(t.pct) }, FMT.shortDate(t.date))));
+    const axis = h('div', { class: 'tl-ax' }, h('div', { class: 'tl-track' }, ticks, h('span', { class: 'tl-today-label', style: pctStyle(model.todayPct) }, 'היום')));
+    const grid = h('div', { class: 'tl-grid' }, h('span', { class: 'tl-corner' }), axis, model.lanes.map((lane) => [
+      h('div', { class: 'tl-name', title: lane.name }, lane.name),
+      h('div', { class: 'tl-lane', style: '--rows:' + lane.rows, dataset: { product: lane.productId } }, h('div', { class: 'tl-track' },
+        model.ticks.map((t) => h('i', { class: 'tl-gl', style: pctStyle(t.pct), 'aria-hidden': 'true' })),
+        h('i', { class: 'tl-now', style: pctStyle(model.todayPct), 'aria-hidden': 'true' }),
+        lane.pills.map((p) => pillEl(ctx, p)), outEl(ctx, lane.before, 'before'), outEl(ctx, lane.after, 'after'))
+      )]));
+    return h('section', { class: 'box tl', 'aria-label': 'ציר שחרורים' },
+      h('div', { class: 'tl-head' }, h('b', null, 'ציר שחרורים'), h('span', { class: 'tl-sub' }, '7 השבועות הקרובים'), h('span', { class: 'topbar-spacer' }),
+        LEGEND.map((l) => h('span', { class: 'tl-leg ' + l.cls }, l.label))),
+      model.lanes.length ? h('div', { class: 'tl-scroll' }, grid) : h('p', { class: 'tl-empty' }, 'אין גירסאות פעילות עם תאריך יעד בסינון הנוכחי.'),
+      model.undated ? h('p', { class: 'tl-note' }, model.undated === 1 ? 'גירסה אחת בלי תאריך יעד אינה מופיעה בציר.' : model.undated + ' גירסאות בלי תאריך יעד אינן מופיעות בציר.') : null);
+  }
+
+  VT.ui.dashboardTimeline = { createTimeline };
+})(window);

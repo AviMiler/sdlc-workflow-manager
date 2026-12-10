@@ -59,9 +59,9 @@ test('tabs: each tab appears only for the object that opens it; dashboard, my ta
 test('dashboard: "new version" and its empty-state action appear for a system owner only; CSV export is open to everyone', async () => {
   const none = await as(BASE);
   assert.ok(!buttonText(none, 'גירסה חדשה'));
-  assert.ok(buttonText(none, 'ייצוא CSV'), 'export needs no object');
+  assert.ok(buttonText(none, 'ייצוא'), 'export needs no object');
   const owner = await as(BASE, { owner: true });
-  assert.ok(buttonText(owner, 'גירסה חדשה') && buttonText(owner, 'ייצוא CSV'));
+  assert.ok(buttonText(owner, 'גירסה חדשה') && buttonText(owner, 'ייצוא'));
   const emptyNo = await as(BASE, { mutate: (w) => { w.versions = {}; } });
   assert.ok(!buttonText(emptyNo, 'יצירת גירסה חדשה'));
   const emptyYes = await as(BASE, { owner: true, mutate: (w) => { w.versions = {}; } });

@@ -164,16 +164,17 @@ test('a folder already in use (a version exists) never gets the guide on the das
   await app.VT.ui.app.ctx.nav('dashboard');
   await flush();
   assert.strictEqual(setupCard(app), undefined);
-  const hiddenParts = findAll(app.$('view'), (n) => n.hidden === true && /table-wrap|kpi-row/.test(findAll(n, () => true).map((x) => x.className).join(' ')));
-  assert.strictEqual(hiddenParts.length, 0, 'KPIs and the table stay visible');
+  const hiddenParts = findAll(app.$('view'), (n) => n.hidden === true && /dash-list|dash-toolbar-slot/.test(findAll(n, () => true).map((x) => x.className).join(' ')));
+  assert.strictEqual(hiddenParts.length, 0, 'the toolbar and the list stay visible');
 });
 
-test('first-run dashboard hides the empty KPIs, filters and table while the guide shows', async () => {
+test('first-run dashboard hides the empty timeline, toolbar and list while the guide shows', async () => {
   const app = await bootClean();
-  const kpiRow = findAll(app.$('view'), (n) => /kpi-row/.test(n.className))[0];
-  let hidden = false;
-  for (let n = kpiRow; n; n = n.parent) if (n.hidden) hidden = true;
-  assert.strictEqual(hidden, true);
+  for (const cls of ['dash-timeline', 'dash-toolbar-slot', 'dash-list']) {
+    let hidden = false;
+    for (let n = findAll(app.$('view'), (x) => new RegExp('\\b' + cls + '\\b').test(x.className))[0]; n; n = n.parent) if (n.hidden) hidden = true;
+    assert.strictEqual(hidden, true, cls);
+  }
 });
 
 // ---------- guided tour (js/ui/tour.js, js/ui/setupTours.js) ----------

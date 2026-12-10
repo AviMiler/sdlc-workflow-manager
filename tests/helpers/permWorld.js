@@ -54,7 +54,7 @@ function world(o) {
   return { users, perms, versions: { [a1.file]: a1.doc, [a2.file]: a2.doc, [b1.file]: b1.doc }, files: { a1: a1.file, a2: a2.file, b1: b1.file }, docs: { a1: a1.doc, a2: a2.doc, b1: b1.doc }, products: PRODUCTS, settingsV2: true, owners: [PRD_A + ':usr_lead0001'].concat(x.extraOwners || []) };
 }
 
-const rows = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+const rows = (app) => findAll(app.$('view'), (n) => / vrow( |$)/.test(' ' + n.className)); // the dashboard's version rows
 const rowTexts = (app) => rows(app).map(textOf);
 const cardOf = (app, title) => findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => (h.tag === 'h3' || h.tag === 'h4') && textOf(h).trim() === title).length > 0)[0];
 const btn = (root, label) => byText(root, 'button', label);

@@ -115,3 +115,41 @@ test('toneIndex gives 0 for an empty or missing id, and never leaves 0..n-1 for 
   assert.strictEqual(F.toneIndex(undefined, 6), 0);
   for (let i = 0; i < 50; i++) { const t = F.toneIndex('usr_' + i + 'abcdefgh', 6); assert.ok(t >= 0 && t < 6, String(t)); }
 });
+
+test('dueText: relative wording of a planned date against today (late, today, tomorrow, days, weeks, month, months)', () => {
+  const t = (planned) => F.dueText(planned, '2026-12-10');
+  assert.strictEqual(t('2026-12-09'), 'איחור של יום');
+  assert.strictEqual(t('2026-12-08'), 'איחור של 2 ימים');
+  assert.strictEqual(t('2026-11-10'), 'איחור של 30 ימים');
+  assert.strictEqual(t('2026-12-10'), 'היום');
+  assert.strictEqual(t('2026-12-11'), 'מחר');
+  assert.strictEqual(t('2026-12-12'), 'בעוד יומיים');
+  assert.strictEqual(t('2026-12-16'), 'בעוד 6 ימים');
+  assert.strictEqual(t('2026-12-23'), 'בעוד 13 ימים');
+  assert.strictEqual(t('2026-12-24'), 'בעוד 2 שבועות');
+  assert.strictEqual(t('2027-01-06'), 'בעוד 4 שבועות');
+  assert.strictEqual(t('2027-01-07'), 'בעוד כחודש');
+  assert.strictEqual(t('2027-01-23'), 'בעוד כחודש');
+  assert.strictEqual(t('2027-01-24'), 'בעוד 2 חודשים');
+  assert.strictEqual(t('2027-06-10'), 'בעוד 6 חודשים');
+});
+
+test('dueText gives an empty text for a missing or malformed date', () => {
+  assert.strictEqual(F.dueText('', '2026-12-10'), '');
+  assert.strictEqual(F.dueText('soon', '2026-12-10'), '');
+  assert.strictEqual(F.dueText(undefined, '2026-12-10'), '');
+});
+
+test('dayDiff counts calendar days between two YYYY-MM-DD dates across months and years, ignoring daylight saving', () => {
+  assert.strictEqual(F.dayDiff('2026-12-10', '2026-12-10'), 0);
+  assert.strictEqual(F.dayDiff('2027-01-02', '2026-12-30'), 3);
+  assert.strictEqual(F.dayDiff('2026-03-29', '2026-03-27'), 2);
+  assert.strictEqual(F.dayDiff('2026-12-01', '2026-12-10'), -9);
+});
+
+test('shortDate: day and abbreviated Hebrew month, empty for a bad date', () => {
+  assert.strictEqual(F.shortDate('2026-12-03'), '3 דצמ׳');
+  assert.strictEqual(F.shortDate('2027-01-14'), '14 ינו׳');
+  assert.strictEqual(F.shortDate('2027-03-01'), '1 מרץ');
+  assert.strictEqual(F.shortDate('nope'), '');
+});

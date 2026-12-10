@@ -288,7 +288,7 @@ test('switch user: the identity screen lists existing users with masked ids, pic
   await flush();
   assert.strictEqual(app.store.get('vt.userId'), before);
   assert.match(textOf(app.$('topbar')), /דנה כהן/);
-  assert.match(viewText(app), /דשבורד/);
+  assert.match(viewText(app), /שחרורים/);
 });
 
 test('switching user or folder with unsaved edits is refused with a visible warning', async () => {

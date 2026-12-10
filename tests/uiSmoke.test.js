@@ -46,7 +46,7 @@ test('first run creates config and default templates, registers the user, and sh
   assert.deepStrictEqual(app.errorToasts(), []);
   const tabs = findAll(app.$('topbar'), (n) => n.tag === 'button' && /\btab\b/.test(n.className));
   assert.deepStrictEqual(tabs.map(textOf), ['שחרורים', 'המשימות שלי', 'תבניות', 'ארכיון', 'הגדרות', 'הרשאות'], 'the permissions tab is offered while permissions are not set up (that is where they are initialized)');
-  assert.match(viewText(app), /דשבורד/);
+  assert.match(viewText(app), /שחרורים/);
   assert.strictEqual(app.VT.ui.router.getView('dashboard') !== null, true);
 });
 
@@ -73,7 +73,7 @@ test('a returning user (id in localStorage) goes straight to the dashboard; the 
   const id = first.store.get('vt.userId');
 
   const again = await boot({ fakeFs: first.mem, storage: { 'vt.userId': id } });
-  assert.match(viewText(again), /דשבורד/);
+  assert.match(viewText(again), /שחרורים/);
   assert.match(textOf(again.$('topbar')), /יוסי לוי/);
   assert.strictEqual(textOf(again.$('topbar')).indexOf('123456782'), -1);
   assert.strictEqual(viewText(again).indexOf('123456782'), -1);

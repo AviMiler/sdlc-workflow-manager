@@ -1,4 +1,4 @@
-// Dashboard filter bar (SPEC 5.7): keyword search, product/status/tag/assignee pill filters, the "mine / all" scope, date range and a clear link, persisted in localStorage; also the shared status labels.
+// Dashboard filters (SPEC 5.7): the toolbar (segmented views with counts, keyword search, "סינון נוסף" button, system chip) and the "more filters" panel (system, status, tags, assignee, KPI, date range, clear), persisted in localStorage; also the shared status labels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -12,12 +12,15 @@
   ];
   const labelIn = (list) => (id) => { const x = list.find((y) => y.id === id); return x ? x.label : id; };
   const ANY = { id: '', label: 'הכל' };
-  /** Filter keys that a "clear" resets; any non-empty one marks the bar as filtered. */
+  /** Filter keys that a "clear" resets; any non-empty one marks the toolbar as filtered. */
   const KEYS = ['text', 'product', 'status', 'tag', 'assignee', 'from', 'to', 'kpi'];
-  const SCOPES = [{ id: 'mine', label: 'שלי' }, { id: 'all', label: 'הכל' }];
+  /** The filters that live in the "more filters" panel (their count is the badge on the button). */
+  const PANEL_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'kpi'];
+  const VIEW_LABELS = { all: 'הכל', mine: 'שלי', attention: 'דורש טיפול', week: 'השבוע' };
+  const KPI_OPTIONS = [{ id: 'active', label: 'פעילות' }, { id: 'testing', label: 'בבדיקות' }, { id: 'blocked', label: 'חסומות' }, { id: 'overdue', label: 'באיחור' }, { id: 'soon', label: 'שחרור בשבוע הקרוב' }];
 
-  /** @param {Object} ctx @returns {'mine'|'all'} the scope a user starts with: their own versions while permissions are enforced, everything otherwise */
-  const defaultScope = (ctx) => (ctx.access && ctx.access.enforcement === 'on' ? 'mine' : 'all');
+  /** @param {Object} ctx @returns {'mine'|'all'} the view a user starts with: their own versions while permissions are enforced, everything otherwise */
+  const defaultView = (ctx) => (ctx.access && ctx.access.enforcement === 'on' ? 'mine' : 'all');
 
   /** @returns {Object} saved filters (defaults when nothing usable is stored or localStorage is unavailable) */
   function loadFilters() {
@@ -36,16 +39,18 @@
     root.VT.ui.topbar.syncSystem(); // the rail marks the system that is filtered
   }
 
+  /** @param {Object} filters @returns {number} how many of the panel's filters are set */
+  const panelCount = (filters) => PANEL_KEYS.filter((k) => filters[k] && (!Array.isArray(filters[k]) || filters[k].length)).length;
+
   /**
-   * Builds the filter bar. `filters` is mutated in place on every change, saved, and then onChange() is called.
+   * Builds the "more filters" panel. `filters` is mutated in place on every change, saved, and then onChange() is called.
    * Each control sits in a <label> whose text starts with the filter name.
    * @param {Object} ctx app context (settings, usersDoc) @param {Object} filters current filters (dashboard.Filters)
-   * @param {()=>void} onChange
+   * @param {()=>void} onChange @param {()=>void} [onClear] called after "נקה סינון" reset the filters (the toolbar redraws itself)
    * @returns {HTMLElement}
    */
-  function createBar(ctx, filters, onChange) {
-    const bar = h('div', { class: 'filter-bar', role: 'search' });
-    if (!filters.scope) filters.scope = defaultScope(ctx);
+  function createBar(ctx, filters, onChange, onClear) {
+    const bar = h('div', { class: 'filter-bar dash-more', role: 'group', 'aria-label': 'סינון נוסף' });
     const marks = []; // [{el, keys, base}] re-classed when a value changes, without rebuilding (keeps focus while typing)
     const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
     const tags = root.VT.settings.tagsOf(ctx.settings || {}).map((t) => ({ id: t.id, label: t.name }));
@@ -68,16 +73,14 @@
 
     function draw() {
       marks.length = 0;
-      clearBtn = h('button', { type: 'button', class: 'link-btn', onClick: () => { Object.assign(filters, D.defaultFilters(), { scope: defaultScope(ctx) }); saveFilters(filters); draw(); onChange(); } }, 'נקה סינון');
+      clearBtn = h('button', { type: 'button', class: 'link-btn', onClick: () => { Object.assign(filters, D.defaultFilters(), { view: defaultView(ctx) }); saveFilters(filters); draw(); onChange(); if (onClear) onClear(); } }, 'נקה סינון');
       root.VT.dom.mount(bar,
-        mark(h('label', { class: 'filter-search' }, h('span', { class: 'visually-hidden' }, 'חיפוש חופשי'), h('span', { class: 'icon icon-search', 'aria-hidden': 'true' }),
-          C.text(filters.text, set('text'), { placeholder: 'סינון לפי שם, גירסה, מערכת, הערות או תוכן רשימות' })), ['text']),
         h('div', { class: 'filter-pills' },
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
           tagFilter(),
-          h('label', { class: 'filter-pill' }, h('span', { class: 'filter-pill-label' }, 'הצגה'), C.select(SCOPES, filters.scope, set('scope'))),
           pill('assignee', 'אחראי', users),
+          pill('kpi', 'מדד', KPI_OPTIONS),
           mark(h('div', { class: 'filter-pill filter-range', role: 'group', 'aria-label': 'טווח תאריכי יעד' }, date('from', 'מתאריך'), date('to', 'עד תאריך')), ['from', 'to'])),
         clearBtn);
       refreshMarks();
@@ -86,7 +89,76 @@
     return bar;
   }
 
+  /**
+   * Builds the toolbar: segmented views (each with its count), the keyword search, the "סינון נוסף" button with the number of active panel filters, a chip for the filtered system, and the panel itself.
+   * `filters` is mutated and saved on every change, then onChange() is called. Changing the filters elsewhere (the rail's system buttons) is picked up by redrawing the toolbar.
+   * @param {Object} ctx app context @param {Object} filters current filters (dashboard.Filters; an empty view becomes the default view) @param {()=>void} onChange
+   * @returns {{el:HTMLElement, setCounts:(counts:{all:number,mine:number,attention:number,week:number})=>void, redraw:()=>void}} setCounts repaints the numbers of the segmented views without rebuilding anything; redraw rebuilds the toolbar from `filters` (after they were changed from outside)
+   */
+  function createToolbar(ctx, filters, onChange) {
+    if (!filters.view) filters.view = defaultView(ctx);
+    const el = h('div', { class: 'dash-toolbar' });
+    let counts = null;
+    let panel = null;
+    let moreOpen = panelCount(filters) - (filters.product ? 1 : 0) > 0;
+    const segEls = {};
+    const numEls = {};
+    const moreBadge = h('span', { class: 'dash-more-n' });
+    const moreBtn = h('button', { type: 'button', class: 'btn dash-more-btn', 'aria-expanded': 'false', onClick: () => { moreOpen = !moreOpen; paintMore(); } }, 'סינון נוסף', moreBadge);
+    const chipSlot = h('span', { class: 'dash-chips' });
+    const productName = () => { const p = ((ctx.settings && ctx.settings.products && ctx.settings.products.list) || []).find((x) => x.id === filters.product); return p ? p.name : filters.product; };
+
+    function paintSeg() {
+      D.VIEWS.forEach((v) => {
+        const on = filters.view === v;
+        segEls[v].className = 'seg-btn' + (on ? ' is-active' : '');
+        segEls[v].setAttribute('aria-selected', on ? 'true' : 'false');
+        segEls[v].tabIndex = on ? 0 : -1;
+        numEls[v].textContent = counts ? String(counts[v]) : '';
+      });
+    }
+    function paintMore() {
+      const n = panelCount(filters);
+      moreBadge.textContent = n ? String(n) : '';
+      moreBadge.hidden = !n;
+      moreBtn.className = 'btn dash-more-btn' + (n ? ' is-active' : '');
+      moreBtn.setAttribute('aria-expanded', moreOpen ? 'true' : 'false');
+      panel.hidden = !moreOpen;
+      root.VT.dom.mount(chipSlot, filters.product ? h('button', { type: 'button', class: 'dash-chip', title: 'הסרת הסינון לפי מערכת', onClick: () => { filters.product = ''; saveFilters(filters); draw(); onChange(); } },
+        'מערכת: ' + productName(), h('span', { class: 'dash-chip-x', 'aria-hidden': 'true' }, '×')) : null);
+    }
+    const pickView = (v) => { filters.view = v; saveFilters(filters); paintSeg(); onChange(); };
+    function onSegKey(e, i) {
+      const next = { ArrowLeft: (i + 1) % D.VIEWS.length, ArrowRight: (i - 1 + D.VIEWS.length) % D.VIEWS.length }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      segEls[D.VIEWS[next]].focus();
+      pickView(D.VIEWS[next]);
+    }
+
+    function draw() {
+      const seg = h('div', { class: 'seg dash-seg', role: 'tablist', 'aria-label': 'תצוגה' }, D.VIEWS.map((v, i) => {
+        numEls[v] = h('span', { class: 'seg-n' });
+        segEls[v] = h('button', { type: 'button', class: 'seg-btn', role: 'tab', 'aria-selected': 'false', dataset: { view: v }, onClick: () => pickView(v), onKeydown: (e) => onSegKey(e, i) }, VIEW_LABELS[v], numEls[v]);
+        return segEls[v];
+      }));
+      const search = h('label', { class: 'dash-search' + (filters.text ? ' is-active' : '') }, h('span', { class: 'visually-hidden' }, 'חיפוש חופשי'), C.icon('search'),
+        C.text(filters.text, (value) => { filters.text = value; saveFilters(filters); search.className = 'dash-search' + (value ? ' is-active' : ''); onChange(); },
+          { placeholder: 'סינון לפי שם, מספר או תוכן' }));
+      panel = createBar(ctx, filters, () => { paintMore(); onChange(); }, () => draw());
+      root.VT.dom.mount(el, h('div', { class: 'dash-bar' }, seg, search, moreBtn, chipSlot), panel);
+      paintSeg();
+      paintMore();
+    }
+    draw();
+    return {
+      el,
+      setCounts: (c) => { counts = c; paintSeg(); },
+      redraw: () => { if (!filters.view) filters.view = defaultView(ctx); draw(); }
+    };
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.dashboardFilters = { STATUSES, statusText: labelIn(STATUSES), loadFilters, saveFilters, createBar };
+  VT.ui.dashboardFilters = { STATUSES, statusText: labelIn(STATUSES), loadFilters, saveFilters, createBar, createToolbar, defaultView, panelCount };
 })(window);

@@ -19,25 +19,23 @@ async function boot(userId, over) {
   await open(app, 'שחרורים');
   return app;
 }
-const kpiValue = (app, label) => textOf(findAll(app.$('view'), (n) => n.tag === 'button' && String(n.className).indexOf('kpi ') !== -1 && textOf(n).indexOf(label) !== -1)[0]).replace(label, '').replace(/[^0-9]/g, '');
+const viewBtn = (app, label) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && textOf(n).indexOf(label) === 0)[0];
+const viewN = (app, label) => textOf(findAll(viewBtn(app, label), (n) => n.className === 'seg-n')[0]);
 const has = (texts, s) => texts.some((t) => t.indexOf(s) !== -1);
 
-const scopeSelect = (app) => findAll(app.$('view'), (n) => n.tag === 'label' && /filter-pill/.test(n.className) && textOf(n).indexOf('הצגה') !== -1)[0].children[1];
-const showAll = async (app) => { H.setSelect(scopeSelect(app), 'all'); await flush(); };
+const showAll = async (app) => { click(viewBtn(app, 'הכל')); await flush(); };
 
-test('dashboard: with permissions enforced it starts on "mine" (the versions the user is a member or manager of); "all" shows every version, and the count and KPIs follow the scope', async () => {
+test('dashboard: with permissions enforced it starts on "mine" (the versions the user is a member or manager of); "all" shows every version, and the view counts show both', async () => {
   const app = await boot('usr_sys00001');
-  assert.strictEqual(scopeSelect(app).value, 'mine');
+  assert.strictEqual(viewBtn(app, 'שלי').attrs['aria-selected'], 'true');
   assert.deepStrictEqual(W.rowTexts(app).length, 1);
   assert.ok(has(W.rowTexts(app), '4.0.0'));
-  assert.ok(textOf(app.$('view')).indexOf('מוצגות 1 מתוך 1') !== -1);
-  assert.strictEqual(kpiValue(app, 'פעילות'), '1');
+  assert.deepStrictEqual([viewN(app, 'שלי'), viewN(app, 'הכל')], ['1', '3']);
   await showAll(app);
   const texts = W.rowTexts(app);
   assert.strictEqual(texts.length, 3);
   assert.ok(has(texts, '4.0.0') && has(texts, '4.1.0') && has(texts, '2.0.0'));
-  assert.ok(textOf(app.$('view')).indexOf('מוצגות 3 מתוך 3') !== -1);
-  assert.strictEqual(kpiValue(app, 'פעילות'), '3');
+  assert.strictEqual(viewBtn(app, 'הכל').attrs['aria-selected'], 'true');
 });
 
 test('dashboard: "mine" is by the version team (or managers) only: a team member of one version, nobody, and scope.all alone (holding a position is not being on the team); "all" opens every version to everyone', async () => {
@@ -88,7 +86,7 @@ test('dashboard CSV: export is open to everyone and covers every shown version, 
     await showAll(app);
     const saved = [];
     app.VT.ui.dashboard.downloadText = (text) => saved.push(text);
-    const button = byText(app.$('view'), 'button', 'ייצוא CSV');
+    const button = byText(app.$('view'), 'button', 'ייצוא');
     if (button) click(button);
     return { saved, button: !!button };
   };

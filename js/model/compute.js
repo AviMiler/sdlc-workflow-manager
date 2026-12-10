@@ -1,4 +1,4 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, plus small date helpers. The details group ("פרטי גירסה") is left out of the progress percentage and the stage list, but its fields still raise blocked/overdue alerts.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health, plus small date helpers. The details group ("פרטי גירסה") is left out of the progress percentage and the stage list, but its fields still raise blocked/overdue alerts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -24,6 +24,12 @@
   function addDays(dateStr, days) {
     const [y, m, d] = dateStr.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  }
+
+  /** @param {string} a "YYYY-MM-DD" @param {string} b "YYYY-MM-DD" @returns {number} whole calendar days from b to a (negative when a is earlier); UTC parse, so daylight saving never shifts it */
+  function dayDiff(a, b) {
+    const utc = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    return Math.round((utc(a) - utc(b)) / 86400000);
   }
 
   /** @param {string} status @returns {boolean} active = anything but released/cancelled */
@@ -145,9 +151,51 @@
     };
   }
 
+  /**
+   * The stage a version is "in" right now (regular visible stages only; the details group and hidden stages are skipped). A stage is passed when it is done, or when it has no
+   * counted (block/warn) field at all, so an optional-only or empty stage never keeps a version in it. Current = the first stage not passed; when every stage is passed, the last one.
+   * @param {{stages?:Stage[]}} doc version document
+   * @returns {{id:string, title:string, index:number, total:number, allDone:boolean}|null} index is 1-based among the visible regular stages; null when there are none
+   */
+  function stageForNow(doc) {
+    const stages = visibleStages(doc).filter((s) => !IDS.isDetailsStage(s));
+    if (!stages.length) return null;
+    const passed = (s) => stageState(s) === 'done' || visibleValueItems(s).filter(isCounted).length === 0;
+    const at = stages.findIndex((s) => !passed(s));
+    const i = at === -1 ? stages.length - 1 : at;
+    return { id: stages[i].id, title: stages[i].def.title, index: i + 1, total: stages.length, allDone: at === -1 };
+  }
+
+  const HEALTH_SOON_DAYS = 7;
+  const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  /**
+   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk (a blocked field,
+   * which also covers a rejected approval and a no-go, or a release from today through today+7 while the status is not "ready"); else ok.
+   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number}} v
+   * @param {Date|string|number} now
+   * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
+   */
+  function versionHealth(v, now) {
+    if (v.status === 'released' || v.status === 'cancelled') return v.status;
+    if (v.status === 'on_hold') return 'on_hold';
+    if (v.pastDue || (v.overdueCount || 0) > 0) return 'late';
+    const today = todayStr(now);
+    const soon = YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, HEALTH_SOON_DAYS);
+    return (v.blockedCount || 0) > 0 || (soon && v.status !== 'ready') ? 'risk' : 'ok';
+  }
+
+  /** @param {Object} doc version document @param {Date|string|number} now @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
+  function healthOfDoc(doc, now) {
+    const st = versionState(doc, now);
+    return versionHealth({
+      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length
+    }, now);
+  }
+
   const api = {
-    todayStr, addDays, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
-    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState
+    todayStr, addDays, dayDiff, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
+    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;
