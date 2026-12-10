@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/print.css" media="print">
 </head>
 <body>
-  <header id="topbar"></header>
+  <aside id="topbar" class="rail" aria-label="סרגל צד"></aside>
 
   <section id="pick-screen" class="pick-screen" hidden>
     <div class="pick-card">
@@ -33,8 +33,10 @@
     </div>
   </section>
 
-  <div id="banner-root"></div>
-  <main id="view"></main>
+  <main class="sheet-host">
+    <div id="banner-root"></div>
+    <div id="view"></div>
+  </main>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="assertive"></div>
   <div id="tour-root"></div>
@@ -67,6 +69,7 @@
   <script src="js/model/linkedScreens.js"></script>
   <script src="js/model/archive.js"></script>
   <script src="js/model/dashboard.js"></script>
+  <script src="js/model/palette.js"></script>
   <script src="js/model/managerGrants.js"></script>
   <script src="js/model/permissions.js"></script>
   <script src="js/model/versionAccess.js"></script>
@@ -110,6 +113,7 @@
   <script src="js/ui/setupTours.js"></script>
   <script src="js/ui/setupGuide.js"></script>
   <script src="js/ui/dashboard.js"></script>
+  <script src="js/ui/palette.js"></script>
   <script src="js/ui/myTasks.js"></script>
   <script src="js/ui/archiveView.js"></script>
   <script src="js/ui/permissionsKit.js"></script>

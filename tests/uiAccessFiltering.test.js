@@ -16,7 +16,7 @@ async function boot(userId, over) {
   const app = await bootAs(userId, { world: w });
   app.VT.ui.app.ctx.now = () => W.NOW;
   app.w = w;
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   return app;
 }
 const kpiValue = (app, label) => textOf(findAll(app.$('view'), (n) => n.tag === 'button' && String(n.className).indexOf('kpi ') !== -1 && textOf(n).indexOf(label) !== -1)[0]).replace(label, '').replace(/[^0-9]/g, '');
@@ -67,7 +67,7 @@ test('dashboard: a version created later shows up under "all" for everybody', as
   const later = W.makeVersion(W.PRD_A, '4.2.0', {});
   app.mem.put('versions/' + later.file, JSON.stringify(later.doc));
   await open(app, 'ארכיון');
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   await showAll(app);
   assert.strictEqual(W.rows(app).length, 4);
   assert.ok(has(W.rowTexts(app), '4.2.0'));
@@ -75,7 +75,7 @@ test('dashboard: a version created later shows up under "all" for everybody', as
 
 test('dashboard: unreadable files are warned about to everyone (there is no hidden part of the list any more)', async () => {
   const w = W.world();
-  const mk = async (id) => { const app = await bootAs(id, { world: w, fakeFs: H.createFakeFs() }); app.mem.put('versions/broken.json', '{oops'); app.VT.ui.app.ctx.now = () => W.NOW; await open(app, 'דשבורד'); return app; };
+  const mk = async (id) => { const app = await bootAs(id, { world: w, fakeFs: H.createFakeFs() }); app.mem.put('versions/broken.json', '{oops'); app.VT.ui.app.ctx.now = () => W.NOW; await open(app, 'שחרורים'); return app; };
   for (const id of ['usr_sys00001', 'usr_boss0001']) assert.ok(textOf((await mk(id)).$('view')).indexOf('broken.json') !== -1, id);
 });
 
@@ -84,7 +84,7 @@ test('dashboard CSV: export is open to everyone and covers every shown version, 
   const exportAs = async (id) => {
     const app = await bootAs(id, { world: w, fakeFs: H.createFakeFs() });
     app.VT.ui.app.ctx.now = () => W.NOW;
-    await open(app, 'דשבורד');
+    await open(app, 'שחרורים');
     await showAll(app);
     const saved = [];
     app.VT.ui.dashboard.downloadText = (text) => saved.push(text);
@@ -106,7 +106,7 @@ test('dashboard: the archive sweep still archives versions the user cannot act o
   w.versions[old.file] = old.doc;
   const app = await bootAs('usr_sys00001', { world: w });
   app.VT.ui.app.ctx.now = () => W.NOW;
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   await flush();
   assert.strictEqual(await app.mem.exists('versions/' + old.file), false);
   assert.strictEqual(await app.mem.exists('archive/2026/' + old.file), true);

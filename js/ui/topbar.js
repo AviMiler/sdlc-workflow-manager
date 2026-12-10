@@ -1,19 +1,17 @@
-// App shell: top header (logo, app name, breadcrumb, join-request badge, user avatar menu with roles / theme switch / switch-user / change-folder) and the side navigation tabs (dashboard, my tasks, templates, archive, settings, permissions).
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, archive, settings, permissions) with live counts, the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
   const toast = root.VT.ui.toast;
 
   const TABS = [
-    { id: 'dashboard', label: 'דשבורד' },
+    { id: 'dashboard', label: 'שחרורים' },
     { id: 'myTasks', label: 'המשימות שלי' },
     { id: 'templates', label: 'תבניות' },
     { id: 'archive', label: 'ארכיון' },
     { id: 'settings', label: 'הגדרות' },
     { id: 'permissions', label: 'הרשאות' }
   ];
-  /** Breadcrumb labels for views that are not tabs (shown under the last highlighted tab). */
-  const SUB_VIEWS = { version: 'גירסה', versionNew: 'גירסה חדשה', setup: 'הקמת המערכת' };
   const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'מערכת', icon: 'monitor' }];
 
   /** @param {Object} ctx @param {string} tabId @returns {boolean} whether the signed-in user may use the tab (a tab whose screen would only refuse is not offered) */
@@ -48,9 +46,12 @@
   /** Avatar button + dropdown with the user's name, roles and account actions. */
   function userMenu(ctx, safe) {
     const roles = (ctx.user.roles || []).map((id) => (ctx.settings ? root.VT.settings.roleName(ctx.settings, id) : id)).join(', ');
-    const menu = h('div', { class: 'user-menu', role: 'menu', hidden: true });
+    const firstRole = (ctx.user.roles || []).slice(0, 1).map((id) => (ctx.settings ? root.VT.settings.roleName(ctx.settings, id) : id))[0] || '';
+    const tone = 'tone-' + (root.VT.format.toneIndex(ctx.user.id, 6) + 1);
+    const menu = h('div', { class: 'user-menu is-up', role: 'menu', hidden: true });
     const btn = h('button', { type: 'button', class: 'user-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: ctx.user.name },
-      h('span', { class: 'avatar' }, initials(ctx.user.name)), h('span', { class: 'user-btn-name' }, ctx.user.name));
+      h('span', { class: 'avatar ' + tone }, initials(ctx.user.name)),
+      h('span', { class: 'user-btn-text' }, h('span', { class: 'user-btn-name' }, ctx.user.name), firstRole ? h('small', { class: 'user-btn-role' }, firstRole) : null));
     const wrap = h('div', { class: 'user-menu-wrap' }, btn, menu);
     const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (openMenu && openMenu.wrap === wrap) openMenu = null; };
     btn.addEventListener('click', () => {
@@ -62,7 +63,7 @@
     const item = (iconCls, label, fn) => h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onClick: () => { close(); safe(label, fn)(); } }, icon(iconCls), label);
     const theme = root.VT.ui.theme;
     root.VT.dom.mount(menu,
-      h('div', { class: 'user-menu-head' }, h('span', { class: 'avatar avatar-lg' }, initials(ctx.user.name)),
+      h('div', { class: 'user-menu-head' }, h('span', { class: 'avatar avatar-lg ' + tone }, initials(ctx.user.name)),
         h('div', { class: 'user-menu-id' }, h('div', { class: 'user-menu-name' }, ctx.user.name), roles ? h('div', { class: 'user-menu-roles' }, roles) : null)),
       h('div', { class: 'user-menu-section' }, h('div', { class: 'user-menu-label' }, 'ערכת נושא'),
         root.VT.ui.controls.seg(THEME_OPTIONS, theme.get(), (mode) => theme.set(mode), { label: 'ערכת נושא' })),
@@ -75,19 +76,57 @@
     return wrap;
   }
 
-  /** @param {Object} ctx @param {string} viewName @returns {HTMLElement[]} breadcrumb items: the section tab, then the sub view when it is not a tab */
-  function crumbs(ctx, viewName) {
-    const tab = TABS.find((t) => t.id === lastTab);
-    if (!SUB_VIEWS[viewName]) return [h('span', { class: 'crumb crumb-current', 'aria-current': 'page' }, tab.label)];
-    return [
-      h('button', { type: 'button', class: 'crumb crumb-link', onClick: () => ctx.nav(tab.id) }, tab.label),
-      h('span', { class: 'crumb-sep', 'aria-hidden': 'true' }, '›'),
-      h('span', { class: 'crumb crumb-current', 'aria-current': 'page' }, SUB_VIEWS[viewName])
-    ];
+  /** Elements whose number is painted by setCounts, rebuilt by every render: tab id -> button, system id -> button. */
+  let countEls = { tabs: {}, sys: {} };
+  /** Last numbers given to setCounts; render paints them again so they do not vanish on every navigation. */
+  let counts = null;
+  let currentView = '';
+
+  /** Shows `n` on a rail button through its data-count attribute (CSS prints it; the button text stays the plain label). Zero or missing shows nothing. */
+  function paintCount(el, n) {
+    if (!el) return;
+    if (n > 0) el.setAttribute('data-count', String(n)); else el.removeAttribute('data-count');
   }
 
   /**
-   * Renders #topbar (header + side navigation). A view that is not a tab (e.g. a version form) keeps the previously highlighted tab.
+   * Paints the numbers on the rail without re-rendering it (an open user menu stays open).
+   * @param {{versions:number, myTasks:number, byProduct:Object<string,number>}} c dashboard.railCounts result
+   * @returns {void}
+   */
+  function setCounts(c) {
+    counts = c;
+    paintCount(countEls.tabs.dashboard, c.versions);
+    paintCount(countEls.tabs.myTasks, c.myTasks);
+    Object.keys(countEls.sys).forEach((id) => paintCount(countEls.sys[id], c.byProduct[id]));
+  }
+
+  /** Marks the system button that matches the dashboard's saved product filter (only while the dashboard is shown). @returns {void} */
+  function syncSystem() {
+    const product = root.VT.ui.dashboardFilters.loadFilters().product;
+    Object.keys(countEls.sys).forEach((id) => {
+      const on = currentView === 'dashboard' && product === id;
+      countEls.sys[id].className = 'rail-sys' + (on ? ' active' : '');
+      countEls.sys[id].setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /** A system button: sets the dashboard's product filter (clicking the marked one clears it) and opens the dashboard. */
+  function systemBtn(ctx, product) {
+    const F = root.VT.ui.dashboardFilters;
+    const tone = root.VT.format.toneIndex(product.id, 8) + 1;
+    const el = h('button', { type: 'button', class: 'rail-sys', title: product.name, 'aria-pressed': 'false', onClick: () => {
+      const filters = F.loadFilters();
+      filters.product = currentView === 'dashboard' && filters.product === product.id ? '' : product.id;
+      F.saveFilters(filters);
+      Promise.resolve(ctx.nav('dashboard')).catch((e) => toast.reportError('מעבר לדשבורד', e));
+    } }, h('span', { class: 'sys-dot sys-' + tone, 'aria-hidden': 'true' }), h('span', { class: 'rail-sys-name' }, product.name));
+    countEls.sys[product.id] = el;
+    return el;
+  }
+
+  /**
+   * Renders #topbar as the side rail: brand, search trigger (Ctrl+K), navigation tabs, the systems list and the user menu at the bottom.
+   * A view that is not a tab (e.g. a version form) keeps the previously highlighted tab.
    * @param {Object} ctx app context (user, readOnly, settings, nav, switchUser, editRoles, changeFolder) @param {string} viewName current view id
    * @param {Object} [params] view params; an archived version always sits under the archive tab (also when restored from the URL)
    * @returns {void}
@@ -96,33 +135,39 @@
     if (TABS.some((t) => t.id === viewName)) lastTab = viewName;
     else if (viewName === 'version' && params && params.archived) lastTab = 'archive';
     openMenu = null;
+    currentView = viewName;
+    countEls = { tabs: {}, sys: {} };
     const safe = (label, fn) => () => Promise.resolve().then(fn).catch((e) => toast.reportError(label, e));
-    const tabBtn = (t) => h('button', { type: 'button', class: 'tab' + (t.id === lastTab ? ' active' : ''), title: t.label, 'aria-current': t.id === lastTab ? 'page' : null, onClick: () => ctx.nav(t.id) },
-      icon(t.id), h('span', { class: 'tab-label' }, t.label));
-    const shown = TABS.filter((t) => tabAllowed(ctx, t.id));
-    const main = shown.filter((t) => t.id !== 'settings' && t.id !== 'permissions');
-    const settings = shown.filter((t) => t.id === 'settings' || t.id === 'permissions');
+    const tabBtn = (t) => {
+      const el = h('button', { type: 'button', class: 'tab' + (t.id === lastTab ? ' active' : ''), title: t.label, 'aria-current': t.id === lastTab ? 'page' : null, onClick: () => ctx.nav(t.id) },
+        icon(t.id), h('span', { class: 'tab-label' }, t.label));
+      countEls.tabs[t.id] = el;
+      return el;
+    };
+    const products = ctx.settings && ctx.settings.products ? root.VT.settings.activeProducts(ctx.settings) : [];
     root.VT.dom.mount(root.document.getElementById('topbar'),
-      h('div', { class: 'app-header' },
-        h('div', { class: 'app-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
-        h('nav', { class: 'breadcrumb', 'aria-label': 'מיקום' }, crumbs(ctx, viewName)),
-        h('span', { class: 'topbar-spacer' }),
-        h('span', { class: 'save-anchor', 'aria-hidden': 'true' }),
-        ctx.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
-        ctx.user ? userMenu(ctx, safe) : null),
-      h('nav', { class: 'side-nav', 'aria-label': 'ניווט ראשי' },
-        h('div', { class: 'tabs' }, main.map(tabBtn)),
-        h('span', { class: 'topbar-spacer' }),
-        h('div', { class: 'tabs tabs-footer' }, settings.map(tabBtn))));
+      h('div', { class: 'rail-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
+      ctx.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
+      h('button', { type: 'button', class: 'rail-find', 'aria-label': 'חיפוש ומעבר', 'aria-keyshortcuts': 'Control+K', onClick: () => root.VT.ui.palette.open(ctx) },
+        icon('search'), h('span', { class: 'rail-find-label' }, 'חיפוש ומעבר'), h('kbd', { class: 'kbd' }, 'Ctrl K')),
+      h('nav', { class: 'rail-nav', 'aria-label': 'ניווט ראשי' },
+        h('div', { class: 'tabs' }, TABS.filter((t) => tabAllowed(ctx, t.id)).map(tabBtn)),
+        products.length ? h('div', { class: 'rail-group' }, 'מערכות') : null,
+        products.length ? h('div', { class: 'rail-systems' }, products.map((p) => systemBtn(ctx, p))) : null),
+      ctx.user ? h('div', { class: 'rail-me' }, userMenu(ctx, safe)) : null);
+    if (counts) setCounts(counts);
+    syncSystem();
   }
 
-  /** Clears the bar (used while the identity or folder screen is shown). @returns {void} */
+  /** Clears the rail (used while the identity or folder screen is shown); the numbers belong to the signed-in user and are dropped. @returns {void} */
   function clear() {
     openMenu = null;
+    counts = null;
+    countEls = { tabs: {}, sys: {} };
     root.VT.dom.clear(root.document.getElementById('topbar'));
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.topbar = { TABS, render, clear, initials };
+  VT.ui.topbar = { TABS, render, clear, initials, tabAllowed, setCounts, syncSystem };
 })(window);

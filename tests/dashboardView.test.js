@@ -59,7 +59,7 @@ const filterInput = (app, label) => inputs(labelStarting(app, label))[0];
 test('dashboard: table shows product, version, status, progress and a colored cell per stage with tooltip', async () => {
   const app = await boot();
   addVersion(app);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   const text = textOf(trs(app)[0]);
   ['גבייה', '4.2.0', 'פיתוח', '20/12/2026', '0%'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
@@ -73,7 +73,7 @@ test('dashboard: a past-due version gets an alert badge and the has-alert row cl
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-11-01' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', plannedRelease: '2027-03-01' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const alerted = trs(app).filter((r) => String(r.className).indexOf('has-alert') !== -1);
   assert.strictEqual(alerted.length, 1);
   assert.match(textOf(alerted[0]), /1\.0\.0/);
@@ -83,7 +83,7 @@ test('dashboard: a past-due version gets an alert badge and the has-alert row cl
 test('dashboard: a version with a damaged team shows a "צוות פגום" badge with an explaining tooltip, and no unstaffed badge for a non-object team', async () => {
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0' }, edit: (d) => { d.team = 'x'; } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const row = trs(app)[0];
   assert.match(textOf(row), /צוות פגום/);
   assert.doesNotMatch(textOf(row), /עמדות ללא משובץ/);
@@ -98,7 +98,7 @@ test('dashboard: corrupt and newer-schema files are warned about visibly, left u
   app.mem.put('versions/broken.json', '{"schemaVersion":1,');
   const newer = JSON.stringify({ schemaVersion: 99 });
   app.mem.put('versions/future.json', newer);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   assert.match(viewText(app), /broken\.json/);
   assert.match(viewText(app), /future\.json/);
@@ -110,14 +110,14 @@ test('dashboard: free-text filter narrows the rows, is saved in localStorage, an
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 2);
   typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
   assert.strictEqual(trs(app).length, 1);
   assert.match(textOf(trs(app)[0]), /2\.0\.0/);
   assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).text, 'בטא');
   await open(app, 'תבניות');
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   assert.strictEqual(filterInput(app, 'חיפוש חופשי').value, 'בטא');
   click(byText(app.$('view'), 'button', 'נקה סינון'));
@@ -128,7 +128,7 @@ test('dashboard: a status filter works and clicking a sortable header sorts both
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const order = () => trs(app).map((r) => (textOf(r).match(/\d\.0\.0/) || [])[0]);
   const th = () => findAll(app.$('view'), (n) => n.tag === 'th' && textOf(n).trim().indexOf('גירסה') === 0)[0];
   click(th());
@@ -142,10 +142,10 @@ test('dashboard: a status filter works and clicking a sortable header sorts both
 test('dashboard: row click opens the version form, the new-version button opens the creation view', async () => {
   const app = await boot();
   const file = addVersion(app);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   click(trs(app)[0]);
   await flush();
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   click(byText(app.$('view'), 'button', 'גירסה חדשה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }, { name: 'versionNew', params: {} }]);
@@ -155,7 +155,7 @@ test('dashboard: CSV export gives the filtered rows only, as one string that sta
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
   const saved = [];
   app.VT.ui.dashboard.downloadText = (text, name) => saved.push({ text, name });
@@ -171,7 +171,7 @@ test('dashboard: auto-refresh picks up a new file after the configured seconds a
   addVersion(app);
   const timers = [];
   app.win.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   const refresh = timers.find((t) => t.ms === 30000);
   assert.ok(refresh, 'refresh timer scheduled at refreshSeconds');
@@ -193,7 +193,7 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', status: 'released' }, statusAt: '2026-09-01T10:00:00.000Z' });
   addVersion(app, { meta: { versionNumber: '2.0.0' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.deepStrictEqual(Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/')).length, 1);
   assert.ok(Array.from(app.mem.files.keys()).some((k) => k.startsWith('archive/2026/')));
   assert.strictEqual(trs(app).length, 1);
@@ -201,7 +201,7 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   addVersion(app, { meta: { versionNumber: '3.0.0', status: 'cancelled' }, statusAt: '2026-08-01T10:00:00.000Z' });
   app.mem.hooks.failWrite = (p) => p.startsWith('archive/');
   await open(app, 'תבניות');
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.match(app.errorToasts().join(' '), /simulated write failure/);
   assert.match(viewText(app), /2\.0\.0/);
 });
@@ -286,7 +286,7 @@ test('dashboard KPI tiles: count active, in testing, blocked, overdue and releas
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-12-05' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing', plannedRelease: '2027-03-01' } });
   addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.deepStrictEqual(['פעילות', 'בבדיקות', 'חסומות', 'באיחור', 'שחרור בשבוע הקרוב'].map((l) => kpiValue(kpiTile(app, l))), ['3', '1', '0', '2', '1']);
   // overdue = 2: 3.0.0 is past its date, and 1.0.0 has a template field due 14 days before release (2026-11-21)
 });
@@ -295,7 +295,7 @@ test('dashboard KPI tiles: a click filters the grid and is saved, a second click
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2027-02-01' } });
   addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 2);
   click(kpiTile(app, 'באיחור'));
   assert.strictEqual(trs(app).length, 1);

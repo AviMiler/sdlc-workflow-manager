@@ -19,7 +19,7 @@ async function signedInWithVersion() {
   app.mem.put('versions/' + VFILE, JSON.stringify(makeVersionDoc()));
   return app;
 }
-const isDashboard = (app) => !!byText(app.$('topbar'), 'button', 'דשבורד') && app.win.location.hash === '#/dashboard';
+const isDashboard = (app) => !!byText(app.$('topbar'), 'button', 'שחרורים') && app.win.location.hash === '#/dashboard';
 const onVersionForm = (app) => viewText(app).indexOf('לדשבורד') !== -1;
 
 test('start-up with an empty hash opens the dashboard and writes #/dashboard with replaceState', async () => {

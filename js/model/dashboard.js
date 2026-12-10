@@ -1,4 +1,4 @@
-// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, KPI tile counts and filters, row alerts, "my tasks", CSV rows, filter persistence, archive candidates.
+// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, KPI tile counts and filters, row alerts, "my tasks", CSV rows, filter persistence, archive candidates, side-rail counts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -390,9 +390,24 @@
     });
   }
 
+  /**
+   * Numbers shown in the side rail (cheap: no filters): active versions in total and per system, and the signed-in user's open tasks.
+   * @param {{status:string, productId?:string}[]} rows dashboard rows @param {Object[]} tasks myTasks result
+   * @returns {{versions:number, myTasks:number, byProduct:Object<string,number>}} byProduct lists only systems with at least one active version
+   */
+  function railCounts(rows, tasks) {
+    const out = { versions: 0, myTasks: (tasks || []).length, byProduct: {} };
+    (rows || []).forEach((r) => {
+      if (!C.isActiveStatus(r.status)) return;
+      out.versions += 1;
+      if (r.productId) out.byProduct[r.productId] = (out.byProduct[r.productId] || 0) + 1;
+    });
+    return out;
+  }
+
   const api = {
     KPIS, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
-    alerts, myTasks, dashboardCsvRows, archiveCandidates
+    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts
   };
   const VT = (root.VT = root.VT || {});
   VT.dashboard = api;

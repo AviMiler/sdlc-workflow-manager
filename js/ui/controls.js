@@ -1,4 +1,4 @@
-// Small form-control and shared component builders on top of h(): select, checkbox, text/textarea, validated number, labelled row, plus icon, segmented control, switch, chip, progress ring, dropdown menu and empty state (styles in css/app.css).
+// Small form-control and shared component builders on top of h(): select, checkbox, text/textarea, validated number, labelled row, plus icon, segmented control, switch, chip, progress ring, dropdown menu, empty state and breadcrumb (styles in css/app.css; the breadcrumb in css/shell.css).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -231,7 +231,18 @@
       o.action || null);
   }
 
+  /**
+   * Breadcrumb "a › b › current" shown at the top of a screen header (the rail has no breadcrumb any more).
+   * @param {{label:string, onClick:()=>void}[]} links ancestors, each a button @param {string} current this screen's name
+   * @returns {HTMLElement}
+   */
+  function crumb(links, current) {
+    return h('nav', { class: 'crumb', 'aria-label': 'מיקום' },
+      links.map((l) => [h('button', { type: 'button', class: 'crumb-link', onClick: l.onClick }, l.label), h('span', { class: 'crumb-sep', 'aria-hidden': 'true' }, '›')]),
+      h('span', { class: 'crumb-current', 'aria-current': 'page' }, current));
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState };
+  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState, crumb };
 })(window);

@@ -73,6 +73,7 @@
       loading.hidden = false;
       try {
         draw(await VT.ui.dashboard.loadEntries(ctx));
+        VT.ui.dashboard.publishCounts(ctx);
       } catch (e) {
         toast.reportError('טעינת משימות', e);
       } finally {

@@ -81,9 +81,10 @@
     const allProducts = O.productOptions(ctx);
     const products = allProducts.filter((p) => root.VT.ui.access.isOwner(ctx, p.id));
     const back = h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('dashboard') }, '← לדשבורד');
+    const headCrumb = C.crumb([{ label: 'שחרורים', onClick: () => ctx.nav('dashboard') }], 'גירסה חדשה');
     const problem = !allProducts.length ? 'אין מערכות. יש להוסיף מערכת בלשונית "הגדרות" לפני יצירת גירסה.' : !products.length ? 'אינך אחראי של אף מערכת, ולכן אינך יכול לפתוח גירסה.' : !templates.length ? 'אין תבניות זמינות. יש ליצור תבנית בלשונית "תבניות".' : ctx.readOnly ? 'הכלי פתוח לקריאה בלבד, לא ניתן ליצור גירסה.' : '';
     if (problem) {
-      root.VT.dom.mount(container, h('div', { class: 'view-header' }, back, h('h2', null, 'גירסה חדשה')), h('div', { class: 'banner banner-warn', role: 'alert' }, problem),
+      root.VT.dom.mount(container, h('div', { class: 'view-header' }, headCrumb, back, h('h2', null, 'גירסה חדשה')), h('div', { class: 'banner banner-warn', role: 'alert' }, problem),
         ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: () => Promise.resolve(ctx.nav('setup')).catch((e) => toast.reportError('מדריך ההקמה', e)) }, 'למדריך ההקמה'));
       return;
     }
@@ -132,7 +133,7 @@
     }
 
     root.VT.dom.mount(container,
-      h('div', { class: 'view-header' }, back, h('h2', null, 'גירסה חדשה')),
+      h('div', { class: 'view-header' }, headCrumb, back, h('h2', null, 'גירסה חדשה')),
       h('div', { class: 'card form-grid', 'data-tour': 'version-form' },
         C.row('מערכת', C.select(products, f.productId, set('productId'))),
         C.row('תבנית', C.select(templates.map((t) => ({ id: t.id, label: t.name })), f.templateId, (id) => {

@@ -102,3 +102,16 @@ test('describeContent never shows raw JSON: links, table cells, nested config an
   noJson(deep);
   assert.match(deep, /…/);
 });
+
+test('toneIndex hashes an id to a stable index below n (31-multiplier string hash)', () => {
+  assert.strictEqual(F.toneIndex('a', 6), 1); // 97 % 6
+  assert.strictEqual(F.toneIndex('ab', 6), 3); // (97*31 + 98) = 3105 % 6
+  assert.strictEqual(F.toneIndex('ab', 8), 1); // 3105 % 8
+  assert.strictEqual(F.toneIndex('ab', 6), F.toneIndex('ab', 6));
+});
+
+test('toneIndex gives 0 for an empty or missing id, and never leaves 0..n-1 for a long id', () => {
+  assert.strictEqual(F.toneIndex('', 6), 0);
+  assert.strictEqual(F.toneIndex(undefined, 6), 0);
+  for (let i = 0; i < 50; i++) { const t = F.toneIndex('usr_' + i + 'abcdefgh', 6); assert.ok(t >= 0 && t < 6, String(t)); }
+});

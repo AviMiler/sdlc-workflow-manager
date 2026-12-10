@@ -223,7 +223,7 @@ test('template list: new template opens its editor, clone adds a copy, rename an
 test('a corrupt template file is reported in the list and left untouched, the other templates still load', async () => {
   const app = await bootSignedIn();
   app.mem.put('templates/broken.json', '{"schemaVersion":1,');
-  click(tab(app, 'דשבורד'));
+  click(tab(app, 'שחרורים'));
   click(tab(app, 'תבניות'));
   await flush();
   assert.match(viewText(app), /broken\.json/);

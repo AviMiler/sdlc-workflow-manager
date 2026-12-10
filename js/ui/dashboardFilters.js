@@ -33,6 +33,7 @@
     try {
       root.localStorage.setItem(STORAGE_KEY, D.serializeFilters(filters));
     } catch (e) { /* not persisted */ }
+    root.VT.ui.topbar.syncSystem(); // the rail marks the system that is filtered
   }
 
   /**

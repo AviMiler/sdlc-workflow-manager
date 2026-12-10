@@ -521,3 +521,19 @@ test('50 versions: build, filter, sort, tasks and CSV run quickly and keep warni
   assert.strictEqual(CSV.dashboardCsv(D.dashboardCsvRows(rows)).split('\r\n').length, 51);
   assert.ok(Date.now() - t0 < 2000, 'took ' + (Date.now() - t0) + 'ms');
 });
+
+// ---------- rail counts (side rail: active versions, my open tasks, active versions per system) ----------
+
+test('railCounts counts active versions in total and per system, and my open tasks', () => {
+  const rows = [
+    { status: 'development', productId: 'prd_a' }, { status: 'testing', productId: 'prd_a' }, { status: 'on_hold', productId: 'prd_b' },
+    { status: 'released', productId: 'prd_a' }, { status: 'cancelled', productId: 'prd_b' }
+  ];
+  assert.deepStrictEqual(D.railCounts(rows, [{}, {}, {}]), { versions: 3, myTasks: 3, byProduct: { prd_a: 2, prd_b: 1 } });
+});
+
+test('railCounts of nothing is all zeros, and a system with only finished versions is not listed', () => {
+  assert.deepStrictEqual(D.railCounts([], []), { versions: 0, myTasks: 0, byProduct: {} });
+  assert.deepStrictEqual(D.railCounts(undefined, undefined), { versions: 0, myTasks: 0, byProduct: {} });
+  assert.deepStrictEqual(D.railCounts([{ status: 'released', productId: 'prd_a' }], []).byProduct, {});
+});

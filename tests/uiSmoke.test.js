@@ -45,7 +45,7 @@ test('first run creates config and default templates, registers the user, and sh
   assert.strictEqual(app.store.get('vt.userId'), id);
   assert.deepStrictEqual(app.errorToasts(), []);
   const tabs = findAll(app.$('topbar'), (n) => n.tag === 'button' && /\btab\b/.test(n.className));
-  assert.deepStrictEqual(tabs.map(textOf), ['דשבורד', 'המשימות שלי', 'תבניות', 'ארכיון', 'הגדרות', 'הרשאות'], 'the permissions tab is offered while permissions are not set up (that is where they are initialized)');
+  assert.deepStrictEqual(tabs.map(textOf), ['שחרורים', 'המשימות שלי', 'תבניות', 'ארכיון', 'הגדרות', 'הרשאות'], 'the permissions tab is offered while permissions are not set up (that is where they are initialized)');
   assert.match(viewText(app), /דשבורד/);
   assert.strictEqual(app.VT.ui.router.getView('dashboard') !== null, true);
 });

@@ -1,4 +1,4 @@
-/* App shell: line icons (inline SVG masks: UI icons and one .icon-ft-<type> per field type), top header with breadcrumb and user menu, RTL side navigation (collapses to icons on narrow widths), page header, and the folder pick and sign-in screens. */
+/* App shell: line icons (inline SVG masks: UI icons and one .icon-ft-<type> per field type), the side rail (brand, search trigger, tabs with counts, systems, user menu; a horizontal strip on narrow screens), the white content sheet, page header and breadcrumb, the fixed bottom stack of the permissions save bars, and the folder pick, sign-in and setup-guide screens. */
 
 /* ---------- icons: 16px masks painted with currentColor. Add one: a --icon-<name> variable + .icon-<name> rule. ---------- */
 :root {
@@ -37,6 +37,7 @@
   --icon-check: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 8.5l3 3 7-7'/></svg>");
   --icon-x: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><path d='M4 4l8 8M12 4l-8 8'/></svg>");
   --icon-flow: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><rect x='1.5' y='2' width='5' height='4' rx='1.2'/><rect x='9.5' y='10' width='5' height='4' rx='1.2'/><path d='M4 6v2.5A1.5 1.5 0 0 0 5.5 10h4'/></svg>");
+  --icon-trend: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 11.5L6 8l2.5 2L13 5'/></svg>");
   --icon-calendar: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='3' width='12' height='11' rx='1.8'/><path d='M2 6.5h12M5.2 1.8v2.4M10.8 1.8v2.4'/></svg>");
 }
 
@@ -113,90 +114,119 @@
 .icon-ft-heading { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><path d='M3.5 3v10M12.5 3v10M3.5 8h9'/></svg>"); }
 .icon-ft-info { --icon: var(--icon-info); }
 
-/* ---------- layout: fixed header + side nav, content offset ---------- */
-body { padding-top: var(--header-height); padding-inline-start: var(--nav-width); }
-body:has(#topbar:empty), body:has(#pick-screen:not([hidden])) { padding-top: 0; padding-inline-start: 0; }
-body:has(#pick-screen:not([hidden])) #view { display: none; }
-#topbar { display: contents; }
+/* ---------- layout: the rail (fixed on the inline-start edge = right in RTL) and one white sheet holding every screen ---------- */
+body { padding-inline-start: var(--rail-width); }
+body:has(#topbar:empty), body:has(#pick-screen:not([hidden])) { padding-inline-start: 0; }
+body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
+.sheet-host {
+  margin: var(--sheet-gap);
+  min-height: calc(100vh - 2 * var(--sheet-gap));
+  background: var(--c-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+/* sign-in / folder screens: no rail, no sheet chrome */
+body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none; border-radius: 0; box-shadow: none; }
 
-/* ---------- top header ---------- */
-.app-header {
+/* ---------- the rail ---------- */
+.rail {
   position: fixed;
-  top: 0;
-  inset-inline: 0;
-  height: var(--header-height);
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 50;
+  width: var(--rail-width);
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding-inline: var(--sp-4) var(--sp-5);
-  background: var(--c-header-tint);
-  z-index: 60;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  padding: var(--sp-4) var(--sp-3);
 }
-.app-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: calc(var(--nav-width) - var(--sp-4));
-  flex: none;
-  font-family: var(--font-display);
-  font-weight: var(--fw-semibold);
-  font-size: var(--fs-lg);
-  white-space: nowrap;
-  color: var(--c-text);
-}
+.rail:empty { display: none; }
+.rail-brand { display: flex; align-items: center; gap: var(--sp-2-5); padding: var(--sp-1) var(--sp-2) var(--sp-4); font-family: var(--font-display); font-weight: var(--fw-bold); font-size: var(--fs-base); white-space: nowrap; color: var(--c-text); }
 .app-logo {
   display: inline-block;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--radius-lg);
-  background: var(--c-brand-1);
+  background: var(--c-btn-primary);
   position: relative;
 }
+.app-logo::before { content: ""; position: absolute; top: 7px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--c-primary); }
 .app-logo::after {
   content: "";
   position: absolute;
   inset: var(--sp-1-5);
-  background: var(--c-on-primary);
-  -webkit-mask: var(--icon-flow) center / contain no-repeat;
-  mask: var(--icon-flow) center / contain no-repeat;
+  background: var(--c-btn-primary-ink);
+  -webkit-mask: var(--icon-trend) center / contain no-repeat;
+  mask: var(--icon-trend) center / contain no-repeat;
 }
-.breadcrumb { display: flex; align-items: center; gap: var(--sp-0-5); min-width: 0; color: var(--c-muted); }
-.crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crumb-current { color: var(--c-text); font-weight: var(--fw-semibold); padding: 0 var(--sp-2); }
-.crumb-link {
-  font: inherit;
-  color: var(--c-muted);
-  background: none;
+.rail > .badge { align-self: flex-start; margin: 0 var(--sp-2) var(--sp-2); }
+.rail-find { display: flex; align-items: center; gap: var(--sp-2); height: 36px; padding: 0 var(--sp-2-5); margin-bottom: var(--sp-3); border: 0; border-radius: var(--radius); background: var(--c-nav); color: var(--c-muted); font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer; }
+.rail-find:hover { color: var(--c-text); }
+.rail-find .icon { width: 14px; height: 14px; }
+.rail-find-label { flex: 1; }
+.rail-nav { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: var(--sp-0-5); overflow-y: auto; }
+.rail-group { padding: var(--sp-5) var(--sp-2-5) var(--sp-1-5); font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-faint); }
+.rail-systems { display: flex; flex-direction: column; gap: var(--sp-0-5); }
+.rail-me { padding: var(--sp-2-5) var(--sp-2) var(--sp-0-5); }
+
+/* tabs and system buttons: one row style; the number comes from the data-count attribute (CSS only, so the button text stays the plain label) */
+.tabs { display: flex; flex-direction: column; gap: var(--sp-0-5); }
+.tab, .rail-sys {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--sp-2-5);
+  color: var(--c-text-2);
+  background: transparent;
   border: 0;
-  height: 32px;
-  padding: 0 var(--sp-2);
   border-radius: var(--radius);
   cursor: pointer;
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.crumb-link:hover { background: var(--c-hover); color: var(--c-text); }
-.crumb-sep { color: var(--c-faint); padding: 0 var(--sp-0-5); }
-.app-header > .badge { margin: 0; }
+.tab .icon { width: 16px; height: 16px; color: var(--c-text-2); }
+.tab:hover, .rail-sys:hover { background: var(--c-nav); }
+.tab.active, .rail-sys.active { background: var(--c-surface); color: var(--c-text); font-weight: var(--fw-semibold); box-shadow: var(--shadow-sheet); }
+.tab::after, .rail-sys::after { content: attr(data-count); margin-inline-start: auto; font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--c-faint); font-variant-numeric: tabular-nums; }
+.tab:focus-visible, .rail-sys:focus-visible { outline-offset: -2px; }
+.tab-label, .rail-sys-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sys-dot { flex: none; width: 9px; height: 9px; border-radius: var(--radius-dot); }
+.sys-1 { background: var(--sys-1); }
+.sys-2 { background: var(--sys-2); }
+.sys-3 { background: var(--sys-3); }
+.sys-4 { background: var(--sys-4); }
+.sys-5 { background: var(--sys-5); }
+.sys-6 { background: var(--sys-6); }
+.sys-7 { background: var(--sys-7); }
+.sys-8 { background: var(--sys-8); }
 
-/* user avatar + menu (the menu itself shares .menu styling in app.css) */
+/* the user at the bottom of the rail; its menu opens upward (.user-menu.is-up in app.css) */
 .user-menu-wrap { position: relative; }
 .user-btn {
   display: flex;
   align-items: center;
   gap: var(--sp-2-5);
-  height: 40px;
-  padding: var(--sp-1);
-  padding-inline-end: var(--sp-3-5);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-1-5) var(--sp-2);
+  border: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--c-text);
   font: inherit;
-  font-weight: var(--fw-medium);
+  text-align: start;
   cursor: pointer;
-  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease);
 }
-.user-btn:hover, .user-btn[aria-expanded=true] { background: var(--c-hover); }
+.user-btn:hover, .user-btn[aria-expanded=true] { background: var(--c-nav); }
+.user-btn .avatar { width: 28px; height: 28px; font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+.user-btn-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.user-btn-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.user-btn-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--c-faint); }
 .user-menu { min-width: 292px; }
 .user-menu-head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2-5) var(--sp-2-5) var(--sp-3-5); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--c-border-subtle); }
 .user-menu-name { font-weight: var(--fw-semibold); font-size: var(--fs-lg); line-height: 1.3; }
@@ -205,54 +235,12 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 .user-menu-label { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-muted); margin-bottom: var(--sp-1-5); }
 /* pinned here: css/fields.css also styles .seg/.seg-btn (wrapping, wider padding) and loads later */
 .user-menu-section .seg { display: flex; flex-wrap: nowrap; border: 0; border-radius: var(--radius-md); background: var(--c-surface-3); }
-.user-menu-section .seg-btn { flex: 1; min-height: 0; padding: 0 var(--sp-2); border: 0; }
+.user-menu-section .seg-btn { flex: 1; min-height: 0; height: 28px; padding: 0 var(--sp-2); border: 0; font-size: var(--fs-sm); }
 .user-menu-section .seg-btn:hover:not(.is-active) { background: transparent; }
 
-/* ---------- side navigation (right edge in RTL) ---------- */
-.side-nav {
-  position: fixed;
-  top: var(--header-height);
-  bottom: 0;
-  inset-inline-start: 0;
-  width: var(--nav-width);
-  display: flex;
-  flex-direction: column;
-  padding: var(--sp-4) var(--sp-3);
-  background: var(--c-nav);
-  overflow-y: auto;
-  z-index: 50;
-}
-.tabs { display: flex; flex-direction: column; gap: var(--sp-1); }
-.tabs-footer { margin-top: var(--sp-4); padding-top: var(--sp-4); }
-.tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  height: 36px;
-  padding: 0 var(--sp-3);
-  color: var(--c-text-2);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius);
-  cursor: pointer;
-  font: inherit;
-  font-weight: var(--fw-medium);
-  text-align: start;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-.tab .icon { width: 18px; height: 18px; color: var(--c-muted); transition: color var(--t-fast) var(--ease); }
-.tab:hover { background: var(--c-hover); color: var(--c-text); }
-.tab:hover .icon { color: var(--c-text-2); }
-.tab.active { background: var(--c-primary-tint); color: var(--c-primary-ink); font-weight: var(--fw-semibold); }
-.tab.active .icon { color: var(--c-primary); }
-.tab.active::before { content: ""; position: absolute; inset-inline-start: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: var(--radius-full); background: var(--c-primary); }
-.tab:focus-visible { outline-offset: -2px; }
-.tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 /* ---------- page area ---------- */
-#view { padding: var(--sp-8) var(--sp-10) 72px; max-width: var(--content-max); margin-inline: auto; }
-#banner-root:not(:empty) { padding: var(--sp-5) var(--sp-10) 0; max-width: var(--content-max); margin-inline: auto; }
+#view { padding: var(--sp-8) var(--sp-8) 96px; } /* the bottom padding leaves room for the floating save bar */
+#banner-root:not(:empty) { padding: var(--sp-5) var(--sp-8) 0; }
 #banner-root .banner { margin-bottom: 0; }
 .view-header {
   display: flex;
@@ -262,9 +250,16 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
   flex-wrap: wrap;
   min-height: 40px;
 }
-.view-header h2 { margin: 0; font-size: var(--fs-2xl); line-height: var(--lh-head); font-weight: var(--fw-semibold); }
+.view-header h2 { margin: 0; font-size: var(--fs-3xl); line-height: 1.1; font-weight: var(--fw-bold); letter-spacing: -.3px; }
+.view-header > .crumb { flex: 0 0 100%; order: -1; margin-bottom: calc(-1 * var(--sp-1)); }
+/* breadcrumb (VT.ui.controls.crumb): "שחרורים › this screen" */
+.crumb { display: flex; align-items: center; gap: var(--sp-0-5); min-width: 0; color: var(--c-muted); font-size: var(--fs-sm); }
+.crumb-current { color: var(--c-text); font-weight: var(--fw-semibold); padding: 0 var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb-link { font: inherit; color: var(--c-muted); background: none; border: 0; height: 28px; padding: 0 var(--sp-1); border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
+.crumb-link:hover { background: var(--c-hover); color: var(--c-text); }
+.crumb-sep { color: var(--c-faint); padding: 0 var(--sp-0-5); }
 .view-title { display: flex; flex-direction: column; gap: var(--sp-0-5); }
-.view-subtitle { margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }
+.view-subtitle { margin: 0; color: var(--c-muted); font-size: var(--fs-base); }
 .view-header > .check, .view-header > .switch { margin-inline-start: var(--sp-2); color: var(--c-text-2); }
 .loading-indicator { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--c-muted); }
 .loading-indicator::before {
@@ -308,23 +303,30 @@ body:has(#pick-screen:not([hidden])) #view { display: none; }
 .auth-screen .view-title { align-items: center; }
 .auth-screen .card { padding: var(--sp-6) var(--sp-8); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); }
 
-/* ---------- narrower screens: side nav collapses to icons ---------- */
-@media (max-width: 1100px) {
-  :root { --nav-width: var(--nav-width-collapsed); }
-  .app-brand { width: auto; }
-  .app-name, .user-btn-name { display: none; }
-  .user-btn { padding-inline-end: var(--sp-1); }
-  .side-nav { padding-inline: var(--sp-2-5); }
-  .tab { justify-content: center; padding: 0; }
-  .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  #view { padding: var(--sp-6) var(--sp-6) 56px; }
-  #banner-root:not(:empty) { padding: var(--sp-4) var(--sp-6) 0; }
+/* ---------- narrow screens: the rail becomes a sticky horizontal strip (brand, search, tabs, user avatar); labels, counts, icons and the systems list drop away ---------- */
+@media (max-width: 900px) {
+  body { padding-inline-start: 0; }
+  .rail { position: sticky; inset-block: 0 auto; inset-inline: 0 auto; z-index: 60; width: auto; flex-direction: row; align-items: center; gap: var(--sp-1); padding: var(--sp-2-5) var(--sp-2); overflow-x: auto; overflow-y: hidden; background: var(--c-bg); }
+  .rail-brand { flex: none; padding: 0 var(--sp-1-5) 0 var(--sp-2-5); }
+  .app-name, .rail > .badge { display: none; }
+  .rail-find { flex: none; width: 40px; margin: 0; justify-content: center; }
+  .rail-find-label, .rail-find .kbd { display: none; }
+  .rail-nav { flex: 0 0 auto; flex-direction: row; overflow: visible; }
+  .tabs { flex-direction: row; }
+  .tab { flex: none; width: auto; padding: 0 var(--sp-3); }
+  .tab .icon, .tab::after, .rail-group, .rail-systems { display: none; }
+  .rail-me { flex: none; margin-inline-start: auto; padding: 0; }
+  .user-btn { width: auto; min-height: 0; padding: var(--sp-1); }
+  .user-btn-text { display: none; }
+  .user-menu.is-up { position: fixed; top: 60px; bottom: auto; inset-inline-start: auto; inset-inline-end: var(--sp-2); }
+  .sheet-host { margin: 0 var(--sp-1-5) var(--sp-1-5); min-height: 0; }
+  #view { padding: var(--sp-5) var(--sp-4) 96px; }
+  #banner-root:not(:empty) { padding: var(--sp-4) var(--sp-4) 0; }
 }
 
-/* ---------- permissions screen and no-access screens (tokens only) ---------- */
-.permissions-bars { position: fixed; top: calc(var(--header-height) / 2); inset-inline-end: 260px; position-anchor: --save-anchor; top: anchor(center); inset-inline-end: anchor(end); translate: 0 -50%; z-index: 70; display: flex; gap: var(--sp-2); }
-.permissions-bars .savebar { position: static; translate: none; }
-.save-anchor { anchor-name: --save-anchor; flex: none; width: 0; height: 0; }
+/* ---------- permissions screen and no-access screens (tokens only): its save bars stack at the bottom centre ---------- */
+.permissions-bars { position: fixed; bottom: var(--sp-5); left: 50%; translate: -50% 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+.permissions-bars .savebar { position: static; translate: none; animation: none; }
 .savebar[hidden] { display: none; }
 .no-access { max-width: 640px; }
 .perm-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius-lg); }

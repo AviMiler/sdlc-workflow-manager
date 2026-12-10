@@ -1,4 +1,4 @@
-// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, and human labels for dirty paths.
+// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, and a stable tone index for avatar / system colours.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -172,7 +172,14 @@
     return itemPathLabel(doc, p, path);
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel };
+  /** @param {string} id any id (user, system) @param {number} n number of tones @returns {number} stable index 0..n-1 for the id (31-multiplier string hash; 0 for an empty or missing id), used to pick an avatar / system colour */
+  function toneIndex(id, n) {
+    let hash = 0;
+    String(id === undefined || id === null ? '' : id).split('').forEach((c) => { hash = (hash * 31 + c.charCodeAt(0)) >>> 0; });
+    return hash % n;
+  }
+
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

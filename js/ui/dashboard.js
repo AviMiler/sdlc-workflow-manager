@@ -39,6 +39,21 @@
   /** @param {Object} ctx @returns {Object[]} entries of the last load for this folder (empty before the first load) */
   const cachedEntries = (ctx) => (memo.store === ctx.store ? memo.entries : []);
 
+  /** Paints the side rail's numbers from the cached versions (no file reads). @param {Object} ctx @param {{rows:Object[], docs:Object[]}} [built] rows already built from the cache (saves a rebuild) @returns {void} */
+  function publishCounts(ctx, built0) {
+    const built = built0 || D.buildDashboard(visibleEntries(ctx, cachedEntries(ctx)), rowContext(ctx), ctx.now());
+    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings }) : [];
+    VT.ui.topbar.setCounts(D.railCounts(built.rows, tasks));
+  }
+
+  /** Loads the versions in the background and paints the rail's numbers; never reports an error (screens that show versions do). @param {Object} ctx @returns {Promise<void>} */
+  async function refreshCounts(ctx) {
+    try {
+      await loadEntries(ctx);
+      publishCounts(ctx);
+    } catch (e) { /* the numbers simply stay empty */ }
+  }
+
   /** @param {Object} ctx @param {Object[]} entries @returns {Object[]} the entries to list: viewing is open to every active user, so all of them */
   const visibleEntries = (ctx, entries) => entries;
 
@@ -171,6 +186,7 @@
     function rebuild(entries) {
       const shown = visibleEntries(ctx, entries);
       built = D.buildDashboard(shown, rowContext(ctx), ctx.now());
+      publishCounts(ctx, built);
       exportable = {};
       shown.forEach((e) => { if (e.doc) exportable[e.doc.id] = true; }); // exporting is open to everyone
     }
@@ -251,7 +267,7 @@
     };
   }
 
-  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy };
+  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy, publishCounts, refreshCounts };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);
