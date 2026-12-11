@@ -173,3 +173,16 @@ test('tags: add, rename and delete in the settings catalog; a missing catalog re
   assert.deepStrictEqual(d.content.list, []);
   assert.strictEqual(SET.deleteTag(withA, 'tag_gone').error, 'unknown');
 });
+
+test('productTone: 1..8 by the product position in the settings list, distinct for up to 8 products, stable when one is hidden, 8 for an unknown id', () => {
+  const list = [];
+  for (let i = 0; i < 10; i++) list.push({ id: 'prd_' + i, name: 'מערכת ' + i, hidden: false });
+  const settings = { products: { list } };
+  const tones = list.slice(0, 8).map((p) => ST.productTone(settings, p.id));
+  assert.deepStrictEqual(tones, [1, 2, 3, 4, 5, 6, 7, 8], 'the first eight systems all get different tones');
+  assert.strictEqual(ST.productTone(settings, 'prd_8'), 1, 'the ninth wraps around');
+  const hiddenFirst = { products: { list: list.map((p, i) => (i === 0 ? Object.assign({}, p, { hidden: true }) : p)) } };
+  assert.strictEqual(ST.productTone(hiddenFirst, 'prd_1'), 2, 'hiding a system does not shift the others');
+  assert.strictEqual(ST.productTone(settings, 'prd_gone'), 8, 'an unknown system gets the neutral last tone');
+  assert.strictEqual(ST.productTone(undefined, 'prd_0'), 8, 'no settings loaded: neutral');
+});

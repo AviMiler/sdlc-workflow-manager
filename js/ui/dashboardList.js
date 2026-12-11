@@ -116,7 +116,7 @@
     }));
     if (!groups.length) return h('div', { class: 'vlist' }, head, env.empty);
     return h('div', { class: 'vlist' }, head, groups.map((g) => h('div', { class: 'vgroup' },
-      h('div', { class: 'vgroup-head' }, h('span', { class: 'sys-dot sys-' + (FMT.toneIndex(g.productId, 8) + 1), 'aria-hidden': 'true' }), g.name, h('span', { class: 'vgroup-n' }, String(g.rows.length))),
+      h('div', { class: 'vgroup-head' }, h('span', { class: 'sys-dot sys-' + VT.settings.productTone(ctx.settings, g.productId), 'aria-hidden': 'true' }), g.name, h('span', { class: 'vgroup-n' }, String(g.rows.length))),
       g.rows.map((r) => rowEl(ctx, r, env)))));
   }
 

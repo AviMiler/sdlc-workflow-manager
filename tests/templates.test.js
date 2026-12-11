@@ -162,3 +162,11 @@ test('cloneTemplate carries the performers of every field to the copy as fresh e
   assert.deepStrictEqual(copy.stages[1].items[2].access.performers, ['qa']);
   assert.notStrictEqual(copy.stages[1].items[2].access.performers, src.stages[1].items[2].access.performers, 'a copy, not a shared array');
 });
+
+test('activeVersionCounts: versions per source template, counting only active ones (not released or cancelled) and ignoring versions without an origin template', () => {
+  const doc = (tpl, status) => ({ origin: tpl ? { templateId: tpl } : undefined, meta: { status: { value: status } } });
+  const counts = T.activeVersionCounts([doc('tpl_a', 'development'), doc('tpl_a', 'planning'), doc('tpl_a', 'released'), doc('tpl_b', 'cancelled'), doc('tpl_b', 'testing'), doc(null, 'development'), doc('tpl_c', 'on_hold')]);
+  assert.deepStrictEqual(counts, { tpl_a: 2, tpl_b: 1, tpl_c: 1 });
+  assert.deepStrictEqual(T.activeVersionCounts([]), {});
+  assert.deepStrictEqual(T.activeVersionCounts(undefined), {});
+});

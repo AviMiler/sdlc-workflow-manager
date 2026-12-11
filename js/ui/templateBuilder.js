@@ -1,4 +1,4 @@
-// Templates tab (SPEC 5.3): card grid (name, version type, description, stage/field counts, rev, last updated) with "פתח בבונה" and a "⋯" menu (clone, rename, hide), a new-template card and a show-hidden switch; plus the template editor hosting the process builder with save via saveFlow.
+// Templates tab (SPEC 5.3): card grid (name, description, stage track, stage / field / active-version counts) with "פתח בבונה" and a "⋯" menu (clone, rename, hide), a new-template card, a show-hidden switch and the selected template's structure (stages with their fields) under the grid; plus the template editor hosting the process builder with save via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -53,8 +53,31 @@
     return items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null;
   }
 
-  function templateCard(ctx, entry, redraw) {
+  /** One stage of the selected template's structure: number, title, field count and a chip per field (with its first performing position). */
+  function structureStage(ctx, stage, n) {
+    const items = ST.itemsOf(stage).filter((i) => !i.def.hidden);
+    const who = (i) => {
+      const p = i.access && Array.isArray(i.access.performers) ? i.access.performers[0] : '';
+      return p && root.VT.settings ? root.VT.settings.roleName(ctx.settings, p) : '';
+    };
+    return h('section', { class: 'tpl-stage' },
+      h('header', { class: 'tpl-stage-head' }, n ? h('span', { class: 'tpl-stage-n' }, String(n)) : null, h('b', null, stage.def.title), h('span', { class: 'tpl-stage-count' }, items.length + ' שדות')),
+      h('div', { class: 'tpl-chips' }, items.map((i) => h('span', { class: 'tpl-chip' }, who(i) ? h('small', null, who(i)) : null, i.def.label))));
+  }
+
+  /** The structure panel under the grid. @param {Object} ctx @param {Object} doc the selected template @returns {HTMLElement} */
+  function structurePanel(ctx, doc) {
+    const stages = ST.regularStagesOf(doc).filter((s) => !s.def.hidden);
+    return h('section', { class: 'tpl-structure', 'aria-label': 'מבנה התבנית' }, h('h3', { class: 'tpl-structure-title' }, 'מבנה: ' + doc.def.name),
+      stages.length ? stages.map((s, i) => structureStage(ctx, s, i + 1)) : h('p', { class: 'muted' }, 'לתבנית אין עדיין שלבים. אפשר להוסיף אותם בבונה.'));
+  }
+
+  /** The card's stage track: one neutral bar per visible stage. */
+  const trackEl = (stages) => h('div', { class: 'track tpl-track', 'aria-hidden': 'true' }, Array.from({ length: stages }, () => h('i')));
+
+  function templateCard(ctx, entry, o) {
     const doc = entry.doc;
+    const redraw = o.redraw;
     const info = T.listTemplates([doc], { includeHidden: true })[0];
     const sum = summary(doc);
     const act = (label, fn) => () => Promise.resolve().then(fn).then(redraw).catch((e) => toast.reportError(label, e));
@@ -64,19 +87,19 @@
     };
     const clone = async () => { await createTemplate(ctx, T.cloneTemplate(doc, ctx.user, ctx.now()), 'נוצר עותק'); };
     const toggleHidden = () => editAndSave(ctx, doc, (s) => s.patch('def', { hidden: !info.hidden }));
-    const stat = (label, value) => h('div', { class: 'tpl-stat' }, h('dt', null, label), h('dd', { class: 'tabular' }, value));
-    return h('article', { class: 'tpl-card' + (info.hidden ? ' is-hidden' : '') },
+    const stat = (label, value, title) => h('div', { class: 'tpl-stat', title: title || null }, h('dt', null, label), h('dd', { class: 'tabular' }, value));
+    const active = o.activeCounts ? String(o.activeCounts[info.id] || 0) : '—';
+    return h('article', { class: 'tpl-card' + (info.hidden ? ' is-hidden' : '') + (o.selected ? ' is-selected' : '') },
       h('header', { class: 'tpl-card-head' },
-        h('span', { class: 'icon-tile icon-tile-lg', 'aria-hidden': 'true' }, C.icon('templates')),
-        h('div', { class: 'tpl-card-titles' }, h('h3', null, info.name),
-          h('div', { class: 'b-chips' }, info.hidden ? C.chip('מוסתרת', 'warn') : null))),
+        h('div', { class: 'tpl-card-titles' }, h('h3', null, h('button', { type: 'button', class: 'tpl-pick', 'aria-pressed': o.selected ? 'true' : 'false', title: 'הצגת מבנה התבנית', onClick: () => o.select(info.id) }, info.name)),
+          info.hidden ? h('div', { class: 'b-chips' }, C.chip('מוסתרת', 'warn')) : null),
+        menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden) })),
       h('p', { class: 'tpl-desc' + (info.description ? '' : ' muted') }, info.description || 'ללא תיאור'),
-      h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('רוויזיה', String(info.rev)),
-        stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—')),
+      trackEl(sum.stages),
+      h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('גירסאות פעילות', active, 'גירסאות פעילות שנוצרו מהתבנית'),
+        stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—', 'רוויזיה ' + info.rev)),
       h('footer', { class: 'tpl-card-foot' },
-        h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה'),
-        h('span', { class: 'topbar-spacer' }),
-        menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden) })));
+        h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה')));
   }
 
   function loadProblems(entries) {
@@ -84,10 +107,21 @@
       (e.state === 'newer' ? 'תבנית מגירסת סכמה חדשה יותר, אינה מוצגת: ' : 'קובץ תבנית פגום או לא קריא, מדולג (לא נדרס): ') + e.file + (e.error ? ' - ' + e.error : '')));
   }
 
-  /** The templates card grid. Returns nothing to clean up. */
+  /** The templates card grid with the selected template's structure below it. Returns nothing to clean up. */
   async function renderList(container, ctx) {
     let showHidden = false;
     let cache;
+    let selectedId = '';
+    let activeCounts = null; // template id -> active versions; null until the versions were read (shown as "—")
+    let counting = false;
+    async function loadCounts() {
+      if (counting || !ctx.store) return;
+      counting = true;
+      try {
+        activeCounts = T.activeVersionCounts((await root.VT.ui.dashboard.loadEntries(ctx)).filter((e) => e.state === 'ok').map((e) => e.doc));
+        await draw();
+      } catch (e) { /* the count is a nicety: stay on "—", no toast */ } finally { counting = false; }
+    }
     async function draw() {
       const r = await ctx.store.loadTemplates(cache);
       cache = r.cache;
@@ -95,7 +129,10 @@
       const byId = {};
       docs.forEach((e) => { byId[e.doc.id] = e; });
       const redraw = () => draw().catch((e) => toast.reportError('טעינת תבניות', e));
-      const cards = T.listTemplates(docs.map((e) => e.doc), { includeHidden: showHidden }).map((t) => templateCard(ctx, byId[t.id], redraw));
+      const listed = T.listTemplates(docs.map((e) => e.doc), { includeHidden: showHidden });
+      if (!listed.some((t) => t.id === selectedId)) selectedId = listed.length ? listed[0].id : '';
+      const select = (id) => { selectedId = id; redraw(); };
+      const cards = listed.map((t) => templateCard(ctx, byId[t.id], { redraw, select, selected: t.id === selectedId, activeCounts }));
       const create = async () => {
         const name = await modal.prompt('תבנית חדשה', 'שם התבנית');
         if (!name) return;
@@ -105,14 +142,16 @@
       const newCard = ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.create') ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', 'data-tour': 'tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
         h('span', { class: 'tpl-new-icon', 'aria-hidden': 'true' }, C.icon('add')), '+ תבנית חדשה');
       root.VT.dom.mount(container,
-        h('div', { class: 'view-header' },
-          h('div', null, h('h2', null, 'תבניות'), h('p', { class: 'muted' }, 'תבנית מגדירה את שלבי התהליך ואת השדות בכל שלב. גירסה חדשה מקבלת עותק של התבנית.')),
+        h('div', { class: 'view-header dash-head' },
+          h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'תבניות'), h('p', { class: 'view-subtitle muted' }, 'תבנית מגדירה את שלבי התהליך ואת השדות בכל שלב. גירסה חדשה מקבלת עותק של התבנית.')),
           h('span', { class: 'topbar-spacer' }),
           C.switch('הצג מוסתרות', showHidden, (on) => { showHidden = on; redraw(); })),
         loadProblems(r.entries),
-        cards.length || newCard ? h('div', { class: 'tpl-grid' }, newCard, cards) : C.emptyState({ icon: 'templates', title: 'אין תבניות להצגה' }));
+        cards.length || newCard ? h('div', { class: 'tpl-grid' }, newCard, cards) : C.emptyState({ icon: 'templates', title: 'אין תבניות להצגה' }),
+        selectedId ? structurePanel(ctx, byId[selectedId].doc) : null);
     }
     await draw();
+    loadCounts();
   }
 
   /** Template details (name, description) shown at the top of "הגדרות תהליך"; edits apply at once. */

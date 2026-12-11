@@ -1,4 +1,4 @@
-// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, a stable tone index for avatar / system colours, and the dashboard's date wording (day difference, short date, relative due text).
+// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, a stable tone index for avatar / system colours, and the dashboard's date wording (day difference, short date, relative due text and how long ago a date was).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -204,7 +204,24 @@
     return 'בעוד ' + Math.round(d / 30) + ' חודשים';
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex, dayDiff, shortDate, dueText };
+  /**
+   * Wording for how long ago a past date was: "היום", "אתמול", "לפני N ימים" (to 13), "לפני N שבועות" (to 59 days), "לפני N חודשים", "לפני שנה / N שנים".
+   * @param {string} date "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} '' for a future date or when either is not a valid "YYYY-MM-DD"
+   */
+  function agoText(date, today) {
+    if (!YMD_RE.test(date || '') || !YMD_RE.test(today || '')) return '';
+    const d = dayDiff(today, date);
+    if (d < 0) return '';
+    if (d === 0) return 'היום';
+    if (d === 1) return 'אתמול';
+    if (d < 14) return 'לפני ' + d + ' ימים';
+    if (d < 60) return 'לפני ' + Math.round(d / 7) + ' שבועות';
+    if (d < 365) return 'לפני ' + Math.round(d / 30) + ' חודשים';
+    const y = Math.floor(d / 365);
+    return y === 1 ? 'לפני שנה' : 'לפני ' + y + ' שנים';
+  }
+
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex, dayDiff, shortDate, dueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

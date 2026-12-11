@@ -1,4 +1,4 @@
-// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team (or named assignee), open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version, overdue/blocked highlighted.
+// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team (or named assignee), open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version into cards (number, health pill, relative due date), overdue/blocked highlighted; each row's "פתיחה" opens the version at the field's stage (`stage` route param), staff entries on the team tab.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -6,15 +6,21 @@
   const D = VT.dashboard;
   const toast = VT.ui.toast;
 
-  /** @param {Object} ctx @param {Object[]} entries @returns {{file:string, name:string, tasks:Object[]}[]} my tasks grouped by version, in file order */
+  const HEALTH = () => VT.ui.dashboardList.HEALTH;
+
+  /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, in file order; health is the saved document's (compute.healthOfDoc) */
   function groupTasks(ctx, entries) {
     const split = D.splitEntries(entries);
-    const fileOf = {};
-    split.docs.forEach((d) => { fileOf[d.doc.id] = d.file; });
+    const byId = {};
+    split.docs.forEach((d) => { byId[d.doc.id] = d; });
     const groups = [];
     D.myTasks(split.docs.map((d) => d.doc), ctx.user, ctx.now(), { settings: ctx.settings }).forEach((t) => {
       let g = groups.find((x) => x.id === t.versionId);
-      if (!g) { g = { id: t.versionId, file: fileOf[t.versionId], name: t.versionName, tasks: [] }; groups.push(g); }
+      if (!g) {
+        const d = byId[t.versionId];
+        g = { id: t.versionId, file: d.file, name: t.versionName, versionNumber: d.doc.meta.versionNumber.value, plannedRelease: d.doc.meta.plannedRelease.value || '', health: VT.compute.healthOfDoc(d.doc, ctx.now()), tasks: [] };
+        groups.push(g);
+      }
       g.tasks.push(t);
     });
     return groups;
@@ -22,31 +28,46 @@
 
   const REASON_TEXT = { assignee: 'אני האחראי', performer: 'לפי הצוות', slot: 'התפקיד שלי' };
 
+  /**
+   * Where "פתיחה" goes: a field or list row opens its stage, a staff entry the team tab, a side-list row the version.
+   * @param {{file:string}} group @param {Object} t task @returns {{file:string, stage?:string, tab?:string}} version route params
+   */
+  function targetOf(group, t) {
+    if (t.kind === 'staff') return { file: group.file, tab: 'team' };
+    if (t.stageId && !t.sideList) return { file: group.file, stage: t.stageId };
+    return { file: group.file };
+  }
+
+  function openBtn(ctx, group, t) {
+    return h('button', { type: 'button', class: 'btn btn-small task-open', onClick: () => Promise.resolve(ctx.nav('version', targetOf(group, t))).catch((e) => toast.reportError('פתיחת גירסה', e)) }, 'פתיחה');
+  }
+
   /** A "staff" entry (managers only): a position of the version nobody is assigned to; it opens the version on its team tab. */
   function staffRow(ctx, group, t) {
-    const open = () => Promise.resolve(ctx.nav('version', { file: group.file, tab: 'team' })).catch((e) => toast.reportError('פתיחת גירסה', e));
     const name = VT.settings.roleName(ctx.settings, t.positionId);
-    return h('tr', { class: 'clickable has-alert task-staff', tabindex: '0', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
-      h('td', null, 'צוות הגירסה'), h('td', null, 'לשבץ ' + name), h('td', null, ''),
-      h('td', null, h('span', { class: 'badge' }, 'שיבוץ')),
-      h('td', null, h('span', { class: 'badge badge-blocked' }, t.lockedCount === 1 ? 'שדה אחד נעול' : t.lockedCount + ' שדות נעולים')));
+    return h('div', { class: 'task-row has-alert task-staff' },
+      h('div', { class: 'task-main' }, h('b', { class: 'task-label' }, 'לשבץ ' + name), h('span', { class: 'task-stage' }, 'צוות הגירסה')),
+      h('div', { class: 'task-flags' }, h('span', { class: 'badge' }, 'שיבוץ'), h('span', { class: 'badge badge-blocked' }, t.lockedCount === 1 ? 'שדה אחד נעול' : t.lockedCount + ' שדות נעולים')),
+      openBtn(ctx, group, t));
   }
 
   function taskRow(ctx, group, t) {
     if (t.kind === 'staff') return staffRow(ctx, group, t);
-    const open = () => Promise.resolve(ctx.nav('version', { file: group.file })).catch((e) => toast.reportError('פתיחת גירסה', e));
-    const flags = [t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null, t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null];
-    return h('tr', { class: 'clickable' + (t.overdue || t.blocked ? ' has-alert' : ''), tabindex: '0', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
-      h('td', null, t.stageName), h('td', null, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('td', null, VT.ui.dashboard.dmy(t.dueDate || '')),
-      h('td', null, h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : REASON_TEXT[t.reason] || 'לפי הצוות')), h('td', null, flags));
+    const due = t.dueDate ? VT.ui.dashboard.dmy(t.dueDate) : '';
+    const flags = [t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null, t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null,
+      h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : REASON_TEXT[t.reason] || 'לפי הצוות'), due ? h('span', { class: 'task-due tabular' + (t.overdue ? ' is-late' : '') }, due) : null];
+    return h('div', { class: 'task-row' + (t.overdue || t.blocked ? ' has-alert' : '') },
+      h('div', { class: 'task-main' }, h('b', { class: 'task-label' }, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('span', { class: 'task-stage' }, t.stageName)),
+      h('div', { class: 'task-flags' }, flags), openBtn(ctx, group, t));
   }
 
   function groupEl(ctx, group) {
-    return h('div', { class: 'card' },
-      h('h3', null, group.name, ' ', h('span', { class: 'muted' }, '(' + group.tasks.length + ')')),
-      h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-        h('thead', null, h('tr', null, ['שלב', 'שדה', 'תאריך יעד', 'סיבה', 'מצב'].map((t) => h('th', null, t)))),
-        h('tbody', null, group.tasks.map((t) => taskRow(ctx, group, t))))));
+    const hp = HEALTH()[group.health] || HEALTH().ok;
+    const due = VT.format.dueText(group.plannedRelease, VT.compute.todayStr(ctx.now()));
+    return h('section', { class: 'card task-group' },
+      h('header', { class: 'task-group-head' }, h('h3', null, group.name), h('span', { class: 'vtag' }, 'v' + group.versionNumber), h('span', { class: 'hpill ' + hp.cls }, hp.label),
+        h('span', { class: 'topbar-spacer' }), due ? h('span', { class: 'task-group-due' }, due) : null, h('span', { class: 'task-group-n' }, group.tasks.length + ' משימות')),
+      h('div', { class: 'task-list' }, group.tasks.map((t) => taskRow(ctx, group, t))));
   }
 
   /**
@@ -56,11 +77,14 @@
   function render(container, ctx) {
     const body = h('div');
     const loading = h('span', { class: 'loading-indicator' }, 'טוען…');
+    const subtitle = h('p', { class: 'view-subtitle muted' }, 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.');
     let busy = false;
 
     function draw(entries) {
       const groups = groupTasks(ctx, entries);
       const unreadable = D.splitEntries(entries).warnings.length;
+      const open = groups.reduce((n, g) => n + g.tasks.length, 0);
+      subtitle.textContent = open ? open + ' משימות פתוחות בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))
@@ -82,7 +106,7 @@
       }
     }
 
-    VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'המשימות שלי'), loading, h('span', { class: 'topbar-spacer' }),
+    VT.dom.mount(container, h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'המשימות שלי'), subtitle), loading, h('span', { class: 'topbar-spacer' }),
       h('button', { type: 'button', class: 'btn', onClick: load }, 'רענון')), body);
     load();
   }

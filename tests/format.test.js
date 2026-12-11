@@ -153,3 +153,19 @@ test('shortDate: day and abbreviated Hebrew month, empty for a bad date', () => 
   assert.strictEqual(F.shortDate('2027-03-01'), '1 מרץ');
   assert.strictEqual(F.shortDate('nope'), '');
 });
+
+test('agoText: how long ago a past date was ("היום", "אתמול", N days, weeks, months, years); a future or malformed date gives nothing', () => {
+  const t = (d) => F.agoText(d, '2026-12-10');
+  assert.strictEqual(t('2026-12-10'), 'היום');
+  assert.strictEqual(t('2026-12-09'), 'אתמול');
+  assert.strictEqual(t('2026-12-08'), 'לפני 2 ימים');
+  assert.strictEqual(t('2026-11-27'), 'לפני 13 ימים');
+  assert.strictEqual(t('2026-11-26'), 'לפני 2 שבועות');
+  assert.strictEqual(t('2026-10-30'), 'לפני 6 שבועות');
+  assert.strictEqual(t('2026-10-09'), 'לפני 2 חודשים');
+  assert.strictEqual(t('2025-12-10'), 'לפני שנה');
+  assert.strictEqual(t('2023-12-10'), 'לפני 3 שנים');
+  assert.strictEqual(t('2026-12-11'), '');
+  assert.strictEqual(t(''), '');
+  assert.strictEqual(F.agoText('2026-12-09', 'x'), '');
+});

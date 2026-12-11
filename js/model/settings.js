@@ -1,4 +1,4 @@
-// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters.
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -131,6 +131,18 @@
     return p ? p.name : id;
   }
 
+  const SYSTEM_TONES = 8;
+
+  /**
+   * The colour tone of a system (css --sys-1..8): its position in the settings product list (hidden ones keep their place, so hiding never recolours the others), wrapping after eight.
+   * @param {Object|undefined} settings @param {string} id product id @returns {number} 1..8; 8 (the neutral slate) for an unknown system or no settings
+   */
+  function productTone(settings, id) {
+    const list = settings && settings.products && settings.products.list;
+    const at = list ? list.findIndex((p) => p.id === id) : -1;
+    return at === -1 ? SYSTEM_TONES : (at % SYSTEM_TONES) + 1;
+  }
+
   /**
    * Content for session.set('roles', content) with a new role appended.
    * @param {Object} settings @param {string} id slug [a-z][a-z0-9_]* @param {string} name
@@ -237,7 +249,7 @@
   }
 
   const api = {
-    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
+    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
     positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };

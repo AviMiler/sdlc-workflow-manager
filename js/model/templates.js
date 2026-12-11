@@ -1,4 +1,4 @@
-// Template/structure builders shared by templates and versions: new template/stage/field (a stage may be the details group; a field carries its performers), clone (the group keeps its fixed id), listing, reorder patches.
+// Template/structure builders shared by templates and versions: new template/stage/field (a stage may be the details group; a field carries its performers), clone (the group keeps its fixed id), listing, active-version counts per template, reorder patches.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -6,6 +6,7 @@
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const R = isNode ? require('./rules.js') : root.VT.rules;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
 
   /**
    * @typedef {{id:string, def:Object, items:Object[], origin?:Object}} Stage
@@ -131,7 +132,20 @@
     return out;
   }
 
-  const api = { newTemplate, newStage, newItem, nextOrder, cloneTemplate, listTemplates, reorderPatches };
+  /**
+   * @param {Object[]} versionDocs version documents (origin.templateId = the template they were created from)
+   * @returns {Object<string,number>} template id -> number of ACTIVE (not released / cancelled) versions made from it; versions without an origin template are not counted
+   */
+  function activeVersionCounts(versionDocs) {
+    const out = {};
+    (versionDocs || []).forEach((d) => {
+      const id = d && d.origin && d.origin.templateId;
+      if (id && C.isActiveStatus(d.meta.status.value)) out[id] = (out[id] || 0) + 1;
+    });
+    return out;
+  }
+
+  const api = { activeVersionCounts, newTemplate, newStage, newItem, nextOrder, cloneTemplate, listTemplates, reorderPatches };
   const VT = (root.VT = root.VT || {});
   VT.templates = api;
   if (isNode) module.exports = api;

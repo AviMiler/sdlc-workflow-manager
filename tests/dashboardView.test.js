@@ -208,6 +208,9 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   assert.match(viewText(app), /2\.0\.0/);
 });
 
+/** @returns {string} id of the stage holding the item */
+const stageOf = (doc, item) => doc.stages.find((s) => s.items.some((i) => i.id === item.id)).id;
+
 test('my tasks: open fields I am assigned to on the version team are grouped by version, highlighted when overdue, and a click opens the version', async () => {
   const app = await boot();
   const me = app.ctx.user.id;
@@ -219,15 +222,15 @@ test('my tasks: open fields I am assigned to on the version team are grouped by 
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
   assert.match(viewText(app), /גרסת משימות/);
-  const rows = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+  const rows = findAll(app.$('view'), (n) => /(^| )task-row( |$)/.test(n.className));
   assert.ok(rows.length >= 1);
   const late = rows.filter((r) => String(r.className).indexOf('has-alert') !== -1);
   const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
   assert.ok(mine, 'the overdue QA field is highlighted');
   assert.match(textOf(mine), /לפי הצוות/, 'the reason is the team assignment');
-  click(mine);
+  click(byText(mine, 'button', 'פתיחה'));
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: stageOf(doc, item) } }], 'opens the stage of the field');
 });
 
 test('my tasks: a manager of a version with an unstaffed position gets a "לשבץ <תפקיד>" entry that opens the version on its team tab', async () => {
@@ -238,12 +241,32 @@ test('my tasks: a manager of a version with an unstaffed position gets a "לשב
   doc.managers = { [me]: E.newElement({ hidden: false }, DANA, T1) };
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
-  const staff = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('task-staff') !== -1);
+  const staff = findAll(app.$('view'), (n) => /(^| )task-staff( |$)/.test(n.className));
   assert.strictEqual(staff.length, TEAM.positionsOfDoc(doc).length, 'one entry per unstaffed position');
   assert.ok(staff.some((r) => /לשבץ QA/.test(textOf(r)) && /נעול/.test(textOf(r))));
-  click(staff.find((r) => /לשבץ QA/.test(textOf(r))));
+  click(byText(staff.find((r) => /לשבץ QA/.test(textOf(r))), 'button', 'פתיחה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, tab: 'team' } }]);
+});
+
+test('my tasks: the version card shows number and health; a side-list row opens the version itself (it has no stage)', async () => {
+  const app = await boot();
+  const me = app.ctx.user.id;
+  const file = addVersion(app, { meta: { name: 'גרסת רשימות צד', versionNumber: '7.1.0' }, members: null });
+  const doc = app.mem.peek('versions/' + file);
+  const content = (t) => ({ hidden: false, order: 10, data: { title: t, assignee: me, dueDate: null, status: 'open' } });
+  doc.sideLists = { lst_aaaaaaaa: Object.assign(E.newElement({ name: 'סיכונים', type: 'list_tasks', config: { minRows: 0, allowNoContent: true }, hidden: false, order: 10 }, DANA, T0), { entries: { row_aaaaaaaa: E.newElement(content('לבדוק רישוי'), DANA, T0) } }) };
+  app.mem.put('versions/' + file, JSON.stringify(doc));
+  await open(app, 'המשימות שלי');
+  const card = findAll(app.$('view'), (n) => /(^| )task-group( |$)/.test(n.className) && textOf(n).indexOf('גרסת רשימות צד') !== -1)[0];
+  assert.ok(card, 'a card for the version');
+  assert.match(textOf(card), /v7\.1\.0/);
+  assert.ok(findAll(card, (n) => /(^| )hpill( |$)/.test(n.className)).length === 1, 'one health pill in the card head');
+  const line = findAll(card, (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('לבדוק רישוי') !== -1)[0];
+  assert.ok(line, 'the side-list row is listed');
+  click(byText(line, 'button', 'פתיחה'));
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
 });
 
 test('archive: lists by year, searches, opens read-only with the path, and restores (asking for a new status when it would be archived again)', async () => {
@@ -373,7 +396,7 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   doc.stages[0].items.push(list);
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
-  const lines = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1 && textOf(n).indexOf('משימות פריסה') !== -1);
+  const lines = findAll(app.$('view'), (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('משימות פריסה') !== -1);
   assert.strictEqual(lines.length, 1, 'one line for the open row; the field itself is not mine by role');
   const text = textOf(lines[0]);
   assert.match(text, /משימות פריסה › לעדכן DNS/);
@@ -381,7 +404,7 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   assert.match(text, /20\/11\/2026/);
   assert.match(String(lines[0].className), /has-alert/);
   assert.doesNotMatch(viewText(app), /כבר בוצע|של מישהו אחר/);
-  click(lines[0]);
+  click(byText(lines[0], 'button', 'פתיחה'));
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id } }], 'a list row opens the stage of its field');
 });

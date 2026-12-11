@@ -1,4 +1,4 @@
-/* Process builder (template builder + version "structure" tab): toolbar, outline / canvas / sticky inspector layout, stage and field cards, type tiles, drag & drop marks, type palette, previews, template card grid. Tokens only (css/app.css). */
+/* Process builder (template builder + version "structure" tab): toolbar, outline / canvas / sticky inspector layout, stage and field cards, type tiles, drag & drop marks, type palette, previews, template card grid and the selected template's structure. Tokens only (css/app.css). */
 
 /* ---------- icon fallbacks: the design system's icons win when defined (var(--icon-x, fallback)) ---------- */
 .structure-editor .icon-drag, .type-palette .icon-drag { --icon: var(--icon-drag, url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'><circle cx='6' cy='4' r='1.2'/><circle cx='10' cy='4' r='1.2'/><circle cx='6' cy='8' r='1.2'/><circle cx='10' cy='8' r='1.2'/><circle cx='6' cy='12' r='1.2'/><circle cx='10' cy='12' r='1.2'/></svg>")); }
@@ -21,7 +21,7 @@
 .b-outline, .b-inspector {
   position: sticky;
   top: var(--sp-4);
-  max-height: calc(100vh - var(--header-height) - var(--sp-8));
+  max-height: calc(100vh - var(--sp-8));
   overflow: auto;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
@@ -29,10 +29,10 @@
 }
 /* desktop: a fixed-height workspace; each pane scrolls on its own (below 1181px the page scrolls as one, see the rules after this block).
    --builder-chrome = everything above the builder (page padding, view header, toolbar, host-specific tabs), tuned per host. */
-.structure-editor { --builder-chrome: 200px; }
+.structure-editor { --builder-chrome: 262px; }
 .structure-host { --builder-chrome: 400px; }
 @media (min-width: 1181px) {
-  .builder { height: calc(100vh - var(--header-height) - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
+  .builder { height: calc(100vh - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
   .b-outline, .b-canvas, .b-inspector, .b-preview-process {
     position: static; height: 100%; max-height: none; min-height: 0;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
@@ -253,23 +253,39 @@
 .tp-desc { font-size: var(--fs-sm); color: var(--c-muted); line-height: 1.4; }
 .tp-empty { padding: var(--sp-6); text-align: center; }
 
-/* ---------- templates tab: card grid ---------- */
-.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-5); }
+/* ---------- templates tab: card grid and the selected template's structure ---------- */
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-4); }
 .tpl-card {
   display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5);
   background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg);
-  transition: box-shadow var(--t) var(--ease), border-color var(--t) var(--ease), transform var(--t) var(--ease);
+  transition: box-shadow var(--t) var(--ease), border-color var(--t) var(--ease);
 }
-.tpl-card:hover { box-shadow: var(--shadow); border-color: var(--c-border-strong); }
+.tpl-card:hover { border-color: var(--c-border-strong); }
+.tpl-card.is-selected { border-color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-text); }
 .tpl-card.is-hidden { background: var(--c-surface-2); border-style: dashed; }
 .tpl-card-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
-.tpl-card-titles { display: flex; flex-direction: column; gap: var(--sp-1-5); min-width: 0; }
-.tpl-card-titles h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: 1.35; overflow-wrap: anywhere; }
-.tpl-desc { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); min-height: 2.6em; }
-.tpl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: var(--sp-3) 0; border-block: 1px solid var(--c-border-subtle); }
-.tpl-stat dt { font-size: var(--fs-xs); color: var(--c-muted); }
-.tpl-stat dd { margin: 0; font-weight: var(--fw-semibold); color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-card-titles { display: flex; flex: 1; flex-direction: column; gap: var(--sp-1-5); min-width: 0; }
+.tpl-card-titles h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.35; overflow-wrap: anywhere; }
+.tpl-pick { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.tpl-pick:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.tpl-desc { margin: 0; color: var(--c-text-2); font-size: var(--fs-md); min-height: 2.6em; }
+.tpl-track { margin: 0; }
+.tpl-track i { max-width: none; background: var(--c-border-strong); }
+.tpl-stats { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin: 0; padding-top: var(--sp-1); }
+.tpl-stat { display: flex; flex-direction: column-reverse; min-width: 0; }
+.tpl-stat dt { font-size: var(--fs-sm); color: var(--c-muted); }
+.tpl-stat dd { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); white-space: nowrap; }
 .tpl-card-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: auto; }
+.tpl-structure { margin-top: var(--sp-8); }
+.tpl-structure-title { margin: 0 0 var(--sp-4); font-size: var(--fs-xl); }
+.tpl-stage { margin-bottom: var(--sp-3); padding: var(--sp-4) var(--sp-5); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
+.tpl-stage-head { display: flex; align-items: baseline; gap: var(--sp-2-5); margin-bottom: var(--sp-3); }
+.tpl-stage-head b { font-size: var(--fs-lg); }
+.tpl-stage-n { font-size: var(--fs-md); color: var(--c-faint); font-variant-numeric: tabular-nums; }
+.tpl-stage-count { font-size: var(--fs-sm); color: var(--c-muted); }
+.tpl-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tpl-chip { display: inline-flex; align-items: baseline; gap: var(--sp-1-5); padding: var(--sp-1-5) var(--sp-3); border-radius: var(--radius-full); background: var(--c-surface-3); font-size: var(--fs-sm); color: var(--c-text); }
+.tpl-chip small { font-size: var(--fs-xs); color: var(--c-muted); }
 .tpl-new {
   align-items: center; justify-content: center; min-height: 220px; cursor: pointer;
   border: 1.5px dashed var(--c-border-strong); background: var(--c-surface-2); box-shadow: none;

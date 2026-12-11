@@ -113,7 +113,7 @@
   /** A system button: sets the dashboard's product filter (clicking the marked one clears it) and opens the dashboard. */
   function systemBtn(ctx, product) {
     const F = root.VT.ui.dashboardFilters;
-    const tone = root.VT.format.toneIndex(product.id, 8) + 1;
+    const tone = root.VT.settings.productTone(ctx.settings, product.id);
     const el = h('button', { type: 'button', class: 'rail-sys', title: product.name, 'aria-pressed': 'false', onClick: () => {
       const filters = F.loadFilters();
       filters.product = currentView === 'dashboard' && filters.product === product.id ? '' : product.id;

@@ -140,3 +140,17 @@ test('choosing a system in the dashboard filter bar marks that system in the rai
   assert.ok(hasCls(systemNamed(app, 'גבייה'), 'active'));
   assert.ok(!hasCls(systemNamed(app, 'חיוב'), 'active'));
 });
+
+test('system dots take their tone from the product position: distinct in the rail and the same tone in the dashboard list groups', async () => {
+  const app = await boot(BOSS);
+  const tone = (n) => (H.ofClass(n, 'sys-dot')[0].className.match(/sys-(\d)/) || [])[1];
+  const rail = systems(app).map((n) => [textOf(n).trim(), tone(n)]);
+  assert.deepStrictEqual(rail.map((r) => r[0]), ['גבייה', 'חיוב']);
+  assert.deepStrictEqual(rail.map((r) => r[1]), ['1', '2'], 'settings order, not an id hash');
+  const heads = H.ofClass(app.$('view'), 'vgroup-head');
+  assert.ok(heads.length >= 2);
+  heads.forEach((hd) => {
+    const r = rail.find((x) => textOf(hd).indexOf(x[0]) !== -1);
+    assert.strictEqual(tone(hd), r[1], 'list group dot matches the rail dot for ' + r[0]);
+  });
+});
