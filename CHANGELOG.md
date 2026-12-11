@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-10: UI redesign (owner-approved; SPEC §5.7, §5.10, §5.12, §6, criteria 36-41): blue palette, side rail + Ctrl+K palette, dashboard with timeline/health/views, one-stage version page with pipeline and team tab. KPI tiles kept only as a "מדד" select; tags/progress columns dropped from the list. 1574 tests; not browser-tested.
+
 - 2026-12-08: Documentation only: owner verified today's changes on M: in Chrome; all work.
 
 - 2026-12-08: Documentation only: owner kept the `session.rebase` whole-add guard and the `list_table` hidden-column counting as they are. No open items left.
