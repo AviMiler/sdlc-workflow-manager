@@ -1,12 +1,10 @@
-// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header + stage stepper + the details group and stages/fields + structure tab, saves, auto-refreshes, prints and exports CSV.
+// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header, tabs (form / team / structure), the stage pipeline with ONE stage at a time (all stages stay in the DOM, the others hidden), the details drawer and the floating save bar; saves, auto-refreshes, prints and exports CSV.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
   const S = root.VT.session;
   const E = root.VT.elements;
   const ST = root.VT.structure;
-  const CMP = root.VT.compute;
-  const R = root.VT.rules;
   const CSV = root.VT.csv;
   const SET = root.VT.settings;
   const VE = root.VT.versionEdit;
@@ -15,7 +13,8 @@
   const IDS = root.VT.ids;
   const TEAM = root.VT.team;
   const P = root.VT.paths;
-  const TABS = ['form', 'structure', 'team'];
+  const TABS = ['form', 'team', 'structure'];
+  const TAB_LABEL = { form: 'טופס', team: 'צוות', structure: 'מבנה' };
 
   /** What the auto-refresh tells the user when the file cannot be re-read (the user's unsaved edits are kept). */
   const READ_PROBLEM = {
@@ -26,63 +25,8 @@
     other: 'הרענון האוטומטי לא הצליח לקרוא את הקובץ. השינויים שלכם נשמרו כאן.'
   };
 
-  const STATE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
-
   /** @param {string} file bare file name in versions/ (dashboard, my tasks, versionNew) or a full path such as "archive/2026/x.json" (archive view, with archived:true) @returns {string} storage path */
   const pathFor = (file) => (String(file).indexOf('/') === -1 ? 'versions/' + file : file);
-
-  /** @param {string} cls icon modifier (css/shell.css) @returns {HTMLElement} decorative 16px line icon */
-  const icon = (cls) => h('span', { class: 'icon icon-' + cls, 'aria-hidden': 'true' });
-
-  /**
-   * Collapsible stage card (number, toggle, title, state pill, completed/required count, dependency note) around its field rows; update() recomputes state and lock text,
-   * reveal() expands the card and scrolls it into view (stage stepper). The details group ("פרטי גירסה") is the same card without number, state pill, responsible chips and dependencies (only its count).
-   * @param {Object} stage @param {number} n 1-based position among the ordinary visible stages (ignored for the details group) @param {Object} session @param {Object} rowOptions
-   * @param {Object<string,boolean>} collapsed stage id -> collapsed, kept by the view across redraws
-   * @returns {{id:string, el:HTMLElement, update:()=>void, reveal:()=>void}}
-   */
-  function stageCard(stage, n, session, rowOptions, collapsed) {
-    const details = IDS.isDetailsStage(stage);
-    const rows = ST.itemsOf(stage).filter((i) => !i.def.hidden).map((i) => root.VT.ui.fieldRow.create(Object.assign({ itemId: i.id }, rowOptions)));
-    const pill = h('span', { class: 'state-pill' });
-    const count = h('span', { class: 'stage-count' });
-    const note = h('div', { class: 'field-note stage-note' });
-    let locked = false;
-    const cls = 'stage' + (details ? ' stage-details' : '');
-    const toggle = h('button', { type: 'button', class: 'stage-toggle', 'aria-label': 'הצגה או הסתרה של ' + (details ? 'הקבוצה' : 'השלב') + ' "' + stage.def.title + '"' }, icon('chevron'));
-    const el = h('section', { class: cls },
-      h('div', { class: 'stage-header' }, toggle, details ? null : h('span', { class: 'stage-num', 'aria-hidden': 'true' }, String(n)), h('h3', null, stage.def.title),
-        details ? null : h('span', { class: 'chip-group stage-positions' }, TEAM.stagePositions(stage).map((p) => root.VT.ui.controls.chip(SET.roleName(rowOptions.ctx.settings, p), 'info'))), details ? null : pill, h('span', { class: 'topbar-spacer' }), count), note,
-      h('div', { class: 'stage-body' }, rows.length ? rows.map((r) => r.el) : h('p', { class: 'muted' }, 'אין שדות בשלב')));
-    const setClass = () => {
-      el.className = cls + (locked ? ' is-locked' : '') + (collapsed[stage.id] ? ' is-collapsed' : '');
-      toggle.setAttribute('aria-expanded', collapsed[stage.id] ? 'false' : 'true');
-    };
-    toggle.addEventListener('click', () => { collapsed[stage.id] = !collapsed[stage.id]; setClass(); });
-    function update() {
-      const cur = session.working.stages.find((s) => s.id === stage.id);
-      const progress = CMP.stageProgress(cur);
-      count.textContent = progress.total ? progress.done + '/' + progress.total + ' הושלמו' : '';
-      if (!details) {
-        const state = CMP.stageState(cur);
-        const deps = R.stageDependencies(session.working, stage.id);
-        root.VT.dom.mount(pill, h('span', { class: 'stage-cell ' + state, 'aria-hidden': 'true' }), STATE_TEXT[state] || '');
-        pill.className = 'state-pill state-' + state;
-        const lines = deps.blocks.map((d) => 'נעול עד להשלמת השלב "' + d.title + '"').concat(deps.warnings.map((d) => 'אזהרה: השלב "' + d.title + '" טרם הושלם'));
-        note.textContent = lines.join(' · ');
-        note.hidden = lines.length === 0;
-        locked = deps.locked;
-      } else note.hidden = true;
-      setClass();
-      rows.forEach((r) => r.update());
-    }
-    function reveal() {
-      collapsed[stage.id] = false;
-      setClass();
-      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    return { id: stage.id, el, update, reveal };
-  }
 
   /** True while the user is typing in a text-like control inside the view (a refresh would rebuild it and lose the cursor). */
   function isTyping(container) {
@@ -105,17 +49,26 @@
     if (at && (root.scrollX !== at.x || root.scrollY !== at.y)) root.scrollTo(at.x, at.y);
   }
 
+  /** @param {Object} node a node of the view @returns {Object[]} the node and its ancestors (innermost first) */
+  function lineage(node) {
+    const out = [];
+    for (let x = node; x; x = x.parentNode || x.parent) out.push(x);
+    return out;
+  }
+  const hasClass = (n, cls) => typeof n.className === 'string' && n.className.split(' ').indexOf(cls) !== -1;
+
   /** The version form for params.file. Returns a cleanup function (stops the auto-refresh and the unsaved-changes tracking). */
   async function render(container, ctx, params) {
-    const path = pathFor(params && params.file);
+    const routeParams = params || {};
+    const path = pathFor(routeParams.file);
     const r = await ctx.store.readJson(path);
-    const back = h('button', { type: 'button', class: 'btn btn-command', onClick: () => ctx.nav(params && params.archived ? 'archive' : 'dashboard') }, icon('back'), params && params.archived ? 'לארכיון' : 'לדשבורד');
+    const archived = !!routeParams.archived;
     if (r.state !== 'ok' && r.state !== 'newer') {
       const why = r.state === 'missing' ? 'הגירסה לא נמצאה (ייתכן שהועברה לארכיון או נמחקה)' : 'הקובץ פגום או לא קריא ולא נדרס';
-      root.VT.dom.mount(container, h('div', { class: 'view-header' }, back), h('div', { class: 'banner banner-error', role: 'alert' }, why + ': ' + path + (r.error ? ' - ' + r.error : '')));
+      root.VT.dom.mount(container, h('div', { class: 'view-header' }, root.VT.ui.controls.crumb([{ label: archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(archived ? 'archive' : 'dashboard') }], 'גירסה')),
+        h('div', { class: 'banner banner-error', role: 'alert' }, why + ': ' + path + (r.error ? ' - ' + r.error : '')));
       return undefined;
     }
-    const archived = !!(params && params.archived);
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session);
@@ -129,37 +82,70 @@
       };
     };
     const first = perm();
-    const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, stages: [], saveBtn: null, savebar: null, status: null, collapsed: {},
-      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, readProblem: null, problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
-    if (params && TABS.indexOf(params.tab) !== -1) view.tab = params.tab;
+    // stageId = the stage shown; routeStage = the one written to the hash (only a stage the user picked, or one the link named: the hash of an untouched page stays as it was)
+    const requestedStage = typeof routeParams.stage === 'string' ? routeParams.stage : null;
+    const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, panels: [], saveBar: null, stageId: requestedStage, routeStage: null, teamBadge: null, teamBtn: null,
+      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, details: null, readProblem: null,
+      problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
+    if (TABS.indexOf(routeParams.tab) !== -1) view.tab = routeParams.tab;
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
 
     const metaValue = (k) => (session.working.meta && session.working.meta[k] && session.working.meta[k].value) || '';
 
+    /** The hash of this page: the tab (the form is the default) and the stage the user picked. */
+    function syncRoute() {
+      if (ctx.setRouteParams) ctx.setRouteParams({ file: routeParams.file, archived: archived || undefined, tab: view.tab === 'form' ? undefined : view.tab, stage: view.routeStage || undefined });
+    }
+
     function updateAll() {
       view.stale = VE.staleDirtyPaths(session);
+      const marks = VE.stageMarks(session, view.stale);
       view.header.update();
+      view.header.setDirty(marks.meta ? marks.meta.dirty : 0);
       view.drawer.update();
+      view.details.update();
       if (view.teamTab) view.teamTab.update();
-      view.stepper.update();
-      view.stages.forEach((s) => s.update());
-      const dirty = session.isDirty();
-      view.status.textContent = dirty ? '● שינויים שלא נשמרו' : '';
-      view.saveBtn.disabled = !dirty || readOnly;
-      if (view.savebar) view.savebar.hidden = !dirty || readOnly || (view.tab !== 'form' && view.tab !== 'team');
+      view.stepper.update(view.stageId, marks);
+      view.panels.forEach((s) => s.update());
+      const unstaffed = TEAM.unstaffedPositions(session.working).length;
+      // the number is drawn by css (data-count), so the tab's text stays "צוות"; its accessible name carries the count
+      view.teamBadge.setAttribute('data-count', String(unstaffed));
+      view.teamBadge.hidden = !unstaffed;
+      if (unstaffed) view.teamBtn.setAttribute('aria-label', TAB_LABEL.team + ', ' + (unstaffed === 1 ? 'תפקיד אחד לא משובץ' : unstaffed + ' תפקידים לא משובצים'));
+      else view.teamBtn.removeAttribute('aria-label');
+      if (view.saveBar) view.saveBar.update(!readOnly && (view.tab === 'form' || view.tab === 'team'));
     }
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
 
-    /** The details group is shown first, and only while it has a visible field (adding one is through the "מבנה" tab); the ordinary stages are numbered without it. */
+    /** The details group is shown first, and only while it has a visible field (adding one is through the "מבנה" tab); the ordinary stages are numbered without it. Every stage is built, only the current one is visible. */
     function buildForm() {
       const shown = ST.stagesOf(session.working).filter((s) => !s.def.hidden && (!IDS.isDetailsStage(s) || ST.itemsOf(s).some((i) => !i.def.hidden)));
+      const total = shown.filter((s) => !IDS.isDetailsStage(s)).length;
+      const brief = (s) => (s ? { id: s.id, title: s.def.title } : null);
       let n = 0;
-      const stages = shown.map((s) => stageCard(s, IDS.isDetailsStage(s) ? 0 : ++n, session, rowOptions, view.collapsed));
-      view.stages = stages;
-      root.VT.dom.mount(view.formArea, stages.length ? stages.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.sideListsPanel.printSection(), view.screensPanel.printSection());
+      view.panels = shown.map((s, i) => root.VT.ui.stagePanel.create({
+        stage: s, n: IDS.isDetailsStage(s) ? 0 : ++n, total, session, rowOptions, hidden: s.id !== view.stageId, prev: brief(shown[i - 1]), next: brief(shown[i + 1]), onGo: (id) => showStage(id, { user: true, scroll: true })
+      }));
+      root.VT.dom.mount(view.formArea, view.panels.length ? view.panels.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.sideListsPanel.printSection(), view.screensPanel.printSection());
+    }
+
+    /**
+     * Shows one stage: toggles `hidden` on the panels (no redraw, so drafts, focus and open list editors stay), repaints the pipeline, and (for a user pick) writes `stage` to the hash.
+     * @param {string} id stage id @param {{user?:boolean, scroll?:boolean}} [opt] user = the user chose it (write the hash)
+     * @returns {boolean} false when the stage is not shown in this form
+     */
+    function showStage(id, opt) {
+      const panel = view.panels.find((p) => p.id === id);
+      if (!panel) return false;
+      view.stageId = id;
+      view.panels.forEach((p) => p.setHidden(p.id !== id));
+      view.stepper.update(id, VE.stageMarks(session, view.stale));
+      if (opt && opt.user) { view.routeStage = id; syncRoute(); }
+      if (opt && opt.scroll && typeof panel.el.scrollIntoView === 'function') panel.el.scrollIntoView({ block: 'nearest' });
+      return true;
     }
 
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
@@ -182,7 +168,7 @@
       root.VT.ui.download.downloadText(VE.csvFileName(product, doc.meta.versionNumber.value), csv);
     }
 
-    const setTab = (tab) => () => { view.tab = tab; if (tab === 'structure') editor.refresh(); draw(); };
+    const setTab = (tab) => () => { view.tab = tab; if (tab === 'structure') editor.refresh(); syncRoute(); draw(); };
     /** Everyone sees the team tab; only a manager of this version (incl. a system owner, or scope.all) edits it. */
     const canManage = () => !ctx.access || ctx.access.canManageTeam(session.working);
     /** Enforced, and the user is neither on the version team nor one of its managers (nor may manage its team): a read-only line says so instead of a join request (design 3.2, criterion 17). */
@@ -195,16 +181,19 @@
     const baseItem = (item) => { const f = P.findItem(session.base, item.id); return f ? f.item : null; };
     const enforced = () => !!ctx.access && ctx.access.enforcement !== 'off';
 
-    /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch). */
+    /** Rebuilds the whole view from session.working (after save, pull, refresh, tab switch); the stage shown, the scroll position, the side drawer and the open details drawer are kept. */
     function draw() {
       root.VT.ui.embedFrame.closeAll();
       const p = perm();
+      view.stageId = VE.resolveStage(session.working, view.stageId);
+      if (view.routeStage && view.routeStage !== view.stageId) view.routeStage = null;
       Object.assign(rowOptions, {
         lockDecisions: enforced(),
         canPerform: (item) => !enforced() || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
         canEditPlanning: (item) => !enforced() || ctx.access.canManageTeam(session.base) || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
         canActForSlot: (item, key) => !enforced() || (!!baseItem(item) && ctx.access.canActForSlot(session.base, baseItem(item), key)),
-        waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : [])
+        waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : []),
+        openTeam: canManage() && !readOnly ? setTab('team') : null
       });
       // side lists: judged on the SAVED team (session.base), like the performers of a field: a team change made in this session grants nothing until it is saved (the store judges the same)
       const sideListsEditable = !archived && (!ctx.access || ctx.access.canUseSideLists(session.base));
@@ -220,9 +209,6 @@
         });
         view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       }
-      view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, perm: p, onChange: () => updateAll()
-      });
       // one drawer per version (the fixed handle on the screen edge opens it): tab 1 the side lists, tab 2 the linked screens
       if (!keepDrawer) {
         if (view.drawer) view.drawer.destroy();
@@ -235,36 +221,57 @@
           ]
         });
       }
-      view.formArea = h('div', { class: 'stage-list', hidden: view.tab !== 'form' });
+      // the "עריכת פרטים" drawer is rebuilt with the view (its inputs follow session.working) and stays open if it was
+      const detailsWasOpen = !!view.details && view.details.isOpen();
+      if (view.details) view.details.destroy();
+      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onClose: () => view.header.detailsBtn.focus() });
+      view.header = root.VT.ui.versionHeader.create({
+        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+      });
+      view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
-      view.stepper = root.VT.ui.stageStepper.create({ session, onPick: (id) => { const card = view.stages.find((s) => s.id === id); if (card) card.reveal(); } });
-      view.stepper.el.hidden = view.tab !== 'form';
-      view.saveBtn = h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: guard('שמירה', save) }, root.VT.ui.shortcuts.saveAttrs()), icon('save'), 'שמור');
-      view.status = h('span', { class: 'dirty-marker' });
-      view.savebar = readOnly ? null : h('div', { class: 'savebar no-print', hidden: true }, h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'), view.saveBtn);
-      const tabBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) }, label);
       buildForm();
+      view.stepper = root.VT.ui.stageStepper.create({ session, currentId: view.stageId, marks: {}, onPick: (id) => showStage(id, { user: true, scroll: true }) });
+      view.saveBar = readOnly ? null : root.VT.ui.versionSaveBar.create({ session, onSave: guard('שמירה', save), onDiscard: () => { session.accept(session.base); editor.refresh(); draw(); } });
+      view.teamBadge = h('span', { class: 'tab-badge', hidden: true, 'aria-hidden': 'true' });
+      const tabBtn = (id) => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) },
+        TAB_LABEL[id], id === 'team' ? view.teamBadge : null); if (id === 'team') view.teamBtn = b; return b; };
       const nodes = [
-        h('div', { class: 'view-header form-commands no-print' }, back, view.status, h('span', { class: 'topbar-spacer' }),
-          h('div', { class: 'command-bar' },
-            readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
-            readOnly || !p.structure ? null : h('button', { type: 'button', class: 'btn btn-command', onClick: guard('משיכת שדות', pull) }, icon('pull'), 'משוך שדות חדשים מהתבנית'),
-            p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: () => root.print() }, icon('print'), 'הדפסה') : null,
-            p.exportV ? h('button', { type: 'button', class: 'btn btn-command', onClick: guard('ייצוא CSV', exportCsv) }, icon('download'), 'ייצוא CSV') : null)),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.problemBanner,
         view.header.el,
-        h('div', { class: 'pivot-bar no-print', role: 'tablist' }, tabBtn('form', 'טופס'), tabBtn('structure', 'מבנה'), tabBtn('team', 'צוות')),
-        view.stepper.el,
-        view.formArea,
+        h('div', { class: 'vtabs no-print', role: 'tablist' }, TABS.map(tabBtn)),
+        h('div', { class: 'vbody', hidden: view.tab !== 'form' }, view.stepper.el, view.formArea),
         h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
-        h('div', { hidden: view.tab !== 'team' }, view.teamTab.el),
-        view.savebar];
+        h('div', { class: 'team-host', hidden: view.tab !== 'team' }, view.teamTab.el),
+        view.details.el,
+        view.saveBar ? view.saveBar.el : null];
       mountKeeping(container, view.drawer.el, keepDrawer, nodes);
       updateAll();
+      if (detailsWasOpen) view.details.focusFirst();
     }
+
+    /**
+     * Tour hook (tour.js setRevealer): makes a control that is hidden by this view's own layout visible: switches to its tab, shows its stage, or opens the details drawer.
+     * @param {Object} node the hidden target found under #view @returns {boolean} true when something was changed (the tour looks again)
+     */
+    function reveal(node) {
+      const line = lineage(node);
+      const stagePanelEl = line.find((n) => hasClass(n, 'stage') && String(n.tagName || n.tag).toLowerCase() === 'section');
+      if (line.some((n) => hasClass(n, 'vh-drawer-wrap'))) { if (view.details.isOpen()) return false; view.details.open(); return true; }
+      const tab = line.some((n) => hasClass(n, 'structure-host')) ? 'structure' : line.some((n) => hasClass(n, 'team-host')) ? 'team' : (stagePanelEl || line.some((n) => hasClass(n, 'vbody'))) ? 'form' : null;
+      let changed = false;
+      if (tab && view.tab !== tab) { setTab(tab)(); changed = true; }
+      if (stagePanelEl) {
+        const id = stagePanelEl.getAttribute('data-stage-id') || (stagePanelEl.dataset && stagePanelEl.dataset.stageId);
+        const panel = view.panels.find((x) => x.id === id);
+        if (panel && panel.el.hidden) changed = showStage(id, { scroll: true }) || changed;
+      }
+      return changed;
+    }
+    const unregisterReveal = root.VT.ui.tour && root.VT.ui.tour.setRevealer ? root.VT.ui.tour.setRevealer(reveal) : null;
 
     /**
      * Shows (once per change of state, not every interval) a non-blocking line when the auto-refresh could not read the file; the user's edits stay untouched. An ok read clears it.
@@ -298,9 +305,12 @@
     }
 
     draw();
+    if (requestedStage && view.stageId === requestedStage) view.routeStage = requestedStage; // a link to a stage keeps it in the hash
     if (!archived) schedule();
     return () => {
       view.closed = true;
+      if (unregisterReveal) unregisterReveal();
+      if (view.details) view.details.destroy();
       if (view.drawer) view.drawer.destroy();
       root.VT.ui.embedFrame.closeAll();
       if (root.clearTimeout && view.timer) root.clearTimeout(view.timer);

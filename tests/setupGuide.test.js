@@ -152,7 +152,7 @@ test('shortcut: other keys pass through, and while a dialog is open Ctrl+S does 
 test('every save bar button carries the shortcut mark (version form, settings, builder, permissions)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  ['versionForm.js', 'settings.js', 'structureEditor.js', 'permissionsAdmin.js'].forEach((f) => {
+  ['versionSaveBar.js', 'settings.js', 'structureEditor.js', 'permissionsAdmin.js'].forEach((f) => {
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'js', 'ui', f), 'utf8'), /shortcuts\.saveAttrs\(\)/, f);
   });
 });

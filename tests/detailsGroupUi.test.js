@@ -1,4 +1,4 @@
-// UI tests of the "פרטי גירסה" group: the fixed card in the template builder and the version structure tab (lazy creation on the first field, no selection/actions/moves), the group at the top of the version form without number, state pill or stepper step, and the team tab.
+// UI tests of the "פרטי גירסה" group: the fixed card in the template builder and the version structure tab (lazy creation on the first field, no selection/actions/moves), the group at the top of the version form without number and outside the stage count of the pipeline, and the team tab.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -151,25 +151,26 @@ function worldWithDetails(labels) {
 }
 const openVersion = (w) => bootAs(A1(), { world: w, hash: hashFor(w.files.a1) });
 const formCards = (app) => ofClass(app.$('view'), 'stage');
-const steps = (app) => ofClass(app.$('view'), 'step');
 
-test('version form: the group is the first card, collapsible, with no number, no state pill and no stepper step', async () => {
+const pipeSteps = (app) => ofClass(app.$('view'), 'pipe-step');
+
+test('version form: the group is the first panel and the first pipeline step, with no number and not counted; the stages are numbered from 1', async () => {
   const w = worldWithDetails(['מספר פנייה', 'הערת פתיחה']);
   const regular = w.docs.a1.stages.filter((s) => s.def.kind !== 'details');
   const app = await openVersion(w);
   const cards = formCards(app);
   assert.strictEqual(cards.length, regular.length + 1);
   assert.ok(has(cards[0], 'stage-details'));
-  assert.strictEqual(textOf(findAll(cards[0], (n) => n.tag === 'h3')[0]), TITLE);
+  assert.strictEqual(textOf(findAll(cards[0], (n) => n.tag === 'h2')[0]), TITLE);
   assert.strictEqual(ofClass(cards[0], 'stage-num').length, 0);
-  assert.strictEqual(ofClass(cards[0], 'state-pill').length, 0);
   assert.strictEqual(textOf(ofClass(cards[1], 'stage-num')[0]), '1', 'ordinary stages are numbered from 1');
-  assert.ok(ofClass(cards[1], 'state-pill').length === 1);
-  assert.strictEqual(steps(app).length, regular.length, 'the stepper has no step for the group');
+  assert.match(textOf(ofClass(cards[1], 'stage-kicker')[0]), new RegExp('מתוך ' + regular.length + '$'));
+  assert.strictEqual(pipeSteps(app).length, regular.length + 1, 'the pipeline has a step for the group, first');
+  assert.match(textOf(pipeSteps(app)[0]), new RegExp('^' + TITLE));
+  assert.ok(has(pipeSteps(app)[0].parent, 'is-details'));
+  assert.match(textOf(ofClass(app.$('view'), 'pipe-cap')[0]), new RegExp('^0 מתוך ' + regular.length + ' שלבים'), 'the group is not counted among the stages');
   assert.ok(findAll(cards[0], (n) => n.tag === 'input' || n.tag === 'textarea').length >= 2, 'its fields are editable like any other');
-  click(ofClass(cards[0], 'stage-toggle')[0]);
-  assert.ok(has(formCards(app)[0], 'is-collapsed'));
-  assert.match(textOf(ofClass(cards[0], 'stage-count')[0]), /0\/2/);
+  assert.match(textOf(ofClass(cards[0], 'stage-prog')[0]), /0 מתוך 2/);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
@@ -178,6 +179,7 @@ test('version form: with no fields in the group it is not shown, and the stages 
   const app = await openVersion(w);
   assert.strictEqual(formCards(app).filter((c) => has(c, 'stage-details')).length, 0);
   assert.strictEqual(textOf(ofClass(formCards(app)[0], 'stage-num')[0]), '1');
+  assert.strictEqual(pipeSteps(app).length, formCards(app).length);
 });
 
 test('version form: a field added to the group in the structure tab creates it, shows it first in the form, and saves', async () => {

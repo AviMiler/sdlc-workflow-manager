@@ -57,7 +57,7 @@
   --radius-dot: 3px;    /* system colour dots */
 
   /* ---- layout ---- */
-  --header-height: 0px; /* there is no top header since the rail; sticky offsets in version / builder / permissions css still add it (0), to be dropped with their redesign */
+  --header-height: 0px; /* there is no top header since the rail; sticky offsets in builder / permissions css still add it (0), to be dropped with their redesign */
   --rail-width: 232px;
   --sheet-gap: var(--sp-2);
   --control-h: 38px;

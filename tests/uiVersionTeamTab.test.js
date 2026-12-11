@@ -96,7 +96,7 @@ test('the team card opens with a summary line and the unstaffed positions come f
   const used = TEAM.positionsOfDoc(w.docs.a1);
   const idx = TEAM.teamIndex(w.docs.a1);
   const empty = used.filter((p) => !TEAM.usersAt(idx, p).length);
-  assert.match(textOf(ofClass(app.$('view'), 'team-summary')[0]), new RegExp(used.length + ' תפקידים · ' + (used.length - empty.length) + ' משובצים'));
+  assert.match(textOf(ofClass(app.$('view'), 'team-summary')[0]), new RegExp((used.length - empty.length) + ' מתוך ' + used.length + ' משובצים'));
   assert.match(textOf(ofClass(app.$('view'), 'team-summary-warn')[0]), new RegExp(empty.length + ' תפקידים לא משובצים'));
   const rows = findAll(app.$('view'), (n) => has(n, 'team-row') && !has(n, 'is-unused')).map((r) => r.dataset.position);
   assert.deepStrictEqual(rows.slice(0, empty.length).sort(), empty.slice().sort());
@@ -142,16 +142,20 @@ test('damaged data is shown first: a team that is not an object, malformed keys,
   assert.match(textOf(ofClass(app2.$('view'), 'team-no-performers')[0]), /Branch/);
 });
 
-test('the header shows how many positions are unstaffed; none when every position has someone', async () => {
+test('the team tab shows how many positions are unstaffed (badge and accessible name); no badge when every position has someone', async () => {
   const w = world();
   const app = await bootAs(LEAD, { world: w, hash: hashFor(w.files.a1) });
   const n = TEAM.unstaffedPositions(w.docs.a1).length;
   assert.ok(n > 1);
-  assert.match(textOf(ofClass(app.$('view'), 'badge-unstaffed')[0]), new RegExp(n + ' תפקידים לא משובצים'));
+  const badge = (a) => ofClass(a.$('view'), 'tab-badge')[0];
+  assert.strictEqual(badge(app).attrs['data-count'], String(n));
+  assert.ok(!badge(app).hidden);
+  assert.strictEqual(badge(app).parent.attrs['aria-label'], 'צוות, ' + n + ' תפקידים לא משובצים');
   const w2 = world();
   TEAM.positionsOfDoc(w2.docs.a1).forEach((p) => { w2.docs.a1.team[p + ':' + SYS] = el({ hidden: false }); });
   const full = await bootAs(LEAD, { world: w2, hash: hashFor(w2.files.a1) });
-  assert.strictEqual(ofClass(full.$('view'), 'badge-unstaffed').length, 0);
+  assert.strictEqual(ofClass(full.$('view'), 'tab-badge')[0].hidden, true);
+  assert.strictEqual(ofClass(full.$('view'), 'tab-badge')[0].parent.attrs['aria-label'], undefined);
 });
 
 test('criterion 17: a user who is neither on the team nor a manager sees a read-only line with the managers instead of a join request; fields are closed; viewing stays open', async () => {

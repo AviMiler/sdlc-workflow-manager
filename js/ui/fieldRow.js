@@ -1,4 +1,4 @@
-// One field row of the version form: label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
+// One field row of the version form (checklist style: status icon, label with "חובה" and positions · type, then the editor): label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -14,6 +14,7 @@
   const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
   const TEAM = root.VT.team;
+  const CMP = root.VT.compute;
 
   /**
    * @typedef {Object} FieldRowOptions
@@ -24,6 +25,7 @@
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
    * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user who is not a performer (or not on that slot's position)
+   * @property {(()=>void)|null} [openTeam] opens the team tab (the "לשיבוץ" link of a field waiting for staffing); only given to a user who may manage the team
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
    * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
    */
@@ -47,6 +49,13 @@
         h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
         h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
     return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגור', value: true }], width: '700px' });
+  }
+
+  let typeNames = null;
+  /** @param {string} type field type id @returns {string} its Hebrew name from the type catalog (the id when unknown) */
+  function typeName(type) {
+    if (!typeNames) { typeNames = {}; F.catalog().forEach((t) => { typeNames[t.id] = t.label; }); }
+    return typeNames[type] || type;
   }
 
   /**
@@ -152,20 +161,29 @@
     }
     paintValue();
     paintDetails();
-    const updated = h('span', null);
+    const updated = h('span', { class: 'field-updated' });
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
-    const label = h('div', { class: 'field-label' }, h('span', { class: 'field-type-icon' }, C.icon('ft-' + def.type)), def.label, def.requirement === 'block' ? h('span', { class: 'required-mark', title: 'חובה חוסמת' }, '*') : null,
-      def.help ? h('div', { class: 'muted' }, def.help) : null,
-      TEAM.performersSpec(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null,
-      h('div', { class: 'field-performers' }, 'מבצעים: ', root.VT.ui.teamChips.specChips(ctx, item())));
-    const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true });
-    const row = h('div', { class: 'field-row' }, label, valueSlot, h('div', { class: 'field-meta' }, updated, history, detailsSlot), waitingLine, note);
+    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'שונה, לא נשמר');
+    const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
+    const dueChip = h('span', { class: 'due-chip', hidden: true });
+    const markSlot = h('span', { class: 'field-mark' });
+    const spec = () => TEAM.performersSpec(item());
+    const performerNames = () => (spec().damaged ? 'ללא מבצעים' : spec().mode === 'all' ? 'כל חברי הגירסה' : spec().mode === 'positions' ? spec().positions.map((p) => root.VT.ui.teamChips.label(ctx, p)).join(', ') : '');
+    const sub = h('span', { class: 'field-sub', title: performerNames() ? 'מבצעים: ' + performerNames() : null }, [performerNames(), typeName(def.type)].filter(Boolean).join(' · '));
+    const label = h('div', { class: 'field-label' }, h('b', { class: 'field-name' }, def.label), def.requirement === 'block' ? h('span', { class: 'req', title: 'חובה חוסמת' }, 'חובה') : null, sub,
+      def.help ? h('div', { class: 'muted field-help' }, def.help) : null,
+      spec().damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null);
+    const waitingText = h('span', { class: 'field-waiting-text' });
+    const staffLink = o.openTeam ? h('button', { type: 'button', class: 'link-btn field-staff', onClick: () => o.openTeam() }, 'לשיבוץ') : null;
+    const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true }, waitingText, staffLink);
+    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, label, valueSlot, h('div', { class: 'field-meta' }, dirtyNote, staleNote, dueChip, updated, history, detailsSlot), waitingLine, note));
+    let shownMark = null;
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
       const waiting = o.waiting ? o.waiting(item()) : [];
-      waitingLine.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
+      waitingText.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
       waitingLine.hidden = !waiting.length;
       paintValue();
       // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data; others see them as text
@@ -175,7 +193,16 @@
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
       note.textContent = lines.join(' · ');
       note.hidden = lines.length === 0;
-      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
+      const dirty = VE.isItemDirty(session, itemId);
+      const stale = !!o.isStale(itemId);
+      dirtyNote.hidden = !dirty;
+      staleNote.hidden = !stale;
+      const overdue = CMP.isItemOverdue(item(), ctx.now());
+      dueChip.hidden = !overdue;
+      if (overdue) dueChip.textContent = 'יעד ' + FMT.shortDate(item().value.dueDate) + ' · עבר';
+      const kind = VE.fieldMark(item(), { locked: es.locked, waiting });
+      if (kind !== shownMark) { shownMark = kind; root.VT.dom.mount(markSlot, root.VT.ui.statusIcon.create(kind)); markSlot.className = 'field-mark mark-' + kind; }
+      row.className = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
     }
     return { el: row, update };
   }

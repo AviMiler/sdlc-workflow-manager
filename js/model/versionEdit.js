@@ -1,9 +1,11 @@
-// Pure logic of the version form (SPEC 5.4/5.6): value-data merging, "updated by" info, history rows, stale dirty paths, new-version validation, Hebrew texts.
+// Pure logic of the version form (SPEC 5.4/5.6): value-data merging, "updated by" info, history rows, stale dirty paths, stage resolving and per-stage dirty/stale marks, unsaved-change count, field status mark, new-version validation, Hebrew texts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
+  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
+  const CMP = isNode ? require('./compute.js') : root.VT.compute;
 
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -71,6 +73,91 @@
     });
   }
 
+  /** @param {Object} stage @returns {boolean} the form shows it: not hidden, and the details group only while it has a visible field */
+  const isShownStage = (stage) => !stage.def.hidden && (!IDS.isDetailsStage(stage) || (stage.items || []).some((i) => !i.def.hidden));
+
+  /**
+   * The stage the form shows: the requested one when it is shown in the form, else the version's current stage (compute.stageForNow), else the details group, else null.
+   * @param {{stages?:Object[]}} doc version document @param {string|null|undefined} requestedId stage id from the route or a click
+   * @returns {string|null}
+   */
+  function resolveStage(doc, requestedId) {
+    const wanted = (doc.stages || []).find((s) => s.id === requestedId);
+    if (wanted && isShownStage(wanted)) return wanted.id;
+    const now = CMP.stageForNow(doc);
+    if (now) return now.id;
+    const details = (doc.stages || []).find((s) => IDS.isDetailsStage(s) && isShownStage(s));
+    return details ? details.id : null;
+  }
+
+  /** @param {string} path dirty path @returns {{kind:string, itemId?:string, stageId?:string, listId?:string}|null} parsed, null for an unparsable path */
+  function parseOrNull(path) {
+    try { return P.parsePath(path); } catch (e) { return null; }
+  }
+
+  const ITEM_KINDS = ['item', 'itemDef', 'itemValue', 'itemAccess', 'entry'];
+
+  /**
+   * Edited and stale fields per stage, for the badges of the stage pipeline: every field counts once however many of its elements changed. Edits of the version meta count under "meta";
+   * side lists, linked screens, the team and the rules belong to no stage and are ignored.
+   * @param {{working:Object, dirty:Object}} session @param {string[]} stalePaths dirty paths another user changed on disk (staleDirtyPaths)
+   * @returns {Object<string,{dirty:number, stale:number}>} stage id (or "meta") -> counts; only entries with something to show
+   */
+  function stageMarks(session, stalePaths) {
+    const dirtyFields = {};
+    const staleFields = {};
+    const metaDirty = {};
+    const add = (path, itemSet, metaSet) => {
+      const p = parseOrNull(path);
+      if (!p) return;
+      if (p.kind === 'meta') { if (metaSet) metaSet[path] = true; return; }
+      if (ITEM_KINDS.indexOf(p.kind) !== -1) itemSet[p.itemId] = true;
+    };
+    Object.keys(session.dirty).forEach((path) => add(path, dirtyFields, metaDirty));
+    (stalePaths || []).forEach((path) => add(path, staleFields, null));
+    const out = {};
+    const bump = (itemId, field) => {
+      const found = P.findItem(session.working, itemId);
+      if (!found) return;
+      out[found.stage.id] = out[found.stage.id] || { dirty: 0, stale: 0 };
+      out[found.stage.id][field]++;
+    };
+    Object.keys(dirtyFields).forEach((id) => bump(id, 'dirty'));
+    Object.keys(staleFields).forEach((id) => bump(id, 'stale'));
+    if (Object.keys(metaDirty).length) out.meta = { dirty: Object.keys(metaDirty).length, stale: 0 };
+    return out;
+  }
+
+  /**
+   * "N unsaved changes": distinct edited elements. A field (value, entries, definition) counts once, a side list with its rows counts once; meta keys, team members, managers, screens count one each.
+   * @param {{dirty:Object}} session @returns {number}
+   */
+  function dirtyCount(session) {
+    const keys = {};
+    Object.keys(session.dirty).forEach((path) => {
+      const p = parseOrNull(path);
+      let key = path;
+      if (p && ITEM_KINDS.indexOf(p.kind) !== -1) key = 'item:' + p.itemId;
+      else if (p && (p.kind === 'stage' || p.kind === 'stageDef' || p.kind === 'stageAccess')) key = 'stage:' + p.stageId;
+      else if (p && (p.kind === 'sideList' || p.kind === 'sideEntry')) key = 'sidelist:' + p.listId;
+      keys[key] = true;
+    });
+    return Object.keys(keys).length;
+  }
+
+  /**
+   * Status icon of a field row.
+   * @param {Object} item field with def and value @param {{locked?:boolean, waiting?:string[]}} state locked = closed by a dependency; waiting = positions the field waits to have staffed
+   * @returns {'locked'|'blocked'|'done'|'na'|'in_progress'|'decision'|'empty'}
+   */
+  function fieldMark(item, state) {
+    if ((state && state.locked) || (state && state.waiting && state.waiting.length)) return 'locked';
+    if (CMP.isItemBlocked(item)) return 'blocked';
+    if (CMP.isItemComplete(item)) return CMP.hasValidNA(item) || CMP.hasValidNoContent(item) ? 'na' : 'done';
+    if (CMP.isItemFilled(item)) return 'in_progress';
+    return item.def.type === 'approval' || item.def.type === 'gonogo' ? 'decision' : 'empty';
+  }
+
   /** @param {{dirty:Object}} session @param {string} screenId @returns {boolean} true if that linked screen has a pending edit or add */
   function isScreenDirty(session, screenId) {
     return !!session.dirty['screen:' + screenId];
@@ -129,7 +216,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

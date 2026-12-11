@@ -1,36 +1,37 @@
-/* Print stylesheet: clean, always-light printable version form (no navigation, stepper or controls, one page break per stage; the details group "פרטי גירסה" first, without a break after it). Dark theme tokens are screen-only (app.css), so print uses the light set. */
+/* Print stylesheet: clean, always-light printable version form (no navigation, pipeline or controls, EVERY stage printed (the ones hidden on screen too), one page break per stage; the details group "פרטי גירסה" first, without a break after it). Dark theme tokens are screen-only (app.css), so print uses the light set. */
 @media print {
   @page { size: A4; margin: 14mm; }
 
   html, body { background: var(--print-bg) !important; color: var(--print-text); font-size: 11pt; padding-top: 0 !important; padding-inline-start: 0 !important; }
   #topbar, .rail, .palette-scrim, #modal-root, #toast-root, #pick-screen,
-  .tabs, .btn, button, .no-print, .filters, .filter-bar, .kpi-row, .command-bar, .pivot-bar, .stepper, .form-actions, .history-link,
-  .stage-header .btn, .banner-readonly, .status-legend, .grid-caption, .loading-indicator, .icon, .field-type-icon, .wi-details-summary, .menu-wrap, .savebar {
+  .tabs, .btn, button, .no-print, .filters, .filter-bar, .kpi-row, .command-bar, .vtabs, .pipe, .stage-pager, .vh-drawer-wrap, .vh-drawer, .drawer-scrim, .form-actions, .history-link,
+  .banner-readonly, .status-legend, .grid-caption, .loading-indicator, .icon, .field-mark, .menu-wrap, .savebar, .team-host, .structure-host, .vh-progress, .vh-actions {
     display: none !important;
   }
 
   .sheet-host { margin: 0; min-height: 0; background: none; border-radius: 0; box-shadow: none; }
   #view { padding: 0; max-width: none; margin: 0; box-shadow: none; }
   .stage-cell.hidden { background: var(--print-bg); }
-  .card, .stage, .table-wrap, .wi-header, .wi-progress, .field-row { border: 1px solid var(--print-border); box-shadow: none !important; border-radius: 0; background: var(--print-bg) !important; }
-  .wi-header { padding: 4mm; margin-bottom: 6mm; }
-  .wi-title { font-size: 18pt; }
-  .stage.is-collapsed .stage-body, .stage.is-collapsed .stage-note:not([hidden]) { display: block !important; }
-  .stage.is-collapsed .stage-header { border-bottom: 1px solid var(--print-text); }
+  .card, .table-wrap, .field-row { border: 1px solid var(--print-border); box-shadow: none !important; border-radius: 0; background: var(--print-bg) !important; }
+  .vbody { display: block !important; }
+  .vh { margin-bottom: 6mm; padding-bottom: 3mm; border-bottom: 1px solid var(--print-text); }
+  .vh-title { font-size: 18pt; }
+  .hpill, .vtag { border: 1px solid var(--print-border); background: var(--print-bg) !important; color: var(--print-text) !important; }
 
-  .stage { break-inside: auto; page-break-inside: auto; margin-bottom: 8mm; overflow: visible; }
+  /* every stage prints, also the ones hidden on screen (author CSS beats the UA [hidden] rule) */
+  .stage, .stage[hidden] { display: block !important; break-inside: auto; page-break-inside: auto; margin-bottom: 8mm; padding: 0; max-width: none; overflow: visible; }
   .stage + .stage { break-before: page; page-break-before: always; }
   .stage-details + .stage { break-before: auto; page-break-before: auto; } /* the details group prints first and the first stage follows it on the same page */
-  .stage-header { break-after: avoid; page-break-after: avoid; border-bottom: 1px solid var(--print-text); }
-  .stage-body { background: var(--print-bg); padding: 2mm 0; gap: 0; }
-  .stage.is-hidden, .field-row.is-hidden { display: none !important; }
-  .stage.is-locked .stage-body { opacity: 1; }
+  .stage-head { break-after: avoid; page-break-after: avoid; padding-bottom: 2mm; border-bottom: 1px solid var(--print-text); }
+  .stage-progress, .stage-bar { color: var(--print-muted); }
+  .stage-fields { margin: 2mm 0 0; }
+  .stage.is-locked .stage-field .field-label { opacity: 1; }
 
-  .field-row { break-inside: avoid; page-break-inside: avoid; border-width: 0 0 1px; }
-  .field-row.dirty .field-meta::before,
-  .field-row.bg-changed .field-meta::after { content: none; }
-  .field-label > .muted { padding-inline-start: 0; }
-  .field-meta { color: var(--print-muted); border-top: 0; }
+  .field-row { display: block; break-inside: avoid; page-break-inside: avoid; padding: 2mm 0; border-width: 0 0 1px; }
+  .field-row.bg-changed { margin: 0; padding-inline: 0; }
+  .field-sub, .field-help { color: var(--print-muted); }
+  .dirty-note, .stale-note { display: none !important; }
+  .field-meta { color: var(--print-muted); }
 
   input, select, textarea {
     border: 0 !important;
@@ -45,7 +46,7 @@
   textarea { resize: none; }
 
   /* keep status colors visible on paper */
-  .stage-cell, .badge, .chip, .progress > span, .progress-ring, .status-dot, .state-pill {
+  .stage-cell, .badge, .chip, .progress > span, .progress-ring, .status-dot {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

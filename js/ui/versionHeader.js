@@ -1,145 +1,94 @@
-// Version form header: title, status pill, progress ring, key meta line and alert badges, plus the collapsible editable meta fields (SPEC 5.4) with the status select through the release gate.
+// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
-  const V = root.VT.versions;
   const CMP = root.VT.compute;
   const C = root.VT.ui.controls;
   const O = root.VT.ui.versionOptions;
-  const modal = root.VT.ui.modal;
-  const TEAM = root.VT.team;
-  const toast = root.VT.ui.toast;
+  const FMT = root.VT.format;
+  const SET = root.VT.settings;
+  const VA = root.VT.versionAccess;
+  const U = root.VT.urls;
 
-  const entryText = (e) => e.stageTitle + ' › ' + e.label;
-  const DAY_MS = 86400000;
+  const NOTES_MAX = 90;
 
   /** @param {string} ymd "YYYY-MM-DD" @returns {string} "dd/mm/yyyy" (string split: no time zone shifts) */
   const dmy = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? ymd.slice(8) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : ymd || '');
 
-  /** @param {string} planned "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} "היום" / "מחר" / "בעוד N ימים" / "לפני N ימים" */
-  function daysText(planned, today) {
-    const utc = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-    const d = Math.round((utc(planned) - utc(today)) / DAY_MS);
-    if (d === 0) return 'היום';
-    if (d === 1) return 'מחר';
-    return d > 0 ? 'בעוד ' + d + ' ימים' : 'לפני ' + -d + ' ימים';
-  }
-
   /**
-   * Read-only key facts under the title: product, type, planned date (with days left while active) and release manager.
-   * @param {Object} ctx @param {(k:string)=>*} meta @param {{pastDue:boolean}} st computed state @returns {HTMLElement[]}
+   * @typedef {Object} VersionHeaderOptions
+   * @property {Object} session @property {Object} ctx @property {boolean} readOnly @property {boolean} archived opened from the archive (the crumb goes back to it)
+   * @property {Object} perm what the user may do (exportV, structure ...) @property {()=>void} onOpenDetails @property {()=>void} onPull @property {()=>void} onPrint @property {()=>void} onExport
    */
-  function keyMeta(ctx, meta, st) {
-    const item = (iconName, label, value, extra) => h('span', { class: 'wi-meta-item' }, C.icon(iconName), h('span', { class: 'wi-meta-label' }, label), value, extra || null);
-    const tagNames = root.VT.settings.tagNames(ctx.settings, meta('tags'));
-    const planned = meta('plannedRelease');
-    const due = /^\d{4}-\d{2}-\d{2}$/.test(planned || '') && CMP.isActiveStatus(meta('status'))
-      ? C.chip(daysText(planned, CMP.todayStr(ctx.now())), st.pastDue ? 'danger' : 'neutral') : null;
-    return [
-      item('folder', 'מערכת', root.VT.settings.productName(ctx.settings, meta('productId')) || '—'),
-      tagNames.length ? item('flow', 'תגיות', h('span', { class: 'tag-list' }, tagNames.map((t) => C.chip(t, 'primary')))) : null,
-      item('calendar', 'שחרור', planned ? dmy(planned) : '—', due)
-    ];
-  }
 
   /**
-   * Moves meta.status through versions.changeStatus: a blocking gate explains what is missing, a warning gate asks for confirmation.
-   * @param {Object} session @param {string} newStatus @param {{gateOverride?:boolean}} [perm] without gateOverride a warning gate is reported as blocking (overriding it needs version.gate.override)
-   * @returns {Promise<boolean>} true if the status was changed in the session
-   */
-  async function requestStatus(session, newStatus, perm) {
-    const r = V.changeStatus(session, newStatus);
-    if (r.ok) return true;
-    if (r.reason === 'blocked') {
-      await modal.open({
-        title: 'לא ניתן לעבור לסטטוס "שוחרר"',
-        body: [h('p', null, 'השדות הבאים חובה ולא הושלמו:'), h('ul', null, r.gate.blockers.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
-      });
-      return false;
-    }
-    if (perm && perm.gateOverride === false) {
-      await modal.open({
-        title: 'לא ניתן לעבור לסטטוס "שוחרר"',
-        body: [h('p', null, 'השדות הבאים לא הושלמו, ועקיפת שער השחרור דורשת הרשאה (עקיפת שער שחרור) שאין לך:'), h('ul', null, r.gate.warnings.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
-      });
-      return false;
-    }
-    const ok = await modal.confirm('שדות שלא הושלמו', 'השדות הבאים לא הושלמו:\n' + r.gate.warnings.map((e) => '• ' + entryText(e)).join('\n') + '\n\nלעבור ל"שוחרר" בכל זאת?', { okLabel: 'המשך בכל זאת' });
-    if (!ok) return false;
-    return V.changeStatus(session, newStatus, { confirmed: true }).ok;
-  }
-
-  /**
-   * @param {{session:Object, ctx:Object, readOnly:boolean, onChange:()=>void}} o
-   * @returns {{el:HTMLElement, update:()=>void}} update() refreshes title, computed state and dirty marks without rebuilding the inputs
+   * @param {VersionHeaderOptions} o
+   * @returns {{el:HTMLElement, update:()=>void, setDirty:(n:number)=>void, detailsBtn:HTMLElement}} update() refreshes title, health, progress and the key facts from session.working (unsaved edits included); setDirty(n) shows a dot on "עריכת פרטים" while n meta fields are unsaved
    */
   function create(o) {
     const { session, ctx } = o;
     const meta = (k) => (session.working.meta[k] ? session.working.meta[k].value : undefined);
-    const rows = {};
-    const setMeta = (k) => (v) => {
-      session.set('meta.' + k, { value: v });
-      o.onChange();
-    };
-    const field = (k, label, control) => { rows[k] = C.row(label, control); return rows[k]; };
-    const perm = o.perm || { meta: true, status: true, release: true, gateOverride: true };
-    const dis = { disabled: !!o.readOnly || !perm.meta };
-    // status: "released" needs version.release, every other status needs version.status.set; the current status is always listed
-    const statusOptions = O.STATUSES.filter((s) => s.id === meta('status') || (s.id === 'released' ? perm.release : perm.status));
-    const statusSel = C.select(statusOptions, meta('status'), (v) => {
-      requestStatus(session, v, perm).then(() => { statusSel.value = meta('status'); o.onChange(); }).catch((e) => toast.reportError('שינוי סטטוס', e));
-    }, { disabled: !!o.readOnly || statusOptions.length < 2 });
+    const title = h('h1', { class: 'vh-title' });
+    const vtag = h('span', { class: 'vtag ltr' });
+    const pill = h('span', { class: 'hpill' });
+    const ringSlot = h('span', { class: 'vh-ring' });
+    const progressText = h('span', { class: 'vh-progress-text' });
+    const facts = h('dl', { class: 'vh-meta' });
+    const crumbSlot = h('span', { class: 'vh-crumb' });
+    const detailsBtn = h('button', { type: 'button', class: 'btn', dataset: { tour: 'version-details' }, onClick: () => o.onOpenDetails() }, o.readOnly ? 'פרטי הגירסה' : 'עריכת פרטים');
+    const dirtyDot = h('span', { class: 'dirty-dot', hidden: true, role: 'img', 'aria-label': 'יש בפרטים שינויים שלא נשמרו' });
+    detailsBtn.appendChild(dirtyDot);
+    const items = [];
+    if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
+    if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
+    const actions = h('div', { class: 'vh-actions no-print' }, o.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null, detailsBtn,
+      items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
 
-    const grid = h('div', { class: 'wi-fields form-grid' },
-      field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
-      field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
-      field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
-      field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),
-      field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
-      field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
-      field('status', 'סטטוס', statusSel),
-      field('notes', 'הערות', C.textarea(meta('notes'), setMeta('notes'), dis)));
+    const fact = (label, value) => h('div', { class: 'vh-fact' }, h('dt', null, label), h('dd', null, value));
 
-    const title = h('h2', { class: 'wi-title' });
-    const statusPill = h('span', { class: 'status-pill' });
-    const metaLine = h('div', { class: 'wi-meta' });
-    const state = h('div', { class: 'version-state' });
-    const ringSlot = h('span', { class: 'wi-ring' });
-    const progressValue = h('div', { class: 'wi-progress-value' });
-
-    function update() {
-      title.textContent = meta('name') + ' ' + meta('versionNumber');
-      statusPill.className = 'status-pill status-pill-' + meta('status');
-      root.VT.dom.mount(statusPill, h('span', { class: 'status-dot status-' + meta('status'), 'aria-hidden': 'true' }), O.statusLabel(meta('status')));
-      const st = CMP.versionState(session.working, ctx.now());
-      root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 56));
-      progressValue.textContent = st.progress.total ? st.progress.done + '/' + st.progress.total + ' שדות הושלמו' : 'אין שדות חובה';
-      root.VT.dom.mount(metaLine, keyMeta(ctx, meta, st));
-      const unstaffed = TEAM.unstaffedPositions(session.working).length;
-      root.VT.dom.mount(state,
-        st.blockedItems.length ? h('span', { class: 'badge badge-blocked' }, 'חסום: ' + st.blockedItems.length) : null,
-        st.overdueItems.length ? h('span', { class: 'badge badge-overdue' }, 'באיחור: ' + st.overdueItems.length) : null,
-        st.pastDue ? h('span', { class: 'badge badge-overdue' }, 'תאריך יעד עבר') : null,
-        unstaffed ? h('span', { class: 'badge badge-warn badge-unstaffed' }, unstaffed === 1 ? 'תפקיד אחד לא משובץ' : unstaffed + ' תפקידים לא משובצים') : null);
-      state.hidden = !state.firstChild;
-      Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty['meta.' + k] ? ' dirty' : ''); });
+    /** @returns {HTMLElement|string|null} the Jira link as a button when it is a web address, else the text; null when empty */
+    function jiraValue() {
+      const link = meta('jiraLink');
+      if (!link || !String(link).trim()) return null;
+      const safe = U.webUrl(link);
+      return safe ? h('a', { class: 'vh-link ltr', href: safe, target: '_blank', rel: 'noopener noreferrer' }, String(link).trim().replace(/^https?:\/\//i, '')) : h('span', { class: 'ltr' }, String(link).trim());
     }
 
-    return {
-      el: h('div', { class: 'wi-header' },
-        h('div', { class: 'wi-top' },
-          h('div', { class: 'wi-heading' },
-            h('div', { class: 'wi-title-row' }, h('span', { class: 'wi-kind' }, 'גירסה'), title, statusPill),
-            metaLine, state),
-          h('div', { class: 'wi-progress' }, ringSlot, h('div', null, h('div', { class: 'wi-progress-label' }, 'התקדמות'), progressValue))),
-        h('details', { class: 'wi-details', open: true }, h('summary', { class: 'wi-details-summary' }, 'פרטי הגירסה'), grid)),
-      update
-    };
+    function update() {
+      const doc = session.working;
+      const now = ctx.now();
+      const st = CMP.versionState(doc, now);
+      title.textContent = meta('name') || '';
+      vtag.textContent = meta('versionNumber') ? 'v' + meta('versionNumber') : '';
+      vtag.hidden = !meta('versionNumber');
+      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now)] || root.VT.ui.dashboardList.HEALTH.ok;
+      pill.className = 'hpill ' + hp.cls;
+      pill.textContent = hp.label;
+      root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 40));
+      progressText.textContent = st.progress.total ? st.progress.done + '/' + st.progress.total + ' שדות הושלמו' : 'אין שדות חובה';
+      const planned = meta('plannedRelease');
+      const validPlanned = /^\d{4}-\d{2}-\d{2}$/.test(planned || '');
+      const active = CMP.isActiveStatus(meta('status'));
+      const late = validPlanned && active && planned < CMP.todayStr(now);
+      const tags = SET.tagNames(ctx.settings, meta('tags'));
+      const people = VA.ownersOf(ctx.settings, meta('productId')).concat(VA.managersOf(doc)).filter((id, i, all) => all.indexOf(id) === i).map((id) => O.userName(ctx, id));
+      const jira = jiraValue();
+      const notes = String(meta('notes') || '').trim();
+      root.VT.dom.mount(crumbSlot, C.crumb([{ label: o.archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(o.archived ? 'archive' : 'dashboard') }], SET.productName(ctx.settings, meta('productId')) || '—'));
+      root.VT.dom.mount(facts,
+        fact('שחרור', validPlanned ? h('span', { class: 'ltr-num' + (late ? ' is-late' : '') }, dmy(planned) + (active ? ' · ' + FMT.dueText(planned, CMP.todayStr(now)) : '')) : '—'),
+        fact('סטטוס', O.statusLabel(meta('status'))),
+        fact('מנהלים', people.join(', ') || '—'),
+        jira ? fact('Jira', jira) : null,
+        tags.length ? fact('תגיות', h('span', { class: 'tag-list' }, tags.map((t) => C.chip(t, 'neutral')))) : null,
+        notes ? fact('הערות', h('span', { class: 'vh-notes', title: notes }, notes.length > NOTES_MAX ? notes.slice(0, NOTES_MAX) + '…' : notes)) : null);
+    }
+    update();
+    const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, h('span', { class: 'vh-progress' }, ringSlot, progressText), h('span', { class: 'topbar-spacer' }), actions), facts);
+    return { el, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn };
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.versionHeader = { create, requestStatus };
+  VT.ui.versionHeader = { create, dmy };
 })(window);

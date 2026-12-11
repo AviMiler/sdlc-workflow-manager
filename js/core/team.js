@@ -153,6 +153,13 @@
     return n;
   }
 
+  /** @param {Object} doc @param {string} positionId @returns {number} how many visible fields of visible stages list the position as a performer (staffed or not) */
+  function fieldCount(doc, positionId) {
+    let n = 0;
+    stagesOf(doc).forEach((s) => itemsOf(s).forEach((i) => { if (performersSpec(i).positions.indexOf(positionId) !== -1) n++; }));
+    return n;
+  }
+
   /** @param {Object} doc @returns {{stageId:string, itemId:string, label:string}[]} visible value fields of visible stages whose performers are missing or invalid (a template with any cannot be saved) */
   function itemsWithoutPerformers(doc) {
     const out = [];
@@ -206,7 +213,7 @@
   }
 
   const api = {
-    MAX_POSITIONS, DISPLAY_ONLY, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount,
+    MAX_POSITIONS, DISPLAY_ONLY, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount, fieldCount,
     itemsWithoutPerformers, specAllows, slotAllows, canPerform, approvalModeOf, isSlotted, slotKeys, canActForSlot, isApproved, isRejected
   };
   const VT = (root.VT = root.VT || {});

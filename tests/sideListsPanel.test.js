@@ -113,7 +113,7 @@ test('the last active tab is remembered, also across a rebuild of the form; the 
   click(tabBtn(app, 'רשימות צד'));
   assert.strictEqual(panel(app).parent.hidden, false);
   assert.ok(cls(handle(app), 'no-print') && cls(drawer(app), 'no-print'), 'hidden in print');
-  assert.strictEqual(ofClass(view(app), 'wi-header')[0] && findAll(ofClass(view(app), 'wi-header')[0], (n) => n.tag === 'button' && /^(רשימות צד|מסכים מקושרים) \(\d+\)$/.test(textOf(n).trim())).length, 0, 'no header buttons any more');
+  assert.strictEqual(ofClass(view(app), 'vh')[0] && findAll(ofClass(view(app), 'vh')[0], (n) => n.tag === 'button' && /^(רשימות צד|מסכים מקושרים) \(\d+\)$/.test(textOf(n).trim())).length, 0, 'no header buttons any more');
 });
 
 test('with no lists the panel says so; the header counts zero', async () => {

@@ -220,7 +220,7 @@ test('an unrelated update keeps the same iframe node; editing the selected scree
   openScreens(app);
   click(btn(rows(app)[0], 'קופה'));
   const first = iframes(app)[0];
-  const nameBox = findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'text' && !panel(app).contains(n))[0];
+  const nameBox = findAll(H.rowByLabel(app.$('view'), 'שם'), (n) => n.tag === 'input')[0]; // the name field of the details drawer
   typeInto(nameBox, 'שם אחר'); // goes through updateAll -> panel.update()
   assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['meta.name']);
   assert.strictEqual(iframes(app)[0], first, 'the page is not reloaded by an unrelated edit');
