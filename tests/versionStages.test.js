@@ -55,6 +55,7 @@ test('every stage is in the page (print shows them all), only the current one is
   const app = await openVersion();
   assert.strictEqual(panels(app).length, 2);
   assert.deepStrictEqual(panels(app).map((p) => !!p.hidden), [false, true]);
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'section' && (n.attrs['data-stage-id'] || (n.dataset && n.dataset.stageId))).filter((n) => !has(n, 'stage') && !has(n, 'b-stage')).length, 0, 'every data-stage-id panel (the structure editor\'s b-stage cards aside) carries the stage class (print.css un-hides .stage)');
   assert.ok(findAll(panels(app)[1], (n) => n.tag === 'input' || n.tag === 'textarea').length > 0, 'the hidden stage has its editors');
 });
 

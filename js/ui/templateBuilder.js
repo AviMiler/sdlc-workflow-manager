@@ -107,24 +107,28 @@
       (e.state === 'newer' ? 'תבנית מגירסת סכמה חדשה יותר, אינה מוצגת: ' : 'קובץ תבנית פגום או לא קריא, מדולג (לא נדרס): ') + e.file + (e.error ? ' - ' + e.error : '')));
   }
 
-  /** The templates card grid with the selected template's structure below it. Returns nothing to clean up. */
+  /** The templates card grid with the selected template's structure below it. Returns a cleanup that stops late redraws (the versions count read, a pending redraw) from painting over the next screen. */
   async function renderList(container, ctx) {
     let showHidden = false;
     let cache;
     let selectedId = '';
     let activeCounts = null; // template id -> active versions; null until the versions were read (shown as "—")
     let counting = false;
+    let destroyed = false;
     async function loadCounts() {
       if (counting || !ctx.store) return;
       counting = true;
       try {
-        activeCounts = T.activeVersionCounts((await root.VT.ui.dashboard.loadEntries(ctx)).filter((e) => e.state === 'ok').map((e) => e.doc));
+        const entries = await root.VT.ui.dashboard.loadEntries(ctx);
+        if (destroyed) return;
+        activeCounts = T.activeVersionCounts(entries.filter((e) => e.state === 'ok').map((e) => e.doc));
         await draw();
       } catch (e) { /* the count is a nicety: stay on "—", no toast */ } finally { counting = false; }
     }
     async function draw() {
       const r = await ctx.store.loadTemplates(cache);
       cache = r.cache;
+      if (destroyed) return;
       const docs = r.entries.filter((e) => e.state === 'ok');
       const byId = {};
       docs.forEach((e) => { byId[e.doc.id] = e; });
@@ -152,6 +156,7 @@
     }
     await draw();
     loadCounts();
+    return () => { destroyed = true; };
   }
 
   /** Template details (name, description) shown at the top of "הגדרות תהליך"; edits apply at once. */

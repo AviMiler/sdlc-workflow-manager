@@ -52,3 +52,22 @@ test('templates: every card has a stage track with one bar per stage', async () 
   const track = H.ofClass(H.templateCard(app, 'חירום'), 'tpl-track')[0];
   assert.strictEqual(findAll(track, (n) => n.tag === 'i').length, 3);
 });
+
+test('templates: leaving the tab before the versions count is read does not paint the templates over the new screen', async () => {
+  const app = await H.bootSignedIn();
+  let release;
+  const gate = new Promise((res) => { release = res; });
+  app.VT.ui.dashboard.loadEntries = async () => { await gate; return []; };
+  H.click(H.tab(app, 'תבניות'));
+  await H.flush();
+  assert.ok(H.templateCard(app, 'חירום'), 'the templates screen is up while the count is pending');
+  H.click(H.tab(app, 'ארכיון'));
+  await H.flush();
+  const before = textOf(app.$('view'));
+  assert.ok(!H.templateCard(app, 'חירום'), 'the archive screen replaced the templates');
+  release();
+  await H.flush();
+  await H.flush();
+  assert.ok(!H.templateCard(app, 'חירום'), 'the late count must not remount the templates');
+  assert.strictEqual(textOf(app.$('view')), before);
+});

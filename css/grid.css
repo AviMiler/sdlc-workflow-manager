@@ -202,21 +202,12 @@ tr.has-alert td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); } /* R
 .status-cancelled { background: var(--status-cancelled); }
 .status-on_hold { background: var(--status-on_hold); }
 
-/* ---------- stage status cells: five distinct states; in the grid they join into a pipeline ---------- */
-.stage-cell {
-  display: inline-block;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--st-not_started);
-  vertical-align: middle;
-}
-.stage-cell.not_started, .st-not_started { background: var(--st-not_started); }
-.stage-cell.in_progress, .st-in_progress { background: var(--st-in_progress); }
-.stage-cell.blocked, .st-blocked { background: var(--st-blocked); }
-.stage-cell.done, .st-done { background: var(--st-done); }
-.stage-cell.hidden, .st-hidden { background: repeating-linear-gradient(45deg, var(--st-hidden-stripe) 0 2px, var(--st-hidden) 2px 4px); }
+/* ---------- stage status colors (.st-<state>) ---------- */
+.st-not_started { background: var(--st-not_started); }
+.st-in_progress { background: var(--st-in_progress); }
+.st-blocked { background: var(--st-blocked); }
+.st-done { background: var(--st-done); }
+.st-hidden { background: repeating-linear-gradient(45deg, var(--st-hidden-stripe) 0 2px, var(--st-hidden) 2px 4px); }
 
 /* alert badges: icon + text (the dashboard list keeps them for assistive technology) */
 .badge-blocked::before, .badge-rejected::before, .badge-overdue::before, .badge-teamDamaged::before, .badge-warn::before {

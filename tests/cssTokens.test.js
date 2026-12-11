@@ -46,3 +46,35 @@ test('padding / margin / gap use spacing tokens for every on-grid value (4 8 12 
   }));
   assert.deepStrictEqual(bad, []);
 });
+
+// ---------- print.css (every stage prints, chrome does not) ----------
+/** @returns {{sel:string[], body:string}[]} the rules inside print.css's @media print block (comments stripped) */
+function printRules() {
+  const text = fs.readFileSync(path.join(DIR, 'print.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = text.indexOf('@media print');
+  assert.ok(at !== -1, 'print.css has an @media print block');
+  const rules = [];
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  re.lastIndex = text.indexOf('{', at) + 1;
+  while ((m = re.exec(text))) rules.push({ sel: m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' ')), body: m[2].replace(/\s+/g, ' ') });
+  return rules;
+}
+
+test('print.css: a rule for .stage[hidden] forces display:block !important, so hidden stages still print', () => {
+  const rule = printRules().find((r) => r.sel.includes('.stage[hidden]'));
+  assert.ok(rule, 'a print rule lists .stage[hidden]');
+  assert.match(rule.body, /(^|;|\s)display:\s*block\s*!important/);
+});
+
+test('print.css: the on-screen chrome is display:none !important (every class is emitted by the JS or tracker.html)', () => {
+  const hiding = printRules().filter((r) => /(^|;|\s)display:\s*none\s*!important/.test(r.body)).flatMap((r) => r.sel);
+  ['.rail', '.pipe', '.stage-pager', '.vh-drawer-wrap', '.drawer-scrim', '.palette-scrim', '.team-host', '.structure-host', '.savebar', '.vh-actions']
+    .forEach((c) => assert.ok(hiding.includes(c), c + ' is hidden in print'));
+});
+
+test('print.css: the details group and the first stage share a page (.stage-details + .stage keeps break-before:auto)', () => {
+  const rule = printRules().find((r) => r.sel.includes('.stage-details + .stage'));
+  assert.ok(rule, 'a print rule for .stage-details + .stage');
+  assert.match(rule.body, /(^|[;\s{])break-before:\s*auto/);
+});
