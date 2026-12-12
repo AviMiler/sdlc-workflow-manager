@@ -3,6 +3,7 @@
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const D = require('../js/model/dashboard.js');
+const V = require('../js/model/dashboardViews.js');
 
 const NOW = new Date(2026, 11, 10, 12, 0, 0); // 2026-12-10
 let n = 0;
@@ -146,4 +147,19 @@ test('groupBySystem: groups in settings order, keeps row order, drops empty syst
   assert.deepStrictEqual(g.map((x) => [x.productId, x.name, ids(x.rows)]), [['p1', 'גבייה', 'c'], ['p2', 'חיוב', 'a,d'], ['zz', 'ישן', 'b']]);
   assert.deepStrictEqual(D.groupBySystem([], products), []);
   assert.strictEqual(D.groupBySystem(rows, null).length, 3);
+});
+
+test('healthOf on a row that lacks health uses the rule the row carries (riskRule), else the default', () => {
+  const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [{}], overdueItems: [], pastDue: false }, over);
+  assert.strictEqual(V.healthOf(bare({}), NOW), 'risk');
+  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soon: true, soonDays: 7 } }), NOW), 'ok');
+  assert.strictEqual(V.healthOf(bare({ blockedItems: [], plannedRelease: '2026-12-20', riskRule: { blocked: true, soon: true, soonDays: 10 } }), NOW), 'risk');
+  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soon: true, soonDays: 7 }, health: 'late' }), NOW), 'late', 'a row that has a health keeps it');
+  assert.strictEqual(D.needsAttention(bare({ riskRule: { blocked: false, soon: false, soonDays: 7 } }), NOW), false);
+});
+
+test('the week view and the narrative stay fixed at 7 days whatever the system rule is', () => {
+  const rule = { blocked: true, soon: true, soonDays: 30 };
+  assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-18', riskRule: rule }), NOW), false);
+  assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-17', riskRule: { blocked: true, soon: true, soonDays: 0 } }), NOW), true);
 });

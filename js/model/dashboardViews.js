@@ -10,16 +10,16 @@
   const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   /**
-   * @typedef {{status:string, plannedRelease?:string, health?:string, unstaffed?:number, teamDamaged?:boolean, teamMapDamaged?:boolean, isMine?:boolean, blockedItems?:Object[], overdueItems?:Object[], pastDue?:boolean, productId?:string, productName?:string}} Row dashboard row (versions.summarize + buildDashboard)
+   * @typedef {{status:string, plannedRelease?:string, health?:string, unstaffed?:number, teamDamaged?:boolean, teamMapDamaged?:boolean, isMine?:boolean, blockedItems?:Object[], overdueItems?:Object[], pastDue?:boolean, productId?:string, productName?:string, riskRule?:{blocked:boolean, soon:boolean, soonDays:number}}} Row dashboard row (versions.summarize + buildDashboard)
    */
 
-  /** @param {Row} row @param {Date|string|number} now @returns {string} the row's health (summarize's), or computed from its counts when a hand-built row lacks it */
+  /** @param {Row} row @param {Date|string|number} now @returns {string} the row's health (summarize's), or computed from its counts under the rule it carries (riskRule from versions.summarize; none = the default) when a hand-built row lacks it */
   function healthOf(row, now) {
     if (row.health) return row.health;
     return C.versionHealth({
       status: row.status, plannedRelease: row.plannedRelease, pastDue: !!row.pastDue,
       blockedCount: (row.blockedItems || []).length, overdueCount: (row.overdueItems || []).length
-    }, now);
+    }, now, row.riskRule);
   }
 
   /**

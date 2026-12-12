@@ -1,4 +1,4 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health, plus small date helpers.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the per-system risk rule: DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault), plus small date helpers.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -166,35 +166,52 @@
   }
 
   const HEALTH_SOON_DAYS = 7;
+  const MAX_SOON_DAYS = 60;
   const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+  /** The risk rule of a system that has none configured: a blocked field, or a release within 7 days while not "ready" (SPEC 5.7). */
+  const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soon: true, soonDays: HEALTH_SOON_DAYS });
+
+  /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}: no other keys, nothing missing */
+  function isRiskRule(rule) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
+    const keys = Object.keys(rule);
+    if (keys.length !== 3 || !['blocked', 'soon', 'soonDays'].every((k) => keys.indexOf(k) !== -1)) return false;
+    return typeof rule.blocked === 'boolean' && typeof rule.soon === 'boolean' && Number.isInteger(rule.soonDays) && rule.soonDays >= 0 && rule.soonDays <= MAX_SOON_DAYS;
+  }
+
+  /** @param {*} rule @returns {{blocked:boolean, soon:boolean, soonDays:number}} the rule when valid, else the default AS A WHOLE (a half-valid rule is never mixed with defaults) */
+  const riskRuleOrDefault = (rule) => (isRiskRule(rule) ? { blocked: rule.blocked, soon: rule.soon, soonDays: rule.soonDays } : { blocked: DEFAULT_RISK_RULE.blocked, soon: DEFAULT_RISK_RULE.soon, soonDays: DEFAULT_RISK_RULE.soonDays });
 
   /**
-   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk (a blocked field,
-   * which also covers a rejected approval and a no-go, or a release from today through today+7 while the status is not "ready"); else ok.
+   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the system's rule
+   * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the status is not "ready"); else ok.
    * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number}} v
    * @param {Date|string|number} now
+   * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule; undefined or invalid = DEFAULT_RISK_RULE
    * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
    */
-  function versionHealth(v, now) {
+  function versionHealth(v, now, rule) {
     if (v.status === 'released' || v.status === 'cancelled') return v.status;
     if (v.status === 'on_hold') return 'on_hold';
     if (v.pastDue || (v.overdueCount || 0) > 0) return 'late';
+    const r = riskRuleOrDefault(rule);
     const today = todayStr(now);
-    const soon = YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, HEALTH_SOON_DAYS);
-    return (v.blockedCount || 0) > 0 || (soon && v.status !== 'ready') ? 'risk' : 'ok';
+    const soon = r.soon && v.status !== 'ready' && YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, r.soonDays);
+    return (r.blocked && (v.blockedCount || 0) > 0) || soon ? 'risk' : 'ok';
   }
 
-  /** @param {Object} doc version document @param {Date|string|number} now @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
-  function healthOfDoc(doc, now) {
+  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
+  function healthOfDoc(doc, now, rule) {
     const st = versionState(doc, now);
     return versionHealth({
       status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length
-    }, now);
+    }, now, rule);
   }
 
   const api = {
     todayStr, addDays, dayDiff, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
-    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc
+    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
+    DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;

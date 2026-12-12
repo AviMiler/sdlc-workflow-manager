@@ -61,7 +61,7 @@
       title.textContent = meta('name') || '';
       vtag.textContent = meta('versionNumber') ? 'v' + meta('versionNumber') : '';
       vtag.hidden = !meta('versionNumber');
-      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now)] || root.VT.ui.dashboardList.HEALTH.ok;
+      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, SET.riskRuleOf(ctx.settings, meta('productId')))] || root.VT.ui.dashboardList.HEALTH.ok;
       pill.className = 'hpill ' + hp.cls;
       pill.textContent = hp.label;
       root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 40));

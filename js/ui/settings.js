@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (systems with their colour dot, tags, system owners, roles, parameters) for products (add/rename/hide), tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (systems with their colour dot, tags, system owners, per-system risk rule, roles, parameters) for products (add/rename/hide), the risk rule of each system, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,6 +11,8 @@
   const PATH = 'config/settings.json';
   const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
   const TAG_ERRORS = { name: 'יש להזין שם', duplicate: 'תגית בשם הזה כבר קיימת', unknown: 'התגית לא נמצאה' };
+  const RISK_ERRORS = { unknown: 'המערכת לא נמצאה', rule: 'כלל סיכון לא תקין' };
+  const RISK_DAYS_MESSAGE = 'ימים לשחרור קרוב: מספר שלם בין 0 ל-60';
   const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Applies a settings-model result to the session, or shows its error. @returns {boolean} true when applied */
@@ -170,8 +172,31 @@
         rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, h('th', null, 'מערכת'), h('th', null, 'אחראי מערכת'), productsReadOnly ? null : h('th', null, 'הוספה'))), h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'));
     }
 
+    const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
+
+    /** "כלל סיכון לפי מערכת": per active system two checkboxes (blocked field / release soon while not ready) and the "soon" window in days (0-60); the rule is the `riskRule` of the settings.products entry. */
+    function riskCard() {
+      const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+      const apply = (p, patch) => { error.hidden = true; applyResult(session, 'products', SET.setProductRiskRule(settings(), p.id, Object.assign({}, SET.riskRuleOf(settings(), p.id), patch)), RISK_ERRORS); };
+      const rows = SET.activeProducts(settings()).map((p) => {
+        const rule = SET.riskRuleOf(settings(), p.id);
+        const reject = () => { error.textContent = RISK_DAYS_MESSAGE; error.hidden = false; daysInput.value = String(rule.soonDays); daysInput.setAttribute('aria-invalid', 'false'); }; // the field goes back to the stored value
+        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); return; } guard('כלל סיכון', () => apply(p, { soonDays: n }))(); },
+          { disabled: productsReadOnly, int: true, min: 0, max: 60, onInvalid: reject });
+        daysInput.style.width = '6rem';
+        return h('tr', { dataset: { product: p.id } },
+          h('td', { class: 'settings-name' }, sysDot(p), p.name),
+          h('td', null, C.checkbox('שדה חסום', rule.blocked, (on) => guard('כלל סיכון', () => apply(p, { blocked: on }))(), productsReadOnly)),
+          h('td', null, C.checkbox('שחרור קרוב כשלא מוכן', rule.soon, (on) => guard('כלל סיכון', () => apply(p, { soon: on }))(), productsReadOnly)),
+          h('td', null, daysInput));
+      });
+      return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'כלל סיכון לפי מערכת'),
+        h('p', { class: 'muted settings-hint' }, 'גירסה מוצגת "בסיכון" כשיש בה שדה חסום, או כשהשחרור המתוכנן בתוך מספר הימים שנקבע והגירסה עדיין לא במצב "מוכן". "באיחור" ו"מושהה" לא משתנים. ברירת מחדל: שניהם פעילים, 7 ימים.'),
+        rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table' }, h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'שדה חסום'), h('th', null, 'שחרור קרוב'), h('th', null, 'ימים לשחרור קרוב'))), h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'),
+        error);
+    }
+
     function draw() {
-      const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
       root.VT.dom.mount(container,
         h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'הגדרות'), h('p', { class: 'view-subtitle muted' }, 'מערכות, תגיות, תפקידים ופרמטרים. שינוי כאן חל על כל הגירסאות.')), status, h('span', { class: 'topbar-spacer' }),
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
@@ -179,6 +204,7 @@
           listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, hint: 'לכל מערכת אחראי אחד או יותר שפותחים בה גירסאות.', dot: sysDot, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
           listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ בדשבורד.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm() }),
           ownersCard(),
+          riskCard(),
           listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
           paramsCard()),
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },

@@ -46,7 +46,8 @@ VersionTracker/
 {
   "schemaVersion": 1,
   "products": { "rev": 1, "by": {}, "at": "", "history": [], "list": [
-    { "id": "prd_a1b2c3d4", "name": "מערכת גבייה", "hidden": false }
+    { "id": "prd_a1b2c3d4", "name": "מערכת גבייה", "hidden": false,
+      "riskRule": { "blocked": true, "soon": true, "soonDays": 7 } }
   ]},
   "roles": { "rev": 1, "by": {}, "at": "", "history": [], "list": [
     { "id": "dev", "name": "פיתוח" },
@@ -65,6 +66,7 @@ VersionTracker/
 }
 ```
 - **קובץ חדש (2026-12-03):** `roles.list` (ובקובץ v2 `positions.list`) מתחיל **ריק**: אין תפקידי ברירת מחדל, והדוגמה למעלה להמחשת המבנה בלבד. כל עוד הרשימה ריקה רישום משתמש ועריכת תפקידים לא דורשים תפקיד.
+- `products.list[].riskRule` (אופציונלי, נבנה 2026-12-13; **הקובץ נשאר באותה `schemaVersion`**, אין העלאה): כלל "בסיכון" של המערכת (SPEC §6). בדיוק שלושה מפתחות: `blocked` (בוליאני: שדה חסום מסמן סיכון), `soon` (בוליאני: שחרור קרוב בסטטוס שאינו `ready` מסמן סיכון), `soonDays` (מספר שלם 0-60: ימים קדימה, 0 = היום בלבד). חסר = ברירת המחדל `{blocked:true, soon:true, soonDays:7}`. כלל לא תקין (מפתח חסר או נוסף, ערך שאינו בוליאני, `soonDays` שאינו שלם בטווח) נקרא כברירת המחדל **כולה**, לא כשילוב. הקריאה דרך `settings.riskRuleOf(settings, productId)` והכתיבה דרך `setProductRiskRule`. הוא חלק מרשומת המערכת ברשימה `products` (אלמנט אחד, נתיב רשימה `products`), ולכן נדרש `products.manage`; המאשר דוחה `riskRule` לא תקין (`forbidden-content`), ושמירת מערכת (`editProduct`) מוחקת כלל לא תקין שנשמר, כך שהוא מתקן את עצמו.
 - `owners` (אופציונלי, חסר = ריק; **הקובץ נשאר `schemaVersion` 2**, אין העלאה): אחראי מערכת, אלמנט לכל זוג `<productId>:<userId>` (נתיב `dirty`: `owner:<prd>:<usr>`), הסרה = `hidden: true`. מנוהל בידי `products.manage`. ראו §11.
 - `versionManagerGrants` (אופציונלי, חסר = ריק; נבנה 2026-12-07): אלמנט `{list:[objectId]}` של אובייקטי `version.*` שמנהל גירסה מקבל בגירסה שהוא מנהל שלה (נתיב רשימה `versionManagerGrants`). מזהים לא מוכרים מתעלמים מהם; כתיבה עם מזהה לא מוכר או כפול נדחית (`forbidden-content`); כתיבה דורשת `permissions.manage`. ראו VERSION_ACCESS_DESIGN §11.
 - `release_manager` הוסר מרשימת ברירת המחדל של התפקידים (2026-12-02); נתונים קיימים לא נמחקים.

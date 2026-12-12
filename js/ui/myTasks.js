@@ -8,7 +8,7 @@
 
   const HEALTH = () => VT.ui.dashboardList.HEALTH;
 
-  /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, in file order; health is the saved document's (compute.healthOfDoc) */
+  /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, in file order; health is the saved document's under its system's risk rule (compute.healthOfDoc) */
   function groupTasks(ctx, entries) {
     const split = D.splitEntries(entries);
     const byId = {};
@@ -18,7 +18,7 @@
       let g = groups.find((x) => x.id === t.versionId);
       if (!g) {
         const d = byId[t.versionId];
-        g = { id: t.versionId, file: d.file, name: t.versionName, versionNumber: d.doc.meta.versionNumber.value, plannedRelease: d.doc.meta.plannedRelease.value || '', health: VT.compute.healthOfDoc(d.doc, ctx.now()), tasks: [] };
+        g = { id: t.versionId, file: d.file, name: t.versionName, versionNumber: d.doc.meta.versionNumber.value, plannedRelease: d.doc.meta.plannedRelease.value || '', health: VT.compute.healthOfDoc(d.doc, ctx.now(), VT.settings.riskRuleOf(ctx.settings, d.doc.meta.productId.value)), tasks: [] };
         groups.push(g);
       }
       g.tasks.push(t);
