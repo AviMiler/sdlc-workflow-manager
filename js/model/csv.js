@@ -55,12 +55,12 @@
   }
 
   /**
-   * One row per visible side list (the informational lists of the version): stage "רשימות צד", the list name as the field, its type label, its counted rows through the per-type text of the list fields.
+   * One row per visible SHARED side list (the informational lists of the version; personal lists, even the exporter's own, are never exported): stage "רשימות צד", the list name as the field, its type label, its counted rows through the per-type text of the list fields.
    * The completion cell is empty, or "(closed/total)" for a type with a row status: a side list is never "complete". Updated-by is the latest edit of the list or one of its rows.
    * @returns {string[][]} same columns as versionRows
    */
   function sideListRows(doc, ctx, typeLabel) {
-    return SL.list(doc).map((sl) => {
+    return SL.list(doc, { scope: 'shared' }).map((sl) => {
       const item = SL.asItem(sl);
       const p = F.rowProgress(item);
       const cands = [sl.el].concat(Object.keys(item.value.entries).map((k) => item.value.entries[k]).filter((r) => r && typeof r === 'object'));

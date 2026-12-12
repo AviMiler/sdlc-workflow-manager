@@ -197,6 +197,22 @@ test('dirtyCount counts each edited element once: field, meta key, team member, 
   assert.strictEqual(VE.dirtyCount(s), 5);
 });
 
+test('notebookDirtyCount counts only side lists (a list with its rows once) and screens; field, meta and team edits are not the notebook\'s', () => {
+  const s = S.createSession(stagedDoc(), { actor: DANA, now: () => T1 });
+  s.patch('item:itm_text0001.value', { data: { text: 'x' } });
+  s.set('meta.name', { value: 'חדש' });
+  s.set('team:qa:' + YOSI.id, { hidden: false });
+  assert.strictEqual(VE.notebookDirtyCount(s), 0);
+  assert.deepStrictEqual(VE.notebookDirtyPaths(s), []);
+  s.set('sidelist:lst_aaaaaaaa', { name: 'א', type: 'list_text', config: {}, hidden: false, order: 10 });
+  s.set('sidelist:lst_aaaaaaaa.entries.row_aaaaaaaa', { hidden: false, order: 10, data: { text: 'x' } });
+  s.set('sidelist:lst_aaaaaaaa.entries.row_bbbbbbbb', { hidden: false, order: 20, data: { text: 'y' } });
+  assert.strictEqual(VE.notebookDirtyCount(s), 1, 'a list with its rows counts once');
+  s.set('screen:scr_aaaaaaaa', { hidden: false, order: 10, name: 'קופה', url: 'https://a.b' });
+  assert.strictEqual(VE.notebookDirtyCount(s), 2);
+  assert.strictEqual(VE.dirtyCount(s), 5, 'the whole-page count still includes everything');
+});
+
 test('fieldMark: locked wins, then blocked, then done / not-relevant, then in progress, decision and empty', () => {
   const task = (data, extra) => { const it = mkItem('itm_t', 'task', 'x', Object.assign({ requirement: 'block' }, extra)); it.value = E.applyChange(it.value, { data }, DANA, T1); return it; };
   assert.strictEqual(VE.fieldMark(task({ done: true }), { locked: true }), 'locked');

@@ -202,7 +202,7 @@
       case 'itemAccess': performersRequirement(res, path, p, entry, fresh, dirty, V, 'version'); return;
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
-      case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the member-or-manager tier, no catalog object
+      case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, ctx.actor); return; // the member-or-manager tier, no catalog object
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });

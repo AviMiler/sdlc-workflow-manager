@@ -201,10 +201,10 @@ test('with enforcement off the approval buttons stay enabled and are refused on 
 
 test('the linked-screens panel editing needs version.screens.edit', async () => {
   const no = await openA1([NEUTRAL]);
-  click(byText(no.$('view'), 'button', 'מסכים מקושרים (0)'));
+  click(byText(no.$('view'), 'button', 'מסכים'));
   assert.ok(findAll(no.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').every((b) => b.hidden));
   const yes = await openA1([NEUTRAL, 'version.screens.edit']);
-  click(byText(yes.$('view'), 'button', 'מסכים מקושרים (0)'));
+  click(byText(yes.$('view'), 'button', 'מסכים'));
   assert.ok(findAll(yes.$('view'), (n) => n.tag === 'button' && textOf(n) === '+ הוספת מסך').some((b) => !b.hidden));
 });
 

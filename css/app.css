@@ -822,6 +822,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .savebar .btn-primary:hover:not(:disabled), .savebar .btn-primary:active:not(:disabled) { background: var(--c-btn-primary-ink); opacity: .9; }
 .savebar .btn:focus-visible { box-shadow: 0 0 0 2px var(--c-btn-primary), 0 0 0 4px var(--c-btn-primary-ink); }
 .savebar-text { font-size: var(--fs-md); font-weight: var(--fw-medium); white-space: nowrap; }
+@media (min-width: 1200px) { .savebar { left: calc(50% + var(--sidedrawer-w, 0px) / 2); } } /* centred on the page beside the docked notebook */
 @keyframes vt-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- health pill (dashboard list, version header, tasks): dot + label ---------- */

@@ -1,26 +1,30 @@
-// The version form's one side drawer: a small fixed handle on the left screen edge (icon, vertical title, count badges, active state) that opens an animated, drag-resizable drawer (header with the version name and a close button, tabs as a segmented control) holding two tabs ("רשימות צד", "מסכים מקושרים"). Presentation only: the tabs' content and their rules live in their own panels.
+// The version form's team notebook ("מחברת צוות"): a small fixed handle on the left screen edge (icon, vertical title, active state) that opens an animated, drag-resizable side pane DOCKED beside the page (the page is narrowed by the pane width through --sidedrawer-w on the root; header with the version name and a close button, tabs "רשימות" / "מסכים", a save footer). No counters anywhere. Presentation only: the tabs' content and their rules live in their own panels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
   const C = root.VT.ui.controls;
 
   const DRAWER_ID = 'version-side-drawer';
-  const TITLE = 'רשימות ומסכים';
+  const TITLE = 'מחברת צוות';
+  const DOCK_VAR = '--sidedrawer-w'; // the open pane's width: css/shell.css narrows the page sheet by it (plus a gap, via --sidedrawer-open)
+  const OPEN_VAR = '--sidedrawer-open'; // 1 while the pane is open, absent otherwise (css multiplies the sheet gap by it)
   const WIDTH_KEY = 'vt.drawerWidth';
   const MIN_WIDTH = 360;
   const DEFAULT_WIDTH = 560;
   const MAX_WIDTH = 960;
-  const VIEWPORT_SHARE = 0.9; // the drawer never covers more than this share of the window
+  const VIEWPORT_SHARE = 0.9; // narrow windows: the pane overlays the page and never covers more than this share of the window
+  const DOCKED_SHARE = 0.4; // wide windows: the pane sits beside the page and takes at most this share, so the page is never squeezed to nothing
+  const NARROW_BELOW = 1200; // under this window width (css/shell.css, version.css, app.css) the pane overlays instead of docking
   const KEY_STEP = 24;
   let lastTab = null; // the last active tab id, kept for the page session (in memory only)
 
   /**
    * @param {number} width wanted width in px @param {number} [viewport] window width in px (default 1280)
-   * @returns {number} the width kept between MIN_WIDTH and the smaller of MAX_WIDTH and 90% of the window (a narrow window wins over the minimum)
+   * @returns {number} the width kept between MIN_WIDTH and the smaller of MAX_WIDTH and 40% of the window (90% under 1200px, where the pane overlays); a narrow window wins over the minimum
    */
   function clampWidth(width, viewport) {
     const vw = viewport > 0 ? viewport : 1280;
-    const max = Math.min(MAX_WIDTH, Math.floor(vw * VIEWPORT_SHARE));
+    const max = Math.min(MAX_WIDTH, Math.floor(vw * (vw < NARROW_BELOW ? VIEWPORT_SHARE : DOCKED_SHARE)));
     const w = Number.isFinite(width) ? Math.round(width) : DEFAULT_WIDTH;
     return Math.max(Math.min(MIN_WIDTH, max), Math.min(max, w));
   }
@@ -40,15 +44,14 @@
   /**
    * @typedef {Object} DrawerTab
    * @property {string} id
-   * @property {string} label tab title (the count is added by the drawer)
-   * @property {()=>number} count the number shown in the handle and the tab
+   * @property {string} label tab title (no counts)
    * @property {{el:HTMLElement, update:()=>void}} panel the tab's content
    */
 
   /**
-   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string}, title?:()=>string}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version; title = the version name shown in the drawer header
+   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string}, title?:()=>string, footer?:{el:HTMLElement, update:(visible:boolean)=>void}|null}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version; title = the version name shown in the drawer header; footer = the inline save bar shown under the tabs' content (the host updates it)
    * @returns {{el:HTMLElement, handle:HTMLElement, drawer:HTMLElement, update:()=>void, toggle:()=>boolean, setOpen:(open:boolean)=>void, select:(id:string)=>void, setWidth:(px:number)=>number, getWidth:()=>number, destroy:()=>void}}
-   * update() refreshes the counts, the active tab, the version name, the open state and the tabs' content; Esc closes an open drawer (unless a full-screen screen frame is active).
+   * update() refreshes the active tab, the version name, the open state and the tabs' content; Esc closes an open drawer (unless a full-screen screen frame is active).
    */
   function create(o) {
     const { tabs, state } = o;
@@ -58,20 +61,20 @@
     const viewport = () => root.innerWidth || 1280;
     let width = clampWidth(storedWidth(), viewport());
 
-    const badges = tabs.map((t) => h('span', { class: 'sidedrawer-count', dataset: { tab: t.id } }));
     const handle = h('button', { type: 'button', class: 'btn sidedrawer-handle no-print', 'aria-controls': DRAWER_ID, 'aria-expanded': 'false', onClick: () => setOpen(!state.open) },
-      C.icon('flow'), h('span', { class: 'sidedrawer-handle-title' }, TITLE), h('span', { class: 'sidedrawer-counts' }, badges));
+      C.icon('flow'), h('span', { class: 'sidedrawer-handle-title' }, TITLE));
     const tabBtns = tabs.map((t) => h('button', { type: 'button', role: 'tab', id: tabId(t), 'aria-controls': panelId(t), class: 'seg-btn sidedrawer-tab', onClick: () => select(t.id) }));
     const closeBtn = h('button', { type: 'button', class: 'btn btn-command sidedrawer-close', 'aria-label': 'סגירת הפאנל', onClick: () => setOpen(false, true) }, C.icon('x'), 'סגירה');
     const titleEl = h('h3', { class: 'sidedrawer-title' });
     const panels = tabs.map((t) => h('div', { class: 'sidedrawer-panel', role: 'tabpanel', id: panelId(t), 'aria-labelledby': tabId(t) }, t.panel.el));
     // the resize grip sits on the drawer's physical right edge (the drawer is on the left of the screen)
     const grip = h('div', { class: 'sidedrawer-grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'שינוי רוחב הפאנל', tabIndex: 0, onKeydown: (e) => onGripKey(e), onPointerdown: (e) => startDrag(e) });
-    const drawer = h('aside', { class: 'sidedrawer no-print', id: DRAWER_ID, 'aria-label': tabs.map((t) => t.label).join(' ו') },
+    const drawer = h('aside', { class: 'sidedrawer no-print', id: DRAWER_ID, 'aria-label': TITLE },
       h('div', { class: 'sidedrawer-head' },
-        h('div', { class: 'sidedrawer-head-row' }, titleEl, closeBtn),
+        h('div', { class: 'sidedrawer-head-row' }, h('div', { class: 'sidedrawer-heading' }, h('span', { class: 'sidedrawer-kicker' }, TITLE), titleEl), closeBtn),
         h('div', { class: 'seg sidedrawer-tabs', role: 'tablist', 'aria-label': 'תוכן הפאנל' }, tabBtns)),
       h('div', { class: 'sidedrawer-body' }, panels),
+      o.footer ? o.footer.el : null,
       grip);
     const el = h('div', { class: 'sidedrawer-root no-print' }, handle, drawer);
 
@@ -88,6 +91,7 @@
       drawer.style.width = width + 'px';
       handle.style.left = state.open ? width + 'px' : '';
       if (remember) rememberWidth(width);
+      dock();
       return width;
     }
 
@@ -123,21 +127,25 @@
       paint();
     }
 
+    /** Docks the page: the root's --sidedrawer-w is the open pane's width, removed while it is closed (css/shell.css narrows the sheet by it). */
+    function dock() {
+      const style = root.document.documentElement && root.document.documentElement.style;
+      if (!style || typeof style.setProperty !== 'function') return;
+      if (state.open) { style.setProperty(DOCK_VAR, width + 'px'); style.setProperty(OPEN_VAR, '1'); }
+      else { style.removeProperty(DOCK_VAR); style.removeProperty(OPEN_VAR); }
+    }
+
     function paint() {
-      const counts = tabs.map((t) => t.label + ' (' + t.count() + ')');
-      tabs.forEach((t, i) => {
-        badges[i].textContent = String(t.count());
-        badges[i].setAttribute('title', t.label);
-      });
-      handle.setAttribute('aria-label', TITLE + ': ' + counts.join(' · '));
+      handle.setAttribute('aria-label', TITLE);
       handle.setAttribute('aria-expanded', state.open ? 'true' : 'false');
       handle.className = 'btn sidedrawer-handle no-print' + (state.open ? ' is-open' : '');
       handle.style.left = state.open ? width + 'px' : '';
       titleEl.textContent = o.title ? o.title() : '';
       drawer.hidden = !state.open;
+      dock();
       tabs.forEach((t, i) => {
         const active = t.id === state.tab;
-        tabBtns[i].textContent = counts[i];
+        tabBtns[i].textContent = t.label;
         tabBtns[i].setAttribute('aria-selected', active ? 'true' : 'false');
         tabBtns[i].className = 'seg-btn sidedrawer-tab' + (active ? ' is-active' : '');
         panels[i].hidden = !active;
@@ -156,6 +164,7 @@
     drawer.style.width = width + 'px';
     paint();
     function destroy() {
+      if (state.open) { root.document.documentElement.style.removeProperty(DOCK_VAR); root.document.documentElement.style.removeProperty(OPEN_VAR); } // leaving the form never leaves the page narrowed (the open state itself is kept for a rebuilt form)
       root.document.removeEventListener('keydown', onKey);
       if (root.removeEventListener) root.removeEventListener('resize', onResize);
     }

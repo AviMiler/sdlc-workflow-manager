@@ -37,7 +37,7 @@
       const stale = !TC.holds(ctx, userId, positionId);
       const name = TC.userName(ctx, userId);
       return h('span', { class: 'team-user' + (stale ? ' is-lost' : '') },
-        avatar(name, userId), name,
+        avatar(name, userId), h('span', { class: 'team-user-name' }, name),
         stale ? h('span', { class: 'badge badge-warn team-lost' }, 'אינו מחזיק עוד בתפקיד') : null,
         edit ? h('button', { type: 'button', class: 'link-btn team-remove', 'aria-label': 'הסרת ' + name + ' מ' + TC.label(ctx, positionId), onClick: () => unassign(positionId, userId) }, '\u00d7') : null);
     }

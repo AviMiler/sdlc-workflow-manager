@@ -127,7 +127,7 @@
 .field-row.bg-changed { margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); border-radius: var(--radius-lg); background: var(--bg-changed); }
 .field-row.dirty .field-mark::after { content: ""; position: absolute; inset-inline-start: -10px; top: 24px; width: 4px; height: 4px; border-radius: 50%; background: var(--c-dirty); }
 fieldset.field-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
-fieldset.field-details { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); color: var(--c-muted); }
+fieldset.field-details { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); min-width: 0; max-width: 100%; font-size: var(--fs-sm); color: var(--c-muted); }
 fieldset.field-details input, fieldset.field-details select { height: 28px; font-size: var(--fs-sm); padding-inline-start: var(--sp-2); }
 fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; background-position: left 8px center; background-size: 12px 12px; }
 .na-row { margin-top: var(--sp-2); }
@@ -146,7 +146,7 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .gonogo .list-row > strong { min-width: 90px; }
 .history-section h4 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
 
-@media (max-width: 900px) {
+@container sheet (max-width: 900px) {
   .vbody { grid-template-columns: minmax(0, 1fr); }
   .pipe { position: static; padding: var(--sp-3-5) 0 var(--sp-1); }
   .pipe-cap { display: none; }
@@ -160,7 +160,7 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   .vh-title { font-size: var(--fs-2xl); }
 }
 
-/* ---------- the version side drawer (js/ui/sideDrawer.js): a small fixed vertical handle on the LEFT screen edge (the side nav is on the right, the save bar in the top header) that opens a fixed, animated, drag-resizable drawer below the app header with two tabs. Physical properties on purpose: with writing-mode vertical, logical inset/border properties resolve against the vertical axis. The drawer width and the open handle's left offset are set inline by the script ---------- */
+/* ---------- the team notebook "מחברת צוות" (js/ui/sideDrawer.js): a CARD in the visual language of the page sheet (same gap, radius, shadow and surface), fixed on the LEFT of the window, top and bottom aligned with the sheet (--sheet-gap). While it is open the script sets --sidedrawer-w (its width) and --sidedrawer-open (1) on the root and css/shell.css narrows the sheet by width + one more gap, so the two cards sit side by side. Under 900px it overlays the page instead. The closed state is a small vertical handle tab on the left screen edge; the open pane is closed with its header button (or Esc), so the handle hides while it is open. Physical properties on purpose: with writing-mode vertical, logical inset/border properties resolve against the vertical axis. The pane width is set inline by the script ---------- */
 .sidedrawer-handle {
   position: fixed;
   top: 50%;
@@ -187,28 +187,26 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   border-radius: var(--radius-md) 0 0 var(--radius-md);
   box-shadow: var(--shadow);
   cursor: pointer;
-  transition: left var(--t) var(--ease), background-color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease);
 }
 .sidedrawer-handle:hover { background: var(--c-hover); }
-.sidedrawer-handle.is-open { background: var(--c-primary); color: var(--c-on-primary); border-color: var(--c-primary); }
+.sidedrawer-handle.is-open { display: none; } /* open: the pane's own close button replaces it */
 .sidedrawer-handle .icon { transform: rotate(90deg); color: currentColor; }
-.sidedrawer-counts { display: inline-flex; gap: var(--sp-1); }
-.sidedrawer-count { min-width: 20px; padding: var(--sp-0-5) 0; text-align: center; border-radius: var(--radius-full); background: var(--c-primary-tint-2); color: var(--c-primary-ink); font-size: var(--fs-xs); line-height: 1.2; }
-.sidedrawer-handle.is-open .sidedrawer-count { background: var(--c-on-primary); color: var(--c-primary-ink); }
 .sidedrawer {
   position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  top: var(--sheet-gap);
+  bottom: var(--sheet-gap);
+  left: var(--sheet-gap);
   right: auto;
   z-index: 55;
   display: flex;
   flex-direction: column;
   width: 560px;
-  max-width: 90vw;
+  max-width: calc(100vw - 2 * var(--sheet-gap));
+  overflow: hidden;
   background: var(--c-surface);
-  border-right: 1px solid var(--c-border);
-  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
   animation: sidedrawer-in var(--t) var(--ease);
 }
 .sidedrawer[hidden] { display: none; }
@@ -217,16 +215,31 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   .sidedrawer { animation: none; }
   .sidedrawer-handle { transition: none; }
 }
+@media (max-width: 1199px) {
+  /* narrow windows (the same breakpoint as the sheet margin in shell.css): the pane is a card on top of the page (above the rail strip and the floating save bar), never squeezing the page */
+  .sidedrawer { z-index: 75; max-width: 90vw; box-shadow: var(--shadow-lg); } /* above the floating save bar (70): the pane's own footer does the same job */
+}
 .sidedrawer-grip { position: absolute; top: 0; bottom: 0; right: 0; width: 8px; cursor: ew-resize; touch-action: none; }
 .sidedrawer-grip:hover, .sidedrawer-grip:focus-visible { background: var(--c-primary-soft-border); outline: none; }
-.sidedrawer-head { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--c-border); }
-.sidedrawer-head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.sidedrawer-head { display: flex; flex-direction: column; flex: none; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-3); border-bottom: 1px solid var(--c-border-subtle); }
+.sidedrawer-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.sidedrawer-heading { display: flex; flex-direction: column; gap: var(--sp-0-5); min-width: 0; }
+.sidedrawer-kicker { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--c-muted); }
 .sidedrawer-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidedrawer-tabs { align-self: stretch; }
 .sidedrawer-tabs .seg-btn { flex: 1 1 0; }
 .sidedrawer-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sidedrawer-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .sidedrawer-panel[hidden] { display: none; }
+/* the inline save bar: the footer of the pane, in the flow at the bottom of the card, light with a subtle top border (not floating, not the Ctrl+S target) */
+.savebar.savebar-inline { position: static; translate: none; animation: none; flex: none; justify-content: flex-start; max-width: none; height: auto; margin: 0; padding: var(--sp-3) var(--sp-5); background: transparent; color: var(--c-text); border-radius: 0; box-shadow: none; border-top: 1px solid var(--c-border-subtle); }
+.savebar-inline .savebar-text { margin-inline-end: auto; color: var(--c-muted); }
+.savebar-inline .btn-primary, .savebar-inline .btn-primary:hover:not(:disabled), .savebar-inline .btn-primary:active:not(:disabled) { background: var(--c-btn-primary); color: var(--c-btn-primary-ink); }
+.savebar-inline .btn-ghost { color: var(--c-muted); opacity: 1; }
+.savebar-inline .btn-ghost:hover:not(:disabled) { background: var(--c-hover); color: var(--c-text); opacity: 1; }
+.savebar-inline .btn:focus-visible { box-shadow: var(--ring); }
+.sidelists-scope { display: flex; }
+.sidelists-scope-choice { display: flex; }
 .screens-panel, .sidelists-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .screens-body { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1 1 auto; min-height: 0; padding: var(--sp-4); overflow-y: auto; }
 .screens-list-view, .screens-viewer-view { display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -267,13 +280,13 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 
 /* ---------- team tab: roles table + managers ---------- */
 .team-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-6) 28px; padding: var(--sp-6) 0; }
-.team-roles { flex: 999 1 560px; min-width: 0; }
+.team-roles { flex: 999 1 560px; min-width: 0; container-type: inline-size; } /* container-type: the rows below react to the width of THIS column (a docked notebook or the sidebar narrows it, not the window) */
 .team-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-3); }
 .team-title-row h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -.2px; }
 .team-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-md); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 .team-roles > p.muted { margin: var(--sp-1) 0 var(--sp-4); max-width: 68ch; }
 .team-table { border: 1px solid var(--c-border); border-radius: var(--radius-lg); overflow: hidden; }
-.team-head, .team-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 160px; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+.team-head, .team-row { display: grid; grid-template-columns: minmax(var(--sp-12), 170px) minmax(0, 1fr) minmax(var(--sp-12), 160px); align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
 .team-head { min-height: 38px; background: var(--c-table-head); font-size: var(--fs-xs); color: var(--c-faint); font-weight: var(--fw-medium); }
 .team-row { min-height: 58px; border-top: 1px solid var(--c-border-subtle); }
 .team-head + .team-row { border-top: 0; }
@@ -281,9 +294,11 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .team-pos { display: flex; align-items: center; gap: var(--sp-2); }
 .team-pos-name { font-family: var(--font); font-weight: var(--fw-bold); letter-spacing: 0; }
 .team-users { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
-.team-user { display: inline-flex; align-items: center; gap: var(--sp-2); height: 34px; padding-inline: var(--sp-1-5) var(--sp-3); border-radius: var(--radius-full); background: var(--c-surface-3); color: var(--c-text); font-size: var(--fs-md); }
+.team-user { max-width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-2); height: 34px; padding-inline: var(--sp-1-5) var(--sp-3); border-radius: var(--radius-full); background: var(--c-surface-3); color: var(--c-text); font-size: var(--fs-md); }
 .team-user.is-lost { outline: 1px dashed var(--c-warn-accent); }
-.team-lost { margin-inline-start: var(--sp-1); }
+.team-user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-user .avatar, .team-remove { flex: none; }
+.team-lost { margin-inline-start: var(--sp-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-remove { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: var(--radius-full); color: var(--c-faint); font-size: var(--fs-md); line-height: 1; }
 .team-remove:hover { background: var(--c-danger); color: var(--c-on-primary); }
 .need { height: 34px; padding: 0 var(--sp-3); border: 1px dashed var(--c-warn-accent); border-radius: var(--radius-full); background: var(--bg-warn); color: var(--c-warn); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
@@ -304,6 +319,10 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
 .team-create-row { display: grid; gap: var(--sp-2); padding-block: var(--sp-2); border-bottom: 1px solid var(--c-border); }
 .team-create-pos { font-weight: var(--fw-semibold); }
 @media (max-width: 760px) {
+  .team-head { display: none; }
+  .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+}
+@container (max-width: 640px) {
   .team-head { display: none; }
   .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
 }

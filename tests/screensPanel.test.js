@@ -38,7 +38,7 @@ async function open(screens, opts) {
 const panel = (app) => ofClass(app.$('view'), 'screens-panel')[0];
 const handle = (app) => ofClass(app.$('view'), 'sidedrawer-handle')[0];
 const drawer = (app) => ofClass(app.$('view'), 'sidedrawer')[0];
-const screensTab = (app) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && /^מסכים מקושרים \(\d+\)$/.test(textOf(n).trim()))[0];
+const screensTab = (app) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && /^מסכים$/.test(textOf(n).trim()))[0];
 /** opens the drawer (if closed) on the linked screens tab (the second tab of the one side drawer) */
 const openScreens = (app) => { if (drawer(app).hidden) click(handle(app)); click(screensTab(app)); };
 const shown = (app) => !drawer(app).hidden && panel(app).parent.hidden === false;
@@ -56,10 +56,10 @@ async function addScreen(app, name, url) {
   await flush();
 }
 
-test('the linked screens are the second tab of the side drawer: the handle and the tab show the number of visible screens', async () => {
+test('the linked screens are the second tab of the notebook; neither the handle nor the tab shows a count', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_bbbbbbbb: scr('מחסן', { hidden: true }) });
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (1)');
-  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'מחברת צוות');
+  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים');
   assert.strictEqual(shown(app), false);
   openScreens(app);
   assert.strictEqual(shown(app), true);
@@ -87,7 +87,6 @@ test('a valid add creates a screen:scr_* element, shows it, and saving writes it
   assert.match(dirty(app)[0], /^screen:scr_[a-z0-9]{8}$/);
   assert.strictEqual(rows(app).length, 1);
   assert.match(textOf(rows(app)[0]), /קופה/);
-  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
   click(byText(app.$('view'), 'button', 'שמור'));
   await flush();
   const disk = app.mem.peek('versions/' + VFILE).linkedScreens;
@@ -130,7 +129,6 @@ test('hiding a saved screen sets hidden (never deletes); "הצג מוסתרים"
   assert.strictEqual(app.session.get('screen:scr_aaaaaaaa').hidden, true);
   assert.deepStrictEqual(dirty(app), ['screen:scr_aaaaaaaa']);
   assert.strictEqual(rows(app).length, 0);
-  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (0)');
   click(btn(panel(app), 'הצג מוסתרים (1)'));
   assert.strictEqual(rows(app).length, 1);
   click(btn(rows(app)[0], 'שחזור'));
@@ -202,7 +200,6 @@ test('closing the drawer with its own button updates the handle (aria-expanded)'
 
 test('a damaged linkedScreens entry does not stop the form from opening; the panel warns how many were skipped', async () => {
   const app = await open({ scr_aaaaaaaa: scr('קופה'), scr_nullnull: null, bad_key: scr('x'), scr_arrarray: [] });
-  assert.strictEqual(textOf(screensTab(app)).trim(), 'מסכים מקושרים (1)');
   openScreens(app);
   assert.strictEqual(rows(app).length, 1);
   assert.match(textOf(ofClass(panel(app), 'screens-warning')[0]), /3 מסכים מקושרים פגומים דולגו/);

@@ -98,6 +98,7 @@
       if (k === 'na') { if (v) lines.push('לא רלוונטי: ' + (v.reason || '')); return; }
       if (k === 'noContent') { if (v) lines.push('אין תוכן: ' + (v.reason || '')); return; }
       if (isRow && k === 'order') return;
+      if (isScreen && 'type' in content && k === 'owner') return; // the owner of a personal side list is a raw user id: not content to compare
       if (isRow && k === 'hidden') { if (v === true) lines.push(isScreen ? 'הוסתר' : 'הוסרה'); return; }
       if (k === 'data' && v && typeof v === 'object') { lines.push.apply(lines, linesOf(v)); return; }
       if (!isEmpty(v)) lines.push((KEY_LABELS[k] || k) + ': ' + formatValue(v));
@@ -142,10 +143,10 @@
 
   /**
    * Human label for a dirty path, for conflict and error messages.
-   * @param {Object} doc document the path belongs to @param {string} path
+   * @param {Object} doc document the path belongs to @param {string} path @param {string} [viewer] the signed-in user's id: a personal side list of ANOTHER user is not named (its id is shown instead)
    * @returns {string} Hebrew label; the raw path when it cannot be resolved
    */
-  function pathLabel(doc, path) {
+  function pathLabel(doc, path, viewer) {
     let p;
     try { p = P.parsePath(path); } catch (e) { return path; }
     if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
@@ -159,7 +160,7 @@
     if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
     if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
     if (p.kind === 'sideList' || p.kind === 'sideEntry') {
-      const sl = SL.list(doc, { includeHidden: true }).find((x) => x.id === p.listId);
+      const sl = SL.list(doc, { includeHidden: true, viewer }).find((x) => x.id === p.listId);
       const base = 'רשימת צד: ' + (sl && sl.name ? sl.name : p.listId);
       if (p.kind === 'sideList') return base;
       return base + ' (שורה: ' + (sl && sl.el.entries && sl.el.entries[p.key] ? L.rowTitle(SL.asItem(sl), p.key) : p.key) + ')';

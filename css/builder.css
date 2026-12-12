@@ -27,23 +27,23 @@
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
 }
-/* desktop: a fixed-height workspace; each pane scrolls on its own (below 1181px the page scrolls as one, see the rules after this block).
+/* desktop: a fixed-height workspace; each pane scrolls on its own (when the editor is 1000px wide or less the page scrolls as one, see the rules after this block).
    --builder-chrome = everything above the builder (page padding, view header, toolbar, host-specific tabs), tuned per host. */
-.structure-editor { --builder-chrome: 262px; }
+.structure-editor { --builder-chrome: 262px; container-type: inline-size; } /* the layout below reacts to the width the editor really gets (the rail, a docked team notebook or a narrow sheet take room from it), not to the window */
 .structure-host { --builder-chrome: 400px; }
-@media (min-width: 1181px) {
+@container (min-width: 1001px) {
   .builder { height: calc(100vh - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
   .b-outline, .b-canvas, .b-inspector, .b-preview-process {
     position: static; height: 100%; max-height: none; min-height: 0;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
   }
 }
-@media (max-width: 1180px) {
+@container (max-width: 1000px) {
   /* keep the inspector beside the canvas (it edits what you just clicked); the outline moves above as a full-width strip */
   .builder { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
   .b-outline { grid-column: 1 / -1; position: static; max-height: none; }
 }
-@media (max-width: 760px) {
+@container (max-width: 760px) {
   .builder, .builder.is-preview { grid-template-columns: minmax(0, 1fr); }
   .b-outline { position: static; max-height: none; }
 }

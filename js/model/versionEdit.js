@@ -145,6 +145,25 @@
     return Object.keys(keys).length;
   }
 
+  /** @param {string} path @returns {boolean} the path belongs to the team notebook (a side list or its row, or a linked screen) */
+  const isNotebookPath = (path) => path.indexOf('sidelist:') === 0 || path.indexOf('screen:') === 0;
+
+  /** @param {{dirty:Object}} session @returns {string[]} the pending paths of the team notebook only: side lists and their rows, linked screens */
+  const notebookDirtyPaths = (session) => Object.keys(session.dirty).filter(isNotebookPath);
+
+  /**
+   * "N unsaved changes" of the team notebook alone: a side list with its rows counts once, each screen once; form, team and structure edits are not counted.
+   * @param {{dirty:Object}} session @returns {number}
+   */
+  function notebookDirtyCount(session) {
+    const keys = {};
+    notebookDirtyPaths(session).forEach((path) => {
+      const p = parseOrNull(path);
+      keys[p && (p.kind === 'sideList' || p.kind === 'sideEntry') ? 'sidelist:' + p.listId : path] = true;
+    });
+    return Object.keys(keys).length;
+  }
+
   /**
    * Status icon of a field row.
    * @param {Object} item field with def and value @param {{locked?:boolean, waiting?:string[]}} state locked = closed by a dependency; waiting = positions the field waits to have staffed
@@ -216,7 +235,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

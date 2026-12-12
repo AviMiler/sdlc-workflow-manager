@@ -85,7 +85,7 @@
     // stageId = the stage shown; routeStage = the one written to the hash (only a stage the user picked, or one the link named: the hash of an untouched page stays as it was)
     const requestedStage = typeof routeParams.stage === 'string' ? routeParams.stage : null;
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, panels: [], saveBar: null, stageId: requestedStage, routeStage: null, teamBadge: null, teamBtn: null,
-      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, details: null, readProblem: null,
+      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false, scope: 'all' }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, drawerFooter: null, details: null, readProblem: null,
       problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
     if (TABS.indexOf(routeParams.tab) !== -1) view.tab = routeParams.tab;
     const editor = root.VT.ui.StructureEditor.create({
@@ -105,6 +105,7 @@
       view.header.update();
       view.header.setDirty(marks.meta ? marks.meta.dirty : 0);
       view.drawer.update();
+      if (view.drawerFooter) view.drawerFooter.update(!readOnly); // the notebook's own save footer: same pending count, shown on every tab of the page
       view.details.update();
       if (view.teamTab) view.teamTab.update();
       view.stepper.update(view.stageId, marks);
@@ -199,7 +200,7 @@
       const sideListsEditable = !archived && (!ctx.access || ctx.access.canUseSideLists(session.base));
       const notice = notOnTeam() ? 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine() : null;
       // the drawer (with its linked-screen iframes) is kept across redraws while what its panels were built with is unchanged: moving or re-creating an iframe reloads it and loses where the user navigated
-      const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens]);
+      const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens, ctx.user ? ctx.user.id : null]); // the user: personal side lists are shown per viewer
       const keepDrawer = !!view.drawer && view.drawerKey === drawerKey;
       if (!keepDrawer) {
         view.drawerKey = drawerKey;
@@ -209,15 +210,22 @@
         });
         view.screensPanel = root.VT.ui.screensPanel.create({ session, readOnly: readOnly || !p.screens, state: view.screens, onChange: () => updateAll(), isStale: (id) => view.stale.indexOf('screen:' + id) !== -1 });
       }
-      // one drawer per version (the fixed handle on the screen edge opens it): tab 1 the side lists, tab 2 the linked screens
+      // one pane per version, the team notebook (the fixed handle on the screen edge opens it, docked beside the page): tab 1 the side lists, tab 2 the linked screens; its footer is a second save bar over the same session
       if (!keepDrawer) {
         if (view.drawer) view.drawer.destroy();
+        // the footer shows only while the notebook's OWN items (side lists, rows, linked screens) are pending and counts only those; the page keeps one primary save, the floating bar.
+        // Its "שמור" is the same session save (the whole pending set is written, like the floating bar); its "ביטול" drops only the notebook's pending items, never the form's.
+        view.drawerFooter = readOnly ? null : root.VT.ui.versionSaveBar.create({
+          session, inline: true, countOf: VE.notebookDirtyCount, discardText: 'לבטל את השינויים שלא נשמרו במחברת (רשימות ומסכים)? שינויים אחרים בטופס יישארו. הפעולה אינה הפיכה.',
+          onSave: guard('שמירה', save), onDiscard: () => { VE.notebookDirtyPaths(session).forEach((p) => { if (session.dirty[p]) session.discard(p); }); draw(); }
+        });
         view.drawer = root.VT.ui.sideDrawer.create({
           state: view.drawerState,
           title: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
+          footer: view.drawerFooter,
           tabs: [
-            { id: 'sidelists', label: 'רשימות צד', count: () => root.VT.sideLists.visibleCount(session.working), panel: view.sideListsPanel },
-            { id: 'screens', label: 'מסכים מקושרים', count: () => root.VT.linkedScreens.visibleCount(session.working), panel: view.screensPanel }
+            { id: 'sidelists', label: 'רשימות', panel: view.sideListsPanel },
+            { id: 'screens', label: 'מסכים', panel: view.screensPanel }
           ]
         });
       }

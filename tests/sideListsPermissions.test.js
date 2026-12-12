@@ -192,6 +192,63 @@ test('list content: only name, type, config, hidden, order; metadata keys and en
   assert.strictEqual(run({ [LP]: cd(withProto) }).invalid.length, 1, 'a reserved key in the content');
 });
 
+// ---------- share scope: the optional `owner` (UI-level privacy only; the file stays readable by anyone) ----------
+
+const personalContent = (owner, over) => listContent(Object.assign({ owner }, over || {}));
+const storedPersonal = () => versionDoc((d) => { d.sideLists[LST] = Object.assign(el(personalContent(D1.id)), { entries: {} }); });
+
+test('owner: a new list may carry owner = the saving user\'s id; another user\'s id, a blank, a non-string and a missing-actor mismatch are refused', () => {
+  const add = (content, ctxOver) => RQ.requiredObjects({ 'sidelist:lst_cccccccc': added(content) }, versionDoc(), Object.assign({ file: FILE, actor: D1 }, ctxOver || {}));
+  assert.deepStrictEqual(add(personalContent(D1.id)).invalid, [], 'own id');
+  assert.strictEqual(add(personalContent(D1.id)).requirements.length, 1, 'still the member-or-manager tier');
+  assert.strictEqual(add(personalContent(D2.id)).invalid.length, 1, 'someone else\'s id cannot be forged');
+  [personalContent(''), personalContent('   '), personalContent(5), personalContent(null), personalContent({ id: D1.id }), personalContent(['x'])].forEach((c, i) => {
+    assert.strictEqual(add(c).invalid.length, 1, 'malformed owner #' + i);
+  });
+  assert.deepStrictEqual(add(listContent()).invalid, [], 'no owner = shared');
+});
+
+test('owner: when the authorizer has no actor identity only the type is validated (a non-empty string passes, a number does not)', () => {
+  const add = (content) => RQ.requiredObjects({ 'sidelist:lst_cccccccc': added(content) }, versionDoc(), { file: FILE });
+  assert.deepStrictEqual(add(personalContent('usr_anyone01')).invalid, []);
+  assert.strictEqual(add(personalContent(5)).invalid.length, 1);
+  assert.strictEqual(add(personalContent('')).invalid.length, 1);
+});
+
+test('owner: on a stored list it can be neither changed, nor added to a shared list, nor removed from a personal one; a rename or hide that keeps it passes', () => {
+  const personal = storedPersonal();
+  const edit = (content, d) => run({ [LP]: cd(content) }, d).invalid.length;
+  assert.strictEqual(edit(personalContent(D1.id, { name: 'שם חדש' }), personal), 0, 'rename keeps the owner');
+  assert.strictEqual(edit(personalContent(D1.id, { hidden: true }), personal), 0, 'hide keeps the owner');
+  assert.strictEqual(edit(personalContent(D2.id), personal), 1, 'changed to someone else');
+  assert.strictEqual(edit(personalContent(D1.id.replace('1', '9')), personal), 1, 'changed to any other value');
+  assert.strictEqual(edit(listContent(), personal), 1, 'removed: a personal list cannot be made shared');
+  assert.strictEqual(edit(personalContent(D1.id), versionDoc()), 1, 'added to a shared list: it cannot be made personal');
+  assert.strictEqual(edit(listContent({ name: 'שם חדש' }), versionDoc()), 0, 'a shared list stays editable');
+});
+
+test('owner: a row write into a personal list needs the same tier as any side-list row (UI privacy is not an access rule)', () => {
+  const r = run({ [RP]: cd(rowContent('x')) }, storedPersonal());
+  assert.deepStrictEqual(r.invalid, []);
+  assert.strictEqual(r.requirements[0].anyOf[0].tier, 'member-or-manager');
+});
+
+test('owner (end to end): a member saves a personal list as himself; forging another member as owner, or re-assigning / dropping the owner later, is refused and nothing is written', async () => {
+  const w = await world();
+  const c = w.client(D1);
+  assert.strictEqual(await status(save(w, c, { 'sidelist:lst_cccccccc': personalContent(D2.id) })), 'forbidden', 'D1 cannot create a list owned by D2');
+  assert.strictEqual(doc(w).sideLists.lst_cccccccc, undefined);
+  assert.strictEqual(await status(save(w, c, { 'sidelist:lst_cccccccc': personalContent(D1.id) })), 'saved');
+  assert.strictEqual(doc(w).sideLists.lst_cccccccc.owner, D1.id);
+  assert.strictEqual(doc(w).sideLists.lst_cccccccc.by.id, D1.id);
+  assert.strictEqual(await status(save(w, c, { 'sidelist:lst_cccccccc': personalContent(D1.id, { name: 'שם אחר' }) })), 'saved', 'rename');
+  assert.strictEqual(await status(save(w, c, { 'sidelist:lst_cccccccc': personalContent(D2.id, { name: 'שם אחר' }) })), 'forbidden', 're-assign');
+  assert.strictEqual(await status(save(w, c, { 'sidelist:lst_cccccccc': listContent({ name: 'שם אחר' }) })), 'forbidden', 'make it shared');
+  assert.strictEqual(await status(save(w, c, { [LP]: personalContent(D1.id) })), 'forbidden', 'make a shared list personal');
+  assert.strictEqual(doc(w).sideLists.lst_cccccccc.owner, D1.id);
+  assert.strictEqual(doc(w).sideLists[LST].owner, undefined);
+});
+
 test('row content: only hidden, order and data (a plain object); metadata, entries and extra keys are refused; the row\'s list must exist (stored, or added in this very save)', () => {
   const bad = (content, dirty, d) => run(Object.assign({ [RP]: cd(content) }, dirty || {}), d).invalid.length;
   assert.strictEqual(bad(rowContent()), 0);

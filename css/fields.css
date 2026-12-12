@@ -178,12 +178,15 @@
 .unit-input { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .unit-input .unit { padding: 0 var(--sp-2-5); line-height: 24px; border-radius: var(--radius-full); background: var(--c-hover); color: var(--c-muted); font-size: var(--fs-xs); }
 /* link widget (js/ui/linkButton.js): a valid web url is a button, anything else is text + "העתק"; "שינוי" reveals the inputs; print shows only the plain url text */
-.link-widget { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); max-width: 100%; }
-.link-edit, .link-view { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
-.link-edit input { flex: 1 1 200px; min-width: 0; }
-.link-btn { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-.link-text { overflow-wrap: anywhere; }
-.link-copy { cursor: pointer; }
+/* one line: url text (ltr, ellipsis) + compact actions; inputs shrink (min-width 0) so a narrow cell or pane never wraps or overlaps the actions */
+.link-widget { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; }
+.link-edit, .link-view { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1 1 auto; }
+.link-edit { flex-wrap: wrap; }
+.link-edit input { flex: 1 1 120px; min-width: 0; }
+.link-btn { flex: 0 1 auto; min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; display: inline-block; line-height: var(--control-h-sm); }
+.link-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-copy, .link-change { flex: none; white-space: nowrap; cursor: pointer; }
+.link-empty { flex: none; }
 .link-print { display: none; }
 
 /* ---------- test results ---------- */
@@ -271,7 +274,9 @@
 .lw-nc input[type="text"] { min-width: 200px; }
 .lw-stale { margin: 0; }
 .lw-screen { display: flex; flex-direction: column; gap: var(--sp-2); }
-.lw-table td, .lw-table th { vertical-align: middle; }
+.lw-table td, .lw-table th { vertical-align: middle; min-width: 0; }
+.lw-table td.lw-kind-link { min-width: 220px; }
+.lw-add, .lw-foot .btn { flex: none; white-space: nowrap; }
 .lw-table td input[type="text"], .lw-table td input[type="number"], .lw-table td input[type="date"], .lw-table td input[type="datetime-local"], .lw-table td select { width: 100%; min-width: 90px; }
 .lw-table td.lw-kind-bool { width: 1%; text-align: center; }
 .lw-table td.lw-kind-number input { min-width: 70px; }

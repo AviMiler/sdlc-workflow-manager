@@ -124,7 +124,13 @@ body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
   background: var(--c-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sheet);
+  /* docked team notebook (js/ui/sideDrawer.js): while its card is open the sheet starts after the card's width plus one more gap (the pane is on the physical left); under 1200px the pane overlays instead (the sheet would be left with less than ~600px, too narrow for the version page, team and structure tabs) */
+  margin-left: calc(var(--sheet-gap) * (1 + var(--sidedrawer-open, 0)) + var(--sidedrawer-w, 0px));
+  transition: margin-left var(--t) var(--ease);
+  container: sheet / inline-size; /* version-page layouts react to the room the SHEET has (rail, docked notebook), not to the window; it does not turn position:fixed children into sheet-relative ones */
 }
+@media (max-width: 1199px) { .sheet-host { margin-left: var(--sheet-gap); } }
+@media (prefers-reduced-motion: reduce) { .sheet-host { transition: none; } }
 /* sign-in / folder screens: no rail, no sheet chrome */
 body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none; border-radius: 0; box-shadow: none; }
 

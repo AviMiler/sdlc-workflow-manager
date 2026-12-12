@@ -96,7 +96,7 @@ const stageCard = (app, title) => ofClass(app.$('view'), 'b-stage').find((n) => 
 const fieldCard = (app, label) => ofClass(app.$('view'), 'b-field').find((n) => titleIn(n, 'b-field-label') === label);
 const fieldLabels = (stage) => ofClass(stage, 'b-field').map((n) => titleIn(n, 'b-field-label'));
 const inspectorOf = (app) => ofClass(app.$('view'), 'b-inspector')[0];
-const savebarOf = (app) => ofClass(app.$('view'), 'savebar')[0];
+const savebarOf = (app) => ofClass(app.$('view'), 'savebar').find((n) => !hasClass(n, 'savebar-inline')); // the page's own bar, not the notebook's footer
 const menuItem = (root, label) => findAll(root, (n) => n.attrs.role === 'menuitem' && textOf(n).trim() === label)[0];
 /** Opens the "⋯" menu named `menuName` inside `card` and picks `label`. */
 const pickMenu = (card, menuName, label) => { click(btnNamed(card, menuName)); click(menuItem(card, label)); };

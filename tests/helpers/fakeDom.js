@@ -43,6 +43,8 @@ function createFakeDocument() {
     removeEventListener(type, fn) { doc.listeners[type] = (doc.listeners[type] || []).filter((x) => x !== fn); }
   };
   doc.documentElement = doc.createElement('html');
+  // the root element's style takes custom properties (like CSSStyleDeclaration): the side pane docks the page through `--sidedrawer-w`
+  doc.documentElement.style = { props: {}, setProperty(k, v) { this.props[k] = String(v); }, removeProperty(k) { delete this.props[k]; }, getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(this.props, k) ? this.props[k] : ''; } };
   return doc;
 }
 
