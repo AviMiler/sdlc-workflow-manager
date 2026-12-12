@@ -37,8 +37,8 @@ const B1 = actor('usr_dba00001');
 const OUT = actor('usr_out00001');
 const LOST = actor('usr_lost0001');
 
-const approved = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
-const fillOf = (text) => ({ data: { text }, na: null, dueDate: null, assignee: null });
+const approved = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null };
+const fillOf = (text) => ({ data: { text }, na: null, dueDate: null });
 
 /**
  * The version: the fixtures' 2 stages (dev: Code Review, Branch, Smoke; qa: approval; qa+dba: go/no-go) plus a field for all members, a position-counted approval ("all": qa and dba) and an
@@ -234,7 +234,7 @@ test('criterion 8 (bypass): a member of one position cannot clear the no-go of a
   itemOf(d, 'itm_appr0002').def.allowNA = true;
   const w = await world({ doc: d });
   assert.strictEqual((await save(w, w.client(B1), { 'item:itm_gng00001.value.entries.dba': { data: { vote: 'no_go', comment: 'x' } } })).status, 'saved');
-  const na = { data: {}, na: { reason: 'לא רלוונטי' }, dueDate: null, assignee: null };
+  const na = { data: {}, na: { reason: 'לא רלוונטי' }, dueDate: null };
   assert.strictEqual((await save(w, w.client(Q1), { 'item:itm_gng00001.value': na })).status, 'forbidden', 'qa saves na on the go/no-go');
   assert.strictEqual((await save(w, w.client(Q1), { 'item:itm_appr0002.value': na })).status, 'forbidden', 'and on the "everyone" approval');
   assert.strictEqual((await save(w, w.client(MGR), { 'item:itm_gng00001.value': na })).status, 'forbidden', 'nobody else either');

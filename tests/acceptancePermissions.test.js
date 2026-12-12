@@ -122,7 +122,7 @@ test('criterion 2: the team is per version: a team member acts only in its own v
   const w = await world();
   const fillIn = (file, who) => { // each caller writes its own text, so an allowed save is a real change and a refused one is not a no-op
     const base = read(w.fs, 'versions/' + file);
-    return saveEdit(w.client(who), 'versions/' + file, base, { ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: who.id }, na: null, dueDate: null, assignee: null } });
+    return saveEdit(w.client(who), 'versions/' + file, base, { ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: who.id }, na: null, dueDate: null } });
   };
   assert.strictEqual((await fillIn(FILE_A, DEV)).status, 'saved');
   assert.strictEqual((await fillIn(FILE_A2, DEV)).status, 'forbidden', 'a sibling version of the same system');
@@ -141,7 +141,7 @@ test('criterion 3: an object in none of the user roles is refused even for a mem
   const dev = await saveEdit(w.client(DEV), 'versions/' + FILE_A, base, rename);
   assert.strictEqual(dev.status, 'forbidden');
   assert.deepStrictEqual(dev.denied.map((d) => d.objects), [['version.meta.edit']]);
-  const out = await saveEdit(w.client(OUT), 'versions/' + FILE_A, base, { ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: 'x' }, na: null, dueDate: null, assignee: null } });
+  const out = await saveEdit(w.client(OUT), 'versions/' + FILE_A, base, { ['item:' + base.stages[0].items[0].id + '.value']: { data: { text: 'x' }, na: null, dueDate: null } });
   assert.strictEqual(out.status, 'forbidden', 'OUT holds dev but is not on the team of this version');
   assert.strictEqual((await saveEdit(w.client(ADMIN), 'versions/' + FILE_A, base, rename)).status, 'saved', 'scope.all');
   assert.strictEqual(read(w.fs, 'versions/' + FILE_A).meta.name.value, 'שם חדש');
@@ -184,7 +184,7 @@ test('criterion 7: a user who is not assigned to the approving position cannot a
   const base = read(w.fs, 'versions/' + FILE_A);
   const find = (label) => { for (const s of base.stages) for (const i of s.items) if (i.def.label === label) return i; throw new Error(label); };
   const appr = find('אישור QA');
-  const approve = { ['item:' + appr.id + '.value']: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null } };
+  const approve = { ['item:' + appr.id + '.value']: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null } };
   assert.strictEqual((await saveEdit(w.client(DEV), 'versions/' + FILE_A, base, approve)).status, 'forbidden', 'DEV is on the team but at dev, not at the approving position qa');
   assert.strictEqual((await saveEdit(w.client(QA), 'versions/' + FILE_A, base, approve)).status, 'saved');
   const gng = find('החלטת Go/No-Go');

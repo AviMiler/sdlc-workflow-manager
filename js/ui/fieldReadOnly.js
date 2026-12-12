@@ -1,4 +1,4 @@
-// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the due date / assignee line.
+// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the due date line and the responsible people (derived from the field's team positions, never typed).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -96,10 +96,20 @@
     }
   }
 
-  /** @param {Object} item @param {Object} env @returns {HTMLElement} "יעד: <date> · אחראי: <name>" as plain text ("—" for an empty one) */
+  /**
+   * @param {Object} item @param {Object} env FieldEnv (env.doc() supplies the version team)
+   * @returns {string} the people who perform the field, derived from its performers: the names of the holders of its positions, "כל חברי הגירסה" for "all", "—" when nobody (unstaffed, damaged)
+   */
+  function responsibleText(item, env) {
+    const names = TEAM.performersOf(item, TEAM.teamIndex(env.doc())).map((id) => O.userName(env.ctx, id));
+    if (!names.length) return EMPTY;
+    return TEAM.performersSpec(item).mode === 'all' ? 'כל חברי הגירסה' : names.join(', ');
+  }
+
+  /** @param {Object} item @param {Object} env @returns {HTMLElement} "יעד: <date> · אחראי: <names>" as plain text ("—" for an empty one) */
   function planning(item, env) {
     const v = item.value || {};
-    return h('span', { class: 'field-planning-ro' }, 'יעד: ' + (v.dueDate || EMPTY) + ' · אחראי: ' + (v.assignee ? O.userName(env.ctx, v.assignee) : EMPTY));
+    return h('span', { class: 'field-planning-ro' }, 'יעד: ' + (v.dueDate || EMPTY) + ' · אחראי: ' + responsibleText(item, env));
   }
 
   /** @param {Object} item @returns {HTMLElement|null} the "not relevant" reason as a note line, null when the field is relevant */
@@ -110,5 +120,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldReadOnly = { render, planning, naNote };
+  VT.ui.fieldReadOnly = { render, planning, responsibleText, naNote };
 })(window);

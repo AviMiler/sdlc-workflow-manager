@@ -103,7 +103,7 @@ test('a scope.all holder acts in a version of a system they are not a member of'
 
 test('approval decisions need an assignment to the approving position; a go/no-go vote needs its own slot', async () => {
   const w = world();
-  const approve = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
+  const approve = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null };
   const withoutPosition = await saveAs(w, EDITOR, 'item:itm_appr0001.value', approve);
   assert.strictEqual(withoutPosition.status, 'forbidden');
   assert.deepStrictEqual(withoutPosition.denied.map((d) => d.reason), ['not-listed']);
@@ -443,12 +443,12 @@ test('filling a field is decided on the STORED team: adding yourself to the team
   const w = world({ version: makeVersion([]), users });
   const dirty = {};
   M.markDirty(dirty, w.version, 'team:dev:' + EDITOR.id, { hidden: false }, '');
-  M.markDirty(dirty, w.version, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null, assignee: null }, '');
+  M.markDirty(dirty, w.version, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null }, '');
   const both = await w.store.save(VFILE, { base: w.version, dirty, actor: EDITOR });
   assert.strictEqual(both.status, 'forbidden');
   assert.ok(both.denied.some((x) => x.reason === 'not-listed'));
-  assert.strictEqual((await saveAs(w, EDITOR, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null, assignee: null })).status, 'forbidden', 'an owner who is not on the team');
-  assert.strictEqual((await saveAs(w, ADMIN, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null, assignee: null })).status, 'forbidden', 'scope.all does not perform');
+  assert.strictEqual((await saveAs(w, EDITOR, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null })).status, 'forbidden', 'an owner who is not on the team');
+  assert.strictEqual((await saveAs(w, ADMIN, 'item:itm_task0001.value', { data: { done: true }, na: null, dueDate: null })).status, 'forbidden', 'scope.all does not perform');
 });
 
 test('loadPermissions reports missing, ok, corrupt, newer and bad shape', async () => {

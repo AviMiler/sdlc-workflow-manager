@@ -9,7 +9,7 @@ const { DANA, T0, makeVersionDoc } = require('./helpers/fixtures.js');
 
 function setValue(doc, itemId, content) {
   const f = P.findItem(doc, itemId);
-  f.item.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, content), DANA, T0);
+  f.item.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, content), DANA, T0);
 }
 function setDef(doc, itemId, patch) {
   const f = P.findItem(doc, itemId);

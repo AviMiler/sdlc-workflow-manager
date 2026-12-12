@@ -34,7 +34,7 @@ test('formatDateTime renders local dd/mm/yyyy hh:mm', () => {
 
 test('describeContent shows a lone value plainly and labels data fields with Hebrew booleans', () => {
   assert.strictEqual(F.describeContent({ value: 'testing' }), 'testing');
-  assert.strictEqual(F.describeContent({ data: { done: true }, na: null, dueDate: null, assignee: null }), 'בוצע: כן');
+  assert.strictEqual(F.describeContent({ data: { done: true }, na: null, dueDate: null }), 'בוצע: כן');
   assert.strictEqual(F.describeContent({ data: { done: false } }), 'בוצע: לא');
 });
 

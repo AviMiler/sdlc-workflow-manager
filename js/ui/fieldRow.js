@@ -1,4 +1,4 @@
-// One field row of the version form (checklist style: status icon, label with "חובה" and positions · type, then the editor): label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
+// One field row of the version form (checklist style: status icon, label with "חובה" and positions · type, then the editor): label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date and the responsible people (derived from the team), "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,7 +11,6 @@
   const FMT = root.VT.format;
   const SET = root.VT.settings;
   const C = root.VT.ui.controls;
-  const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
   const TEAM = root.VT.team;
   const CMP = root.VT.compute;
@@ -20,7 +19,7 @@
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
-   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date and assignee of this field (version manager or performer); absent = like canPerform
+   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date of this field (version manager or performer); absent = like canPerform
    * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
@@ -127,11 +126,13 @@
       }), reason) : null;
       return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), naBox);
     }
-    /** Due date and assignee inputs of a user who may edit planning data. */
+    let responsible = null;
+    const responsibleText = () => root.VT.ui.fieldReadOnly.responsibleText(item(), env);
+    /** Due date input of a user who may edit planning data, beside the responsible people as text (derived from the team positions of the field). */
     function buildDetailsBox() {
       const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
-      const assignee = C.select(O.userOptions(ctx, item().value && item().value.assignee), (item().value && item().value.assignee) || '', (v) => { session.patch(valuePath, { assignee: v || null }); o.onChange(); });
-      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', assignee);
+      responsible = h('span', { class: 'field-responsible' }, responsibleText());
+      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', responsible);
     }
     // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
     const valueSlot = h('div', { class: 'field-value' });
@@ -157,6 +158,8 @@
       } else if (shown.details !== 'edit') {
         root.VT.dom.mount(detailsSlot, buildDetailsBox());
         shown.details = 'edit';
+      } else {
+        responsible.textContent = responsibleText();
       }
     }
     paintValue();
@@ -186,7 +189,7 @@
       waitingText.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
       waitingLine.hidden = !waiting.length;
       paintValue();
-      // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data; others see them as text
+      // the due date stays editable at all times (dependency locks and "not applicable" do not close it) for whoever may edit planning data; others see it as text
       paintDetails();
       const info = VE.updateInfo(item());
       updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';

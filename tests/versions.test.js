@@ -66,8 +66,9 @@ test('the version is a deep copy: editing it never touches the template object',
   assert.strictEqual(JSON.stringify(tpl), before);
 });
 
-test('dueDate is computed from dueOffsetDays and the planned release; null otherwise', () => {
+test('dueDate is computed from dueOffsetDays and the planned release; null otherwise; a new value holds exactly data, na and dueDate (no assignee)', () => {
   const v = make();
+  assert.deepStrictEqual(Object.keys(E.contentOf(label(v, 'Branch').value)).sort(), ['data', 'dueDate', 'na']);
   assert.strictEqual(label(v, 'Code Freeze').value.dueDate, '2026-12-06');
   assert.strictEqual(label(v, 'Branch').value.dueDate, null);
   assert.strictEqual(label(make(regular(), { plannedRelease: '' }), 'Code Freeze').value.dueDate, null);

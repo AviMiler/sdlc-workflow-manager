@@ -213,7 +213,7 @@ test('moveStageTo puts a stage at an index and renumbers only the stages whose o
 test('duplicateField adds a fresh copy right after the source: new id, "(עותק)" label, rev 1, no origin, visible, empty value in a version', () => {
   const doc = makeVersionDoc();
   doc.stages[0].items[0].def.order = 10; doc.stages[0].items[1].def.order = 20; doc.stages[0].items[2].def.order = 30;
-  doc.stages[0].items[0].value = E.applyChange(doc.stages[0].items[0].value, { data: { done: true }, na: null, dueDate: null, assignee: null }, DANA, T0);
+  doc.stages[0].items[0].value = E.applyChange(doc.stages[0].items[0].value, { data: { done: true }, na: null, dueDate: null }, DANA, T0);
   const s = open(doc);
   const id = ST.duplicateField(s, 'itm_task0001', YOSI, T2);
   assert.match(id, /^itm_[a-z0-9]{8}$/);
@@ -271,7 +271,7 @@ test('duplicateStage in a version copies no values and the copy saves as new sta
   const fs = createFakeFs();
   const store = createStorage(fs);
   const doc = makeVersionDoc();
-  doc.stages[1].items[1].value = E.applyChange(doc.stages[1].items[1].value, { data: { x: 1 }, na: null, dueDate: null, assignee: null }, DANA, T0);
+  doc.stages[1].items[1].value = E.applyChange(doc.stages[1].items[1].value, { data: { x: 1 }, na: null, dueDate: null }, DANA, T0);
   fs.put('versions/v.json', JSON.stringify(doc));
   const s = open(fs.peek('versions/v.json'));
   const id = ST.duplicateStage(s, 'stg_bbbbbbbb', YOSI, T2);

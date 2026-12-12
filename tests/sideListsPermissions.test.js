@@ -407,7 +407,7 @@ test('this is no bypass of field performers: a team member who does not perform 
   const w = await world();
   const stage = doc(w).stages[0];
   const task = stage.items.find((i) => i.id === 'itm_task0001');
-  const r = await save(w, w.client(D1), { 'item:itm_appr0001.value': { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null } });
+  const r = await save(w, w.client(D1), { 'item:itm_appr0001.value': { data: { decision: 'approved', comment: '' }, na: null, dueDate: null } });
   assert.strictEqual(r.status, 'forbidden', 'the approval belongs to qa');
   assert.ok(task);
 });

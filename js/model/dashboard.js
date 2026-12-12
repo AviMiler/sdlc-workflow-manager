@@ -22,7 +22,7 @@
   const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, tag:string|string[], assignee:string, from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
+   * @typedef {{product:string, status:string, tag:string|string[], assignee:string (a user responsible in the version: a team member of a field's position, or the assignee of a list_tasks row), from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -59,12 +59,16 @@
     return out;
   }
 
-  /** @param {Object} doc valid version document @returns {string[]} distinct assignee user ids over visible fields of visible stages, including the assignees of counted list_tasks rows */
+  /**
+   * @param {Object} doc valid version document
+   * @returns {string[]} distinct user ids responsible in the version: the team members of the positions of every visible field of a visible stage (the field's performers; "all" = the whole team), then the assignees of counted list_tasks rows.
+   *   A value.assignee left in an old file is ignored. This is what the dashboard person filter matches.
+   */
   function assigneeIdsOf(doc) {
     const seen = {};
+    const idx = TEAM.teamIndex(doc);
     C.visibleStages(doc).forEach((s) => C.visibleValueItems(s).forEach((i) => {
-      const a = i.value && i.value.assignee;
-      if (nonBlank(a)) seen[a] = true;
+      TEAM.performersOf(i, idx).forEach((u) => { seen[u] = true; });
       if (i.def.type === 'list_tasks') L.countedRows(i).forEach((r) => { if (nonBlank(r.data.assignee)) seen[r.data.assignee] = true; });
     }));
     return Object.keys(seen);
@@ -328,13 +332,15 @@
   }
 
   /**
-   * Open fields of active versions that are mine: I am its assignee, or I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open).
+   * Open fields of active versions that are mine: I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open); a value.assignee left in an old file is ignored.
    * An unstaffed field is nobody's task. In addition every open counted row of a list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date),
    * placed before the field's own entry; every open row of a visible side list_tasks assigned to me follows the field entries (kind 'row', sideList: true, stageName "רשימות צד", itemId = the list id, label = the list name); and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
    * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null}} [opts] settings supply the system owners (for staff tasks)
-   * @returns {({kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
-   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'performer'|'slot', rowId?:string, rowTitle?:string}
+   * @returns {({kind:'field', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:boolean, reason:'performer'|'slot'}
+   *   |{kind:'row', versionId:string, versionName:string, stageId:string|null, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:false, assignee:string, reason:'assignee', rowId:string, rowTitle:string, sideList?:true}
    *   |{kind:'staff', versionId:string, versionName:string, positionId:string, lockedCount:number, reason:'staff'})[]} in document order
    */
   function myTasks(docs, user, now, opts) {
@@ -352,12 +358,11 @@
           }));
         }
         if (C.isItemComplete(item)) return;
-        const assignee = item.value && nonBlank(item.value.assignee) ? item.value.assignee : null;
-        const reason = assignee !== null && assignee === user.id ? 'assignee' : teamReason(item, idx, user);
+        const reason = teamReason(item, idx, user);
         if (!reason) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
-          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason
+          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), reason
         });
       }));
       SL.openTasksFor(doc, user.id).forEach((t) => out.push({

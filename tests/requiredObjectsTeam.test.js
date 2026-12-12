@@ -76,14 +76,14 @@ test('a whole add carries valid performers: a stage carries none; a value field 
 
 test('a whole add with a value filled in (the session folds a fill of a pending add into it) also needs the perform tier on the add\'s own performers, and the slot tier for its entries', () => {
   const entries = { qa: E.newElement({ data: { vote: 'go', comment: '' } }, DANA, T0) };
-  const value = Object.assign(E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, DANA, T0), { entries });
+  const value = Object.assign(E.newElement({ data: {}, na: null, dueDate: null }, DANA, T0), { entries });
   const gng = { def: { type: 'gonogo', label: 'x', config: { rule: 'all' } }, access: el({ performers: ['qa', 'dba'] }), value };
   const res = run({ 'item:itm_new00001': added(gng) });
   assert.deepStrictEqual(res.invalid, []);
   assert.deepStrictEqual(res.requirements.filter((r) => r.path === 'item:itm_new00001').map((r) => r.anyOf[0].tier || r.anyOf[0].object), ['version.structure.edit', 'perform', 'slot']);
   const stray = run({ 'item:itm_new00001': added(Object.assign({}, gng, { value: Object.assign({}, value, { entries: { dev: entries.qa } }) })) });
   assert.strictEqual(stray.invalid.length, 1, 'an entry of a position the new field does not list');
-  const empty = run({ 'item:itm_new00001': added({ def: { type: 'text', label: 'x' }, access: el({ performers: ['dev'] }), value: E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, DANA, T0) }) });
+  const empty = run({ 'item:itm_new00001': added({ def: { type: 'text', label: 'x' }, access: el({ performers: ['dev'] }), value: E.newElement({ data: {}, na: null, dueDate: null }, DANA, T0) }) });
   assert.deepStrictEqual(empty.requirements.filter((r) => r.path === 'item:itm_new00001').map((r) => r.anyOf[0].object), ['version.structure.edit'], 'an empty value needs nothing more');
 });
 
@@ -91,9 +91,9 @@ test('a go/no-go or an "all" approval value cannot carry a not-relevant mark or 
   const doc = fresh();
   const itemOf = (d2, id) => d2.stages.reduce((acc, st) => acc.concat(st.items), []).find((i) => i.id === id);
   const bad = (id, content) => run({ ['item:' + id + '.value']: d(content) }, doc).invalid.map((x) => x.reason);
-  const na = { data: {}, na: { reason: 'לא רלוונטי' }, dueDate: null, assignee: null };
+  const na = { data: {}, na: { reason: 'לא רלוונטי' }, dueDate: null };
   assert.deepStrictEqual(bad('itm_gng00001', na), ['forbidden-content'], 'go/no-go');
-  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null, noContent: { reason: 'x' }, dueDate: null, assignee: null }), ['forbidden-content'], 'no content');
+  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null, noContent: { reason: 'x' }, dueDate: null }), ['forbidden-content'], 'no content');
   itemOf(doc, 'itm_appr0001').def.config = { approvalMode: 'all' };
   itemOf(doc, 'itm_appr0001').access.performers = ['qa', 'dba'];
   assert.deepStrictEqual(bad('itm_appr0001', na), ['forbidden-content'], 'approval of kind "all"');
@@ -101,9 +101,22 @@ test('a go/no-go or an "all" approval value cannot carry a not-relevant mark or 
   itemOf(doc, 'itm_appr0001').def.config = {};
   assert.deepStrictEqual(bad('itm_appr0001', na), [], 'a plain approval keeps its NA');
   itemOf(doc, 'itm_appr0001').def.config = { approvalMode: 'all' };
-  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null, dueDate: '2026-12-31', assignee: null }), [], 'a due date alone is fine');
-  const withNa = { def: { type: 'gonogo', label: 'x', config: { rule: 'all' } }, access: el({ performers: ['qa', 'dba'] }), value: Object.assign(E.newElement({ data: {}, na: { reason: 'x' }, dueDate: null, assignee: null }, DANA, T0), {}) };
+  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null, dueDate: '2026-12-31' }), [], 'a due date alone is fine');
+  const withNa = { def: { type: 'gonogo', label: 'x', config: { rule: 'all' } }, access: el({ performers: ['qa', 'dba'] }), value: Object.assign(E.newElement({ data: {}, na: { reason: 'x' }, dueDate: null }, DANA, T0), {}) };
   assert.strictEqual(run({ 'item:itm_new00001': added(withNa) }).invalid.length, 1, 'a new go/no-go cannot be added already marked not relevant');
+});
+
+test('the planning exception covers the due date only: a value write that changes just dueDate also accepts the version manager; any other change (data, na, a new assignee key) needs the performer tier alone', () => {
+  const doc = fresh();
+  const textItem = doc.stages[0].items.find((i) => i.id === 'itm_text0001');
+  const tiersOf = (content) => only(run({ 'item:itm_text0001.value': d(content) }, doc), 'item:itm_text0001.value').anyOf.map((a) => a.tier);
+  const stored = E.contentOf(textItem.value);
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31' })), ['perform', 'manager'], 'only the due date changed');
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31', data: { text: 'x' } })), ['perform'], 'data changed too');
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31', na: { reason: 'x' } })), ['perform'], 'na changed too');
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { assignee: 'usr_other001' })), ['perform'], 'the manager can no longer set an assignee: the key is not planning data');
+  textItem.value = el({ data: {}, na: null, dueDate: null, assignee: 'usr_stale0001' });
+  assert.deepStrictEqual(tiersOf({ data: {}, na: null, dueDate: '2026-12-31', assignee: 'usr_stale0001' }), ['perform', 'manager'], 'a stored legacy assignee that stays as it is does not block a due-date change');
 });
 
 test('a stage has no access list in any file: stage:<id>.access is invalid', () => {

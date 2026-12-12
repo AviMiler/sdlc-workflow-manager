@@ -144,7 +144,7 @@ test('canPerform: "all" means every team member (any position) and not a non-mem
   assert.strictEqual(TEAM.canPerform('usr_out', itemOf(doc, 'everyone'), idx), false);
 });
 
-test('canPerform: a field whose position nobody holds is locked for everyone; the assignee of the value changes nothing', () => {
+test('canPerform: a field whose position nobody holds is locked for everyone; a legacy value.assignee changes nothing', () => {
   const doc = world(); const idx = TEAM.teamIndex(doc);
   const lonely = itemOf(doc, 'lonely');
   lonely.value = Object.assign({}, meta, { data: {}, na: null, dueDate: null, assignee: 'usr_qa' });
