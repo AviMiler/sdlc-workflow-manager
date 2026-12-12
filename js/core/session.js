@@ -46,7 +46,7 @@
         if (!P.setAt(s.working, path, el)) {
           // a dynamic-list row written before the field has any value element: create an empty one locally (merge does the same on disk)
           const p = P.parsePath(path);
-          if (p.kind === 'entry' && P.ensureItemValue(s.working, p.itemId, E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, actor, now()))) P.setAt(s.working, path, el);
+          if (p.kind === 'entry' && P.ensureItemValue(s.working, p.itemId, E.newElement({ data: {}, na: null, dueDate: null }, actor, now()))) P.setAt(s.working, path, el);
         }
       }
     }

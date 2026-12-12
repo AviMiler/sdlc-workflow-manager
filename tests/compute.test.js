@@ -12,7 +12,7 @@ const NOW = '2026-12-01T12:00:00.000Z';
 /** Sets value content of an item in a doc (test-side shortcut). */
 function setValue(doc, itemId, content, entries) {
   const f = P.findItem(doc, itemId);
-  f.item.value = Object.assign(E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, content), DANA, T0), entries ? { entries } : {});
+  f.item.value = Object.assign(E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, content), DANA, T0), entries ? { entries } : {});
 }
 const setDef = (doc, itemId, patch) => {
   const f = P.findItem(doc, itemId);

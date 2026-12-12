@@ -169,7 +169,7 @@ VersionTracker/
 }
 ```
 - `value.na`: `null` או `{ "reason": "..." }`.
-- `value.dueDate` (`YYYY-MM-DD`, מחושב מ־`dueOffsetDays` ביצירה, ניתן לעריכה) ו־`value.assignee` (מזהה משתמש): חלק מאלמנט ה־`item.value`.
+- `value.dueDate` (`YYYY-MM-DD`, מחושב מ־`dueOffsetDays` ביצירה, ניתן לעריכה): חלק מאלמנט ה־`item.value`. `value.assignee` הוסר (2026-12-12): האחראי נגזר מתפקידי השדה והצוות; מפתח ישן בנתונים נתעלם ממנו, בלי מיגרציה.
 - סוג שדה (`def.type`) אינו ניתן לשינוי אחרי היצירה.
 - `config.pattern` בשדה `text` משפיע על "הושלם". תלות `block` בשלב ללא שדות חובה נחשבת מתקיימת.
 - הערה חובה בדריסה (`requireNoteOnOverride`) חלה על כל סוגי האלמנטים, חוץ ממילוי ראשון של ערך ריק. היא לא חלה על תבניות (אין להן `meta`).
@@ -278,7 +278,7 @@ VersionTracker/
 - **`settings.owners`**: `{ "<prd>:<usr>": element{hidden} }`, נתיב `owner:<prd>:<usr>`, בניהול `products.manage`. הקובץ נשאר `schemaVersion` 2, ו־`owners` אופציונלי.
 - **ערכי אישור (`approval`):** "רגיל" (`any`): `value.data.decision` כמו תמיד. "של כולם" (`all`): `value.entries.<positionId>.data = { decision, comment }`, תת־ערך לכל תפקיד; הושלם כשלכל תפקיד של השדה יש `approved`, נדחה כשתפקיד כלשהו `rejected`. רשומות של תפקיד שהוסר מהשדה מתעלמים מהן; תפקיד שנוסף חסר ולכן מחזיר ל"לא הושלם". האישור שייך לתפקיד: הוא נשאר אחרי החלפת משובץ, וה־`by` של תת־הערך שומר מי אישר.
 - **go/no-go** (`value.entries.<positionId>`): מפתח = מזהה התפקיד בלבד (אין עוד `u-<userId>`). כל משובץ לתפקיד מצביע בשמו. בשדות שנספרים לפי תפקיד (go/no-go, אישור `all`) `value.na` ו־`value.noContent` אינם מכובדים.
-- **אכיפה בשמירה (דרגות, `permissionsRequiredAccess.js` + `versionAccess.js`):** `team:*` ו־`manager:*` ← דרגת מנהל (מנהל גירסה, אחראי מערכת, `scope.all`), ושיבוץ חדש רק של משתמש פעיל שמחזיק בתפקיד ושהתפקיד הוא תפקיד של הגירסה; `item:<id>.access` בגירסה ← `version.structure.edit` (בתבנית `template.edit`); ערך שדה ← `perform` (משובץ לתפקיד השדה או "all" ומשובץ כלשהו); אישור או הצבעה בתפקיד ← `slot` (משובץ לאותו תפקיד). אין עקיפה למנהל, לאחראי מערכת או ל־`scope.all`. עם `enforcement` כבוי הממשק לא נועל שדות לא משובצים, אך אישור והצבעה נבדקים תמיד (`applyDecision`, סיבות הדחייה `unstaffed`, `not-slot`, `role`).
+- **אכיפה בשמירה (דרגות, `permissionsRequiredAccess.js` + `versionAccess.js`):** `team:*` ו־`manager:*` ← דרגת מנהל (מנהל גירסה, אחראי מערכת, `scope.all`), ושיבוץ חדש רק של משתמש פעיל שמחזיק בתפקיד ושהתפקיד הוא תפקיד של הגירסה; `item:<id>.access` בגירסה ← `version.structure.edit` (בתבנית `template.edit`); ערך שדה ← `perform` (משובץ לתפקיד השדה או "all" ומשובץ כלשהו); אישור או הצבעה בתפקיד ← `slot` (משובץ לאותו תפקיד). אין עקיפה למנהל, לאחראי מערכת או ל־`scope.all`. חריג יחיד: שמירה שנוגעת רק ב־`value.dueDate` של שדה מתקבלת גם מדרגת מנהל. עם `enforcement` כבוי הממשק לא נועל שדות לא משובצים, אך אישור והצבעה נבדקים תמיד (`applyDecision`, סיבות הדחייה `unstaffed`, `not-slot`, `role`).
 - **יצירת גירסה (אכיפה בשמירה):** `schemaVersion: 3`; `origin.createdBy` = המבצע; `managers` בדיוק היוצר; `team` רק משובצים תקפים (מחזיקי התפקיד, תפקיד של הגירסה); המבנה תואם לתבנית: שלבים ושדות, **והגדרות השלבים והשדות (`def`) זהות לתבנית**, ו־`item.access` זהה; ערכים ריקים; סטטוס `planning`; התבנית קיימת וגלויה. (ידוע: `rules`, `linkedScreens` ו־`meta` לא מושווים לתבנית.)
 - **משיכה משדה ושכפול:** שדה שנמשך מהתבנית או משוכפל מקבל את `performers` שלו; `performers` פגום מדולג.
 - **הוסרו:** `members` (ו־`via`), `requests`, `stage:<id>.access`, `responsible`, `approvers`, `restrict`, `suggested`, `meta.releaseManager`, והאובייקטים `version.view` / `version.export` / `version.create` / `version.fill`.

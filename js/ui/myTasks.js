@@ -1,4 +1,4 @@
-// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team (or named assignee), open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version into cards (number, health pill, relative due date), overdue/blocked highlighted; each row's "פתיחה" opens the version at the field's stage (`stage` route param), staff entries on the team tab.
+// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team, open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version into cards (number, health pill, relative due date), overdue/blocked highlighted; each row's "פתיחה" opens the version at the field's stage (`stage` route param), staff entries on the team tab.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -26,7 +26,8 @@
     return groups;
   }
 
-  const REASON_TEXT = { assignee: 'אני האחראי', performer: 'לפי הצוות', slot: 'התפקיד שלי' };
+  /** the badge of a field entry (a list row has its own: "משימה ברשימה") */
+  const REASON_TEXT = { performer: 'לפי הצוות', slot: 'התפקיד שלי' };
 
   /**
    * Where "פתיחה" goes: a field or list row opens its stage, a staff entry the team tab, a side-list row the version.
@@ -88,7 +89,7 @@
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))
-          : h('div', { class: 'card' }, VT.ui.controls.emptyState({ icon: 'check', title: 'אין משימות פתוחות עבורך.', text: 'שדות בגירסאות פעילות שאתם משובצים לבצע, או שאתם האחראים בהם, יופיעו כאן.' })));
+          : h('div', { class: 'card' }, VT.ui.controls.emptyState({ icon: 'check', title: 'אין משימות פתוחות עבורך.', text: 'שדות בגירסאות פעילות שאתם משובצים לבצע בצוות הגירסה יופיעו כאן.' })));
     }
 
     async function load() {

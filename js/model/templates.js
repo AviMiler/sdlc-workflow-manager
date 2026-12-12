@@ -66,7 +66,7 @@
     };
     const item = { id: o.id || IDS.newId('itm', o.rng), def: E.newElement(def, actor, now) };
     if (props.access && !display) item.access = E.newElement(props.access, actor, now);
-    if (o.withValue && !display) item.value = E.newElement({ data: {}, na: null, dueDate: null, assignee: null }, actor, now);
+    if (o.withValue && !display) item.value = E.newElement({ data: {}, na: null, dueDate: null }, actor, now);
     return item;
   }
 

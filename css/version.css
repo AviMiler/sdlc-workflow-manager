@@ -87,7 +87,7 @@
 .stage-field:last-child { border-bottom: 0; }
 .stage-empty { margin: var(--sp-4) 0; }
 .stage-pager { display: flex; justify-content: space-between; margin-top: var(--sp-3-5); font-weight: var(--fw-medium); }
-.stage.is-locked .stage-field .field-label, .stage.is-locked .stage-field .field-editor:not(.field-details) { opacity: .6; } /* due date / assignee stay at full strength: they remain editable in a locked stage */
+.stage.is-locked .stage-field .field-label, .stage.is-locked .stage-field .field-editor:not(.field-details) { opacity: .6; } /* the due date stays at full strength: it remains editable in a locked stage */
 
 /* ---------- status icons (js/ui/statusIcon.js) ---------- */
 .si { flex: none; }
@@ -127,8 +127,7 @@
 .field-row.dirty .field-mark::after { content: ""; position: absolute; inset-inline-start: -10px; top: 24px; width: 4px; height: 4px; border-radius: 50%; background: var(--c-dirty); }
 fieldset.field-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field-details { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); min-width: 0; max-width: 100%; font-size: var(--fs-sm); color: var(--c-muted); }
-fieldset.field-details input, fieldset.field-details select { height: 28px; font-size: var(--fs-sm); padding-inline-start: var(--sp-2); }
-fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; background-position: left 8px center; background-size: 12px 12px; }
+fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-inline-start: var(--sp-2); }
 .na-row { margin-top: var(--sp-2); }
 /* a field the user may not edit is data (SPEC 5.10): plain text, no frame, no cursor change, no focus ring; a locked field shows "—" */
 .field-readonly { line-height: 1.45; cursor: default; }

@@ -24,8 +24,8 @@ const STRUCT = a('usr_struct01'); // holds structure.edit (and dev), on the team
 const CHIEF = a('usr_chief001'); // scope.all, not on the team
 const VF = 'versions/' + PRD + '__4.2.0__ab12.json';
 const DEFAULT_TEAM = ['dev:' + MGR.id, 'dev:' + MEMBER.id, 'qa:' + QA.id, 'dev:' + STRUCT.id];
-const TASK_VALUE = { data: { done: true }, na: null, dueDate: null, assignee: null };
-const DECIDE = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
+const TASK_VALUE = { data: { done: true }, na: null, dueDate: null };
+const DECIDE = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null };
 
 function world(over) {
   const x = over || {};
@@ -90,12 +90,12 @@ test('the manager tier is not a layer A object: a manager cannot change performe
 test('a field is performed only by the team members of its positions; assigning and replacing a person moves every field of the position at once', async () => {
   const w = world();
   assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_task0001.value': TASK_VALUE })), 'saved');
-  assert.strictEqual(await status(save(w, QA, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'qa does not perform a dev field');
+  assert.strictEqual(await status(save(w, QA, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'qa does not perform a dev field');
   const plain = a('usr_plain0001');
-  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'not assigned yet');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'not assigned yet');
   assert.strictEqual(await status(save(w, OWNER, { ['team:dev:' + MEMBER.id]: { hidden: true }, 'team:dev:usr_plain0001': { hidden: false } })), 'saved', 'replacing the person');
-  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'saved');
-  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_text0001.value': { data: { text: 'y' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the replaced person lost it');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_text0001.value': { data: { text: 'y' }, na: null, dueDate: null } })), 'forbidden', 'the replaced person lost it');
 });
 
 test('an unstaffed position locks its fields for everyone: owner, manager and scope.all included', async () => {
@@ -215,7 +215,7 @@ test('a damaged team map ([], "x", null) closes every field; the manager repairs
     const label = JSON.stringify(bad);
     const w = world({ mutate: (v) => { v.team = bad; } });
     assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'forbidden', 'nobody is on a damaged team: ' + label);
-    assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the manager is no bypass: ' + label);
+    assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'the manager is no bypass: ' + label);
     assert.strictEqual(await status(save(w, MGR, { ['team:qa:' + QA.id]: { hidden: false } })), 'saved', 'the manager repairs the map: ' + label);
     assert.deepStrictEqual(Object.keys(disk(w, VF).team), ['qa:' + QA.id], label);
     assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'saved', 'the assigned person fills: ' + label);

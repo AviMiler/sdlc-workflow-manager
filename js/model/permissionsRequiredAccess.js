@@ -108,12 +108,12 @@
     if (becomesVisible) res.requirements.push({ path, anyOf: [tier('holders', { userIds: [parsed.userId], positions: [parsed.positionId] })] });
   }
 
-  /** @param {*} v the value element of a new field @returns {boolean} nothing filled in: no data, no NA, no assignee, no "no content" mark, no entries (a due date is computed, not entered) */
+  /** @param {*} v the value element of a new field @returns {boolean} nothing filled in: no data, no NA, no "no content" mark, no entries (a due date is computed, not entered) */
   function valueIsEmpty(v) {
     if (v === undefined) return true;
     if (!isPlain(v)) return false;
     const c = E.contentOf(v);
-    return E.isEmptyValueContent(c) && (c.assignee === null || c.assignee === undefined) && (v.entries === undefined || (isPlain(v.entries) && Object.keys(v.entries).length === 0));
+    return E.isEmptyValueContent(c) && (v.entries === undefined || (isPlain(v.entries) && Object.keys(v.entries).length === 0));
   }
 
   /** @param {*} el a def element of the new version @param {Object} defs template def contents by id @param {string} id @returns {boolean} the def is exactly the template's (fails closed when the template fact is missing) */

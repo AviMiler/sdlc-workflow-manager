@@ -89,7 +89,7 @@ test('releasing under an enforce gate with blockers is blocked outright; the pre
   doc.stages.forEach((s) => s.items.forEach((i) => { if (i.id !== 'itm_task0001') i.def = el(Object.assign(E.contentOf(i.def), { hidden: true })); }));
   const blocked = one(run({ 'meta.status': d({ value: 'released' }) }, doc), 'meta.status');
   assert.ok(blocked.some((r) => r.gate === 'blocked'), 'task is block-level and not done');
-  const withFill = run({ 'meta.status': d({ value: 'released' }), 'item:itm_task0001.value': d({ data: { done: true }, na: null, dueDate: null, assignee: null }) }, doc);
+  const withFill = run({ 'meta.status': d({ value: 'released' }), 'item:itm_task0001.value': d({ data: { done: true }, na: null, dueDate: null }) }, doc);
   assert.ok(!one(withFill, 'meta.status').some((r) => r.gate === 'blocked'), 'completing the field in the same save clears the gate');
 });
 
@@ -143,7 +143,7 @@ test('a team change in the same save never grants: the perform tier carries the 
 });
 
 test('an approval decision (kind "any") is a perform of the field, a comment edit too', () => {
-  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }) });
+  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null }) });
   assert.deepStrictEqual(only(decide, 'item:itm_appr0001.value').anyOf, [{ tier: 'perform', spec: spec(['qa']), team: TI() }]);
 });
 
@@ -157,7 +157,7 @@ test('a go/no-go vote needs the slot tier of its own position; a position the fi
   const legacyKey = run({ ['item:itm_gng00001.value.entries.u-' + YOSI.id]: d({ data: { vote: 'go', comment: '' } }) });
   assert.strictEqual(legacyKey.invalid[0].reason, 'role-not-configured', 'a per-user slot does not exist any more');
   const sameVote = fresh();
-  sameVote.stages[1].items[0].value = el({ data: {}, na: null, dueDate: null, assignee: null });
+  sameVote.stages[1].items[0].value = el({ data: {}, na: null, dueDate: null });
   sameVote.stages[1].items[0].value.entries = { qa: el({ data: { vote: 'go', comment: '' } }) };
   assert.strictEqual(only(run({ 'item:itm_gng00001.value.entries.qa': d({ data: { vote: 'go', comment: 'later' } }) }, sameVote), 'item:itm_gng00001.value.entries.qa').anyOf[0].tier, 'slot', 'a comment-only edit of a slot belongs to whoever may act for it');
 });
@@ -422,7 +422,7 @@ test('creating a version: every field is the template\'s with exactly its perfor
   assert.strictEqual(create(heading, tplFacts(heading, { itm_head0001: null })).invalid.length, 1, 'a display-only field with performers');
   const stageAccess = newVersion(); stageAccess.stages[0].access = el({ performers: ['dev'] });
   assert.strictEqual(bad(stageAccess), 1, 'a stage has no list');
-  const filled = newVersion(); filled.stages[0].items[0].value = el({ data: { done: true }, na: null, dueDate: null, assignee: null });
+  const filled = newVersion(); filled.stages[0].items[0].value = el({ data: { done: true }, na: null, dueDate: null });
   assert.strictEqual(bad(filled), 1, 'a new version starts with no values');
   const extraField = newVersion(); const facts = tplFacts(extraField);
   extraField.stages[0].items.push(Object.assign({}, extraField.stages[0].items[0], { id: 'itm_notintpl1' }));

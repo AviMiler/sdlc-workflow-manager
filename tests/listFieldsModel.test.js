@@ -203,10 +203,10 @@ test('existing field entries carry kind "field"; row entries come before the fie
   assert.ok(D.myTasks([makeVersionDoc()], { id: 'u', roles: ['dev'] }, NOW).every((t) => t.kind === 'field'));
 });
 
-test('assigneeIds of a version row include assignees of counted list_tasks rows', () => {
+test('assigneeIds of a version row hold the team members of the field positions, then the assignees of counted list_tasks rows', () => {
   const doc = tasksDoc({ row_aaaaaaaa: task('א', YOSI.id, 'open'), row_bbbbbbbb: task('ב', DANA.id, 'open', null, { hidden: true }), row_cccccccc: task('', 'usr_empty001', 'open') });
   const built = D.buildDashboard([{ file: 'f.json', state: 'ok', doc }], { productName: (i) => i, userName: (i) => i }, NOW);
-  assert.deepStrictEqual(built.rows[0].assigneeIds, [YOSI.id]);
+  assert.deepStrictEqual(built.rows[0].assigneeIds, ['usr_ops00001', YOSI.id], 'the ops holder (field performers), then the counted row assignee; the hidden and the untitled rows add nobody');
 });
 
 // ---------- format ----------

@@ -39,7 +39,7 @@ test('cells that Excel would run as formulas are neutralised, plain numbers are 
 test('versionCsv: header plus one row per visible value field with all spec columns', () => {
   const doc = makeVersionDoc();
   const f = P.findItem(doc, 'itm_task0001').item;
-  f.value = E.applyChange(f.value, { data: { done: true }, na: null, dueDate: null, assignee: null }, DANA, T1, 'בוצע');
+  f.value = E.applyChange(f.value, { data: { done: true }, na: null, dueDate: null }, DANA, T1, 'בוצע');
   const out = CSV.versionCsv(doc, ctx);
   assert.strictEqual(out.charCodeAt(0), 0xfeff);
   const lines = out.slice(1).split('\r\n');

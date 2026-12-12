@@ -8,7 +8,7 @@ const E = require('../js/core/elements.js');
 const { makeVersionDoc, item, DANA, T0 } = require('./helpers/fixtures.js');
 
 const VFILE = 'ver_rowstates.json';
-const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, value), DANA, T0); return it; };
+const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, value), DANA, T0); return it; };
 
 async function open(items) {
   const app = await H.bootSignedIn();

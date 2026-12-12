@@ -19,7 +19,7 @@ function setMeta(doc, key, value) {
 }
 function setValue(doc, itemId, content) {
   doc.stages.forEach((s) => s.items.forEach((i) => {
-    if (i.id === itemId) i.value = E.applyChange(i.value, Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, content), DANA, T1, '');
+    if (i.id === itemId) i.value = E.applyChange(i.value, Object.assign({ data: {}, na: null, dueDate: null }, content), DANA, T1, '');
   }));
 }
 function setDef(target, patch) {
@@ -70,7 +70,7 @@ test('filterRows: product falls back to the product name when the row has no pro
   assert.strictEqual(ids(D.filterRows(rows, { product: 'פורטל' }, NOW)), 'x');
 });
 
-test('filterRows: assignee matches rows that list the user among their field assignees', () => {
+test('filterRows: the person filter matches rows that list the user among their responsible people (assigneeIds)', () => {
   assert.strictEqual(ids(D.filterRows(R, { assignee: 'u2' }, NOW)), 'ab');
   assert.strictEqual(ids(D.filterRows(R, { assignee: 'u1' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { assignee: 'nobody' }, NOW)), '');
@@ -293,12 +293,13 @@ test('myTasks: a field whose positions nobody holds is nobody\'s task, and a dam
   assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW)), []);
 });
 
-test('myTasks: being the assignee is enough even off the team; assignee is reported', () => {
+test('myTasks: a field is mine only through the version team: reason is "performer" (or "slot"), and a legacy value.assignee is ignored', () => {
   const d = mk({}, ['qa:' + QA.id]);
   setValue(d, 'itm_appr0001', { assignee: YOSI.id });
-  const t = D.myTasks([d], { id: YOSI.id }, NOW);
-  assert.deepStrictEqual(taskIds(t), ['itm_appr0001']);
-  assert.deepStrictEqual([t[0].assignee, t[0].reason], [YOSI.id, 'assignee']);
+  assert.deepStrictEqual(D.myTasks([d], { id: YOSI.id }, NOW), [], 'a named assignee off the team gets nothing');
+  const qa = D.myTasks([d], QA, NOW).find((x) => x.itemId === 'itm_appr0001');
+  assert.strictEqual(qa.reason, 'performer', 'the team position holder still gets it, whoever the stale key names');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(qa, 'assignee'), false, 'a field entry carries no assignee');
   assert.strictEqual(D.myTasks([mk({}, TEAM3)], DEV, NOW).find((x) => x.itemId === 'itm_text0001').reason, 'performer');
 });
 
@@ -456,18 +457,31 @@ test('splitEntries: empty list', () => {
 });
 
 test('buildDashboard: one enriched row per good document, warnings for the rest, summarize never sees bad input', () => {
-  const d = mk({ notes: 'חשוב', plannedRelease: '2026-12-19' });
-  setValue(d, 'itm_task0001', { assignee: YOSI.id });
+  const d = mk({ notes: 'חשוב', plannedRelease: '2026-12-19' }, ['dev:' + YOSI.id, 'qa:usr_b', 'dba:usr_c']);
   setValue(d, 'itm_appr0001', { data: { decision: 'rejected' } });
   const { rows, docs, warnings } = D.buildDashboard([okEntry(d, 'x.json'), { file: 'c.json', state: 'corrupt', error: 'e' }, { file: 'n.json', state: 'newer', doc: {} }], ctx, NOW);
   assert.strictEqual(rows.length, 1);
   assert.strictEqual(docs.length, 1);
   assert.strictEqual(warnings.length, 2);
   const r = rows[0];
-  assert.deepStrictEqual([r.file, r.productId, r.notes, r.assigneeIds, r.productName, r.isMine], ['x.json', 'prd_a1b2c3d4', 'חשוב', [YOSI.id], 'מערכת גבייה', true]);
+  assert.deepStrictEqual([r.file, r.productId, r.notes, r.assigneeIds, r.productName, r.isMine], ['x.json', 'prd_a1b2c3d4', 'חשוב', [YOSI.id, 'usr_b', 'usr_c'], 'מערכת גבייה', true]);
   assert.deepStrictEqual(r.alertList.map((a) => a.kind).sort(), ['pastDue', 'rejected']);
   assert.strictEqual(D.filterRows(rows, { assignee: YOSI.id }, NOW).length, 1);
   assert.strictEqual(D.filterRows(rows, { text: 'חשוב' }, NOW).length, 1);
+});
+
+test('buildDashboard: assigneeIds are the team members of the positions of the visible fields; a hidden field, an unused position and a legacy value.assignee add nobody', () => {
+  const ids = (doc) => D.buildDashboard([okEntry(doc, 'x.json')], ctx, NOW).rows[0].assigneeIds;
+  const d = mk({}, ['dev:usr_a', 'qa:usr_b', 'dba:usr_c', 'ops:usr_unused']);
+  setValue(d, 'itm_text0001', { assignee: 'usr_stale001' });
+  assert.deepStrictEqual(ids(d), ['usr_a', 'usr_b', 'usr_c'], 'every member of dev / qa / dba, not the stale key and not the ops holder');
+  ['itm_task0001', 'itm_chk00001', 'itm_text0001'].forEach((id) => setDef(findItem(d, id), { hidden: true }));
+  assert.deepStrictEqual(ids(d), ['usr_b', 'usr_c'], 'with every dev field hidden nobody is responsible through dev');
+  const all = mk({}, TEAM3);
+  ['itm_task0001', 'itm_chk00001'].forEach((id) => setDef(findItem(all, id), { hidden: true }));
+  findItem(all, 'itm_text0001').access = E.newElement({ performers: 'all' }, DANA, T1);
+  assert.deepStrictEqual(ids(all), [DEV.id, QA.id, DBA.id], '"all version members" lists the whole team');
+  assert.deepStrictEqual(ids(mk({}, [])), [], 'an empty team');
 });
 
 test('buildDashboard: a throwing ctx lookup degrades to a warning for that file only', () => {

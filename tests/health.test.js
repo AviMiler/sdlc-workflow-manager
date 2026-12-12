@@ -8,7 +8,7 @@ const { DANA, T0, T1, item, stage, makeVersionDoc } = require('./helpers/fixture
 
 const NOW = new Date(2026, 11, 10, 12, 0, 0); // local noon, 2026-12-10
 
-const done = (it) => { it.value = E.applyChange(it.value, { data: { done: true }, na: null, dueDate: null, assignee: null }, DANA, T1, ''); };
+const done = (it) => { it.value = E.applyChange(it.value, { data: { done: true }, na: null, dueDate: null }, DANA, T1, ''); };
 const setMeta = (doc, key, value) => { doc.meta[key] = E.applyChange(doc.meta[key], { value }, DANA, T1, ''); };
 const hide = (target) => { target.def = E.applyChange(target.def, Object.assign({}, E.contentOf(target.def), { hidden: true }), DANA, T1, ''); };
 /** A version with the given stages [id, title, items]; planned far away and status "development" so health is "ok" unless a test says otherwise. */
@@ -117,14 +117,14 @@ test('healthOfDoc reads the version state: an overdue field makes it late', () =
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [task('itm_a0000001')]]]);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'ok');
   const d = item('itm_d0000001', 'task', 'פרט', { requirement: 'block' });
-  d.value = E.applyChange(d.value, { data: {}, na: null, dueDate: '2026-12-01', assignee: null }, DANA, T1, '');
+  d.value = E.applyChange(d.value, { data: {}, na: null, dueDate: '2026-12-01' }, DANA, T1, '');
   doc.stages[0].items.push(d);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'late');
 });
 
 test('healthOfDoc: a blocked field is risk, a past planned date is late, on hold is on_hold', () => {
   const blocked = item('itm_s0000001', 'status', 'מצב', { requirement: 'block' });
-  blocked.value = E.applyChange(blocked.value, { data: { status: 'blocked' }, na: null, dueDate: null, assignee: null }, DANA, T1, '');
+  blocked.value = E.applyChange(blocked.value, { data: { status: 'blocked' }, na: null, dueDate: null }, DANA, T1, '');
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [blocked]]]);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'risk');
   setMeta(doc, 'plannedRelease', '2026-12-01');

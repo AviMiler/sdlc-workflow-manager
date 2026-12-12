@@ -6,10 +6,10 @@ const { findAll, textOf } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const E = require('../js/core/elements.js');
 const L = require('../js/model/listTypes.js');
-const { makeVersionDoc, item, DANA, T0 } = require('./helpers/fixtures.js');
+const { makeVersionDoc, item, DANA, YOSI, T0 } = require('./helpers/fixtures.js');
 
 const VFILE = 'ver_ro.json';
-const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null, assignee: null }, value), DANA, T0); return it; };
+const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, value), DANA, T0); return it; };
 const entry = (data) => E.newElement({ data }, DANA, T0);
 const options = [{ id: 'o1', label: 'אפשרות א', hidden: false }, { id: 'o2', label: 'אפשרות ב', hidden: false }];
 
@@ -45,7 +45,7 @@ const rowOf = (app, label) => findAll(app.$('view'), (n) => /(^| )field-row( |$)
 const controls = (el) => findAll(el, (n) => ['input', 'select', 'textarea', 'fieldset'].indexOf(n.tag) !== -1 || (n.tag === 'button' && n.className !== 'history-link'));
 const LABELS = ['שדה טקסט', 'שדה תאריך', 'שדה בחירה', 'שדה משימה', 'שדה צקליסט', 'שדה רשימה', 'שדה אישור', 'שדה החלטה'];
 
-test('a non-editor sees every representative type as text: no input, select, button or fieldset (the due date and assignee included)', async () => {
+test('a non-editor sees every representative type as text: no input, select, button or fieldset (the due date and the responsible people included)', async () => {
   const app = await open(true, true);
   LABELS.forEach((label) => {
     const row = rowOf(app, label);
@@ -75,19 +75,38 @@ test('an empty value is a dash, for every representative type', async () => {
   assert.match(textOf(findAll(rowOf(app, 'שדה משימה'), (n) => n.className === 'field-value')[0]), /לא בוצע/);
 });
 
-test('a due date and an assignee are text for a user who may not edit them', async () => {
+test('a due date and the responsible people (derived from the team positions of the field) are text for a user who may not edit them; a legacy value.assignee is ignored', async () => {
   const app = await H.bootSignedIn();
   app.win.setTimeout = () => 0;
   app.VT.ui.app.ctx.readOnly = true;
   const doc = makeVersionDoc();
-  doc.stages[0].items = [withValue(item('itm_text0001', 'text', 'שדה טקסט'), { data: { text: 'x' }, dueDate: '2026-12-30', assignee: DANA.id })];
+  doc.stages[0].items = [withValue(item('itm_text0001', 'text', 'שדה טקסט'), { data: { text: 'x' }, dueDate: '2026-12-30', assignee: YOSI.id })];
+  doc.team = { ['dev:' + DANA.id]: E.newElement({ hidden: false }, DANA, T0) };
   app.mem.put('versions/' + VFILE, JSON.stringify(doc));
   await app.VT.ui.app.ctx.nav('version', { file: VFILE });
   await H.flush();
   const planning = findAll(rowOf(app, 'שדה טקסט'), (n) => n.className === 'field-planning-ro')[0];
   assert.ok(planning);
-  assert.match(textOf(planning), /יעד: 2026-12-30 · אחראי: .+/);
-  assert.doesNotMatch(textOf(planning), /אחראי: —/);
+  assert.match(textOf(planning), /^יעד: 2026-12-30 · אחראי: /);
+  assert.ok(textOf(planning).indexOf(DANA.name) !== -1 || textOf(planning).indexOf(DANA.id) !== -1, 'the holder of the dev position: ' + textOf(planning));
+  assert.ok(textOf(planning).indexOf(YOSI.id) === -1 && textOf(planning).indexOf(YOSI.name) === -1, 'the stale key names nobody');
+});
+
+test('an editor gets only the due date input in the planning box (no person picker); the responsible people are text beside it', async () => {
+  const app = await H.bootSignedIn();
+  app.win.setTimeout = () => 0;
+  const doc = makeVersionDoc();
+  doc.stages[0].items = [withValue(item('itm_text0001', 'text', 'שדה טקסט'), { data: { text: 'x' } })];
+  doc.team = { ['dev:' + app.VT.ui.app.ctx.user.id]: E.newElement({ hidden: false }, DANA, T0) };
+  app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  await H.flush();
+  const box = findAll(rowOf(app, 'שדה טקסט'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0];
+  assert.ok(box, 'the user performs the field, so the planning box is editable');
+  assert.deepStrictEqual(findAll(box, (n) => n.tag === 'select').length, 0);
+  assert.deepStrictEqual(H.inputs(box).map((n) => n.attrs.type), ['date']);
+  assert.match(textOf(box), /אחראי: /);
+  assert.ok(textOf(box).indexOf(app.VT.ui.app.ctx.user.name) !== -1 || textOf(box).indexOf(app.VT.ui.app.ctx.user.id) !== -1, textOf(box));
 });
 
 test('editors see the editors as before: inputs, a fieldset, vote buttons, planning inputs', async () => {

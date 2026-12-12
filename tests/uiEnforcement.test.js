@@ -36,7 +36,7 @@ const tabs = (app) => findAll(app.$('topbar'), (n) => n.tag === 'button' && /\bt
 const on = (n) => !!n && !n.disabled;
 const buttonText = (app, label) => byText(app.$('view'), 'button', label);
 const fieldRow = (app, label) => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
-/** the field's value shows no editor: no fieldset, no input / select / button inside it (the due date / assignee are a separate part of the row) */
+/** the field's value shows no editor: no fieldset, no input / select / button inside it (the due date is a separate part of the row) */
 const readOnlyData = (row) => { const slot = row && findAll(row, (n) => n.className === 'field-value')[0]; return !!slot && !findAll(slot, (n) => ['fieldset', 'input', 'select', 'button'].indexOf(n.tag) !== -1).length; };
 const editorOf = (row) => findAll(row, (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0];
 const itemByLabel = (doc, label) => { for (const st of doc.stages) for (const i of st.items) if (i.def.label === label) return i; return null; };
@@ -128,13 +128,13 @@ test('release gate: without version.gate.override a warning gate is a blocking m
 });
 
 // ---- fields ------------------------------------------------------------------------------------------------------------------
-test('field rows: the value editors and the due/assignee details are disabled for a user who is not on the version team; no object is needed to fill a field', async () => {
+test('field rows: the value editors and the due date are disabled for a user who is not on the version team; no object is needed to fill a field', async () => {
   const notMember = await openA1([NEUTRAL], { notMember: true });
   assert.ok(readOnlyData(fieldRow(notMember, 'Branch')), 'an "all members" field needs a place on the team');
   const no = await openA1(['template.view']);
   assert.ok(on(editorOf(fieldRow(no, 'Branch'))), 'there is no version.fill any more: the team decides');
   assert.ok(findAll(fieldRow(no, 'Branch'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0], 'planning inputs for an editor');
-  assert.ok(!findAll(fieldRow(notMember, 'Branch'), (n) => n.tag === 'fieldset' || n.tag === 'input' || n.tag === 'select').length, 'a non-editor sees no controls, the due date and assignee included');
+  assert.ok(!findAll(fieldRow(notMember, 'Branch'), (n) => n.tag === 'fieldset' || n.tag === 'input' || n.tag === 'select').length, 'a non-editor sees no controls, the due date and the responsible people included');
 });
 
 test('a field performed by positions is editable only for a user on the team in one of them; an unstaffed position locks the field for everyone and says so', async () => {

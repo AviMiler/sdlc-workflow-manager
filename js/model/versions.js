@@ -29,7 +29,7 @@
     const item = { id: tplItem.id, origin: { templateItemId: tplItem.id }, def: E.newElement(E.contentOf(tplItem.def), actor, now) };
     if (access && !F.isDisplayOnly(tplItem.def.type)) item.access = E.newElement(access, actor, now);
     if (!F.isDisplayOnly(tplItem.def.type)) {
-      item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned), assignee: null }, actor, now);
+      item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned) }, actor, now);
     }
     return item;
   }

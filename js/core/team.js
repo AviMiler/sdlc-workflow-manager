@@ -176,7 +176,7 @@
     return spec.mode === 'positions' && spec.positions.some((p) => (usersAt(idx, p)).indexOf(userId) !== -1);
   }
 
-  /** @param {string} userId @param {Object} item @param {TeamIndex} idx @returns {boolean} may fill the field: no bypass for managers, owners or scope.all (design 4.3); the value's assignee changes nothing */
+  /** @param {string} userId @param {Object} item @param {TeamIndex} idx @returns {boolean} may fill the field: no bypass for managers, owners or scope.all (design 4.3); a value.assignee left in an old file changes nothing */
   const canPerform = (userId, item, idx) => specAllows(userId, performersSpec(item), idx);
 
   /** @param {Object} item @returns {string[]} the vote/approval slots of a field counted per position (go/no-go, "all" approval): its positions; none for any other field or a damaged one */
