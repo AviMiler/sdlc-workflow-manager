@@ -71,7 +71,7 @@ table.perm-users th { position: static; }
 .perm-split { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .perm-split.is-single { grid-template-columns: minmax(0, 480px); }
 .perm-split > .card { margin-bottom: 0; }
-.perm-roles-list { position: sticky; top: var(--sp-4); display: flex; flex-direction: column; max-height: calc(100vh - var(--sp-8)); }
+.perm-roles-list { position: sticky; top: var(--sp-4); display: flex; flex-direction: column; max-height: calc(var(--sheet-h) - var(--sp-8)); }
 .perm-roles-list .filter-search { max-width: none; flex: none; margin-bottom: var(--sp-3); }
 .role-list { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; margin-inline: calc(-1 * var(--sp-2)); padding: var(--sp-0-5) var(--sp-2); overflow-y: auto; }
 .role-item {

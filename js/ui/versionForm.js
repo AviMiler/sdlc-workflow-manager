@@ -41,11 +41,10 @@
    */
   function mountKeeping(container, keepEl, keep, nodes) {
     if (!keep || keepEl.parentNode !== container && keepEl.parent !== container) { root.VT.dom.mount(container, keepEl, nodes); return; }
-    const win = typeof root.scrollTo === 'function' ? root : null;
-    const at = win ? { x: root.scrollX, y: root.scrollY } : null;
-    Array.from(container.childNodes || container.children).forEach((c) => { if (c !== keepEl) container.removeChild(c); });
-    nodes.forEach((n) => { if (n) container.appendChild(n); });
-    if (at && (root.scrollX !== at.x || root.scrollY !== at.y)) root.scrollTo(at.x, at.y);
+    root.VT.dom.keepScroll(() => {
+      Array.from(container.childNodes || container.children).forEach((c) => { if (c !== keepEl) container.removeChild(c); });
+      nodes.forEach((n) => { if (n) container.appendChild(n); });
+    });
   }
 
   /** @param {Object} node a node of the view @returns {Object[]} the node and its ancestors (innermost first) */

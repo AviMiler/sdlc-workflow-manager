@@ -21,7 +21,7 @@
 .b-outline, .b-inspector {
   position: sticky;
   top: var(--sp-4);
-  max-height: calc(100vh - var(--sp-8));
+  max-height: calc(var(--sheet-h) - var(--sp-8));
   overflow: auto;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
@@ -32,7 +32,7 @@
 .structure-editor { --builder-chrome: 262px; container-type: inline-size; } /* the layout below reacts to the width the editor really gets (the rail, a docked team notebook or a narrow sheet take room from it), not to the window */
 .structure-host { --builder-chrome: 400px; }
 @container (min-width: 1001px) {
-  .builder { height: calc(100vh - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
+  .builder { height: calc(var(--sheet-h) - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
   .b-outline, .b-canvas, .b-inspector, .b-preview-process {
     position: static; height: 100%; max-height: none; min-height: 0;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;

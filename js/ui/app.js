@@ -88,6 +88,7 @@
     const token = ++state.token;
     const container = $('view');
     VT.dom.clear(container);
+    VT.dom.scrollHostToTop(); // a new screen starts at the top of the sheet (navigate is only called for route changes; in-place refreshes re-render through mount/keepScroll)
     state.name = name;
     state.params = params || {};
     VT.ui.topbar.render(ctx, name, state.params);
