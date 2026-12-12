@@ -1,5 +1,9 @@
 # CHANGELOG
 
+- 2026-12-13: Configurable risk per system (SPEC §6, §5.7, criterion 42): optional `riskRule {blocked, soon, soonDays 0-60}` per product, default {true,true,7} = the old rule; edited in settings card 'כלל סיכון לפי מערכת' (products.manage); the authorizer rejects an invalid rule (forbidden-content). 'השבוע' view, KPI and timeline stay at 7 days.
+- 2026-12-13: `.sheet-host` is the only scroller: viewport-high (`--sheet-h`), page does not scroll; scroll position kept via `keepScroll` (dom.js); print and mobile (<=900px) handled. Not browser-tested. 1631 tests.
+- 2026-12-12 (later): link hover colours (primary hover; tinted breadcrumb hover).
+
 - 2026-12-12: Removed the built-in 'פרטי גירסה' details stage (stg_vdetails, def.kind 'details') with its special cases in model, UI, CSS, tests and docs; all stages are ordinary. No migration.
 - 2026-12-12: Field assignee removed (owner decision): the per-field 'אחראי' picker and stored value.assignee are gone; the responsible person is derived from the field's performers (team positions) and shown read-only. My-tasks reasons for fields are performer/slot only; the dashboard assignee filter = team members of visible fields' positions + list_tasks row assignees. list_tasks 'אחראי' column unchanged. Legacy assignee keys are ignored. 1591 tests.
 
