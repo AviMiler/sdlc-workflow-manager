@@ -111,6 +111,56 @@ test('a missing or malformed planned date never makes a version at risk by date'
   assert.strictEqual(health({ plannedRelease: 'soon' }), 'ok');
 });
 
+// ---------- configurable risk rule ----------
+
+const withRule = (rule, over) => C.versionHealth(Object.assign({}, base, over), NOW, rule);
+
+test('the default risk rule is blocked + release within 7 days, and an undefined or invalid rule means the default', () => {
+  assert.deepStrictEqual(C.DEFAULT_RISK_RULE, { blocked: true, soon: true, soonDays: 7 });
+  assert.strictEqual(withRule(undefined, { plannedRelease: '2026-12-17' }), 'risk');
+  assert.strictEqual(withRule({ blocked: 'yes', soon: true, soonDays: 7 }, { blockedCount: 1 }), 'risk', 'an invalid rule falls back to the default as a whole');
+  assert.strictEqual(withRule({ blocked: true, soon: true, soonDays: 99 }, { plannedRelease: '2026-12-17' }), 'risk');
+  assert.strictEqual(withRule({ blocked: true, soon: true, soonDays: 99 }, { plannedRelease: '2026-12-18' }), 'ok');
+});
+
+test('isRiskRule accepts exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}', () => {
+  assert.strictEqual(C.isRiskRule({ blocked: false, soon: false, soonDays: 0 }), true);
+  assert.strictEqual(C.isRiskRule({ blocked: true, soon: true, soonDays: 60 }), true);
+  [null, undefined, 'x', [], {}, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 61 }, { blocked: true, soon: true, soonDays: -1 }, { blocked: true, soon: true, soonDays: 2.5 },
+    { blocked: true, soon: true, soonDays: '7' }, { blocked: 1, soon: true, soonDays: 7 }, { blocked: true, soon: null, soonDays: 7 }, { blocked: true, soon: true, soonDays: NaN },
+    { blocked: true, soon: true, soonDays: 7, extra: 1 }].forEach((bad) => assert.strictEqual(C.isRiskRule(bad), false, JSON.stringify(bad)));
+});
+
+test('blocked off: a blocked field alone is no longer risk, but a release soon still is', () => {
+  const rule = { blocked: false, soon: true, soonDays: 7 };
+  assert.strictEqual(withRule(rule, { blockedCount: 3 }), 'ok');
+  assert.strictEqual(withRule(rule, { blockedCount: 3, plannedRelease: '2026-12-12' }), 'risk');
+});
+
+test('soon off: a release within days is no longer risk, but a blocked field still is', () => {
+  const rule = { blocked: true, soon: false, soonDays: 7 };
+  assert.strictEqual(withRule(rule, { plannedRelease: '2026-12-11' }), 'ok');
+  assert.strictEqual(withRule(rule, { plannedRelease: '2026-12-11', blockedCount: 1 }), 'risk');
+});
+
+test('both off: only ok or late (and the neutral statuses)', () => {
+  const off = { blocked: false, soon: false, soonDays: 7 };
+  assert.strictEqual(withRule(off, { blockedCount: 5, plannedRelease: '2026-12-10' }), 'ok');
+  assert.strictEqual(withRule(off, { pastDue: true, blockedCount: 5 }), 'late');
+  assert.strictEqual(withRule(off, { status: 'on_hold' }), 'on_hold');
+  assert.strictEqual(withRule(off, { status: 'released', blockedCount: 1 }), 'released');
+});
+
+test('soonDays sets the window: 0 is only today, 14 reaches two weeks, and a ready version is never risk by date', () => {
+  const days = (soonDays) => ({ blocked: true, soon: true, soonDays });
+  assert.strictEqual(withRule(days(0), { plannedRelease: '2026-12-10' }), 'risk');
+  assert.strictEqual(withRule(days(0), { plannedRelease: '2026-12-11' }), 'ok');
+  assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-24' }), 'risk');
+  assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-25' }), 'ok');
+  assert.strictEqual(withRule(days(3), { plannedRelease: '2026-12-14' }), 'ok');
+  assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-24', status: 'ready' }), 'ok');
+});
+
 // ---------- healthOfDoc ----------
 
 test('healthOfDoc reads the version state: an overdue field makes it late', () => {
@@ -154,4 +204,31 @@ test('summarize carries health, the current stage and the distinct visible team 
   assert.strictEqual(row.unstaffed, 1);
   setMeta(doc, 'status', 'on_hold');
   assert.strictEqual(V.summarize(doc, { productName: (id) => id, userName: (id) => id }, NOW).health, 'on_hold');
+});
+
+test('healthOfDoc takes the rule too: the same document is risk by default and ok when its blocked field is switched off', () => {
+  const blocked = item('itm_s0000001', 'status', 'מצב', { requirement: 'block' });
+  blocked.value = E.applyChange(blocked.value, { data: { status: 'blocked' }, na: null, dueDate: null }, DANA, T1, '');
+  const doc = mk([['stg_aaaaaaaa', 'פיתוח', [blocked]]]);
+  assert.strictEqual(C.healthOfDoc(doc, NOW), 'risk');
+  assert.strictEqual(C.healthOfDoc(doc, NOW, { blocked: false, soon: true, soonDays: 7 }), 'ok');
+  setMeta(doc, 'plannedRelease', '2026-12-20');
+  assert.strictEqual(C.healthOfDoc(doc, NOW, { blocked: false, soon: true, soonDays: 14 }), 'risk');
+});
+
+test('summarize applies the system rule from ctx.riskRule(productId), and the default without it', () => {
+  const V = require('../js/model/versions.js');
+  const blocked = item('itm_s0000001', 'status', 'מצב', { requirement: 'block' });
+  blocked.value = E.applyChange(blocked.value, { data: { status: 'blocked' }, na: null, dueDate: null }, DANA, T1, '');
+  const doc = mk([['stg_aaaaaaaa', 'פיתוח', [blocked]]]);
+  const ctx = (riskRule) => ({ productName: (id) => id, userName: (id) => id, riskRule });
+  assert.strictEqual(V.summarize(doc, ctx(undefined), NOW).health, 'risk');
+  const seen = [];
+  const off = V.summarize(doc, ctx((id) => { seen.push(id); return { blocked: false, soon: true, soonDays: 7 }; }), NOW);
+  assert.strictEqual(off.health, 'ok');
+  assert.deepStrictEqual(off.riskRule, { blocked: false, soon: true, soonDays: 7 }, 'the row carries the rule it was judged by');
+  assert.deepStrictEqual(V.summarize(doc, ctx(undefined), NOW).riskRule, C.DEFAULT_RISK_RULE);
+  assert.deepStrictEqual(seen, [doc.meta.productId.value], 'the rule is looked up by the version product');
+  assert.strictEqual(off.blockedItems.length, 1, 'the blocked-field alert itself is unchanged');
+  assert.deepStrictEqual(off.alerts, ['שדה חסום']);
 });

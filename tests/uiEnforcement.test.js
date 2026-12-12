@@ -269,11 +269,14 @@ test('settings: the systems card follows products.manage; the positions card and
   const products = await open(['products.manage']);
   assert.strictEqual(addButtons(products, 'מערכות').length, 1);
   assert.strictEqual(addButtons(products, 'תפקידים').length, 0);
-  assert.ok(findAll(products.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'number').every((n) => n.disabled));
+  const numbers = (app, title) => findAll(W.cardOf(app, title), (n) => n.tag === 'input' && n.attrs.type === 'number');
+  assert.ok(numbers(products, 'פרמטרים').every((n) => n.disabled));
+  assert.ok(numbers(products, 'כלל סיכון לפי מערכת').length > 0 && numbers(products, 'כלל סיכון לפי מערכת').every((n) => !n.disabled), 'the risk rule follows products.manage');
   const settings = await open(['settings.manage']);
   assert.strictEqual(addButtons(settings, 'מערכות').length, 0);
   assert.strictEqual(addButtons(settings, 'תפקידים').length, 1);
-  assert.ok(findAll(settings.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'number').every((n) => !n.disabled));
+  assert.ok(numbers(settings, 'פרמטרים').every((n) => !n.disabled));
+  assert.ok(numbers(settings, 'כלל סיכון לפי מערכת').every((n) => n.disabled), 'settings.manage alone cannot edit the risk rule');
 });
 
 // ---- user menu ---------------------------------------------------------------------------------------------------------------

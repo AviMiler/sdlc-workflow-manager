@@ -236,6 +236,24 @@ test('settings: products need products.manage; positions, legacy roles and param
   assert.strictEqual(RQ.requiredObjects({ enforcement: d('on') }, {}, ctx).invalid.length, 1);
 });
 
+test('settings: a product entry may carry a riskRule of exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}; anything else is refused as forbidden-content', () => {
+  const ctx = { file: 'config/settings.json', actor: DANA };
+  const prod = (riskRule) => ({ list: [{ id: PRD, name: 'A', hidden: false }, Object.assign({ id: PRD2, name: 'B', hidden: false }, riskRule === undefined ? {} : { riskRule })] });
+  const ok = RQ.requiredObjects({ products: d(prod({ blocked: false, soon: true, soonDays: 0 })) }, {}, ctx);
+  assert.deepStrictEqual(only(ok, 'products').anyOf, [{ object: 'products.manage', scope: null }], 'a valid rule still needs products.manage');
+  assert.ok(isClean(ok));
+  assert.ok(isClean(RQ.requiredObjects({ products: d(prod({ blocked: true, soon: true, soonDays: 60 })) }, {}, ctx)));
+  [{ blocked: true, soon: true, soonDays: 61 }, { blocked: true, soon: true, soonDays: -1 }, { blocked: true, soon: true, soonDays: 1.5 }, { blocked: true, soon: true, soonDays: '7' },
+    { blocked: 'yes', soon: true, soonDays: 7 }, { blocked: true, soon: 1, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: true },
+    null, 'risk', [], {}].forEach((bad) => {
+    const res = RQ.requiredObjects({ products: d(prod(bad)) }, {}, ctx);
+    assert.deepStrictEqual(res.invalid, [{ path: 'products', reason: 'forbidden-content' }], JSON.stringify(bad));
+    assert.strictEqual(res.requirements.length, 0, 'a refused content asks for nothing');
+  });
+  assert.deepStrictEqual(RQ.requiredObjects({ products: added(prod({ blocked: true, soon: true, soonDays: 99 })) }, {}, ctx).invalid, [{ path: 'products', reason: 'forbidden-content' }], 'also when the element is added');
+  assert.ok(isClean(RQ.requiredObjects({ tags: d({ list: [{ id: 'tag_a0000001', name: 'x', riskRule: 'ignored here' }] }) }, {}, ctx)), 'only the products list carries risk rules');
+});
+
 test('settings: versionManagerGrants needs permissions.manage (not settings.manage); only an exact {list} of allowed unique ids is accepted', () => {
   const ctx = { file: 'config/settings.json', actor: DANA };
   const p = 'versionManagerGrants';

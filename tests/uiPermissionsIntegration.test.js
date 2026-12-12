@@ -121,7 +121,7 @@ test('settings saved after the permission was revoked (stale screen) are refused
   const boss = perms.roles.list.find((r) => r.id === 'boss');
   boss.objects = boss.objects.filter((o) => o !== 'settings.manage');
   app.mem.put('config/permissions.json', JSON.stringify(perms));
-  const days = findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'number')[0];
+  const days = findAll(W.cardOf(app, 'פרמטרים'), (n) => n.tag === 'input' && n.attrs.type === 'number')[0]; // the parameters card (the risk card has number inputs too)
   days.value = '9';
   require('./helpers/fakeDom.js').fire(days, 'change');
   click(byText(app.$('view'), 'button', 'שמור'));
