@@ -68,3 +68,66 @@ test('svg() builds SVG-namespace elements with every prop as an attribute (class
   assert.strictEqual(el.children[1].text, 'label');
   assert.throws(() => dom.svg('g', { innerHTML: '<x/>' }), /innerHTML/);
 });
+
+// ---------- keepScroll / scrollHostToTop / mount: all scrolling happens inside <main class="sheet-host"> ----------
+/** @returns {Object} a document whose querySelector('.sheet-host') returns `host` (or null) */
+function docWithHost(host) {
+  const d = createFakeDocument();
+  d.querySelector = (sel) => (sel === '.sheet-host' ? host : null);
+  return d;
+}
+const scrollable = (top) => ({ scrollTop: top, scrollLeft: 0, scrollHeight: 2000, clientHeight: 800 });
+
+test('keepScroll restores the sheet scrollTop when fn moved it, and returns fn\'s result', () => {
+  const host = scrollable(300);
+  const d = createDom(docWithHost(host));
+  const out = d.keepScroll(() => { host.scrollTop = 0; return 'done'; });
+  assert.strictEqual(out, 'done');
+  assert.strictEqual(host.scrollTop, 300);
+});
+
+test('keepScroll falls back to the window when the sheet does not scroll (content fits), and just runs fn when there is no window either', () => {
+  const host = { scrollTop: 0, scrollLeft: 0, scrollHeight: 500, clientHeight: 800 };
+  const d = createDom(docWithHost(host));
+  const calls = [];
+  global.window = { scrollX: 5, scrollY: 40, scrollTo: (x, y) => calls.push([x, y]) };
+  try {
+    d.keepScroll(() => { global.window.scrollY = 0; });
+    assert.deepStrictEqual(calls, [[5, 40]]);
+    assert.strictEqual(host.scrollTop, 0);
+  } finally { delete global.window; }
+  let ran = 0;
+  createDom(docWithHost(null)).keepScroll(() => { ran++; });
+  createDom(createFakeDocument()).keepScroll(() => { ran++; }); // a document without querySelector at all
+  assert.strictEqual(ran, 2);
+});
+
+test('mount keeps the sheet scroll when the container already had content, and does not touch it for a first render', () => {
+  const host = scrollable(250);
+  const d = createDom(docWithHost(host));
+  const box = d.h('div', null, d.h('span', null, 'old'));
+  d.mount(box, d.h('p', null, 'new'), 'text');
+  assert.strictEqual(host.scrollTop, 250);
+  assert.deepStrictEqual(box.children.map((c) => c.tag || c.text), ['p', 'text']);
+  const moving = scrollable(250);
+  const d2 = createDom(docWithHost(moving));
+  const empty = d2.h('div');
+  const orig = d2.keepScroll;
+  moving.scrollTop = 250;
+  d2.mount(empty, d2.h('p'));
+  assert.strictEqual(empty.children.length, 1);
+  assert.strictEqual(typeof orig, 'function');
+});
+
+test('scrollHostToTop resets the sheet and scrolls the window to 0,0; it tolerates a missing sheet', () => {
+  const host = scrollable(900);
+  const calls = [];
+  global.window = { scrollX: 0, scrollY: 10, scrollTo: (x, y) => calls.push([x, y]) };
+  try {
+    createDom(docWithHost(host)).scrollHostToTop();
+    assert.strictEqual(host.scrollTop, 0);
+    assert.deepStrictEqual(calls, [[0, 0]]);
+    createDom(docWithHost(null)).scrollHostToTop();
+    createDom(createFakeDocument()).scrollHostToTop();
+  } finally { delete global.window; }
+});

@@ -127,3 +127,47 @@ test('team, structure and version layouts react to the container they are in (a 
   assert.match(b, /@container \(max-width: 760px\)/);
   assert.doesNotMatch(b, /@media \((?:min|max)-width: (?:1180|1181|760)px\)/, 'the builder breakpoints are container based now');
 });
+
+// ---------- one screen tall: the page never scrolls, the sheet does ----------
+const rule = (css, sel) => { const m = css.match(new RegExp('(?:^|\\})\\s*' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
+
+test('the page does not scroll: body is one screen tall with overflow hidden and .sheet-host scrolls inside (vh with a dvh override)', () => {
+  const shell = cssText('shell.css');
+  assert.match(rule(shell, 'body'), /height:\s*100vh;\s*height:\s*100dvh;\s*overflow:\s*hidden/);
+  const sheet = rule(shell, '.sheet-host');
+  assert.match(sheet, /height:\s*var\(--sheet-h\)/);
+  assert.match(sheet, /overflow:\s*auto/);
+  assert.match(sheet, /overscroll-behavior:\s*contain/);
+  assert.doesNotMatch(sheet, /min-height/);
+  assert.match(shell, /:root\s*\{\s*--sheet-h:\s*calc\(100vh - 2 \* var\(--sheet-gap\)\)/);
+  assert.match(shell, /@supports \(height: 100dvh\)\s*\{\s*:root\s*\{\s*--sheet-h:\s*calc\(100dvh - 2 \* var\(--sheet-gap\)\)/);
+  assert.match(shell, /body:has\(#topbar:empty\) \.sheet-host\s*\{[^}]*height:\s*100vh;\s*height:\s*100dvh/, 'sign-in screen: full-height sheet, no chrome');
+  assert.match(rule(shell, '.pick-screen'), /height:\s*100vh;\s*height:\s*100dvh;\s*overflow-y:\s*auto/, 'the folder screen scrolls inside itself');
+});
+
+test('narrow screens: body is a flex column, the rail keeps its size and the sheet takes the rest (flex:1) and scrolls itself', () => {
+  const shell = cssText('shell.css');
+  const narrow = shell.slice(shell.indexOf('@media (max-width: 900px)'));
+  assert.match(narrow, /body\s*\{[^}]*display:\s*flex;\s*flex-direction:\s*column/);
+  assert.match(narrow, /\.rail\s*\{[^}]*flex:\s*none/);
+  assert.match(narrow, /\.sheet-host \{ margin:[^}]*min-height:\s*0;[^}]*height:\s*auto;[^}]*flex:\s*1 1 0/);
+});
+
+test('print overrides the one-screen layout with !important so the whole content prints un-clipped', () => {
+  const rules = printRules();
+  const page = rules.find((r) => r.sel.includes('html') && /overflow:\s*visible\s*!important/.test(r.body));
+  assert.ok(page && page.sel.includes('body'), 'html, body are un-clipped in print');
+  assert.match(page.body, /height:\s*auto\s*!important/);
+  assert.match(page.body, /display:\s*block\s*!important/);
+  const sheet = rules.find((r) => r.sel.includes('.sheet-host'));
+  ['height:\\s*auto', 'max-height:\\s*none', 'overflow:\\s*visible', 'flex:\\s*none'].forEach((p) => assert.match(sheet.body, new RegExp(p + '\\s*!important')));
+});
+
+test('heights that used to follow the window now follow the sheet (--sheet-h); the type palette modal lives outside the sheet and keeps the window height', () => {
+  assert.doesNotMatch(cssText('permissions.css'), /100vh/);
+  const b = cssText('builder.css');
+  assert.match(b, /\.b-outline, \.b-inspector\s*\{[^}]*max-height:\s*calc\(var\(--sheet-h\) - var\(--sp-8\)\)/);
+  assert.match(b, /\.builder\s*\{\s*height:\s*calc\(var\(--sheet-h\) - var\(--builder-chrome\)\)/);
+  assert.match(cssText('permissions.css'), /\.perm-roles-list\s*\{[^}]*max-height:\s*calc\(var\(--sheet-h\)/);
+  assert.match(b, /\.type-palette\s*\{[^}]*100vh/);
+});

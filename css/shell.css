@@ -115,12 +115,17 @@
 .icon-ft-info { --icon: var(--icon-info); }
 
 /* ---------- layout: the rail (fixed on the inline-start edge = right in RTL) and one white sheet holding every screen ---------- */
-body { padding-inline-start: var(--rail-width); }
+/* the page itself never scrolls: body is exactly one screen tall and ALL scrolling happens inside .sheet-host (the rail stays put). --sheet-h = the sheet's height (a screen minus its two gaps); dvh follows mobile browser bars where supported */
+:root { --sheet-h: calc(100vh - 2 * var(--sheet-gap)); }
+@supports (height: 100dvh) { :root { --sheet-h: calc(100dvh - 2 * var(--sheet-gap)); } }
+body { height: 100vh; height: 100dvh; overflow: hidden; padding-inline-start: var(--rail-width); }
 body:has(#topbar:empty), body:has(#pick-screen:not([hidden])) { padding-inline-start: 0; }
 body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
 .sheet-host {
   margin: var(--sheet-gap);
-  min-height: calc(100vh - 2 * var(--sheet-gap));
+  height: var(--sheet-h);
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--c-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sheet);
@@ -132,7 +137,7 @@ body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
 @media (max-width: 1199px) { .sheet-host { margin-left: var(--sheet-gap); } }
 @media (prefers-reduced-motion: reduce) { .sheet-host { transition: none; } }
 /* sign-in / folder screens: no rail, no sheet chrome */
-body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none; border-radius: 0; box-shadow: none; }
+body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; height: 100dvh; background: none; border-radius: 0; box-shadow: none; }
 
 /* ---------- the rail ---------- */
 .rail {
@@ -281,7 +286,9 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none
 
 /* ---------- folder pick screen ---------- */
 .pick-screen {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -311,8 +318,8 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none
 
 /* ---------- narrow screens: the rail becomes a sticky horizontal strip (brand, search, tabs, user avatar); labels, counts, icons and the systems list drop away ---------- */
 @media (max-width: 900px) {
-  body { padding-inline-start: 0; }
-  .rail { position: sticky; inset-block: 0 auto; inset-inline: 0 auto; z-index: 60; width: auto; flex-direction: row; align-items: center; gap: var(--sp-1); padding: var(--sp-2-5) var(--sp-2); overflow-x: auto; overflow-y: hidden; background: var(--c-bg); }
+  body { padding-inline-start: 0; display: flex; flex-direction: column; }
+  .rail { flex: none; position: sticky; inset-block: 0 auto; inset-inline: 0 auto; z-index: 60; width: auto; flex-direction: row; align-items: center; gap: var(--sp-1); padding: var(--sp-2-5) var(--sp-2); overflow-x: auto; overflow-y: hidden; background: var(--c-bg); }
   .rail-brand { flex: none; padding: 0 var(--sp-1-5) 0 var(--sp-2-5); }
   .app-name, .rail > .badge { display: none; }
   .rail-find { flex: none; width: 40px; margin: 0; justify-content: center; }
@@ -325,7 +332,7 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; background: none
   .user-btn { width: auto; min-height: 0; padding: var(--sp-1); }
   .user-btn-text { display: none; }
   .user-menu.is-up { position: fixed; top: 60px; bottom: auto; inset-inline-start: auto; inset-inline-end: var(--sp-2); }
-  .sheet-host { margin: 0 var(--sp-1-5) var(--sp-1-5); min-height: 0; }
+  .sheet-host { margin: 0 var(--sp-1-5) var(--sp-1-5); min-height: 0; height: auto; flex: 1 1 0; }
   #view { padding: var(--sp-5) var(--sp-4) 96px; }
   #banner-root:not(:empty) { padding: var(--sp-4) var(--sp-4) 0; }
 }
