@@ -1,11 +1,10 @@
-// CSV export (SPEC §5.9): cell escaping with formula guard, UTF-8 BOM, per-version rows (one per field, the details group first, then one per side list), dashboard rows.
+// CSV export (SPEC §5.9): cell escaping with formula guard, UTF-8 BOM, per-version rows (one per field, then one per side list), dashboard rows.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const C = isNode ? require('./compute.js') : root.VT.compute;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const SL = isNode ? require('./sideLists.js') : root.VT.sideLists;
 
   const BOM = '﻿';
@@ -71,7 +70,7 @@
   }
 
   /**
-   * Rows of the version CSV (without header): one per visible field of a visible stage; display-only types skipped. The details group ("פרטי גירסה") comes first; the side lists come last.
+   * Rows of the version CSV (without header): one per visible field of a visible stage; display-only types skipped. The side lists come last.
    * @param {Object} doc version document
    * @param {{userName:(id:string)=>string, roleName:(id:string)=>string}} ctx
    * @returns {string[][]} [stage, field, type, value, completion, updatedBy, when, note]
@@ -81,7 +80,7 @@
     F.catalog().forEach((t) => { typeLabel[t.id] = t.label; });
     const rows = [];
     const stages = C.visibleStages(doc);
-    stages.filter(IDS.isDetailsStage).concat(stages.filter((s) => !IDS.isDetailsStage(s))).forEach((stage) => {
+    stages.forEach((stage) => {
       C.visibleValueItems(stage).forEach((item) => {
         const value = C.hasValidNA(item) ? 'לא רלוונטי: ' + item.value.na.reason.trim()
           : C.hasValidNoContent(item) ? 'אין תוכן: ' + item.value.noContent.reason.trim() : F.csvValue(item, ctx);

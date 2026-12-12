@@ -159,7 +159,7 @@
         const entry = keep[path];
         const p = P.parsePath(path);
         if (entry.deleted) { P.removeWhole(s.working, path); s.dirty[path] = entry; return; }
-        // a pending whole add the fresh file already has (the fixed-id details group created by another client) is moot: keep the one that exists
+        // a pending whole add the fresh file already has (created by another client) is moot: keep the one that exists
         if (p.whole && entry.baseRev === null && P.getAt(s.working, path)) return;
         if (p.whole && entry.baseRev === null) P.addWhole(s.working, path, E.deepClone(entry.newContent), entry.parent);
         else if (p.kind === 'scalar') s.working[p.name] = entry.newContent;

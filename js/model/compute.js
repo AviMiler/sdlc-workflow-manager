@@ -1,10 +1,9 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health, plus small date helpers. The details group ("פרטי גירסה") is left out of the progress percentage and the stage list, but its fields still raise blocked/overdue alerts.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health, plus small date helpers.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   /**
@@ -112,18 +111,18 @@
     return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
   }
 
-  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the ordinary stages (the details group is not counted) */
+  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the visible stages */
   function versionProgress(doc) {
-    return progressOf(visibleStages(doc).filter((s) => !IDS.isDetailsStage(s)));
+    return progressOf(visibleStages(doc));
   }
 
-  /** @param {Stage} stage @returns {{done:number,total:number,percent:number}} the same share for one stage, including the details group (its own count) */
+  /** @param {Stage} stage @returns {{done:number,total:number,percent:number}} the same share for one stage */
   function stageProgress(stage) {
     return progressOf([stage]);
   }
 
   /**
-   * Everything the dashboard needs about one version. `stages` lists the ordinary stages only; blocked/overdue fields of the details group are included in the item lists.
+   * Everything the dashboard needs about one version. `stages` lists every stage with its state.
    * @param {Object} doc version document
    * @param {Date|string|number} now
    * @returns {{progress:Object, stages:{id:string,title:string,state:StageState}[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, hasAlert:boolean}}
@@ -140,8 +139,8 @@
           if (isItemOverdue(i, now)) overdueItems.push(ref);
         });
       }
-      return IDS.isDetailsStage(s) ? null : { id: s.id, title: s.def.title, state };
-    }).filter(Boolean);
+      return { id: s.id, title: s.def.title, state };
+    });
     const planned = doc.meta && doc.meta.plannedRelease && doc.meta.plannedRelease.value;
     const status = doc.meta && doc.meta.status && doc.meta.status.value;
     const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status);
@@ -152,13 +151,13 @@
   }
 
   /**
-   * The stage a version is "in" right now (regular visible stages only; the details group and hidden stages are skipped). A stage is passed when it is done, or when it has no
+   * The stage a version is "in" right now (visible stages only; hidden stages are skipped). A stage is passed when it is done, or when it has no
    * counted (block/warn) field at all, so an optional-only or empty stage never keeps a version in it. Current = the first stage not passed; when every stage is passed, the last one.
    * @param {{stages?:Stage[]}} doc version document
-   * @returns {{id:string, title:string, index:number, total:number, allDone:boolean}|null} index is 1-based among the visible regular stages; null when there are none
+   * @returns {{id:string, title:string, index:number, total:number, allDone:boolean}|null} index is 1-based among the visible stages; null when there are none
    */
   function stageForNow(doc) {
-    const stages = visibleStages(doc).filter((s) => !IDS.isDetailsStage(s));
+    const stages = visibleStages(doc);
     if (!stages.length) return null;
     const passed = (s) => stageState(s) === 'done' || visibleValueItems(s).filter(isCounted).length === 0;
     const at = stages.findIndex((s) => !passed(s));

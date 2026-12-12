@@ -98,9 +98,6 @@
 }
 .b-stage.is-selected { border-color: var(--c-primary); box-shadow: var(--ring); }
 .b-stage.is-hidden { background: var(--c-surface-2); border-style: dashed; }
-.b-stage-details { border-inline-start: 3px solid var(--c-primary); }
-.b-stage-details .b-stage-head { cursor: default; }
-.b-outline-details .b-num { background: var(--c-primary-tint); color: var(--c-primary-ink); }
 .b-stage-head {
   display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5);
   border-bottom: 1px solid var(--c-border-subtle); cursor: pointer;

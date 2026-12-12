@@ -10,7 +10,6 @@
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
   const PV = root.VT.ui.builderPreview;
-  const IDS = root.VT.ids;
   const TEAM = root.VT.team;
   const APPROVAL_MODES = [{ id: 'any', label: 'אישור רגיל' }, { id: 'all', label: 'אישור של כולם' }];
 
@@ -186,7 +185,7 @@
         K.typeTile(d.type, 'lg'),
         h('div', { class: 'b-inspector-titles' },
           h('h3', null, adding ? 'שדה חדש' : (d.label || K.typeLabel(d.type))),
-          h('span', { class: 'muted' }, K.typeLabel(d.type) + (stage ? ' · ' + (IDS.isDetailsStage(stage) ? 'בקבוצה' : 'בשלב') + ' "' + stage.def.title + '"' : adding && sel.stageId === IDS.DETAILS_STAGE_ID ? ' · בקבוצה "' + ST.DETAILS_TITLE + '"' : ''))),
+          h('span', { class: 'muted' }, K.typeLabel(d.type) + (stage ? ' · בשלב "' + stage.def.title + '"' : ''))),
         K.iconBtn('close', 'סגירת הפאנל', () => b.cancel())),
       stale,
       h('section', { class: 'b-inspector-preview', 'aria-label': 'תצוגה מקדימה' }, h('div', { class: 'b-inspector-label' }, 'תצוגה מקדימה'), previewHost),

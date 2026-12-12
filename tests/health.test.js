@@ -61,11 +61,10 @@ test('stageForNow: when only optional-only stages remain after the done ones, th
   assert.deepStrictEqual(C.stageForNow(doc), { id: 'stg_bbbbbbbb', title: 'תיעוד', index: 2, total: 2, allDone: true });
 });
 
-test('stageForNow ignores the details group and returns null without visible stages', () => {
+test('stageForNow returns null without visible stages', () => {
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [task('itm_a0000001')]]]);
-  doc.stages.unshift(stage('stg_vdetails', 'פרטי גירסה', [task('itm_d0000001')], { kind: 'details', order: 1 }));
   assert.deepStrictEqual(C.stageForNow(doc), { id: 'stg_aaaaaaaa', title: 'פיתוח', index: 1, total: 1, allDone: false });
-  hide(doc.stages[1]);
+  hide(doc.stages[0]);
   assert.strictEqual(C.stageForNow(doc), null);
   assert.strictEqual(C.stageForNow({ stages: [] }), null);
 });
@@ -114,12 +113,12 @@ test('a missing or malformed planned date never makes a version at risk by date'
 
 // ---------- healthOfDoc ----------
 
-test('healthOfDoc reads the version state: an overdue field of the details group makes it late', () => {
+test('healthOfDoc reads the version state: an overdue field makes it late', () => {
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [task('itm_a0000001')]]]);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'ok');
   const d = item('itm_d0000001', 'task', 'פרט', { requirement: 'block' });
   d.value = E.applyChange(d.value, { data: {}, na: null, dueDate: '2026-12-01', assignee: null }, DANA, T1, '');
-  doc.stages.unshift(stage('stg_vdetails', 'פרטי גירסה', [d], { kind: 'details', order: 1 }));
+  doc.stages[0].items.push(d);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'late');
 });
 

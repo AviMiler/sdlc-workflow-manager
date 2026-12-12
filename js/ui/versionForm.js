@@ -10,7 +10,6 @@
   const VE = root.VT.versionEdit;
   const O = root.VT.ui.versionOptions;
   const toast = root.VT.ui.toast;
-  const IDS = root.VT.ids;
   const TEAM = root.VT.team;
   const P = root.VT.paths;
   const TABS = ['form', 'team', 'structure'];
@@ -121,14 +120,14 @@
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
 
-    /** The details group is shown first, and only while it has a visible field (adding one is through the "מבנה" tab); the ordinary stages are numbered without it. Every stage is built, only the current one is visible. */
+    /** Every shown (not hidden) stage is built and numbered; only the current one is visible. */
     function buildForm() {
-      const shown = ST.stagesOf(session.working).filter((s) => !s.def.hidden && (!IDS.isDetailsStage(s) || ST.itemsOf(s).some((i) => !i.def.hidden)));
-      const total = shown.filter((s) => !IDS.isDetailsStage(s)).length;
+      const shown = ST.stagesOf(session.working).filter((s) => !s.def.hidden);
+      const total = shown.length;
       const brief = (s) => (s ? { id: s.id, title: s.def.title } : null);
       let n = 0;
       view.panels = shown.map((s, i) => root.VT.ui.stagePanel.create({
-        stage: s, n: IDS.isDetailsStage(s) ? 0 : ++n, total, session, rowOptions, hidden: s.id !== view.stageId, prev: brief(shown[i - 1]), next: brief(shown[i + 1]), onGo: (id) => showStage(id, { user: true, scroll: true })
+        stage: s, n: ++n, total, session, rowOptions, hidden: s.id !== view.stageId, prev: brief(shown[i - 1]), next: brief(shown[i + 1]), onGo: (id) => showStage(id, { user: true, scroll: true })
       }));
       root.VT.dom.mount(view.formArea, view.panels.length ? view.panels.map((s) => s.el) : h('p', { class: 'muted' }, 'אין שלבים בטופס. אפשר להוסיף בלשונית "מבנה".'), view.sideListsPanel.printSection(), view.screensPanel.printSection());
     }

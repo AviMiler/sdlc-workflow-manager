@@ -2,7 +2,6 @@
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const U = isNode ? require('./users.js') : root.VT.users;
 
@@ -33,9 +32,9 @@
   const visible = (x) => x && !x.hidden;
   const countText = (n, one, many) => (n === 1 ? one : n + ' ' + many);
 
-  /** @param {Object} tpl @returns {number} visible fields in visible ordinary stages (the fixed details group does not count) */
+  /** @param {Object} tpl @returns {number} visible fields in visible stages */
   function fieldCount(tpl) {
-    return (tpl.stages || []).filter((s) => !IDS.isDetailsStage(s) && s.def && !s.def.hidden)
+    return (tpl.stages || []).filter((s) => s.def && !s.def.hidden)
       .reduce((n, s) => n + (s.items || []).filter((i) => i.def && !i.def.hidden).length, 0);
   }
 

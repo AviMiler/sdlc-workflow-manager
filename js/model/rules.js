@@ -4,7 +4,6 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
 
   const GATES = ['enforce', 'warn', 'off'];
   const DEP_MODES = ['block', 'warn'];
@@ -72,16 +71,15 @@
   }
 
   /**
-   * Unmet stage dependencies of a stage. The details group has none and is never a dependency (such entries are ignored).
+   * Unmet stage dependencies of a stage.
    * @param {Object} doc @param {string} stageId
    * @returns {{locked:boolean, blocks:{stageId:string,title:string,mode:string}[], warnings:{stageId:string,title:string,mode:string}[]}}
    */
   function stageDependencies(doc, stageId) {
     const stage = P.findStage(doc, stageId);
     const out = { locked: false, blocks: [], warnings: [] };
-    if (!stage || IDS.isDetailsStage(stage)) return out;
+    if (!stage) return out;
     (stage.def.dependsOn || []).forEach((d) => {
-      if (IDS.isDetailsStage(P.findStage(doc, d.stageId))) return;
       if (stageMet(doc, d.stageId)) return;
       const dep = P.findStage(doc, d.stageId);
       const entry = { stageId: d.stageId, title: dep ? dep.def.title : d.stageId, mode: d.mode };

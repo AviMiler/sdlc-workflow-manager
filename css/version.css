@@ -65,7 +65,6 @@
 .pipe-item.st-not_started .is-current .pipe-text b { color: var(--c-text); }
 .pipe-sub { font-size: var(--fs-xs); color: var(--c-faint); font-variant-numeric: tabular-nums; }
 .pipe-item.st-blocked .pipe-sub { color: var(--c-danger-dark); }
-.pipe-item.is-details { margin-bottom: var(--sp-2); }
 .pipe-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-inline-start: auto; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .pipe-badge[hidden] { display: none; }
 .pipe-badge.is-dirty { color: var(--c-dirty); }
@@ -153,7 +152,6 @@ fieldset.field-details select:not([multiple]) { padding-inline-end: 26px; backgr
   .pipe-list { display: flex; gap: var(--sp-1-5); overflow-x: auto; padding-bottom: var(--sp-1); }
   .pipe-item { flex: none; }
   .pipe-item:not(:last-child)::after { display: none; }
-  .pipe-item.is-details { margin-bottom: 0; }
   .pipe-step { min-height: 44px; border: 1px solid var(--c-border); white-space: nowrap; }
   .pipe-step.is-current { border-color: var(--c-primary-soft-border); }
   .stage { padding: var(--sp-5) 0 var(--sp-10); }
