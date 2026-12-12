@@ -4,7 +4,6 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const CMP = isNode ? require('./compute.js') : root.VT.compute;
 
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,11 +72,11 @@
     });
   }
 
-  /** @param {Object} stage @returns {boolean} the form shows it: not hidden, and the details group only while it has a visible field */
-  const isShownStage = (stage) => !stage.def.hidden && (!IDS.isDetailsStage(stage) || (stage.items || []).some((i) => !i.def.hidden));
+  /** @param {Object} stage @returns {boolean} the form shows it: not hidden */
+  const isShownStage = (stage) => !stage.def.hidden;
 
   /**
-   * The stage the form shows: the requested one when it is shown in the form, else the version's current stage (compute.stageForNow), else the details group, else null.
+   * The stage the form shows: the requested one when it is shown in the form, else the version's current stage (compute.stageForNow), else null.
    * @param {{stages?:Object[]}} doc version document @param {string|null|undefined} requestedId stage id from the route or a click
    * @returns {string|null}
    */
@@ -85,9 +84,7 @@
     const wanted = (doc.stages || []).find((s) => s.id === requestedId);
     if (wanted && isShownStage(wanted)) return wanted.id;
     const now = CMP.stageForNow(doc);
-    if (now) return now.id;
-    const details = (doc.stages || []).find((s) => IDS.isDetailsStage(s) && isShownStage(s));
-    return details ? details.id : null;
+    return now ? now.id : null;
   }
 
   /** @param {string} path dirty path @returns {{kind:string, itemId?:string, stageId?:string, listId?:string}|null} parsed, null for an unparsable path */

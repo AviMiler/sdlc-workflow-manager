@@ -349,3 +349,14 @@ test('duplicateField and duplicateStage copy the performers only when the origin
   assert.strictEqual(st.items.filter((i) => i.def.type === 'heading').every((i) => i.access === undefined), true);
   assert.ok(st.items.filter((i) => i.def.label === 'Branch').length >= 1);
 });
+
+test('there is no built-in details group: the old fixed id is an unknown stage, any stage can be hidden/moved/duplicated and fields move freely between stages', () => {
+  const s = open(makeTemplate());
+  assert.throws(() => ST.addField(s, 'stg_vdetails', 'text', { label: 'פרט' }, YOSI, T2), /Unknown stage/);
+  assert.strictEqual(s.working.stages.length, 2, 'nothing was created lazily');
+  assert.strictEqual(ST.moveFieldToStage(s, 'itm_one00001', 'stg_bbbbbbbb', 0), true);
+  assert.strictEqual(ST.moveStageTo(s, 'stg_bbbbbbbb', 0), true);
+  assert.deepStrictEqual(ST.stagesOf(s.working).map((x) => x.id), ['stg_bbbbbbbb', 'stg_aaaaaaaa']);
+  ST.setHidden(s, 'stage', 'stg_aaaaaaaa', true);
+  assert.ok(ST.duplicateStage(s, 'stg_bbbbbbbb', YOSI, T2));
+});

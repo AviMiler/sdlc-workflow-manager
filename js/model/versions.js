@@ -1,4 +1,4 @@
-// Versions: template -> version copy (field performers, team picks), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template (the details group matched by kind), dashboard summary.
+// Versions: template -> version copy (field performers, team picks), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template, dashboard summary.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -154,7 +154,6 @@
   /**
    * What the template has that the version lacks (DATA_MODEL §6): stages whose id is in no version stage origin, and
    * fields whose id is in no version field origin. Template-hidden stages/fields are left out unless includeHidden.
-   * The details group is matched by kind (a version's lazily created group has no origin): its new template fields are offered inside the version's group, never as a second group.
    * @param {Object} versionDoc @param {Object} tplDoc @param {{includeHidden?:boolean}} [opts]
    * @returns {{stages:{stage:Object, items:Object[]}[], items:{versionStageId:string, stage:Object, item:Object}[], isEmpty:boolean}}
    */
@@ -162,7 +161,6 @@
     const includeHidden = !!(opts && opts.includeHidden);
     const knownStages = {};
     const knownItems = {};
-    const versionDetails = versionDoc.stages.find(IDS.isDetailsStage) || null;
     versionDoc.stages.forEach((s) => {
       if (s.origin && s.origin.templateStageId) knownStages[s.origin.templateStageId] = s;
       s.items.forEach((i) => { if (i.origin && i.origin.templateItemId) knownItems[i.origin.templateItemId] = true; });
@@ -171,7 +169,7 @@
     tplDoc.stages.forEach((ts) => {
       if (ts.def.hidden && !includeHidden) return;
       const visible = ts.items.filter((i) => includeHidden || !i.def.hidden);
-      const vs = IDS.isDetailsStage(ts) ? versionDetails : knownStages[ts.id];
+      const vs = knownStages[ts.id];
       if (!vs) {
         out.stages.push({ stage: ts, items: visible });
         return;

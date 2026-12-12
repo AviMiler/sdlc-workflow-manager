@@ -28,11 +28,11 @@
 
   /**
    * @param {Object} doc template document
-   * @returns {{stages:number, fields:number, updatedAt:string}} visible stage (the details group is not one) and field (its fields count) counts and the newest edit time of any element
+   * @returns {{stages:number, fields:number, updatedAt:string}} visible stage and field counts and the newest edit time of any element
    */
   function summary(doc) {
     const visible = ST.stagesOf(doc).filter((s) => !s.def.hidden);
-    const stages = ST.regularStagesOf(doc).filter((s) => !s.def.hidden);
+    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden);
     const fields = visible.reduce((n, s) => n + ST.itemsOf(s).filter((i) => !i.def.hidden).length, 0);
     const times = [doc.def.at, doc.rules && doc.rules.at];
     (doc.stages || []).forEach((s) => { times.push(s.def.at); (s.items || []).forEach((i) => times.push(i.def.at)); });
@@ -67,7 +67,7 @@
 
   /** The structure panel under the grid. @param {Object} ctx @param {Object} doc the selected template @returns {HTMLElement} */
   function structurePanel(ctx, doc) {
-    const stages = ST.regularStagesOf(doc).filter((s) => !s.def.hidden);
+    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden);
     return h('section', { class: 'tpl-structure', 'aria-label': 'מבנה התבנית' }, h('h3', { class: 'tpl-structure-title' }, 'מבנה: ' + doc.def.name),
       stages.length ? stages.map((s, i) => structureStage(ctx, s, i + 1)) : h('p', { class: 'muted' }, 'לתבנית אין עדיין שלבים. אפשר להוסיף אותם בבונה.'));
   }

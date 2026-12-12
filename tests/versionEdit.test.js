@@ -122,15 +122,14 @@ test('staleDirtyPaths never flags a pending new linked screen (no base element t
 
 const { item: mkItem, stage: mkStage } = require('./helpers/fixtures.js');
 
-/** makeVersionDoc plus an optional details group and an optional hidden stage. */
+/** makeVersionDoc plus an optional hidden stage. */
 function stagedDoc(opts) {
   const doc = makeVersionDoc();
-  if (opts && opts.details) doc.stages.push(mkStage('stg_vdetails', 'פרטי גירסה', opts.details === 'hiddenField' ? [mkItem('itm_det00001', 'text', 'פנייה', { hidden: true })] : opts.details === 'empty' ? [] : [mkItem('itm_det00001', 'text', 'פנייה')], { order: 0, kind: 'details' }));
   if (opts && opts.hiddenStage) doc.stages.push(mkStage('stg_hhhhhhhh', 'מוסתר', [], { order: 30, hidden: true }));
   return doc;
 }
 
-test('resolveStage returns the requested stage when it is a visible ordinary stage', () => {
+test('resolveStage returns the requested stage when it is a visible stage', () => {
   assert.strictEqual(VE.resolveStage(stagedDoc(), 'stg_bbbbbbbb'), 'stg_bbbbbbbb');
 });
 
@@ -150,16 +149,7 @@ test('resolveStage current stage moves on once every counted field of the first 
   assert.strictEqual(VE.resolveStage(doc, null), 'stg_bbbbbbbb');
 });
 
-test('resolveStage accepts the details group only while it has a visible field', () => {
-  assert.strictEqual(VE.resolveStage(stagedDoc({ details: 'fields' }), 'stg_vdetails'), 'stg_vdetails');
-  assert.strictEqual(VE.resolveStage(stagedDoc({ details: 'empty' }), 'stg_vdetails'), 'stg_aaaaaaaa');
-  assert.strictEqual(VE.resolveStage(stagedDoc({ details: 'hiddenField' }), 'stg_vdetails'), 'stg_aaaaaaaa');
-});
-
-test('resolveStage with no ordinary stage shows the details group, and is null when nothing can be shown', () => {
-  const onlyDetails = stagedDoc({ details: 'fields' });
-  onlyDetails.stages = onlyDetails.stages.filter((s) => s.id === 'stg_vdetails');
-  assert.strictEqual(VE.resolveStage(onlyDetails, null), 'stg_vdetails');
+test('resolveStage is null when no stage can be shown', () => {
   assert.strictEqual(VE.resolveStage({ stages: [] }, null), null);
 });
 

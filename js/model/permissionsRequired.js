@@ -293,7 +293,7 @@
       const entry = dirty[path];
       if (has(entry, 'deleted')) {
         // a deletion exists for template stages/fields only (template.edit); in any other file, on any other path or without a base rev it is never allowed
-        const ok = kind === 'template' && entry.deleted === true && path !== 'stage:stg_vdetails' && (p.kind === 'stage' || p.kind === 'item') && typeof entry.baseRev === 'number';
+        const ok = kind === 'template' && entry.deleted === true && (p.kind === 'stage' || p.kind === 'item') && typeof entry.baseRev === 'number';
         if (ok) res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
         else res.invalid.push({ path, reason: 'forbidden-content' });
         return;

@@ -73,12 +73,6 @@ test('print.css: the on-screen chrome is display:none !important (every class is
     .forEach((c) => assert.ok(hiding.includes(c), c + ' is hidden in print'));
 });
 
-test('print.css: the details group and the first stage share a page (.stage-details + .stage keeps break-before:auto)', () => {
-  const rule = printRules().find((r) => r.sel.includes('.stage-details + .stage'));
-  assert.ok(rule, 'a print rule for .stage-details + .stage');
-  assert.match(rule.body, /(^|[;\s{])break-before:\s*auto/);
-});
-
 // ---------- the docked team notebook (--sidedrawer-w, .savebar-inline) ----------
 const cssText = (f) => fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
