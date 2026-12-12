@@ -1,5 +1,8 @@
 # CHANGELOG
 
+- 2026-12-12: Removed the built-in 'פרטי גירסה' details stage (stg_vdetails, def.kind 'details') with its special cases in model, UI, CSS, tests and docs; all stages are ordinary. No migration.
+- 2026-12-12: Field assignee removed (owner decision): the per-field 'אחראי' picker and stored value.assignee are gone; the responsible person is derived from the field's performers (team positions) and shown read-only. My-tasks reasons for fields are performer/slot only; the dashboard assignee filter = team members of visible fields' positions + list_tasks row assignees. list_tasks 'אחראי' column unchanged. Legacy assignee keys are ignored. 1591 tests.
+
 - 2026-12-12: Link hover colour: plain links turn the darker primary on hover (still underlined); breadcrumb links get the blue tint with blue ink instead of grey. CSS only (app.css, shell.css).
 
 - 2026-12-12: Team notebook "מחברת צוות" (owner-approved; SPEC §5.3ב, §5.3ג, §5.7, §5.9, criteria 14-17; DATA_MODEL §6): the version side drawer is now a docked side pane (page narrows at >=1200px, overlay below), tabs "רשימות"/"מסכים", no counters, an in-pane footer ("N שינויים לא שמורים", שמור, ביטול) for the notebook's own pending items. Side lists get a share scope: optional `owner` (personal vs shared), filter הכל/משותף/אישי, set at creation only, hidden from others and out of print/CSV/"המשימות שלי"; authorizer allows `owner` on create only for the saving user and rejects changes. Screens stay shared (a plan to move them out was reverted). Plus small UI fixes (link cell, team/structure tab overflow). 1624 tests; not browser-tested. Pending owner: whether the "הצג מוסתרות (N)" count stays.
