@@ -476,7 +476,7 @@ p { margin: 0 0 var(--sp-2); }
 .view-subtitle, .empty-state-help, .form-row > .muted { max-width: 72ch; }
 code { direction: ltr; unicode-bidi: embed; background: var(--c-surface-3); color: var(--c-text-2); padding: 1px var(--sp-1-5); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--fs-sm); }
 a { color: var(--c-primary); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { color: var(--c-primary-hover); text-decoration: underline; }
 ::selection { background: var(--c-primary-tint-2); }
 .muted { color: var(--c-muted); }
 .ltr { direction: ltr; unicode-bidi: embed; }
