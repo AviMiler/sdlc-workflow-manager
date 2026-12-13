@@ -144,7 +144,7 @@ test('canPerform: "all" means every team member (any position) and not a non-mem
   assert.strictEqual(TEAM.canPerform('usr_out', itemOf(doc, 'everyone'), idx), false);
 });
 
-test('canPerform: a field whose position nobody holds is locked for everyone; the assignee of the value changes nothing', () => {
+test('canPerform: a field whose position nobody holds is locked for everyone; a legacy value.assignee changes nothing', () => {
   const doc = world(); const idx = TEAM.teamIndex(doc);
   const lonely = itemOf(doc, 'lonely');
   lonely.value = Object.assign({}, meta, { data: {}, na: null, dueDate: null, assignee: 'usr_qa' });
@@ -315,4 +315,14 @@ test('reserved names are never positions: a team key "constructor:alice" is dama
   assert.deepStrictEqual(TEAM.positionsOfDoc(doc), ['dev'], 'a damaged field names no position');
   assert.deepStrictEqual(TEAM.unstaffedPositions(doc), []);
   assert.deepStrictEqual(TEAM.itemsWithoutPerformers(doc).map((e) => e.itemId), ['a']);
+});
+
+test('fieldCount: how many visible fields of visible stages name a position, locked or not (the "N שדות" column of the team table)', () => {
+  const doc = docOf([
+    stage('s1', [field('a', 'text', ['sec']), field('b', 'text', ['sec', 'qa']), field('c', 'text', ['sec'], { hidden: true }), field('d', 'text', ['ops']), field('e', 'text', 'all')]),
+    stage('s2', [field('f', 'text', ['sec'])], true)
+  ], T(['qa:usr_a', false]));
+  assert.strictEqual(TEAM.fieldCount(doc, 'sec'), 2, 'a and b (c is hidden, f is in a hidden stage, e is for everyone)');
+  assert.strictEqual(TEAM.fieldCount(doc, 'qa'), 1);
+  assert.strictEqual(TEAM.fieldCount(doc, 'nobody'), 0);
 });

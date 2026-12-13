@@ -223,7 +223,7 @@ test('template list: new template opens its editor, clone adds a copy, rename an
 test('a corrupt template file is reported in the list and left untouched, the other templates still load', async () => {
   const app = await bootSignedIn();
   app.mem.put('templates/broken.json', '{"schemaVersion":1,');
-  click(tab(app, 'דשבורד'));
+  click(tab(app, 'שחרורים'));
   click(tab(app, 'תבניות'));
   await flush();
   assert.match(viewText(app), /broken\.json/);
@@ -288,7 +288,7 @@ test('switch user: the identity screen lists existing users with masked ids, pic
   await flush();
   assert.strictEqual(app.store.get('vt.userId'), before);
   assert.match(textOf(app.$('topbar')), /דנה כהן/);
-  assert.match(viewText(app), /דשבורד/);
+  assert.match(viewText(app), /שחרורים/);
 });
 
 test('switching user or folder with unsaved edits is refused with a visible warning', async () => {

@@ -14,7 +14,7 @@
    */
 
   /** Content of the value element created implicitly under a dynamic-list row (same shape as a fresh item value). */
-  const EMPTY_VALUE = { data: {}, na: null, dueDate: null, assignee: null };
+  const EMPTY_VALUE = { data: {}, na: null, dueDate: null };
 
   /** @param {string} path @returns {number} processing order: stages/users first, then items and side lists (a list before its rows), then the rest */
   function rank(path) {

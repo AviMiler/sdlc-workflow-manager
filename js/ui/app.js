@@ -1,4 +1,4 @@
-// App bootstrap and view router: folder -> fs/storage (with the permission authorizer) -> config + default templates -> identity -> permissions access -> top bar tabs; owns the shared context given to every view.
+// App bootstrap and view router: folder -> fs/storage (with the permission authorizer) -> config + default templates -> identity -> permissions access -> side rail; owns the shared context given to every view.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -88,6 +88,7 @@
     const token = ++state.token;
     const container = $('view');
     VT.dom.clear(container);
+    VT.dom.scrollHostToTop(); // a new screen starts at the top of the sheet (navigate is only called for route changes; in-place refreshes re-render through mount/keepScroll)
     state.name = name;
     state.params = params || {};
     VT.ui.topbar.render(ctx, name, state.params);
@@ -179,6 +180,7 @@
     if (isPending()) return false;
     showReadOnlyBanner();
     await openHash(currentHash(), 'replace');
+    afterFirstOpen();
     return true;
   };
 
@@ -225,6 +227,12 @@
     return true;
   }
 
+  /** After the first screen opened: loads the versions in the background so the rail's numbers show on any start screen (the dashboard and my tasks publish them themselves) and binds the Ctrl+K palette. */
+  function afterFirstOpen() {
+    VT.ui.palette.bind(ctx);
+    if (state.name !== 'dashboard' && state.name !== 'myTasks') VT.ui.dashboard.refreshCounts(ctx);
+  }
+
   /** Full start-up sequence. @returns {Promise<void>} */
   async function start() {
     const handle = await VT.ui.folderGate.acquire();
@@ -234,6 +242,7 @@
     showReadOnlyBanner();
     if (isPending()) { showPending(); return; }
     await openHash(currentHash(), 'replace');
+    afterFirstOpen();
   }
 
   /** Browser back/forward or a hand-edited hash: show that route; if the user declines to drop unsaved edits, put the previous hash back without a new history entry. */

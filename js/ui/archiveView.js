@@ -1,4 +1,4 @@
-// Archive view (SPEC 5.8; only versions the user may archive/restore, version.archive): archived versions grouped by year with search, read-only open, and "restore to active" (asks for a new status when it would be re-archived).
+// Archive view (SPEC 5.8; only versions the user may archive/restore, version.archive): archived versions in the dashboard list look (year groups, status pill, date and how long ago) with search, read-only open, and "restore to active" (asks for a new status when it would be re-archived).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -58,9 +58,17 @@
       const m = (k) => e.doc.meta[k].value;
       const open = () => Promise.resolve(ctx.nav('version', { file: e.path, archived: true })).catch((err) => toast.reportError('פתיחת גירסה', err));
       const doRestore = async () => { try { if (await restore(ctx, e)) await load(); } catch (err) { toast.reportError('שחזור גירסה', err); } };
-      return h('tr', null, h('td', null, VT.settings.productName(ctx.settings, m('productId'))), h('td', null, m('versionNumber') + ' - ' + m('name')),
-        h('td', null, VT.settings.tagNames(ctx.settings, e.doc.meta.tags && e.doc.meta.tags.value).join(', ')), h('td', null, F.statusText(m('status'))), h('td', null, VT.format.formatDate(e.doc.meta.status.at)),
-        h('td', null, h('button', { type: 'button', class: 'btn btn-small', onClick: open }, 'פתיחה'), ' ',
+      const tags = VT.settings.tagNames(ctx.settings, e.doc.meta.tags && e.doc.meta.tags.value);
+      const at = e.doc.meta.status.at;
+      const day = VT.format.formatDate(at);
+      const ago = VT.format.agoText(VT.compute.todayStr(at), VT.compute.todayStr(ctx.now()));
+      const cancelled = m('status') === 'cancelled';
+      return h('tr', { class: 'archive-row' },
+        h('td', { class: 'archive-name' }, h('b', null, m('name')),
+          h('span', { class: 'vrow-sub' }, m('versionNumber') + ' · ' + VT.settings.productName(ctx.settings, m('productId')) + (tags.length ? ' · ' + tags.join(', ') : ''))),
+        h('td', null, h('span', { class: 'hpill ' + (cancelled ? 'h-neutral' : 'h-ok') }, F.statusText(m('status')))),
+        h('td', null, h('span', { class: 'vrow-due-rel' }, day), ago ? h('span', { class: 'vrow-due-date' }, ago) : null),
+        h('td', { class: 'archive-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: open }, 'פתיחה'), ' ',
           ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-small', onClick: doRestore }, 'שחזר לפעילות')));
     }
 
@@ -74,10 +82,11 @@
       VT.dom.mount(body,
         bad.map((e) => h('div', { class: e.state === 'newer' ? 'banner banner-warn' : 'banner banner-error', role: 'alert' },
           (e.state === 'newer' ? 'קובץ מסכמה חדשה יותר, אינו מוצג: ' : 'קובץ ארכיון פגום או לא קריא, מדולג (לא נדרס): ') + e.year + '/' + e.file + (e.error ? ' - ' + e.error : ''))),
-        years.length ? years.map((y) => h('div', { class: 'card' }, h('h3', null, y),
-          h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-            h('thead', null, h('tr', null, ['מערכת', 'גירסה', 'תגיות', 'סטטוס', 'תאריך סטטוס', 'פעולות'].map((t) => h('th', null, t)))),
-            h('tbody', null, shown.filter((e) => e.year === y).map(rowEl)))))) : h('div', { class: 'card' }, C.emptyState({ icon: 'archive', title: 'אין גירסאות בארכיון להצגה.', text: words.length ? 'נסו חיפוש אחר.' : 'גירסאות שהסתיימו (שוחררו או בוטלו) עוברות לכאן אוטומטית.' })));
+        years.length ? years.map((y) => h('section', { class: 'archive-year' },
+          h('div', { class: 'vgroup-head' }, y, h('span', { class: 'vgroup-n' }, String(shown.filter((e) => e.year === y).length))),
+          h('table', { class: 'data archive-list' },
+            h('thead', { class: 'visually-hidden' }, h('tr', null, ['גירסה', 'סטטוס', 'תאריך סטטוס', 'פעולות'].map((t) => h('th', null, t)))),
+            h('tbody', null, shown.filter((e) => e.year === y).map(rowEl))))) : h('div', { class: 'card' }, C.emptyState({ icon: 'archive', title: 'אין גירסאות בארכיון להצגה.', text: words.length ? 'נסו חיפוש אחר.' : 'גירסאות שהסתיימו (שוחררו או בוטלו) עוברות לכאן אוטומטית.' })));
     }
 
     async function load() {
@@ -92,8 +101,10 @@
       }
     }
 
-    VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'ארכיון'), loading),
-      h('div', { class: 'filters' }, h('label', null, 'חיפוש', C.text('', (v) => { text = v; draw(); }, { placeholder: 'שם, גירסה, מערכת, מנהל' }))), body);
+    const search = h('label', { class: 'dash-search' }, C.icon('search'), h('span', { class: 'visually-hidden' }, 'חיפוש'),
+      C.text('', (v) => { text = v; draw(); }, { placeholder: 'חיפוש לפי שם, גירסה, מערכת או מנהל' }));
+    VT.dom.mount(container, h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'ארכיון'), h('p', { class: 'view-subtitle muted' }, 'גירסאות ששוחררו או בוטלו. הן נשמרות לקריאה בלבד, ואפשר לשחזר אותן לפעילות.')),
+      loading, h('span', { class: 'topbar-spacer' }), search), body);
     load();
   }
 

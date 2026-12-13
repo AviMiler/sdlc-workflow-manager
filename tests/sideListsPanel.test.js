@@ -28,7 +28,7 @@ async function open(lists, opts) {
   const doc = makeVersionDoc();
   doc.meta.productId.value = PRODUCT.id;
   if (lists) doc.sideLists = lists;
-  if (opts && opts.mutate) opts.mutate(doc);
+  if (opts && opts.mutate) opts.mutate(doc, app);
   app.mem.put('versions/' + VFILE, JSON.stringify(doc));
   await app.ctx.nav('version', { file: VFILE });
   await flush();
@@ -42,7 +42,7 @@ const handle = (app) => ofClass(view(app), 'sidedrawer-handle')[0];
 const drawer = (app) => ofClass(view(app), 'sidedrawer')[0];
 const tabBtn = (app, label) => findAll(view(app), (n) => n.tag === 'button' && n.attrs.role === 'tab' && textOf(n).trim().indexOf(label) === 0)[0];
 /** opens the drawer (if closed) on the side lists tab */
-const openPanel = (app) => { if (drawer(app).hidden) click(handle(app)); click(tabBtn(app, 'רשימות צד')); };
+const openPanel = (app) => { if (drawer(app).hidden) click(handle(app)); click(tabBtn(app, 'רשימות')); };
 const cards = (app) => ofClass(panel(app), 'sidelist-card');
 const cardName = (card) => textOf(ofClass(card, 'sidelist-name')[0]).trim();
 const btn = (root, label) => byText(root, 'button', label);
@@ -63,9 +63,9 @@ async function addList(app, typeLabel, name) {
 
 // ---------- header and panel ----------
 
-test('the drawer handle shows both counts, toggles the drawer (aria-expanded / aria-controls), and the side lists are its first tab', async () => {
+test('the drawer handle (no counts), toggles the drawer (aria-expanded / aria-controls), and the side lists are its first tab', async () => {
   const app = await open({ lst_aaaaaaaa: listEl('list_text', 'א'), lst_bbbbbbbb: listEl('list_text', 'ב', {}, { hidden: true }) });
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
+  assert.strictEqual(handle(app).attrs['aria-label'], 'מחברת צוות');
   assert.strictEqual(handle(app).attrs['aria-controls'], drawer(app).attrs.id);
   assert.strictEqual(handle(app).attrs['aria-expanded'], 'false');
   assert.strictEqual(drawer(app).hidden, true);
@@ -73,9 +73,9 @@ test('the drawer handle shows both counts, toggles the drawer (aria-expanded / a
   assert.strictEqual(drawer(app).hidden, false);
   assert.strictEqual(handle(app).attrs['aria-expanded'], 'true');
   const tabs = findAll(drawer(app), (n) => n.tag === 'button' && n.attrs.role === 'tab');
-  assert.deepStrictEqual(tabs.map((t) => textOf(t).trim()), ['רשימות צד (1)', 'מסכים מקושרים (0)'], 'side lists first');
-  click(tabBtn(app, 'רשימות צד'));
-  assert.strictEqual(tabBtn(app, 'רשימות צד').attrs['aria-selected'], 'true');
+  assert.deepStrictEqual(tabs.map((t) => textOf(t).trim()), ['רשימות', 'מסכים'], 'side lists first, no counts');
+  click(tabBtn(app, 'רשימות'));
+  assert.strictEqual(tabBtn(app, 'רשימות').attrs['aria-selected'], 'true');
   assert.strictEqual(panel(app).parent.hidden, false);
   assert.strictEqual(screensPanel(app).parent.hidden, true, 'the screens tab is not shown');
   click(handle(app));
@@ -102,26 +102,147 @@ test('the drawer closes with its own button (focus returns to the handle) and wi
 test('the last active tab is remembered, also across a rebuild of the form; the handle lives in the version view only and is a no-print element', async () => {
   const app = await open();
   click(handle(app));
-  click(tabBtn(app, 'מסכים מקושרים'));
+  click(tabBtn(app, 'מסכים'));
   assert.strictEqual(screensPanel(app).parent.hidden, false);
   assert.strictEqual(panel(app).parent.hidden, true);
   await app.ctx.nav('version', { file: VFILE }); // the form is rebuilt
   await flush();
   assert.strictEqual(drawer(app).hidden, true, 'a rebuilt form starts closed');
   click(handle(app));
-  assert.strictEqual(tabBtn(app, 'מסכים מקושרים').attrs['aria-selected'], 'true', 'the screens tab is still the active one');
-  click(tabBtn(app, 'רשימות צד'));
+  assert.strictEqual(tabBtn(app, 'מסכים').attrs['aria-selected'], 'true', 'the screens tab is still the active one');
+  click(tabBtn(app, 'רשימות'));
   assert.strictEqual(panel(app).parent.hidden, false);
   assert.ok(cls(handle(app), 'no-print') && cls(drawer(app), 'no-print'), 'hidden in print');
-  assert.strictEqual(ofClass(view(app), 'wi-header')[0] && findAll(ofClass(view(app), 'wi-header')[0], (n) => n.tag === 'button' && /^(רשימות צד|מסכים מקושרים) \(\d+\)$/.test(textOf(n).trim())).length, 0, 'no header buttons any more');
+  assert.strictEqual(ofClass(view(app), 'vh')[0] && findAll(ofClass(view(app), 'vh')[0], (n) => n.tag === 'button' && /^(רשימות צד|מסכים מקושרים) \(\d+\)$/.test(textOf(n).trim())).length, 0, 'no header buttons any more');
 });
 
-test('with no lists the panel says so; the header counts zero', async () => {
+test('with no lists the panel says so', async () => {
   const app = await open();
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (0)');
   openPanel(app);
   assert.match(textOf(panel(app)), /אין רשימות צד/);
   assert.strictEqual(cards(app).length, 0);
+});
+
+// ---------- share scope: shared / personal lists (SPEC 5.3ג) ----------
+
+const OTHER = 'usr_other001';
+const me = (app) => app.ctx.user.id;
+const scopeBar = (app) => ofClass(panel(app), 'sidelists-scope')[0];
+const scopeBtn = (app, label) => findAll(scopeBar(app), (n) => n.tag === 'button' && textOf(n).trim() === label)[0];
+const isOn = (b) => b.attrs['aria-checked'] === 'true';
+/** a version with a shared list, my personal list and somebody else's personal list */
+const scopeOpen = (opts) => open(null, Object.assign({ mutate: (doc, app) => {
+  doc.sideLists = {
+    lst_aaaaaaaa: listEl('list_text', 'משותפת', { row_aaaaaaaa: rowEl({ text: 'לכולם' }) }, { order: 10 }),
+    lst_bbbbbbbb: listEl('list_text', 'שלי', { row_aaaaaaaa: rowEl({ text: 'פרטי שלי' }) }, { order: 20, owner: me(app) }),
+    lst_cccccccc: listEl('list_text', 'של אחר', { row_aaaaaaaa: rowEl({ text: 'פרטי של אחר' }) }, { order: 30, owner: OTHER })
+  };
+} }, opts || {}));
+
+test('a segmented filter הכל / משותף / אישי sits at the top of the lists tab (default הכל) and not on the screens tab', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  assert.deepStrictEqual(findAll(scopeBar(app), (n) => n.tag === 'button').map((b) => textOf(b).trim()), ['הכל', 'משותף', 'אישי']);
+  assert.ok(isOn(scopeBtn(app, 'הכל')) && !isOn(scopeBtn(app, 'משותף')) && !isOn(scopeBtn(app, 'אישי')));
+  assert.strictEqual(ofClass(screensPanel(app), 'sidelists-scope').length, 0, 'screens are always shared: no scope there');
+  assert.ok(panel(app).contains(scopeBar(app)));
+});
+
+test('הכל shows the shared lists and my personal lists (never another user\'s personal list); personal ones carry an "אישי" badge', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'שלי']);
+  assert.ok(!textOf(panel(app)).includes('של אחר') && !textOf(panel(app)).includes('פרטי של אחר'));
+  assert.strictEqual(ofClass(cards(app)[0], 'sidelist-personal').length, 0);
+  assert.strictEqual(textOf(ofClass(cards(app)[1], 'sidelist-personal')[0]).trim(), 'אישי');
+  assert.strictEqual(ofClass(panel(app), 'sidelists-warning')[0].hidden, true, 'another user\'s list is not "damaged"');
+});
+
+test('the filter narrows to משותף or אישי and its choice is kept in the view state across redraws of the form', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  click(scopeBtn(app, 'משותף'));
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת']);
+  click(scopeBtn(app, 'אישי'));
+  assert.deepStrictEqual(cards(app).map(cardName), ['שלי']);
+  assert.ok(isOn(scopeBtn(app, 'אישי')));
+  typeInto(findAll(cards(app)[0], (n) => n.tag === 'input' && n.attrs['aria-label'] === 'טקסט')[0], 'עריכה');
+  await save(app); // the form is redrawn
+  assert.ok(isOn(scopeBtn(app, 'אישי')), 'the choice survives the redraw');
+  assert.deepStrictEqual(cards(app).map(cardName), ['שלי']);
+});
+
+test('the hidden-lists toggle follows the filter and never counts another user\'s personal lists', async () => {
+  const app = await open(null, { mutate: (doc, a) => {
+    doc.sideLists = {
+      lst_aaaaaaaa: listEl('list_text', 'חבויה משותפת', {}, { hidden: true }),
+      lst_bbbbbbbb: listEl('list_text', 'חבויה של אחר', {}, { order: 20, hidden: true, owner: OTHER })
+    };
+  } });
+  openPanel(app);
+  assert.ok(btn(panel(app), 'הצג מוסתרות (1)'), 'only the shared hidden list counts');
+});
+
+test('the new-list form has a scope choice (משותף / אישי) defaulting from the filter: משותף under הכל and משותף, אישי under אישי', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  const choice = () => ofClass(panel(app), 'sidelists-scope-choice')[0];
+  const on = () => findAll(choice(), (n) => n.tag === 'button' && isOn(n)).map((b) => textOf(b).trim());
+  click(btn(panel(app), '+ הוספת רשימה'));
+  assert.deepStrictEqual(findAll(choice(), (n) => n.tag === 'button').map((b) => textOf(b).trim()), ['משותף', 'אישי']);
+  assert.deepStrictEqual(on(), ['משותף']);
+  click(btn(panel(app), 'ביטול'));
+  click(scopeBtn(app, 'אישי'));
+  click(btn(panel(app), '+ הוספת רשימה'));
+  assert.deepStrictEqual(on(), ['אישי'], 'the personal filter defaults to a personal list');
+});
+
+test('a personal list is stored with owner = me (set at creation only), shows the badge, saves to disk, and is hidden from other users; a shared one has no owner key', async () => {
+  const app = await open();
+  openPanel(app);
+  click(btn(panel(app), '+ הוספת רשימה'));
+  click(tile(app, 'רשימת טקסט'));
+  typeInto(field(panel(app), 'שם הרשימה'), 'פרטית');
+  click(findAll(ofClass(panel(app), 'sidelists-scope-choice')[0], (n) => n.tag === 'button' && textOf(n).trim() === 'אישי')[0]);
+  click(btn(panel(app), 'הוספה'));
+  await flush();
+  await addList(app, 'רשימת טקסט', 'ציבורית');
+  const paths = dirty(app);
+  const personal = paths.find((p) => app.session.get(p).name === 'פרטית');
+  const shared = paths.find((p) => app.session.get(p).name === 'ציבורית');
+  assert.strictEqual(app.session.get(personal).owner, me(app));
+  assert.ok(!('owner' in plain(app.session.get(shared))));
+  assert.strictEqual(ofClass(cards(app)[0], 'sidelist-personal').length, 1);
+  await save(app);
+  assert.strictEqual(disk(app).sideLists[personal.split(':')[1]].owner, me(app));
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('renaming and hiding a personal list keep its owner; an existing card offers no way to change its scope', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  const mine = () => cards(app).find((c) => cardName(c) === 'שלי');
+  click(btn(mine(), 'שינוי שם'));
+  typeInto(field(panel(app), 'שם הרשימה'), 'שלי חדש');
+  click(btn(panel(app), 'שמירה'));
+  assert.strictEqual(app.session.get('sidelist:lst_bbbbbbbb').owner, me(app));
+  click(btn(cards(app).find((c) => cardName(c) === 'שלי חדש'), 'הסתרה'));
+  assert.strictEqual(app.session.get('sidelist:lst_bbbbbbbb').owner, me(app));
+  assert.strictEqual(ofClass(cards(app)[0], 'sidelists-scope-choice').length, 0, 'no scope control on a card');
+  assert.strictEqual(ofClass(panel(app), 'sidelists-scope-choice').length, 0, 'the choice exists only inside the new-list form');
+});
+
+test('personal lists never reach the printout or the CSV export, not even my own', async () => {
+  const app = await scopeOpen();
+  const text = textOf(ofClass(view(app), 'sidelists-print')[0]);
+  assert.match(text, /משותפת/);
+  assert.doesNotMatch(text, /שלי|פרטי/);
+  const got = [];
+  app.VT.ui.download.downloadText = (name, csv) => got.push(csv);
+  click(byText(view(app), 'button', 'ייצוא CSV'));
+  await flush();
+  assert.match(got[0], /משותפת/);
+  assert.doesNotMatch(got[0], /פרטי שלי|פרטי של אחר/);
 });
 
 // ---------- add ----------
@@ -136,7 +257,7 @@ test('the add form offers exactly the eight list types with their palette label 
   assert.ok(ofClass(tile(app, 'רשימת משימות'), 'icon-ft-list_tasks').length === 1, 'the palette icon');
 });
 
-test('adding a list writes one sidelist:lst_* element (name, type, empty config, order 10), shows its card, updates the header count, and saving puts it on disk with the signed-in user as author', async () => {
+test('adding a list writes one sidelist:lst_* element (name, type, empty config, order 10), shows its card, and saving puts it on disk with the signed-in user as author', async () => {
   const app = await open();
   openPanel(app);
   await addList(app, 'רשימת טקסט', '  הערות צד  ');
@@ -147,7 +268,6 @@ test('adding a list writes one sidelist:lst_* element (name, type, empty config,
   assert.strictEqual(cards(app).length, 1);
   assert.strictEqual(cardName(cards(app)[0]), 'הערות צד');
   assert.match(textOf(cards(app)[0]), /רשימת טקסט/);
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
   assert.strictEqual(btn(panel(app), 'הוספה'), undefined, 'the form closed');
   await save(app);
   const id = path.split(':')[1];
@@ -282,14 +402,13 @@ test('renaming rewrites the list element only (the rows are untouched); a blank 
   assert.strictEqual(app.session.dirty['sidelist:lst_aaaaaaaa'].baseRev, 1);
 });
 
-test('hiding a saved list sets hidden (never deletes), drops it from the header count; "הצג מוסתרות" lists it and "שחזור" restores it to the saved state', async () => {
+test('hiding a saved list sets hidden (never deletes), drops it from the list; "הצג מוסתרות" lists it and "שחזור" restores it to the saved state', async () => {
   const app = await open({ lst_aaaaaaaa: listEl('list_text', 'הערות', { row_aaaaaaaa: rowEl({ text: 'שורה' }) }) });
   openPanel(app);
   click(btn(cards(app)[0], 'הסתרה'));
   assert.strictEqual(app.session.get('sidelist:lst_aaaaaaaa').hidden, true);
   assert.deepStrictEqual(dirty(app), ['sidelist:lst_aaaaaaaa']);
   assert.strictEqual(cards(app).length, 0);
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (0) · מסכים מקושרים (0)');
   click(btn(panel(app), 'הצג מוסתרות (1)'));
   assert.strictEqual(cards(app).length, 1);
   assert.match(textOf(cards(app)[0]), /מוסתרת/);
@@ -412,9 +531,8 @@ test('the refusal message for the side-list tier names who may do it', () => {
 
 // ---------- damaged data ----------
 
-test('damaged entries do not stop the form from opening; the panel warns how many were skipped and the header counts only the usable lists', async () => {
+test('damaged entries do not stop the form from opening; the panel warns how many were skipped and lists only the usable ones', async () => {
   const app = await open({ lst_aaaaaaaa: listEl('list_text', 'תקינה'), lst_nullnull: null, bad_key: listEl('list_text', 'x'), lst_arrarray: [], lst_badtype1: listEl('list_zzz', 'x') });
-  assert.strictEqual(handle(app).attrs['aria-label'], 'רשימות ומסכים: רשימות צד (1) · מסכים מקושרים (0)');
   openPanel(app);
   assert.strictEqual(cards(app).length, 1);
   assert.match(textOf(ofClass(panel(app), 'sidelists-warning')[0]), /4 רשימות צד פגומות דולגו/);
@@ -511,4 +629,79 @@ test('"המשימות שלי" lists an open row of a side tasks list assigned to
   assert.match(text, /רשימות צד/);
   assert.match(text, /משימות צד › לסגור חוזה/);
   assert.match(text, /משימה ברשימה/);
+});
+
+// ---------- scope: filters, other viewers, no viewer ----------
+
+const hiddenMix = (doc, app) => {
+  doc.sideLists = {
+    lst_aaaaaaaa: listEl('list_text', 'חבויה משותפת', {}, { hidden: true }),
+    lst_bbbbbbbb: listEl('list_text', 'חבויה שלי', {}, { order: 20, hidden: true, owner: me(app) }),
+    lst_cccccccc: listEl('list_text', 'חבויה שלי 2', {}, { order: 30, hidden: true, owner: me(app) }),
+    lst_dddddddd: listEl('list_text', 'חבויה של אחר', {}, { order: 40, hidden: true, owner: OTHER })
+  };
+};
+
+test('the hidden-lists toggle counts what the active filter shows: הכל 3 (shared + my two), משותף 1, אישי 2; another user\'s hidden list never counts', async () => {
+  const app = await open(null, { mutate: hiddenMix });
+  openPanel(app);
+  assert.ok(btn(panel(app), 'הצג מוסתרות (3)'));
+  click(scopeBtn(app, 'משותף'));
+  assert.ok(btn(panel(app), 'הצג מוסתרות (1)'));
+  click(scopeBtn(app, 'אישי'));
+  assert.ok(btn(panel(app), 'הצג מוסתרות (2)'));
+  click(btn(panel(app), 'הצג מוסתרות (2)'));
+  assert.deepStrictEqual(cards(app).map(cardName), ['חבויה שלי', 'חבויה שלי 2']);
+});
+
+test('the same version rebuilt for a DIFFERENT signed-in user: B never sees A\'s personal list (not on screen, not in the print section), and A sees it again', async () => {
+  const app = await scopeOpen();
+  openPanel(app);
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'שלי']);
+  const A = app.ctx.user;
+  app.ctx.user = { id: OTHER, name: 'אחר' };
+  await app.ctx.nav('version', { file: VFILE });
+  await flush();
+  openPanel(app);
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'של אחר'], 'B: shared + B\'s own');
+  assert.ok(!textOf(view(app)).includes('פרטי שלי') && !textOf(view(app)).includes('שלי'), 'nothing of A\'s list anywhere in the page');
+  app.ctx.user = A;
+  await app.ctx.nav('version', { file: VFILE });
+  await flush();
+  openPanel(app);
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'שלי']);
+});
+
+test('the user changing while the form stays open (auto-refresh redraw) rebuilds the notebook for the new user', async () => {
+  const app = await scopeOpen();
+  app.timers = [];
+  app.win.setTimeout = (fn, ms) => { app.timers.push({ fn, ms }); return app.timers.length; };
+  await app.ctx.nav('version', { file: VFILE });
+  await flush();
+  openPanel(app);
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'שלי']);
+  app.ctx.user = { id: OTHER, name: 'אחר' };
+  const disk = app.mem.peek('versions/' + VFILE);
+  disk.meta.notes.value = 'שונה';
+  disk.meta.notes.rev = 5;
+  app.mem.put('versions/' + VFILE, JSON.stringify(disk));
+  await app.timers.filter((t) => t.ms === 30000).pop().fn();
+  await flush();
+  assert.deepStrictEqual(cards(app).map(cardName), ['משותפת', 'של אחר']);
+});
+
+test('with no signed-in user a personal list cannot be created: the form offers only "משותף" with the reason, and the new list is shared (no owner)', async () => {
+  const app = await open();
+  const session = app.VT.session.createSession(makeVersionDoc(), { actor: DANA, now: () => T0 });
+  const p = app.VT.ui.sideListsPanel.create({ session, ctx: { now: () => T0 }, readOnly: false, editable: true, state: { showHidden: false, scope: 'personal' }, onChange() {}, isStale: () => false });
+  click(btn(p.el, '+ הוספת רשימה'));
+  const choice = ofClass(p.el, 'sidelists-scope-choice')[0];
+  assert.deepStrictEqual(findAll(choice, (n) => n.tag === 'button').map((b) => textOf(b).trim()), ['משותף'], 'no "אישי" option');
+  assert.match(textOf(choice), /רשימה אישית דורשת משתמש מחובר/);
+  click(ofClass(p.el, 'tp-tile').find((t) => textOf(ofClass(t, 'tp-label')[0]).trim() === 'רשימת טקסט'));
+  typeInto(findAll(p.el, (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם הרשימה')[0], 'ציבורית');
+  click(btn(p.el, 'הוספה'));
+  const paths = plain(session.dirtyPaths());
+  assert.strictEqual(paths.length, 1);
+  assert.ok(!('owner' in plain(session.get(paths[0]))), 'created shared, never silently personal-without-owner');
 });

@@ -42,6 +42,14 @@ test('set on a missing entry creates it locally with baseRev null', () => {
   assert.strictEqual(s.dirty['item:itm_gng00001.value.entries.qa'].baseRev, null);
 });
 
+test('an entry written before its field has a value creates the value with exactly data, na and dueDate', () => {
+  const doc = makeVersionDoc();
+  delete doc.stages[1].items[1].value;
+  const s = open(doc);
+  s.set('item:itm_gng00001.value.entries.qa', { data: { vote: 'go', comment: '' } }, '');
+  assert.deepStrictEqual(E.contentOf(P.getAt(s.working, 'item:itm_gng00001.value')), { data: {}, na: null, dueDate: null });
+});
+
 test('addStage and addItem add whole elements to working and dirty', () => {
   const s = open();
   const stage = { id: 'stg_new00001', def: E.newElement({ title: 'חדש', order: 30, hidden: false }, YOSI, T2), items: [] };
@@ -83,7 +91,7 @@ test('editing a stage/item that is still pending as a whole add folds into that 
   s.addStage(stage);
   s.addItem('stg_new00001', item('itm_new00001', 'task', 'x', {}, YOSI, T2));
   s.set('stage:stg_new00001.def', { title: 'שם אחר', order: 30, hidden: false }, '');
-  s.set('item:itm_new00001.value', { data: { done: true }, na: null, dueDate: null, assignee: null }, '');
+  s.set('item:itm_new00001.value', { data: { done: true }, na: null, dueDate: null }, '');
   assert.deepStrictEqual(s.dirtyPaths().sort(), ['item:itm_new00001', 'stage:stg_new00001']);
   assert.strictEqual(s.dirty['stage:stg_new00001'].newContent.def.title, 'שם אחר');
   assert.deepStrictEqual(s.dirty['stage:stg_new00001'].newContent.items, []);

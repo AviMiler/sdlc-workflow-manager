@@ -1,11 +1,11 @@
-// Side-list requirement helpers (pure): the content checks and the member-or-manager tier of `sidelist:<lst_id>` and `sidelist:<lst_id>.entries.<row_id>` writes, and the creation rule for sideLists; used by permissionsRequired*.js.
+// Side-list requirement helpers (pure): the content checks (incl. the set-once `owner` of a personal list, UI-level privacy only) and the member-or-manager tier of `sidelist:<lst_id>` and `sidelist:<lst_id>.entries.<row_id>` writes, and the creation rule for sideLists; used by permissionsRequired*.js.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
 
-  const LIST_KEYS = ['name', 'type', 'config', 'hidden', 'order'];
+  const LIST_KEYS = ['name', 'type', 'config', 'hidden', 'order', 'owner'];
   const ROW_KEYS = ['hidden', 'order', 'data'];
   const COLUMN_KEYS = ['id', 'label', 'kind', 'hidden', 'options'];
   const OPTION_KEYS = ['id', 'label', 'hidden'];
@@ -49,12 +49,27 @@
     return was.every((s) => config.columns.some((c) => c.id === s.id && c.kind === s.kind));
   }
 
-  /** @returns {boolean} the content of a side list element: exactly the allowed keys, a non-blank name, one of the eight types (never changed from the stored one), valid config, typed hidden/order */
-  function listContentOk(c, stored) {
+  /**
+   * The share scope of a side list (SPEC 5.3ג): `owner` absent = shared, `owner` = a user id = personal. This is UI-level privacy ONLY: the version file stays readable by anyone who can open it, so nothing here
+   * hides data. What is enforced is that the scope is set once, honestly, at creation: a new list's owner is a non-empty string equal to the saving user (when the authorizer knows who is saving; without
+   * an actor only the type is checked), and on a stored list `owner` can be neither added, changed nor removed.
+   * @param {Object} c the new content @param {Object|null} stored the stored list element (null/undefined on creation) @param {{id?:string}|undefined} actor the saving user
+   * @returns {boolean}
+   */
+  function ownerOk(c, stored, actor) {
+    if (isPlain(stored)) return has(c, 'owner') === has(stored, 'owner') && (!has(c, 'owner') || c.owner === stored.owner);
+    if (!has(c, 'owner')) return true;
+    if (typeof c.owner !== 'string' || c.owner.trim() === '') return false;
+    return !actor || typeof actor.id !== 'string' || actor.id === '' || c.owner === actor.id;
+  }
+
+  /** @returns {boolean} the content of a side list element: exactly the allowed keys, a non-blank name, one of the eight types (never changed from the stored one), valid config, typed hidden/order, an honest immutable owner */
+  function listContentOk(c, stored, actor) {
     if (!onlyKeys(c, LIST_KEYS) || !noReserved(c)) return false;
     if (typeof c.name !== 'string' || c.name.trim() === '' || typeof c.type !== 'string' || !L.isList(c.type)) return false;
     if (!isOptionalBool(c, 'hidden') || (has(c, 'order') && !isFiniteNumber(c.order))) return false;
     if (isPlain(stored) && stored.type !== c.type) return false;
+    if (!ownerOk(c, stored, actor)) return false;
     return configOk(c.type, has(c, 'config') ? c.config : {}, isPlain(stored) ? stored.config : null);
   }
 
@@ -65,13 +80,13 @@
    * A write to a side list or one of its rows (a version file only): any member of the version or any manager (the member-or-manager tier, judged on the STORED team `TI`, so a team change
    * written in the same save grants nothing). No catalog object. The content is checked first; a row needs its list (stored, or added in this very save).
    * @param {{requirements:Object[], invalid:Object[]}} res @param {string} path @param {{kind:'sideList'|'sideEntry', listId:string}} p @param {{newContent:*}} entry
-   * @param {Object} fresh the stored document @param {Object<string,Object>} dirty the whole save @param {Object} V the version scope @param {Object} TI TEAM.teamIndex(fresh)
+   * @param {Object} fresh the stored document @param {Object<string,Object>} dirty the whole save @param {Object} V the version scope @param {Object} TI TEAM.teamIndex(fresh) @param {{id:string}} [actor] the saving user (for the owner of a new personal list)
    */
-  function sideListRequirement(res, path, p, entry, fresh, dirty, V, TI) {
+  function sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, actor) {
     const refuse = (reason) => res.invalid.push({ path, reason });
     const c = entry.newContent;
     if (p.kind === 'sideList') {
-      if (!listContentOk(c, P.getAt(fresh, path))) { refuse('forbidden-content'); return; }
+      if (!listContentOk(c, P.getAt(fresh, path), actor)) { refuse('forbidden-content'); return; }
     } else {
       const listPath = 'sidelist:' + p.listId;
       const pending = dirty[listPath];

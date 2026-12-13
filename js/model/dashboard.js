@@ -1,10 +1,11 @@
-// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, KPI tile counts and filters, row alerts, "my tasks", CSV rows, filter persistence, archive candidates.
+// Dashboard logic (SPEC §5.7/§5.8/§5.9): row building from loaded entries with corrupt-file warnings, filter/sort/search, the segmented views with counts (dashboardViews.js), the KPI filter, row alerts, "my tasks", CSV rows, filter persistence, archive candidates, side-rail counts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const V = isNode ? require('./versions.js') : root.VT.versions;
   const A = isNode ? require('./archive.js') : root.VT.archive;
+  const W = isNode ? require('./dashboardViews.js') : root.VT.dashboardViews;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('./sideLists.js') : root.VT.sideLists;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
@@ -13,16 +14,15 @@
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope'];
+  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope', 'view'];
   const SCOPES = ['mine', 'all'];
   /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
   const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
-  const SOON_DAYS = 7;
   const DATE_KEYS = ['from', 'to'];
   const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, tag:string|string[], assignee:string, from:string, to:string, text:string, kpi:string, scope:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; scope is "mine" (only versions I am a member or manager of, unless a text search is set), "all" or "" (the UI picks)
+   * @typedef {{product:string, status:string, tag:string|string[], assignee:string (a user responsible in the version: a team member of a field's position, or the assignee of a list_tasks row), from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -59,12 +59,16 @@
     return out;
   }
 
-  /** @param {Object} doc valid version document @returns {string[]} distinct assignee user ids over visible fields of visible stages, including the assignees of counted list_tasks rows */
+  /**
+   * @param {Object} doc valid version document
+   * @returns {string[]} distinct user ids responsible in the version: the team members of the positions of every visible field of a visible stage (the field's performers; "all" = the whole team), then the assignees of counted list_tasks rows.
+   *   A value.assignee left in an old file is ignored. This is what the dashboard person filter matches.
+   */
   function assigneeIdsOf(doc) {
     const seen = {};
+    const idx = TEAM.teamIndex(doc);
     C.visibleStages(doc).forEach((s) => C.visibleValueItems(s).forEach((i) => {
-      const a = i.value && i.value.assignee;
-      if (nonBlank(a)) seen[a] = true;
+      TEAM.performersOf(i, idx).forEach((u) => { seen[u] = true; });
       if (i.def.type === 'list_tasks') L.countedRows(i).forEach((r) => { if (nonBlank(r.data.assignee)) seen[r.data.assignee] = true; });
     }));
     return Object.keys(seen);
@@ -134,8 +138,11 @@
       if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
       else if (k === 'kpi' && KPIS.indexOf(s) === -1) f[k] = '';
       else if (k === 'scope' && SCOPES.indexOf(s) === -1) f[k] = '';
+      else if (k === 'view' && W.VIEWS.indexOf(s) === -1) f[k] = '';
       else f[k] = s;
     });
+    if (f.view !== '') f.scope = '';
+    else if (f.scope !== '') f.view = f.scope;
     return f;
   }
 
@@ -159,8 +166,8 @@
   const SEARCH_KEYS = ['name', 'versionNumber', 'productName', 'notes', 'listText'];
 
   /**
-   * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. scope "mine" keeps rows with isMine !== false, except
-   * while a text search is set (searching shows everything).
+   * Filters dashboard rows (all given criteria must hold). Product compares to the row's productId, falling back to the display name. view: see dashboardViews.matchesView ("mine" keeps rows with isMine !== false, except
+   * while a text search is set: searching shows everything); the legacy scope "mine" does the same.
    * Date range is inclusive on plannedRelease; rows without a date are excluded while a range is set. Text: every whitespace-separated word must occur,
    * case-insensitively, in name, version number, product, notes or the rows of the version's list fields (listText; not side lists); words may come from different places.
    * kpi: see matchesKpi.
@@ -173,6 +180,7 @@
     return (rows || []).filter((r) => {
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
       if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
+      if (!W.matchesView(r, f.view, now, f.text)) return false;
       if (f.status && r.status !== f.status) return false;
       if (f.tag && !(Array.isArray(r.tagIds) && [].concat(f.tag).some((t) => r.tagIds.indexOf(t) !== -1))) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
@@ -208,11 +216,7 @@
       case 'testing': return row.status === 'testing';
       case 'blocked': return count(row.blockedItems) > 0;
       case 'overdue': return count(row.overdueItems) > 0 || !!row.pastDue;
-      case 'soon': {
-        if (!DATE_RE.test(row.plannedRelease || '')) return false;
-        const today = C.todayStr(now);
-        return row.plannedRelease >= today && row.plannedRelease <= C.addDays(today, SOON_DAYS);
-      }
+      case 'soon': return W.inWeek(row, now);
       default: return false;
     }
   }
@@ -221,6 +225,19 @@
   function kpiCounts(rows, now) {
     const out = {};
     KPIS.forEach((k) => { out[k] = (rows || []).filter((r) => matchesKpi(r, k, now)).length; });
+    return out;
+  }
+
+  /**
+   * The number on each segmented view: rows that pass every other filter (text, system, status, tags, assignee, dates, KPI) and belong to the view, so the number equals the list a click shows.
+   * @param {Object[]} rows @param {Partial<Filters>|null} filters the current filters (their view and legacy scope are ignored) @param {Date|string|number} now
+   * @returns {{all:number, mine:number, attention:number, week:number}}
+   */
+  function viewCounts(rows, filters, now) {
+    const f = normalizeFilters(filters);
+    const base = filterRows(rows, Object.assign({}, f, { view: '', scope: '' }), now);
+    const out = {};
+    W.VIEWS.forEach((v) => { out[v] = base.filter((r) => W.matchesView(r, v, now, f.text)).length; });
     return out;
   }
 
@@ -315,13 +332,15 @@
   }
 
   /**
-   * Open fields of active versions that are mine: I am its assignee, or I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open).
+   * Open fields of active versions that are mine: I am assigned on the version team to one of its positions (a go/no-go or "all" approval is mine while my own slot is open); a value.assignee left in an old file is ignored.
    * An unstaffed field is nobody's task. In addition every open counted row of a list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date),
    * placed before the field's own entry; every open row of a visible side list_tasks assigned to me follows the field entries (kind 'row', sideList: true, stageName "רשימות צד", itemId = the list id, label = the list name); and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
    * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null}} [opts] settings supply the system owners (for staff tasks)
-   * @returns {({kind:'field'|'row', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
-   *   overdue:boolean, blocked:boolean, assignee:string|null, reason:'assignee'|'performer'|'slot', rowId?:string, rowTitle?:string}
+   * @returns {({kind:'field', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:boolean, reason:'performer'|'slot'}
+   *   |{kind:'row', versionId:string, versionName:string, stageId:string|null, stageName:string, itemId:string, label:string, dueDate:string|null,
+   *   overdue:boolean, blocked:false, assignee:string, reason:'assignee', rowId:string, rowTitle:string, sideList?:true}
    *   |{kind:'staff', versionId:string, versionName:string, positionId:string, lockedCount:number, reason:'staff'})[]} in document order
    */
   function myTasks(docs, user, now, opts) {
@@ -339,12 +358,11 @@
           }));
         }
         if (C.isItemComplete(item)) return;
-        const assignee = item.value && nonBlank(item.value.assignee) ? item.value.assignee : null;
-        const reason = assignee !== null && assignee === user.id ? 'assignee' : teamReason(item, idx, user);
+        const reason = teamReason(item, idx, user);
         if (!reason) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
-          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), assignee, reason
+          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), reason
         });
       }));
       SL.openTasksFor(doc, user.id).forEach((t) => out.push({
@@ -390,9 +408,24 @@
     });
   }
 
+  /**
+   * Numbers shown in the side rail (cheap: no filters): active versions in total and per system, and the signed-in user's open tasks.
+   * @param {{status:string, productId?:string}[]} rows dashboard rows @param {Object[]} tasks myTasks result
+   * @returns {{versions:number, myTasks:number, byProduct:Object<string,number>}} byProduct lists only systems with at least one active version
+   */
+  function railCounts(rows, tasks) {
+    const out = { versions: 0, myTasks: (tasks || []).length, byProduct: {} };
+    (rows || []).forEach((r) => {
+      if (!C.isActiveStatus(r.status)) return;
+      out.versions += 1;
+      if (r.productId) out.byProduct[r.productId] = (out.byProduct[r.productId] || 0) + 1;
+    });
+    return out;
+  }
+
   const api = {
-    KPIS, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
-    alerts, myTasks, dashboardCsvRows, archiveCandidates
+    KPIS, VIEWS: W.VIEWS, needsAttention: W.needsAttention, inWeek: W.inWeek, narrative: W.narrative, groupBySystem: W.groupBySystem, viewCounts, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
+    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts
   };
   const VT = (root.VT = root.VT || {});
   VT.dashboard = api;

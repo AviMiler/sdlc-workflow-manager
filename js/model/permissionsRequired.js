@@ -6,6 +6,7 @@
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const R = isNode ? require('./rules.js') : root.VT.rules;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
   const U = isNode ? require('./users.js') : root.VT.users;
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
   const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess;
@@ -160,15 +161,15 @@
       return;
     }
     const alts = [tier('perform', { spec, team: TI })];
-    // the due date and the assignee of a field are planning data: the version manager may set them even when not a performer
+    // the due date of a field is planning data: the version manager may set it even when not a performer (nothing else in the value)
     if (p.kind === 'itemValue' && f && onlyPlanningChanged(f.item.value, entry && entry.newContent)) alts.push(tier('manager', { scope: V }));
     res.requirements.push({ path, anyOf: alts });
   }
 
-  /** @returns {boolean} the new value differs from the stored one in dueDate / assignee only */
+  /** @returns {boolean} the new value differs from the stored one in dueDate only (a stored legacy assignee key that stays as it is does not count) */
   function onlyPlanningChanged(oldV, newV) {
     if (!isPlain(newV)) return false;
-    const strip = (v) => { const c = Object.assign({}, isPlain(v) ? v : {}); delete c.dueDate; delete c.assignee; return Object.keys(c).filter((k) => c[k] !== null && c[k] !== undefined).sort().map((k) => [k, c[k]]); };
+    const strip = (v) => { const c = Object.assign({}, isPlain(v) ? v : {}); delete c.dueDate; return Object.keys(c).filter((k) => c[k] !== null && c[k] !== undefined).sort().map((k) => [k, c[k]]); };
     return E.contentEquals(strip(isPlain(oldV) ? E.contentOf(oldV) : {}), strip(newV));
   }
 
@@ -202,7 +203,7 @@
       case 'itemAccess': performersRequirement(res, path, p, entry, fresh, dirty, V, 'version'); return;
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
-      case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the member-or-manager tier, no catalog object
+      case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, ctx.actor); return; // the member-or-manager tier, no catalog object
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });
@@ -229,9 +230,18 @@
     } else res.invalid.push({ path, reason: 'unknown-path' });
   }
 
+  /** @returns {boolean} no entry of the products list carries a riskRule that is not exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60} (the rest of the list content is not judged here) */
+  function productsContentOk(content) {
+    const list = isPlain(content) && Array.isArray(content.list) ? content.list : [];
+    return list.every((p) => !isPlain(p) || !has(p, 'riskRule') || C.isRiskRule(p.riskRule));
+  }
+
   function settingsPath(res, path, p, entry) {
     const need = (object) => res.requirements.push({ path, anyOf: [alt(object, null)] });
-    if (p.kind === 'list' && (p.name === 'products' || p.name === 'tags')) need('products.manage');
+    if (p.kind === 'list' && p.name === 'products') {
+      if (!productsContentOk(entry.newContent)) res.invalid.push({ path, reason: 'forbidden-content' });
+      else need('products.manage');
+    } else if (p.kind === 'list' && p.name === 'tags') need('products.manage');
     else if ((p.kind === 'list' && (p.name === 'positions' || p.name === 'roles')) || (p.kind === 'scalar' && (p.name === 'archiveAfterDays' || p.name === 'refreshSeconds'))) need('settings.manage');
     else if (p.kind === 'list' && p.name === 'versionManagerGrants') {
       // what version managers may do is a permissions decision (permissions.manage, stricter than the settings objects); only an exact {list} of allowed, unique ids is accepted
@@ -293,7 +303,7 @@
       const entry = dirty[path];
       if (has(entry, 'deleted')) {
         // a deletion exists for template stages/fields only (template.edit); in any other file, on any other path or without a base rev it is never allowed
-        const ok = kind === 'template' && entry.deleted === true && path !== 'stage:stg_vdetails' && (p.kind === 'stage' || p.kind === 'item') && typeof entry.baseRev === 'number';
+        const ok = kind === 'template' && entry.deleted === true && (p.kind === 'stage' || p.kind === 'item') && typeof entry.baseRev === 'number';
         if (ok) res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
         else res.invalid.push({ path, reason: 'forbidden-content' });
         return;

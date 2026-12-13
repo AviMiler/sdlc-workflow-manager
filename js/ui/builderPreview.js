@@ -71,15 +71,14 @@
    * @param {Object} doc template or version document (session.working) @param {Object} ctx app context @returns {HTMLElement}
    */
   function processPreview(doc, ctx) {
-    const IDS = root.VT.ids;
-    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden && (!IDS.isDetailsStage(s) || ST.itemsOf(s).some((x) => !x.def.hidden)));
+    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden);
     let n = 0;
     return h('div', { class: 'b-preview-process' },
       h('div', { class: 'banner banner-info b-preview-note', role: 'note' }, 'תצוגה מקדימה: כך ייראה הטופס למי שממלא אותו. אפשר לנסות את השדות, דבר לא נשמר.'),
       stages.length ? stages.map((s) => {
         const items = ST.itemsOf(s).filter((x) => !x.def.hidden);
         return h('section', { class: 'b-pv-stage' },
-          h('header', { class: 'b-pv-stage-head' }, IDS.isDetailsStage(s) ? null : h('span', { class: 'b-num' }, String(++n)), h('h3', null, s.def.title)),
+          h('header', { class: 'b-pv-stage-head' }, h('span', { class: 'b-num' }, String(++n)), h('h3', null, s.def.title)),
           s.def.description ? h('p', { class: 'b-pv-help' }, s.def.description) : null,
           items.length ? items.map((x) => previewRow(x, ctx)) : h('p', { class: 'muted' }, 'אין שדות בשלב'));
       }) : h('p', { class: 'muted' }, 'אין שלבים להצגה'));

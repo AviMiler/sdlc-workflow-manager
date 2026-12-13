@@ -19,8 +19,8 @@ async function signedInWithVersion() {
   app.mem.put('versions/' + VFILE, JSON.stringify(makeVersionDoc()));
   return app;
 }
-const isDashboard = (app) => !!byText(app.$('topbar'), 'button', 'דשבורד') && app.win.location.hash === '#/dashboard';
-const onVersionForm = (app) => viewText(app).indexOf('לדשבורד') !== -1;
+const isDashboard = (app) => !!byText(app.$('topbar'), 'button', 'שחרורים') && app.win.location.hash === '#/dashboard';
+const onVersionForm = (app) => require('./helpers/fakeDom.js').findAll(app.$('view'), (n) => n.className === 'vh-title').length === 1;
 
 test('start-up with an empty hash opens the dashboard and writes #/dashboard with replaceState', async () => {
   const app = await bootSignedIn();
@@ -167,6 +167,6 @@ test('a restored archived version opens read-only under the archive tab and brea
   assert.deepStrictEqual(app2.errorToasts(), []);
   assert.ok(activeTab(app2));
   assert.ok(viewText(app2).indexOf('גירסה בארכיון') !== -1);
-  assert.ok(viewText(app2).indexOf('לארכיון') !== -1);
+  assert.ok(require('./helpers/fakeDom.js').findAll(app2.$('view'), (n) => n.className === 'crumb-link' && textOf(n) === 'ארכיון').length === 1, 'the breadcrumb goes back to the archive');
   assert.ok(textOfTop(app2).indexOf('ארכיון') !== -1);
 });

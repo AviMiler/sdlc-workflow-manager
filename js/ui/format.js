@@ -1,8 +1,9 @@
-// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, and human labels for dirty paths.
+// Pure display helpers (no DOM): Hebrew relative time, date-time text, readable element content, human labels for dirty paths, a stable tone index for avatar / system colours, and the dashboard's date wording (day difference, short date, relative due text and how long ago a date was).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
+  const C = isNode ? require('../model/compute.js') : root.VT.compute;
   const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('../model/sideLists.js') : root.VT.sideLists;
 
@@ -97,6 +98,7 @@
       if (k === 'na') { if (v) lines.push('לא רלוונטי: ' + (v.reason || '')); return; }
       if (k === 'noContent') { if (v) lines.push('אין תוכן: ' + (v.reason || '')); return; }
       if (isRow && k === 'order') return;
+      if (isScreen && 'type' in content && k === 'owner') return; // the owner of a personal side list is a raw user id: not content to compare
       if (isRow && k === 'hidden') { if (v === true) lines.push(isScreen ? 'הוסתר' : 'הוסרה'); return; }
       if (k === 'data' && v && typeof v === 'object') { lines.push.apply(lines, linesOf(v)); return; }
       if (!isEmpty(v)) lines.push((KEY_LABELS[k] || k) + ': ' + formatValue(v));
@@ -141,10 +143,10 @@
 
   /**
    * Human label for a dirty path, for conflict and error messages.
-   * @param {Object} doc document the path belongs to @param {string} path
+   * @param {Object} doc document the path belongs to @param {string} path @param {string} [viewer] the signed-in user's id: a personal side list of ANOTHER user is not named (its id is shown instead)
    * @returns {string} Hebrew label; the raw path when it cannot be resolved
    */
-  function pathLabel(doc, path) {
+  function pathLabel(doc, path, viewer) {
     let p;
     try { p = P.parsePath(path); } catch (e) { return path; }
     if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
@@ -158,7 +160,7 @@
     if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
     if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
     if (p.kind === 'sideList' || p.kind === 'sideEntry') {
-      const sl = SL.list(doc, { includeHidden: true }).find((x) => x.id === p.listId);
+      const sl = SL.list(doc, { includeHidden: true, viewer }).find((x) => x.id === p.listId);
       const base = 'רשימת צד: ' + (sl && sl.name ? sl.name : p.listId);
       if (p.kind === 'sideList') return base;
       return base + ' (שורה: ' + (sl && sl.el.entries && sl.el.entries[p.key] ? L.rowTitle(SL.asItem(sl), p.key) : p.key) + ')';
@@ -172,7 +174,55 @@
     return itemPathLabel(doc, p, path);
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel };
+  /** @param {string} id any id (user, system) @param {number} n number of tones @returns {number} stable index 0..n-1 for the id (31-multiplier string hash; 0 for an empty or missing id), used to pick an avatar / system colour */
+  function toneIndex(id, n) {
+    let hash = 0;
+    String(id === undefined || id === null ? '' : id).split('').forEach((c) => { hash = (hash * 31 + c.charCodeAt(0)) >>> 0; });
+    return hash % n;
+  }
+
+  const MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+  const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const dayDiff = C.dayDiff;
+
+  /** @param {string} ymd "YYYY-MM-DD" @returns {string} "3 דצמ׳" ('' for anything else) */
+  const shortDate = (ymd) => (YMD_RE.test(ymd || '') ? +ymd.slice(8) + ' ' + MONTHS[+ymd.slice(5, 7) - 1] : '');
+
+  /**
+   * Relative wording of a planned date: "איחור של יום / N ימים", "היום", "מחר", "בעוד יומיים", "בעוד N ימים" (to 13), "בעוד N שבועות" (to 27), "בעוד כחודש" (to 44), "בעוד N חודשים".
+   * @param {string} planned "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} '' when either date is not a valid "YYYY-MM-DD"
+   */
+  function dueText(planned, today) {
+    if (!YMD_RE.test(planned || '') || !YMD_RE.test(today || '')) return '';
+    const d = dayDiff(planned, today);
+    if (d < 0) return d === -1 ? 'איחור של יום' : 'איחור של ' + -d + ' ימים';
+    if (d === 0) return 'היום';
+    if (d === 1) return 'מחר';
+    if (d === 2) return 'בעוד יומיים';
+    if (d < 14) return 'בעוד ' + d + ' ימים';
+    if (d < 28) return 'בעוד ' + Math.round(d / 7) + ' שבועות';
+    if (d < 45) return 'בעוד כחודש';
+    return 'בעוד ' + Math.round(d / 30) + ' חודשים';
+  }
+
+  /**
+   * Wording for how long ago a past date was: "היום", "אתמול", "לפני N ימים" (to 13), "לפני N שבועות" (to 59 days), "לפני N חודשים", "לפני שנה / N שנים".
+   * @param {string} date "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} '' for a future date or when either is not a valid "YYYY-MM-DD"
+   */
+  function agoText(date, today) {
+    if (!YMD_RE.test(date || '') || !YMD_RE.test(today || '')) return '';
+    const d = dayDiff(today, date);
+    if (d < 0) return '';
+    if (d === 0) return 'היום';
+    if (d === 1) return 'אתמול';
+    if (d < 14) return 'לפני ' + d + ' ימים';
+    if (d < 60) return 'לפני ' + Math.round(d / 7) + ' שבועות';
+    if (d < 365) return 'לפני ' + Math.round(d / 30) + ' חודשים';
+    const y = Math.floor(d / 365);
+    return y === 1 ? 'לפני שנה' : 'לפני ' + y + ' שנים';
+  }
+
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex, dayDiff, shortDate, dueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

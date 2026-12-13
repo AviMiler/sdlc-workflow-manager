@@ -52,20 +52,22 @@ function addVersion(app, over) {
 }
 
 const open = async (app, label) => { click(tab(app, label)); await flush(); };
-const trs = (app) => findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+const trs = (app) => findAll(app.$('view'), (n) => / vrow( |$)/.test(' ' + n.className));
 const labelStarting = (app, text) => findAll(app.$('view'), (n) => n.tag === 'label' && textOf(n).trim().indexOf(text) === 0)[0];
 const filterInput = (app, label) => inputs(labelStarting(app, label))[0];
 
-test('dashboard: table shows product, version, status, progress and a colored cell per stage with tooltip', async () => {
+test('dashboard: the list shows the system as a group, the version name and number, status text, due date and a track bar per stage with a tooltip', async () => {
   const app = await boot();
   addVersion(app);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   const text = textOf(trs(app)[0]);
-  ['גבייה', '4.2.0', 'פיתוח', '20/12/2026', '0%'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
-  const cells = findAll(trs(app)[0], (n) => / ?stage-cell /.test(' ' + n.className + ' '));
+  ['גבייה 4.2', 'גירסה 4.2.0', 'פיתוח', '20/12/2026'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
+  assert.match(textOf(findAll(app.$('view'), (n) => n.className === 'vgroup-head')[0]), /גבייה/);
+  const cells = findAll(trs(app)[0], (n) => n.tag === 'i' && /\bst-/.test(n.className));
   assert.ok(cells.length >= 3);
   assert.match(cells[0].attrs.title, /לא התחיל/);
+  assert.match(findAll(trs(app)[0], (n) => /\bvrow-stage\b/.test(n.className))[0].attrs.title, /0%/);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
@@ -73,7 +75,7 @@ test('dashboard: a past-due version gets an alert badge and the has-alert row cl
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-11-01' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', plannedRelease: '2027-03-01' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const alerted = trs(app).filter((r) => String(r.className).indexOf('has-alert') !== -1);
   assert.strictEqual(alerted.length, 1);
   assert.match(textOf(alerted[0]), /1\.0\.0/);
@@ -83,7 +85,7 @@ test('dashboard: a past-due version gets an alert badge and the has-alert row cl
 test('dashboard: a version with a damaged team shows a "צוות פגום" badge with an explaining tooltip, and no unstaffed badge for a non-object team', async () => {
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0' }, edit: (d) => { d.team = 'x'; } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const row = trs(app)[0];
   assert.match(textOf(row), /צוות פגום/);
   assert.doesNotMatch(textOf(row), /עמדות ללא משובץ/);
@@ -98,7 +100,7 @@ test('dashboard: corrupt and newer-schema files are warned about visibly, left u
   app.mem.put('versions/broken.json', '{"schemaVersion":1,');
   const newer = JSON.stringify({ schemaVersion: 99 });
   app.mem.put('versions/future.json', newer);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   assert.match(viewText(app), /broken\.json/);
   assert.match(viewText(app), /future\.json/);
@@ -110,14 +112,14 @@ test('dashboard: free-text filter narrows the rows, is saved in localStorage, an
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 2);
   typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
   assert.strictEqual(trs(app).length, 1);
   assert.match(textOf(trs(app)[0]), /2\.0\.0/);
   assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).text, 'בטא');
   await open(app, 'תבניות');
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   assert.strictEqual(filterInput(app, 'חיפוש חופשי').value, 'בטא');
   click(byText(app.$('view'), 'button', 'נקה סינון'));
@@ -128,9 +130,9 @@ test('dashboard: a status filter works and clicking a sortable header sorts both
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   const order = () => trs(app).map((r) => (textOf(r).match(/\d\.0\.0/) || [])[0]);
-  const th = () => findAll(app.$('view'), (n) => n.tag === 'th' && textOf(n).trim().indexOf('גירסה') === 0)[0];
+  const th = () => findAll(app.$('view'), (n) => n.tag === 'button' && /\bvlist-sort\b/.test(n.className) && textOf(n).trim().indexOf('גירסה') === 0)[0];
   click(th());
   assert.deepStrictEqual(order(), ['1.0.0', '2.0.0']);
   click(th());
@@ -142,10 +144,10 @@ test('dashboard: a status filter works and clicking a sortable header sorts both
 test('dashboard: row click opens the version form, the new-version button opens the creation view', async () => {
   const app = await boot();
   const file = addVersion(app);
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   click(trs(app)[0]);
   await flush();
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   click(byText(app.$('view'), 'button', 'גירסה חדשה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }, { name: 'versionNew', params: {} }]);
@@ -155,11 +157,11 @@ test('dashboard: CSV export gives the filtered rows only, as one string that sta
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', name: 'אלפא' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', name: 'בטא' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   typeInto(filterInput(app, 'חיפוש חופשי'), 'בטא');
   const saved = [];
   app.VT.ui.dashboard.downloadText = (text, name) => saved.push({ text, name });
-  click(byText(app.$('view'), 'button', 'ייצוא CSV'));
+  click(byText(app.$('view'), 'button', 'ייצוא'));
   assert.strictEqual(saved.length, 1);
   assert.strictEqual(saved[0].text.charCodeAt(0), 0xFEFF);
   assert.ok(saved[0].text.indexOf('2.0.0') !== -1 && saved[0].text.indexOf('1.0.0') === -1);
@@ -171,7 +173,7 @@ test('dashboard: auto-refresh picks up a new file after the configured seconds a
   addVersion(app);
   const timers = [];
   app.win.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   const refresh = timers.find((t) => t.ms === 30000);
   assert.ok(refresh, 'refresh timer scheduled at refreshSeconds');
@@ -193,7 +195,7 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', status: 'released' }, statusAt: '2026-09-01T10:00:00.000Z' });
   addVersion(app, { meta: { versionNumber: '2.0.0' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.deepStrictEqual(Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/')).length, 1);
   assert.ok(Array.from(app.mem.files.keys()).some((k) => k.startsWith('archive/2026/')));
   assert.strictEqual(trs(app).length, 1);
@@ -201,10 +203,13 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   addVersion(app, { meta: { versionNumber: '3.0.0', status: 'cancelled' }, statusAt: '2026-08-01T10:00:00.000Z' });
   app.mem.hooks.failWrite = (p) => p.startsWith('archive/');
   await open(app, 'תבניות');
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.match(app.errorToasts().join(' '), /simulated write failure/);
   assert.match(viewText(app), /2\.0\.0/);
 });
+
+/** @returns {string} id of the stage holding the item */
+const stageOf = (doc, item) => doc.stages.find((s) => s.items.some((i) => i.id === item.id)).id;
 
 test('my tasks: open fields I am assigned to on the version team are grouped by version, highlighted when overdue, and a click opens the version', async () => {
   const app = await boot();
@@ -217,15 +222,15 @@ test('my tasks: open fields I am assigned to on the version team are grouped by 
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
   assert.match(viewText(app), /גרסת משימות/);
-  const rows = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1);
+  const rows = findAll(app.$('view'), (n) => /(^| )task-row( |$)/.test(n.className));
   assert.ok(rows.length >= 1);
   const late = rows.filter((r) => String(r.className).indexOf('has-alert') !== -1);
   const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
   assert.ok(mine, 'the overdue QA field is highlighted');
   assert.match(textOf(mine), /לפי הצוות/, 'the reason is the team assignment');
-  click(mine);
+  click(byText(mine, 'button', 'פתיחה'));
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: stageOf(doc, item) } }], 'opens the stage of the field');
 });
 
 test('my tasks: a manager of a version with an unstaffed position gets a "לשבץ <תפקיד>" entry that opens the version on its team tab', async () => {
@@ -236,12 +241,32 @@ test('my tasks: a manager of a version with an unstaffed position gets a "לשב
   doc.managers = { [me]: E.newElement({ hidden: false }, DANA, T1) };
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
-  const staff = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('task-staff') !== -1);
+  const staff = findAll(app.$('view'), (n) => /(^| )task-staff( |$)/.test(n.className));
   assert.strictEqual(staff.length, TEAM.positionsOfDoc(doc).length, 'one entry per unstaffed position');
   assert.ok(staff.some((r) => /לשבץ QA/.test(textOf(r)) && /נעול/.test(textOf(r))));
-  click(staff.find((r) => /לשבץ QA/.test(textOf(r))));
+  click(byText(staff.find((r) => /לשבץ QA/.test(textOf(r))), 'button', 'פתיחה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, tab: 'team' } }]);
+});
+
+test('my tasks: the version card shows number and health; a side-list row opens the version itself (it has no stage)', async () => {
+  const app = await boot();
+  const me = app.ctx.user.id;
+  const file = addVersion(app, { meta: { name: 'גרסת רשימות צד', versionNumber: '7.1.0' }, members: null });
+  const doc = app.mem.peek('versions/' + file);
+  const content = (t) => ({ hidden: false, order: 10, data: { title: t, assignee: me, dueDate: null, status: 'open' } });
+  doc.sideLists = { lst_aaaaaaaa: Object.assign(E.newElement({ name: 'סיכונים', type: 'list_tasks', config: { minRows: 0, allowNoContent: true }, hidden: false, order: 10 }, DANA, T0), { entries: { row_aaaaaaaa: E.newElement(content('לבדוק רישוי'), DANA, T0) } }) };
+  app.mem.put('versions/' + file, JSON.stringify(doc));
+  await open(app, 'המשימות שלי');
+  const card = findAll(app.$('view'), (n) => /(^| )task-group( |$)/.test(n.className) && textOf(n).indexOf('גרסת רשימות צד') !== -1)[0];
+  assert.ok(card, 'a card for the version');
+  assert.match(textOf(card), /v7\.1\.0/);
+  assert.ok(findAll(card, (n) => /(^| )hpill( |$)/.test(n.className)).length === 1, 'one health pill in the card head');
+  const line = findAll(card, (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('לבדוק רישוי') !== -1)[0];
+  assert.ok(line, 'the side-list row is listed');
+  click(byText(line, 'button', 'פתיחה'));
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
 });
 
 test('archive: lists by year, searches, opens read-only with the path, and restores (asking for a new status when it would be archived again)', async () => {
@@ -278,37 +303,80 @@ test('archive: lists by year, searches, opens read-only with the path, and resto
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
-const kpiTile = (app, label) => findAll(app.$('view'), (n) => n.tag === 'button' && /\bkpi\b/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
-const kpiValue = (tile) => textOf(findAll(tile, (n) => n.className === 'kpi-value')[0]);
+const viewBtn = (app, label) => findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && textOf(n).indexOf(label) === 0)[0];
+const viewN = (app, label) => textOf(findAll(viewBtn(app, label), (n) => n.className === 'seg-n')[0]);
 
-test('dashboard KPI tiles: count active, in testing, blocked, overdue and releasing within 7 days', async () => {
+test('dashboard views: הכל / שלי / דורש טיפול / השבוע carry the counts of what a click shows', async () => {
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-12-05' } });
   addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing', plannedRelease: '2027-03-01' } });
   addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
-  await open(app, 'דשבורד');
-  assert.deepStrictEqual(['פעילות', 'בבדיקות', 'חסומות', 'באיחור', 'שחרור בשבוע הקרוב'].map((l) => kpiValue(kpiTile(app, l))), ['3', '1', '0', '2', '1']);
-  // overdue = 2: 3.0.0 is past its date, and 1.0.0 has a template field due 14 days before release (2026-11-21)
+  await open(app, 'שחרורים');
+  // 3.0.0 is past its date and 1.0.0 has a template field due 14 days before release (2026-11-21): both are late; 1.0.0 is also this week
+  assert.deepStrictEqual(['הכל', 'שלי', 'דורש טיפול', 'השבוע'].map((l) => viewN(app, l)), ['3', '3', '2', '1']);
+  assert.strictEqual(viewBtn(app, 'הכל').attrs['aria-selected'], 'true');
 });
 
-test('dashboard KPI tiles: a click filters the grid and is saved, a second click or "clear" removes it', async () => {
+test('dashboard views: a click filters the list and is saved, "הצגת הכל" and "נקה סינון" bring everything back', async () => {
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2027-02-01' } });
   addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
-  await open(app, 'דשבורד');
+  await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 2);
-  click(kpiTile(app, 'באיחור'));
+  click(viewBtn(app, 'דורש טיפול'));
   assert.strictEqual(trs(app).length, 1);
   assert.match(textOf(trs(app)[0]), /3\.0\.0/);
-  assert.strictEqual(kpiTile(app, 'באיחור').attrs['aria-pressed'], 'true');
-  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).kpi, 'overdue');
-  click(kpiTile(app, 'באיחור'));
+  assert.strictEqual(viewBtn(app, 'דורש טיפול').attrs['aria-selected'], 'true');
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).view, 'attention');
+  click(viewBtn(app, 'השבוע'));
+  assert.strictEqual(trs(app).length, 0);
+  assert.match(viewText(app), /אין גירסאות שמתאימות לסינון/);
+  click(byText(app.$('view'), 'button', 'הצגת הכל'));
   assert.strictEqual(trs(app).length, 2);
-  assert.strictEqual(kpiTile(app, 'באיחור').attrs['aria-pressed'], 'false');
-  click(kpiTile(app, 'פעילות'));
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).view, 'all');
+  assert.strictEqual(viewBtn(app, 'הכל').attrs['aria-selected'], 'true');
+  click(viewBtn(app, 'דורש טיפול'));
+  click(byText(app.$('view'), 'button', 'נקה סינון'));
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).view, 'all');
+  assert.strictEqual(trs(app).length, 2);
+});
+
+test('dashboard filters: the old KPI filter is a select under "סינון נוסף"; the button shows how many extra filters are on', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2027-02-01' } });
+  addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
+  await open(app, 'שחרורים');
+  const more = () => findAll(app.$('view'), (n) => n.tag === 'button' && /\bdash-more-btn\b/.test(n.className))[0];
+  assert.strictEqual(more().attrs['aria-expanded'], 'false');
+  click(more());
+  assert.strictEqual(more().attrs['aria-expanded'], 'true');
+  setSelect(selects(labelStarting(app, 'מדד'))[0], 'overdue');
+  assert.strictEqual(trs(app).length, 1);
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).kpi, 'overdue');
+  assert.match(textOf(more()), /1/);
+  assert.strictEqual(viewN(app, 'הכל'), '1', 'the view counts follow the other filters');
   click(byText(app.$('view'), 'button', 'נקה סינון'));
   assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).kpi, '');
-  assert.strictEqual(kpiTile(app, 'פעילות').attrs['aria-pressed'], 'false');
+  assert.strictEqual(trs(app).length, 2);
+});
+
+test('dashboard: the heading, the narrative subtitle (active, needing attention, next release) and the timeline with a pill per version that opens it', async () => {
+  const app = await boot();
+  const file = addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-12-05' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing', plannedRelease: '2027-03-01' } });
+  await open(app, 'שחרורים');
+  assert.match(textOf(findAll(app.$('view'), (n) => n.tag === 'h2')[0]), /^שחרורים$/);
+  const sub = textOf(findAll(app.$('view'), (n) => /\bview-subtitle\b/.test(n.className))[0]);
+  assert.match(sub, /2 גירסאות פעילות\. אחת דורשת טיפול, והשחרור הבא בעוד 4 ימים \(1\.0\.0\)\./);
+  const tl = findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
+  const pills = findAll(tl, (n) => n.tag === 'button' && /\btl-pill\b/.test(n.className));
+  assert.strictEqual(pills.length, 1, 'only 1.0.0 (5 Dec) is inside the seven weeks; 2.0.0 is after the end');
+  assert.match(pills[0].className, /h-late|h-risk/);
+  assert.match(pills[0].attrs['aria-label'], /1\.0\.0/);
+  assert.strictEqual(findAll(tl, (n) => n.tag === 'button' && /\btl-out\b/.test(n.className)).length, 1);
+  click(pills[0]);
+  await flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
 });
 
 test('my tasks: an open row of a list_tasks field assigned to me is its own line ("field › row", badge, the row\'s due date, overdue highlight) and opens the version', async () => {
@@ -328,7 +396,7 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   doc.stages[0].items.push(list);
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
-  const lines = findAll(app.$('view'), (n) => n.tag === 'tr' && String(n.className).indexOf('clickable') !== -1 && textOf(n).indexOf('משימות פריסה') !== -1);
+  const lines = findAll(app.$('view'), (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('משימות פריסה') !== -1);
   assert.strictEqual(lines.length, 1, 'one line for the open row; the field itself is not mine by role');
   const text = textOf(lines[0]);
   assert.match(text, /משימות פריסה › לעדכן DNS/);
@@ -336,7 +404,7 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   assert.match(text, /20\/11\/2026/);
   assert.match(String(lines[0].className), /has-alert/);
   assert.doesNotMatch(viewText(app), /כבר בוצע|של מישהו אחר/);
-  click(lines[0]);
+  click(byText(lines[0], 'button', 'פתיחה'));
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id } }], 'a list row opens the stage of its field');
 });

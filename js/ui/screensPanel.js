@@ -1,4 +1,4 @@
-// Tab "מסכים מקושרים" of the version side drawer (js/ui/sideDrawer.js): list of linked screens (add / edit / hide / restore), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
+// Tab "מסכים" (linked screens, always shared: no owner) of the team notebook (js/ui/sideDrawer.js): list of linked screens (add / edit / hide / restore), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;

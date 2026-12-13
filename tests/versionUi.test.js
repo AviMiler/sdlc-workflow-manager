@@ -240,7 +240,7 @@ test('structure tab edits the version structure and saves it; hidden stages leav
 test('structure tab: moving a filled field to another stage from its menu keeps its value; the form shows it under the new stage', async () => {
   const app = await boot2b();
   await openVersion(app, (d) => {
-    d.stages[0].items[1].value = E.applyChange(d.stages[0].items[1].value, { data: { text: 'release/4.2' }, na: null, dueDate: null, assignee: null }, YOSI, T0);
+    d.stages[0].items[1].value = E.applyChange(d.stages[0].items[1].value, { data: { text: 'release/4.2' }, na: null, dueDate: null }, YOSI, T0);
   });
   click(byText(app.$('view'), 'button', 'מבנה'));
   assert.ok(H.ofClass(app.$('view'), 'b-state').length >= 2, 'outline shows stage state in a version');

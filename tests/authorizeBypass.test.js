@@ -26,7 +26,7 @@ const OUT = a('usr_out00001');
 const DBA = a('usr_dba00001');
 const VF = 'versions/' + PRD + '__4.2.0__ab12.json';
 const AF = 'archive/2026/' + VF.split('/')[1];
-const EMPTY = { data: {}, na: null, dueDate: null, assignee: null };
+const EMPTY = { data: {}, na: null, dueDate: null };
 
 function world() {
   const fs = createFakeFs();
@@ -58,7 +58,7 @@ test('a go/no-go vote cannot be smuggled through the whole value element: entrie
 test('forging authorship: metadata keys (rev, by, at, note, history) inside any element content are refused', async () => {
   const { fs, store, v } = world();
   for (const key of ['rev', 'by', 'at', 'note', 'history']) {
-    const forged = Object.assign({ data: { text: 'x' }, na: null, dueDate: null, assignee: null }, { [key]: key === 'by' ? { id: 'usr_x', name: 'x' } : 7 });
+    const forged = Object.assign({ data: { text: 'x' }, na: null, dueDate: null }, { [key]: key === 'by' ? { id: 'usr_x', name: 'x' } : 7 });
     const r = await store.save(VF, { actor: FILLER, dirty: { 'item:itm_text0001.value': { baseRev: v.stages[0].items[1].value.rev, newContent: forged } } });
     assert.strictEqual(r.status, 'forbidden', key);
   }
@@ -67,7 +67,7 @@ test('forging authorship: metadata keys (rev, by, at, note, history) inside any 
 
 test('the legitimate paths still work: a plain value save, and a vote through its own entry path by the position holder', async () => {
   const { store, v } = world();
-  const text = await store.save(VF, { actor: FILLER, dirty: { 'item:itm_text0001.value': { baseRev: v.stages[0].items[1].value.rev, newContent: { data: { text: 'ok' }, na: null, dueDate: null, assignee: null }, note: 'x' } } });
+  const text = await store.save(VF, { actor: FILLER, dirty: { 'item:itm_text0001.value': { baseRev: v.stages[0].items[1].value.rev, newContent: { data: { text: 'ok' }, na: null, dueDate: null }, note: 'x' } } });
   assert.strictEqual(text.status, 'saved');
   const wrong = await store.save(VF, { actor: FILLER, dirty: { 'item:itm_gng00001.value.entries.qa': { baseRev: null, newContent: { data: { vote: 'go' } } } } });
   assert.strictEqual(wrong.status, 'forbidden', 'FILLER is not assigned to qa');
@@ -76,7 +76,7 @@ test('the legitimate paths still work: a plain value save, and a vote through it
 // ---- 2: whole item / stage paths -----------------------------------------------------------------------------------------------
 test('a structure-only user cannot add an item with a pre-filled approval, nor a stage that already carries items', async () => {
   const { fs, store } = world();
-  const item = { id: 'itm_zzzz0001', origin: { templateItemId: null }, def: el({ type: 'approval', label: 'x', help: '', requirement: 'block', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 99, config: { role: 'qa' }, hidden: false }), value: el({ data: { decision: 'approved' }, na: null, dueDate: null, assignee: null }) };
+  const item = { id: 'itm_zzzz0001', origin: { templateItemId: null }, def: el({ type: 'approval', label: 'x', help: '', requirement: 'block', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 99, config: { role: 'qa' }, hidden: false }), value: el({ data: { decision: 'approved' }, na: null, dueDate: null }) };
   const r = await store.save(VF, { actor: BUILDER, dirty: { 'item:itm_zzzz0001': { baseRev: null, newContent: item, parent: 'stg_aaaaaaaa' } } });
   assert.strictEqual(r.status, 'forbidden');
   assert.strictEqual(onDisk(fs, VF).stages[0].items.some((i) => i.id === 'itm_zzzz0001'), false);
@@ -90,7 +90,7 @@ test('a structure-only user cannot add an item with a pre-filled approval, nor a
 test('an existing item cannot be replaced through its whole path (baseRev omitted or numeric): the real decision stays', async () => {
   const { fs, store, v } = world();
   const forged = E.deepClone(v.stages[0].items[2]);
-  forged.value = el({ data: { decision: 'approved' }, na: null, dueDate: null, assignee: null });
+  forged.value = el({ data: { decision: 'approved' }, na: null, dueDate: null });
   for (const baseRev of [undefined, 1]) {
     const r = await store.save(VF, { actor: BUILDER, dirty: { 'item:itm_appr0001': { baseRev, newContent: forged } } });
     assert.strictEqual(r.status, 'forbidden', String(baseRev));
@@ -105,7 +105,7 @@ test('adding a field and filling it in the same session (the value folds into th
   const build = (who, performers, label) => {
     const session = S.createSession(v, { actor: who, now: () => NOW });
     const id = ST.addField(session, 'stg_aaaaaaaa', 'text', { label, requirement: 'warn', access: { performers } }, who, NOW);
-    session.set('item:' + id + '.value', { data: { text: 'ערך' }, na: null, dueDate: null, assignee: null });
+    session.set('item:' + id + '.value', { data: { text: 'ערך' }, na: null, dueDate: null });
     assert.ok(session.dirty['item:' + id].newContent.value.data.text, 'the fill was folded into the whole add');
     return { session, id };
   };
@@ -126,7 +126,7 @@ test('a folded approval decision is judged by the performers of the add: assigne
   const build = (who, performers) => {
     const session = S.createSession(v, { actor: who, now: () => NOW });
     const id = ST.addField(session, 'stg_aaaaaaaa', 'approval', { label: 'אישור חדש', requirement: 'warn', access: { performers } }, who, NOW);
-    session.set('item:' + id + '.value', { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null });
+    session.set('item:' + id + '.value', { data: { decision: 'approved', comment: '' }, na: null, dueDate: null });
     return session;
   };
   const s1 = build(BOTH, ['qa']);
@@ -145,7 +145,7 @@ test('a folded approval decision is judged by the performers of the add: assigne
 test('replacing an existing item by an EMPTY copy through its whole path is refused as well: the recorded decision survives', async () => {
   const { fs, store, v } = world();
   const d = onDisk(fs, VF);
-  d.stages[0].items[2].value = el({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null });
+  d.stages[0].items[2].value = el({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null });
   fs.put(VF, JSON.stringify(d));
   const wipe = E.deepClone(d.stages[0].items[2]);
   wipe.value = el(EMPTY);
@@ -259,7 +259,7 @@ test('4. a def change to approval together with a decision cannot skip the posit
   const def = Object.assign(E.contentOf(textItem.def), { type: 'approval', config: { requireCommentOnReject: false } });
   const dirty = {
     ['item:' + textItem.id + '.def']: { baseRev: textItem.def.rev, newContent: def, note: 'x' },
-    ['item:' + textItem.id + '.value']: { baseRev: textItem.value.rev, newContent: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }, note: 'x' }
+    ['item:' + textItem.id + '.value']: { baseRev: textItem.value.rev, newContent: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null }, note: 'x' }
   };
   const r = await store.save(VF, { actor: BOTH, dirty, requireNoteOnOverride: false });
   assert.strictEqual(r.status, 'forbidden');
@@ -282,7 +282,7 @@ test('6. retyping a decision field and deciding in the same save is refused in b
   const retype = (item, type, config) => ({ baseRev: item.def.rev, newContent: Object.assign(E.contentOf(item.def), { type, config }), note: 'x' });
   const asApproval = await store.save(VF, { actor: BOTH, requireNoteOnOverride: false, dirty: {
     ['item:' + gng.id + '.def']: retype(gng, 'approval', { requireCommentOnReject: false }),
-    ['item:' + gng.id + '.value']: { baseRev: gng.value.rev, newContent: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }, note: 'x' }
+    ['item:' + gng.id + '.value']: { baseRev: gng.value.rev, newContent: { data: { decision: 'approved', comment: '' }, na: null, dueDate: null }, note: 'x' }
   } });
   assert.strictEqual(asApproval.status, 'forbidden', 'gonogo -> approval');
   const asGonogo = await store.save(VF, { actor: BOTH, requireNoteOnOverride: false, dirty: {

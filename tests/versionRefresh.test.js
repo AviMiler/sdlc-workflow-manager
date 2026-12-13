@@ -42,7 +42,7 @@ const shownText = (app) => (banner(app).hidden ? '' : textOf(banner(app)));
 test('a refresh that rebases and redraws keeps the linked-screen iframe (same node, still attached), so what the user navigated to is not lost', async () => {
   const app = await open();
   click(ofClass(app.$('view'), 'sidedrawer-handle')[0]);
-  click(findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && /^מסכים מקושרים/.test(textOf(n).trim()))[0]);
+  click(findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs.role === 'tab' && /^מסכים$/.test(textOf(n).trim()))[0]);
   click(byText(ofClass(app.$('view'), 'screens-row')[0], 'button', 'קופה'));
   const frame = findAll(app.$('view'), (n) => n.tag === 'iframe')[0];
   assert.ok(frame, 'the screen is shown');

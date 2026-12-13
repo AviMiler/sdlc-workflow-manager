@@ -130,7 +130,7 @@ test('a manager granted version.structure.edit may repoint a field\'s performers
   await refused(save(without, VF, MGR, { 'item:itm_text0001.access': { performers: ['qa'] } }), 'item:itm_text0001.access', 'version.structure.edit');
   assert.strictEqual(await status(save(w, VF, MGR, { 'item:itm_text0001.access': { performers: ['qa'] } })), 'saved');
   assert.deepStrictEqual(disk(w, VF).stages[0].items.find((i) => i.id === 'itm_text0001').access.performers, ['qa']);
-  const text = { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } };
+  const text = { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } };
   await refused(save(w, VF, MGR, text), 'item:itm_text0001.value', '@perform', 'not-listed'); // MGR is on dev, the field is now qa's: repointing gave no right to fill it
 });
 
@@ -166,7 +166,7 @@ test('a granted manager still cannot fill a field of a position they are not on,
   const v = disk(w, VF);
   v.team = { ['dev:' + MEMBER.id]: el({ hidden: false }) }; // the manager is no longer on the team
   w.fs.put(VF, JSON.stringify(v));
-  const task = { 'item:itm_task0001.value': { data: { done: true }, na: null, dueDate: null, assignee: null } };
+  const task = { 'item:itm_task0001.value': { data: { done: true }, na: null, dueDate: null } };
   await refused(save(w, VF, MGR, task), 'item:itm_task0001.value', '@perform', 'not-listed'); // not on the position
   const v2 = disk(w, VF);
   v2.team = {};

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+- 2026-12-13: Configurable risk per system (SPEC §6, §5.7, criterion 42): optional `riskRule {blocked, soon, soonDays 0-60}` per product, default {true,true,7} = the old rule; edited in settings card 'כלל סיכון לפי מערכת' (products.manage); the authorizer rejects an invalid rule (forbidden-content). 'השבוע' view, KPI and timeline stay at 7 days.
+- 2026-12-13: `.sheet-host` is the only scroller: viewport-high (`--sheet-h`), page does not scroll; scroll position kept via `keepScroll` (dom.js); print and mobile (<=900px) handled. Not browser-tested. 1631 tests.
+- 2026-12-12 (later): link hover colours (primary hover; tinted breadcrumb hover).
+
+- 2026-12-12: Removed the built-in 'פרטי גירסה' details stage (stg_vdetails, def.kind 'details') with its special cases in model, UI, CSS, tests and docs; all stages are ordinary. No migration.
+- 2026-12-12: Field assignee removed (owner decision): the per-field 'אחראי' picker and stored value.assignee are gone; the responsible person is derived from the field's performers (team positions) and shown read-only. My-tasks reasons for fields are performer/slot only; the dashboard assignee filter = team members of visible fields' positions + list_tasks row assignees. list_tasks 'אחראי' column unchanged. Legacy assignee keys are ignored. 1591 tests.
+
+- 2026-12-12: Link hover colour: plain links turn the darker primary on hover (still underlined); breadcrumb links get the blue tint with blue ink instead of grey. CSS only (app.css, shell.css).
+
+- 2026-12-12: Team notebook "מחברת צוות" (owner-approved; SPEC §5.3ב, §5.3ג, §5.7, §5.9, criteria 14-17; DATA_MODEL §6): the version side drawer is now a docked side pane (page narrows at >=1200px, overlay below), tabs "רשימות"/"מסכים", no counters, an in-pane footer ("N שינויים לא שמורים", שמור, ביטול) for the notebook's own pending items. Side lists get a share scope: optional `owner` (personal vs shared), filter הכל/משותף/אישי, set at creation only, hidden from others and out of print/CSV/"המשימות שלי"; authorizer allows `owner` on create only for the saving user and rejects changes. Screens stay shared (a plan to move them out was reverted). Plus small UI fixes (link cell, team/structure tab overflow). 1624 tests; not browser-tested. Pending owner: whether the "הצג מוסתרות (N)" count stays.
+
+- 2026-12-10: UI redesign (owner-approved; SPEC §5.7, §5.10, §5.12, §6, criteria 36-41): blue palette, side rail + Ctrl+K palette, dashboard with timeline/health/views, one-stage version page with pipeline and team tab. KPI tiles kept only as a "מדד" select; tags/progress columns dropped from the list. 1574 tests; not browser-tested.
+
 - 2026-12-08: App icon (assets/): browser-tab favicon + apple-touch icon, and the same image replaces the CSS-drawn logo in the top bar and login screens. Presentation only; not browser-tested.
 
 - 2026-12-08: Documentation only: owner verified today's changes on M: in Chrome; all work.

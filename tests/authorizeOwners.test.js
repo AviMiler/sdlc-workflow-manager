@@ -24,8 +24,8 @@ const STRUCT = a('usr_struct01'); // holds structure.edit (and dev), on the team
 const CHIEF = a('usr_chief001'); // scope.all, not on the team
 const VF = 'versions/' + PRD + '__4.2.0__ab12.json';
 const DEFAULT_TEAM = ['dev:' + MGR.id, 'dev:' + MEMBER.id, 'qa:' + QA.id, 'dev:' + STRUCT.id];
-const TASK_VALUE = { data: { done: true }, na: null, dueDate: null, assignee: null };
-const DECIDE = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null };
+const TASK_VALUE = { data: { done: true }, na: null, dueDate: null };
+const DECIDE = { data: { decision: 'approved', comment: '' }, na: null, dueDate: null };
 
 function world(over) {
   const x = over || {};
@@ -70,6 +70,40 @@ test('settings owners: products.manage adds and hides an owner element; anyone e
   assert.strictEqual(disk(w, 'config/settings.json').owners[PRD + ':usr_new00001'].hidden, false);
 });
 
+test('settings: a system risk rule is saved with products.manage only, and an invalid rule is refused even with it', async () => {
+  const w = world();
+  const settings = disk(w, 'config/settings.json');
+  const list = (riskRule) => ({ list: [{ id: PRD, name: 'גבייה', hidden: false, riskRule }] });
+  const edit = (who, content) => {
+    const dirty = {};
+    M.markDirty(dirty, settings, 'products', content, '');
+    return w.store.save('config/settings.json', { base: settings, dirty, actor: who });
+  };
+  const rule = { blocked: false, soon: true, soonDays: 14 };
+  assert.strictEqual((await edit(MEMBER, list(rule))).status, 'forbidden', 'no products.manage');
+  assert.strictEqual((await edit(OWNER, list(rule))).status, 'forbidden', 'a system owner is not a products manager');
+  assert.strictEqual((await edit(LEAD, list({ blocked: false, soon: true, soonDays: 61 }))).status, 'forbidden', 'days out of range');
+  assert.strictEqual((await edit(LEAD, list({ blocked: 'no', soon: true, soonDays: 7 }))).status, 'forbidden', 'a flag that is not boolean');
+  assert.strictEqual((await edit(LEAD, list({ blocked: true, soon: true, soonDays: 7, extra: 1 }))).status, 'forbidden', 'an unknown key');
+  assert.deepStrictEqual(disk(w, 'config/settings.json').products.list, [], 'nothing was written by the refused saves');
+  assert.strictEqual((await edit(LEAD, list(rule))).status, 'saved');
+  assert.deepStrictEqual(disk(w, 'config/settings.json').products.list[0].riskRule, rule);
+});
+
+test('settings: a corrupt riskRule already on disk does not block later products saves: the model drops it, and the save passes the authorizer', async () => {
+  const w = world();
+  const raw = disk(w, 'config/settings.json');
+  raw.products = el({ list: [{ id: PRD, name: 'גבייה', hidden: false, riskRule: { blocked: true } }, { id: 'prd_other001', name: 'חיוב', hidden: false }] });
+  w.fs.put('config/settings.json', JSON.stringify(raw));
+  const base = disk(w, 'config/settings.json');
+  const SET = require('../js/model/settings.js');
+  const dirty = {};
+  M.markDirty(dirty, base, 'products', SET.renameProduct(base, 'prd_other001', 'חיוב 2').content, '');
+  assert.strictEqual((await w.store.save('config/settings.json', { base, dirty, actor: LEAD })).status, 'saved');
+  assert.strictEqual('riskRule' in disk(w, 'config/settings.json').products.list[0], false, 'the corrupt rule is gone');
+  assert.strictEqual(disk(w, 'config/settings.json').products.list[1].name, 'חיוב 2');
+});
+
 test('a system owner manages the team of every version of the system without being listed; but being owner, manager or scope.all never lets anybody fill a field', async () => {
   const w = world();
   assert.strictEqual(await status(save(w, OWNER, { 'team:dev:usr_plain0001': { hidden: false } })), 'saved');
@@ -90,12 +124,12 @@ test('the manager tier is not a layer A object: a manager cannot change performe
 test('a field is performed only by the team members of its positions; assigning and replacing a person moves every field of the position at once', async () => {
   const w = world();
   assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_task0001.value': TASK_VALUE })), 'saved');
-  assert.strictEqual(await status(save(w, QA, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'qa does not perform a dev field');
+  assert.strictEqual(await status(save(w, QA, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'qa does not perform a dev field');
   const plain = a('usr_plain0001');
-  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'not assigned yet');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'not assigned yet');
   assert.strictEqual(await status(save(w, OWNER, { ['team:dev:' + MEMBER.id]: { hidden: true }, 'team:dev:usr_plain0001': { hidden: false } })), 'saved', 'replacing the person');
-  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'saved');
-  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_text0001.value': { data: { text: 'y' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the replaced person lost it');
+  assert.strictEqual(await status(save(w, plain, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'saved');
+  assert.strictEqual(await status(save(w, MEMBER, { 'item:itm_text0001.value': { data: { text: 'y' }, na: null, dueDate: null } })), 'forbidden', 'the replaced person lost it');
 });
 
 test('an unstaffed position locks its fields for everyone: owner, manager and scope.all included', async () => {
@@ -215,7 +249,7 @@ test('a damaged team map ([], "x", null) closes every field; the manager repairs
     const label = JSON.stringify(bad);
     const w = world({ mutate: (v) => { v.team = bad; } });
     assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'forbidden', 'nobody is on a damaged team: ' + label);
-    assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null, assignee: null } })), 'forbidden', 'the manager is no bypass: ' + label);
+    assert.strictEqual(await status(save(w, MGR, { 'item:itm_text0001.value': { data: { text: 'x' }, na: null, dueDate: null } })), 'forbidden', 'the manager is no bypass: ' + label);
     assert.strictEqual(await status(save(w, MGR, { ['team:qa:' + QA.id]: { hidden: false } })), 'saved', 'the manager repairs the map: ' + label);
     assert.deepStrictEqual(Object.keys(disk(w, VF).team), ['qa:' + QA.id], label);
     assert.strictEqual(await status(save(w, QA, { 'item:itm_appr0001.value': DECIDE })), 'saved', 'the assigned person fills: ' + label);

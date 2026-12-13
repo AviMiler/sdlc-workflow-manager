@@ -17,7 +17,7 @@
   }
 
   /** One conflict block; returns {el, read()} where read() gives {choice, note}|null (null = nothing chosen yet). */
-  function conflictBlock(c, index, doc) {
+  function conflictBlock(c, index, doc, viewer) {
     const name = 'conflict-' + index;
     const radios = CHOICES.map((ch) => h('label', { style: { display: 'block' } }, h('input', { type: 'radio', name, value: ch.id }), ' ' + ch.label));
     const note = h('textarea', { placeholder: 'הערה (למה הערך שלי נכון) - נדרשת בדריסה של ערך של אחר' });
@@ -27,7 +27,7 @@
       c.note ? h('div', { class: 'muted' }, 'הערה: ' + c.note) : null);
     const mine = h('div', { class: 'conflict-col' }, h('h4', null, 'הערך שלי'), h('div', { class: 'conflict-value' }, F.describeContent(c.mine)));
     const el = h('div', { class: 'conflict' },
-      h('div', { class: 'conflict-title' }, F.pathLabel(doc, c.path)),
+      h('div', { class: 'conflict-title' }, F.pathLabel(doc, c.path, viewer)),
       h('div', { class: 'conflict-cols' }, theirs, mine),
       h('div', { class: 'conflict-col' }, radios, note));
     const read = () => {
@@ -43,7 +43,7 @@
    * @returns {Promise<null|Object<string,{choice:string, note?:string}>>} null when cancelled
    */
   function resolveConflicts(conflicts, info) {
-    const blocks = conflicts.map((c, i) => conflictBlock(c, i, info.session.working));
+    const blocks = conflicts.map((c, i) => conflictBlock(c, i, info.session.working, info.viewer));
     const read = () => {
       const out = {};
       blocks.forEach((b, i) => { const v = b.read(); if (v) out[conflicts[i].path] = v; });
@@ -68,7 +68,7 @@
     const fields = paths.map((p) => ({ path: p, input: h('textarea', { placeholder: 'למה את/ה מחליף/ה את הערך של מישהו אחר?' }) }));
     return modal.open({
       title: 'נדרשת הערה לדריסת ערך של משתמש אחר',
-      body: fields.map((f) => h('div', { class: 'form-row' }, h('label', null, F.pathLabel(info.session.working, f.path)), f.input)),
+      body: fields.map((f) => h('div', { class: 'form-row' }, h('label', null, F.pathLabel(info.session.working, f.path, info.viewer)), f.input)),
       buttons: [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' && fields.some((f) => !f.input.value.trim()) ? 'יש למלא הערה לכל ערך' : null),
       result: (v) => {

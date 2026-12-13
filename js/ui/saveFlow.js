@@ -9,9 +9,9 @@
 
   /**
    * @typedef {Object} SaveDialogs
-   * @property {(conflicts:Object[], info:{fresh:Object,session:Object})=>Promise<null|Object<string,{choice:'mine'|'theirs'|'edit', note?:string}>>} resolveConflicts
+   * @property {(conflicts:Object[], info:{fresh:Object,session:Object,viewer?:string})=>Promise<null|Object<string,{choice:'mine'|'theirs'|'edit', note?:string}>>} resolveConflicts
    *   one choice per conflict path, or null to cancel the save
-   * @property {(paths:string[], info:{fresh:Object,session:Object})=>Promise<null|Object<string,string>>} askNote note per path, or null to cancel
+   * @property {(paths:string[], info:{fresh:Object,session:Object,viewer?:string})=>Promise<null|Object<string,string>>} askNote note per path, or null to cancel
    * @typedef {{status:'saved', doc:Object, applied:Object[], dropped:string[]} | {status:'cancelled'} | {status:'edit', paths:string[]} |
    *   {status:'forbidden', reason:string, denied:Object[], error:string, message:string} |
    *   {status:'failed'|'corrupt'|'readonly'|'missing', error:string, message:string}} SaveOutcome
@@ -92,13 +92,13 @@
     return t.show;
   }
 
-  function droppedMessage(doc, dropped) {
-    return dropped.length + ' שינויים שלך לא נשמרו, כי נבחר להשאיר את הערך של המשתמש האחר: ' + dropped.map((p) => F.pathLabel(doc, p)).join(', ');
+  function droppedMessage(doc, dropped, viewer) {
+    return dropped.length + ' שינויים שלך לא נשמרו, כי נבחר להשאיר את הערך של המשתמש האחר: ' + dropped.map((p) => F.pathLabel(doc, p, viewer)).join(', ');
   }
 
-  function reportSaved(notify, r) {
+  function reportSaved(notify, r, viewer) {
     if (r.applied.some((a) => !a.already)) notify('success', 'נשמר');
-    if (r.dropped.length) notify('warn', droppedMessage(r.doc, r.dropped));
+    if (r.dropped.length) notify('warn', droppedMessage(r.doc, r.dropped, viewer));
   }
 
   /**
@@ -113,6 +113,7 @@
     const dialogs = opts.dialogs || defaultDialogs();
     const notify = opts.notify || defaultNotify();
     const resolutions = {};
+    const viewerId = opts.actor ? opts.actor.id : undefined; // personal side lists of others are not named in messages
     const fail = (status, error, extra) => {
       const outcome = Object.assign({ status, error }, extra || {});
       outcome.message = messageFor(outcome);
@@ -126,23 +127,23 @@
       });
       if (r.status === 'saved') {
         session.accept(r.doc);
-        reportSaved(notify, r);
+        reportSaved(notify, r, viewerId);
         return { status: 'saved', doc: r.doc, applied: r.applied, dropped: r.dropped };
       }
       if (r.status === 'edit') {
         session.rebase(r.fresh, r.paths);
-        notify('warn', 'הערכים הבאים רועננו לגרסה העדכנית, ערכו אותם מחדש ושמרו: ' + r.paths.map((p) => F.pathLabel(r.fresh, p)).join(', '));
+        notify('warn', 'הערכים הבאים רועננו לגרסה העדכנית, ערכו אותם מחדש ושמרו: ' + r.paths.map((p) => F.pathLabel(r.fresh, p, viewerId)).join(', '));
         return { status: 'edit', paths: r.paths };
       }
       if (r.status === 'conflicts') {
         if (r.conflicts.some((c) => c.orphan)) return fail('failed', 'הפריט שהשינוי שייך אליו כבר לא קיים בקובץ: ' + r.conflicts.filter((c) => c.orphan).map((c) => c.path).join(', '));
-        const choices = await dialogs.resolveConflicts(r.conflicts, { fresh: r.fresh, session });
+        const choices = await dialogs.resolveConflicts(r.conflicts, { fresh: r.fresh, session, viewer: viewerId });
         if (!choices) return { status: 'cancelled' };
         Object.assign(resolutions, buildResolutions(r.conflicts, choices));
         continue;
       }
       if (r.status === 'needs-note') {
-        const notes = await dialogs.askNote(r.paths, { fresh: r.fresh, session });
+        const notes = await dialogs.askNote(r.paths, { fresh: r.fresh, session, viewer: viewerId });
         if (!notes) return { status: 'cancelled' };
         applyNotes(session, resolutions, notes);
         continue;

@@ -96,7 +96,7 @@
     const slot = h('div');
     const draw = async () => VT.dom.mount(slot, card(ctx, VT.setupSteps.computeSteps(await loadFacts(ctx)), { onChange: () => { draw().catch((e) => toast.reportError('מדריך ההקמה', e)); } }));
     VT.dom.mount(container,
-      h('div', { class: 'view-header' }, h('div', { class: 'view-title' }, h('h2', null, 'הקמת המערכת'), h('p', { class: 'view-subtitle' }, 'מדריך צעד אחר צעד עד הגירסה הראשונה'))),
+      h('div', { class: 'view-header' }, VT.ui.controls.crumb([{ label: 'שחרורים', onClick: () => ctx.nav('dashboard') }], 'הקמת המערכת'), h('div', { class: 'view-title' }, h('h2', null, 'הקמת המערכת'), h('p', { class: 'view-subtitle' }, 'מדריך צעד אחר צעד עד הגירסה הראשונה'))),
       slot);
     await draw();
   }

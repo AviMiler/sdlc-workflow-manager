@@ -89,7 +89,7 @@ test('releasing under an enforce gate with blockers is blocked outright; the pre
   doc.stages.forEach((s) => s.items.forEach((i) => { if (i.id !== 'itm_task0001') i.def = el(Object.assign(E.contentOf(i.def), { hidden: true })); }));
   const blocked = one(run({ 'meta.status': d({ value: 'released' }) }, doc), 'meta.status');
   assert.ok(blocked.some((r) => r.gate === 'blocked'), 'task is block-level and not done');
-  const withFill = run({ 'meta.status': d({ value: 'released' }), 'item:itm_task0001.value': d({ data: { done: true }, na: null, dueDate: null, assignee: null }) }, doc);
+  const withFill = run({ 'meta.status': d({ value: 'released' }), 'item:itm_task0001.value': d({ data: { done: true }, na: null, dueDate: null }) }, doc);
   assert.ok(!one(withFill, 'meta.status').some((r) => r.gate === 'blocked'), 'completing the field in the same save clears the gate');
 });
 
@@ -143,7 +143,7 @@ test('a team change in the same save never grants: the perform tier carries the 
 });
 
 test('an approval decision (kind "any") is a perform of the field, a comment edit too', () => {
-  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null, assignee: null }) });
+  const decide = run({ 'item:itm_appr0001.value': d({ data: { decision: 'approved', comment: '' }, na: null, dueDate: null }) });
   assert.deepStrictEqual(only(decide, 'item:itm_appr0001.value').anyOf, [{ tier: 'perform', spec: spec(['qa']), team: TI() }]);
 });
 
@@ -157,7 +157,7 @@ test('a go/no-go vote needs the slot tier of its own position; a position the fi
   const legacyKey = run({ ['item:itm_gng00001.value.entries.u-' + YOSI.id]: d({ data: { vote: 'go', comment: '' } }) });
   assert.strictEqual(legacyKey.invalid[0].reason, 'role-not-configured', 'a per-user slot does not exist any more');
   const sameVote = fresh();
-  sameVote.stages[1].items[0].value = el({ data: {}, na: null, dueDate: null, assignee: null });
+  sameVote.stages[1].items[0].value = el({ data: {}, na: null, dueDate: null });
   sameVote.stages[1].items[0].value.entries = { qa: el({ data: { vote: 'go', comment: '' } }) };
   assert.strictEqual(only(run({ 'item:itm_gng00001.value.entries.qa': d({ data: { vote: 'go', comment: 'later' } }) }, sameVote), 'item:itm_gng00001.value.entries.qa').anyOf[0].tier, 'slot', 'a comment-only edit of a slot belongs to whoever may act for it');
 });
@@ -234,6 +234,24 @@ test('settings: products need products.manage; positions, legacy roles and param
     assert.deepStrictEqual(only(RQ.requiredObjects({ [p]: d({ list: [] }) }, {}, ctx), p).anyOf, [{ object: 'settings.manage', scope: null }], p);
   });
   assert.strictEqual(RQ.requiredObjects({ enforcement: d('on') }, {}, ctx).invalid.length, 1);
+});
+
+test('settings: a product entry may carry a riskRule of exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}; anything else is refused as forbidden-content', () => {
+  const ctx = { file: 'config/settings.json', actor: DANA };
+  const prod = (riskRule) => ({ list: [{ id: PRD, name: 'A', hidden: false }, Object.assign({ id: PRD2, name: 'B', hidden: false }, riskRule === undefined ? {} : { riskRule })] });
+  const ok = RQ.requiredObjects({ products: d(prod({ blocked: false, soon: true, soonDays: 0 })) }, {}, ctx);
+  assert.deepStrictEqual(only(ok, 'products').anyOf, [{ object: 'products.manage', scope: null }], 'a valid rule still needs products.manage');
+  assert.ok(isClean(ok));
+  assert.ok(isClean(RQ.requiredObjects({ products: d(prod({ blocked: true, soon: true, soonDays: 60 })) }, {}, ctx)));
+  [{ blocked: true, soon: true, soonDays: 61 }, { blocked: true, soon: true, soonDays: -1 }, { blocked: true, soon: true, soonDays: 1.5 }, { blocked: true, soon: true, soonDays: '7' },
+    { blocked: 'yes', soon: true, soonDays: 7 }, { blocked: true, soon: 1, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: true },
+    null, 'risk', [], {}].forEach((bad) => {
+    const res = RQ.requiredObjects({ products: d(prod(bad)) }, {}, ctx);
+    assert.deepStrictEqual(res.invalid, [{ path: 'products', reason: 'forbidden-content' }], JSON.stringify(bad));
+    assert.strictEqual(res.requirements.length, 0, 'a refused content asks for nothing');
+  });
+  assert.deepStrictEqual(RQ.requiredObjects({ products: added(prod({ blocked: true, soon: true, soonDays: 99 })) }, {}, ctx).invalid, [{ path: 'products', reason: 'forbidden-content' }], 'also when the element is added');
+  assert.ok(isClean(RQ.requiredObjects({ tags: d({ list: [{ id: 'tag_a0000001', name: 'x', riskRule: 'ignored here' }] }) }, {}, ctx)), 'only the products list carries risk rules');
 });
 
 test('settings: versionManagerGrants needs permissions.manage (not settings.manage); only an exact {list} of allowed unique ids is accepted', () => {
@@ -422,7 +440,7 @@ test('creating a version: every field is the template\'s with exactly its perfor
   assert.strictEqual(create(heading, tplFacts(heading, { itm_head0001: null })).invalid.length, 1, 'a display-only field with performers');
   const stageAccess = newVersion(); stageAccess.stages[0].access = el({ performers: ['dev'] });
   assert.strictEqual(bad(stageAccess), 1, 'a stage has no list');
-  const filled = newVersion(); filled.stages[0].items[0].value = el({ data: { done: true }, na: null, dueDate: null, assignee: null });
+  const filled = newVersion(); filled.stages[0].items[0].value = el({ data: { done: true }, na: null, dueDate: null });
   assert.strictEqual(bad(filled), 1, 'a new version starts with no values');
   const extraField = newVersion(); const facts = tplFacts(extraField);
   extraField.stages[0].items.push(Object.assign({}, extraField.stages[0].items[0], { id: 'itm_notintpl1' }));

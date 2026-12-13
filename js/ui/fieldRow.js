@@ -1,4 +1,4 @@
-// One field row of the version form: label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date / assignee, "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
+// One field row of the version form (checklist style: status icon, label with "חובה" and positions · type, then the editor): label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date and the responsible people (derived from the team), "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,19 +11,20 @@
   const FMT = root.VT.format;
   const SET = root.VT.settings;
   const C = root.VT.ui.controls;
-  const O = root.VT.ui.versionOptions;
   const modal = root.VT.ui.modal;
   const TEAM = root.VT.team;
+  const CMP = root.VT.compute;
 
   /**
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
-   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date and assignee of this field (version manager or performer); absent = like canPerform
+   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date of this field (version manager or performer); absent = like canPerform
    * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
    * @property {boolean} [lockDecisions] permissions are enforced: approval and go/no-go buttons are disabled for a user who is not a performer (or not on that slot's position)
+   * @property {(()=>void)|null} [openTeam] opens the team tab (the "לשיבוץ" link of a field waiting for staffing); only given to a user who may manage the team
    * @property {()=>void} onChange called after each edit so the host can refresh stage / header state
    * @property {(itemId:string)=>boolean} isStale true when someone else saved this field while it is being edited
    */
@@ -47,6 +48,13 @@
         h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
         h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
     return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגור', value: true }], width: '700px' });
+  }
+
+  let typeNames = null;
+  /** @param {string} type field type id @returns {string} its Hebrew name from the type catalog (the id when unknown) */
+  function typeName(type) {
+    if (!typeNames) { typeNames = {}; F.catalog().forEach((t) => { typeNames[t.id] = t.label; }); }
+    return typeNames[type] || type;
   }
 
   /**
@@ -118,11 +126,13 @@
       }), reason) : null;
       return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), naBox);
     }
-    /** Due date and assignee inputs of a user who may edit planning data. */
+    let responsible = null;
+    const responsibleText = () => root.VT.ui.fieldReadOnly.responsibleText(item(), env);
+    /** Due date input of a user who may edit planning data, beside the responsible people as text (derived from the team positions of the field). */
     function buildDetailsBox() {
       const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
-      const assignee = C.select(O.userOptions(ctx, item().value && item().value.assignee), (item().value && item().value.assignee) || '', (v) => { session.patch(valuePath, { assignee: v || null }); o.onChange(); });
-      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', assignee);
+      responsible = h('span', { class: 'field-responsible' }, responsibleText());
+      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', responsible);
     }
     // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
     const valueSlot = h('div', { class: 'field-value' });
@@ -148,34 +158,54 @@
       } else if (shown.details !== 'edit') {
         root.VT.dom.mount(detailsSlot, buildDetailsBox());
         shown.details = 'edit';
+      } else {
+        responsible.textContent = responsibleText();
       }
     }
     paintValue();
     paintDetails();
-    const updated = h('span', null);
+    const updated = h('span', { class: 'field-updated' });
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
-    const label = h('div', { class: 'field-label' }, h('span', { class: 'field-type-icon' }, C.icon('ft-' + def.type)), def.label, def.requirement === 'block' ? h('span', { class: 'required-mark', title: 'חובה חוסמת' }, '*') : null,
-      def.help ? h('div', { class: 'muted' }, def.help) : null,
-      TEAM.performersSpec(item()).damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null,
-      h('div', { class: 'field-performers' }, 'מבצעים: ', root.VT.ui.teamChips.specChips(ctx, item())));
-    const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true });
-    const row = h('div', { class: 'field-row' }, label, valueSlot, h('div', { class: 'field-meta' }, updated, history, detailsSlot), waitingLine, note);
+    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'שונה, לא נשמר');
+    const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
+    const dueChip = h('span', { class: 'due-chip', hidden: true });
+    const markSlot = h('span', { class: 'field-mark' });
+    const spec = () => TEAM.performersSpec(item());
+    const performerNames = () => (spec().damaged ? 'ללא מבצעים' : spec().mode === 'all' ? 'כל חברי הגירסה' : spec().mode === 'positions' ? spec().positions.map((p) => root.VT.ui.teamChips.label(ctx, p)).join(', ') : '');
+    const sub = h('span', { class: 'field-sub', title: performerNames() ? 'מבצעים: ' + performerNames() : null }, [performerNames(), typeName(def.type)].filter(Boolean).join(' · '));
+    const label = h('div', { class: 'field-label' }, h('b', { class: 'field-name' }, def.label), def.requirement === 'block' ? h('span', { class: 'req', title: 'חובה חוסמת' }, 'חובה') : null, sub,
+      def.help ? h('div', { class: 'muted field-help' }, def.help) : null,
+      spec().damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null);
+    const waitingText = h('span', { class: 'field-waiting-text' });
+    const staffLink = o.openTeam ? h('button', { type: 'button', class: 'link-btn field-staff', onClick: () => o.openTeam() }, 'לשיבוץ') : null;
+    const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true }, waitingText, staffLink);
+    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, label, valueSlot, h('div', { class: 'field-meta' }, dirtyNote, staleNote, dueChip, updated, history, detailsSlot), waitingLine, note));
+    let shownMark = null;
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
       const waiting = o.waiting ? o.waiting(item()) : [];
-      waitingLine.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
+      waitingText.textContent = root.VT.ui.teamChips.performerLine(ctx, waiting);
       waitingLine.hidden = !waiting.length;
       paintValue();
-      // due date and assignee stay editable at all times (dependency locks and "not applicable" do not close them) for whoever may edit planning data; others see them as text
+      // the due date stays editable at all times (dependency locks and "not applicable" do not close it) for whoever may edit planning data; others see it as text
       paintDetails();
       const info = VE.updateInfo(item());
       updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
       note.textContent = lines.join(' · ');
       note.hidden = lines.length === 0;
-      row.className = 'field-row' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
+      const dirty = VE.isItemDirty(session, itemId);
+      const stale = !!o.isStale(itemId);
+      dirtyNote.hidden = !dirty;
+      staleNote.hidden = !stale;
+      const overdue = CMP.isItemOverdue(item(), ctx.now());
+      dueChip.hidden = !overdue;
+      if (overdue) dueChip.textContent = 'יעד ' + FMT.shortDate(item().value.dueDate) + ' · עבר';
+      const kind = VE.fieldMark(item(), { locked: es.locked, waiting });
+      if (kind !== shownMark) { shownMark = kind; root.VT.dom.mount(markSlot, root.VT.ui.statusIcon.create(kind)); markSlot.className = 'field-mark mark-' + kind; }
+      row.className = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
     }
     return { el: row, update };
   }

@@ -1,10 +1,9 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, plus small date helpers. The details group ("פרטי גירסה") is left out of the progress percentage and the stage list, but its fields still raise blocked/overdue alerts.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the per-system risk rule: DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault), plus small date helpers.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const L = isNode ? require('./listTypes.js') : root.VT.listTypes;
-  const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   /**
@@ -24,6 +23,12 @@
   function addDays(dateStr, days) {
     const [y, m, d] = dateStr.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  }
+
+  /** @param {string} a "YYYY-MM-DD" @param {string} b "YYYY-MM-DD" @returns {number} whole calendar days from b to a (negative when a is earlier); UTC parse, so daylight saving never shifts it */
+  function dayDiff(a, b) {
+    const utc = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    return Math.round((utc(a) - utc(b)) / 86400000);
   }
 
   /** @param {string} status @returns {boolean} active = anything but released/cancelled */
@@ -106,18 +111,18 @@
     return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
   }
 
-  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the ordinary stages (the details group is not counted) */
+  /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the visible stages */
   function versionProgress(doc) {
-    return progressOf(visibleStages(doc).filter((s) => !IDS.isDetailsStage(s)));
+    return progressOf(visibleStages(doc));
   }
 
-  /** @param {Stage} stage @returns {{done:number,total:number,percent:number}} the same share for one stage, including the details group (its own count) */
+  /** @param {Stage} stage @returns {{done:number,total:number,percent:number}} the same share for one stage */
   function stageProgress(stage) {
     return progressOf([stage]);
   }
 
   /**
-   * Everything the dashboard needs about one version. `stages` lists the ordinary stages only; blocked/overdue fields of the details group are included in the item lists.
+   * Everything the dashboard needs about one version. `stages` lists every stage with its state.
    * @param {Object} doc version document
    * @param {Date|string|number} now
    * @returns {{progress:Object, stages:{id:string,title:string,state:StageState}[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, hasAlert:boolean}}
@@ -134,8 +139,8 @@
           if (isItemOverdue(i, now)) overdueItems.push(ref);
         });
       }
-      return IDS.isDetailsStage(s) ? null : { id: s.id, title: s.def.title, state };
-    }).filter(Boolean);
+      return { id: s.id, title: s.def.title, state };
+    });
     const planned = doc.meta && doc.meta.plannedRelease && doc.meta.plannedRelease.value;
     const status = doc.meta && doc.meta.status && doc.meta.status.value;
     const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status);
@@ -145,9 +150,68 @@
     };
   }
 
+  /**
+   * The stage a version is "in" right now (visible stages only; hidden stages are skipped). A stage is passed when it is done, or when it has no
+   * counted (block/warn) field at all, so an optional-only or empty stage never keeps a version in it. Current = the first stage not passed; when every stage is passed, the last one.
+   * @param {{stages?:Stage[]}} doc version document
+   * @returns {{id:string, title:string, index:number, total:number, allDone:boolean}|null} index is 1-based among the visible stages; null when there are none
+   */
+  function stageForNow(doc) {
+    const stages = visibleStages(doc);
+    if (!stages.length) return null;
+    const passed = (s) => stageState(s) === 'done' || visibleValueItems(s).filter(isCounted).length === 0;
+    const at = stages.findIndex((s) => !passed(s));
+    const i = at === -1 ? stages.length - 1 : at;
+    return { id: stages[i].id, title: stages[i].def.title, index: i + 1, total: stages.length, allDone: at === -1 };
+  }
+
+  const HEALTH_SOON_DAYS = 7;
+  const MAX_SOON_DAYS = 60;
+  const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+  /** The risk rule of a system that has none configured: a blocked field, or a release within 7 days while not "ready" (SPEC 5.7). */
+  const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soon: true, soonDays: HEALTH_SOON_DAYS });
+
+  /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}: no other keys, nothing missing */
+  function isRiskRule(rule) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
+    const keys = Object.keys(rule);
+    if (keys.length !== 3 || !['blocked', 'soon', 'soonDays'].every((k) => keys.indexOf(k) !== -1)) return false;
+    return typeof rule.blocked === 'boolean' && typeof rule.soon === 'boolean' && Number.isInteger(rule.soonDays) && rule.soonDays >= 0 && rule.soonDays <= MAX_SOON_DAYS;
+  }
+
+  /** @param {*} rule @returns {{blocked:boolean, soon:boolean, soonDays:number}} the rule when valid, else the default AS A WHOLE (a half-valid rule is never mixed with defaults) */
+  const riskRuleOrDefault = (rule) => (isRiskRule(rule) ? { blocked: rule.blocked, soon: rule.soon, soonDays: rule.soonDays } : { blocked: DEFAULT_RISK_RULE.blocked, soon: DEFAULT_RISK_RULE.soon, soonDays: DEFAULT_RISK_RULE.soonDays });
+
+  /**
+   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the system's rule
+   * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the status is not "ready"); else ok.
+   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number}} v
+   * @param {Date|string|number} now
+   * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule; undefined or invalid = DEFAULT_RISK_RULE
+   * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
+   */
+  function versionHealth(v, now, rule) {
+    if (v.status === 'released' || v.status === 'cancelled') return v.status;
+    if (v.status === 'on_hold') return 'on_hold';
+    if (v.pastDue || (v.overdueCount || 0) > 0) return 'late';
+    const r = riskRuleOrDefault(rule);
+    const today = todayStr(now);
+    const soon = r.soon && v.status !== 'ready' && YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, r.soonDays);
+    return (r.blocked && (v.blockedCount || 0) > 0) || soon ? 'risk' : 'ok';
+  }
+
+  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
+  function healthOfDoc(doc, now, rule) {
+    const st = versionState(doc, now);
+    return versionHealth({
+      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length
+    }, now, rule);
+  }
+
   const api = {
-    todayStr, addDays, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
-    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState
+    todayStr, addDays, dayDiff, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
+    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
+    DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;

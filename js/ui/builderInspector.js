@@ -8,7 +8,6 @@
   const ST = root.VT.structure;
   const C = root.VT.ui.controls;
   const K = root.VT.ui.builderKit;
-  const IDS = root.VT.ids;
 
   /** @typedef {{title:string, description:string, dependsOn:Object[]}} StageDraft a stage has no list of its own: the positions shown on it come from its fields */
 
@@ -18,7 +17,7 @@
    */
   function makeDraft(b, sel) {
     if (!sel) return null;
-    if (sel.kind === 'new-item' && !P.findStage(b.session.working, sel.stageId) && sel.stageId !== IDS.DETAILS_STAGE_ID) return null; // the details group is created by its first field
+    if (sel.kind === 'new-item' && !P.findStage(b.session.working, sel.stageId)) return null;
     if (sel.kind === 'item' || sel.kind === 'new-item') return root.VT.ui.builderFieldInspector.makeDraft(b, sel);
     if (sel.kind === 'new-stage') return { title: '', description: '', dependsOn: [] };
     const stage = P.findStage(b.session.working, sel.id);
@@ -68,9 +67,9 @@
         h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.cancel() }, 'ביטול')));
   }
 
-  /** @param {Object} doc @returns {{label:string, value:number}[]} summary numbers of the process (visible stages and fields; the details group counts its fields but is not a stage) */
+  /** @param {Object} doc @returns {{label:string, value:number}[]} summary numbers of the process (visible stages and fields) */
   function stats(doc) {
-    const stages = ST.regularStagesOf(doc).filter((s) => !s.def.hidden);
+    const stages = ST.stagesOf(doc).filter((s) => !s.def.hidden);
     const items = ST.stagesOf(doc).filter((s) => !s.def.hidden).reduce((all, s) => all.concat(ST.itemsOf(s).filter((i) => !i.def.hidden)), []);
     const hidden = ST.stagesOf(doc).reduce((n, s) => n + (s.def.hidden ? 1 : 0) + ST.itemsOf(s).filter((i) => i.def.hidden).length, 0);
     return [

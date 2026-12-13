@@ -1,4 +1,4 @@
-// Tab "רשימות צד" of the version side drawer (js/ui/sideDrawer.js): the version's informational lists (add by type + name, fill with the list-field widget, rename / hide / restore, edit table columns), and their print section. All logic lives in VT.sideLists.
+// Tab "רשימות" of the team notebook (js/ui/sideDrawer.js): the version's informational lists (a הכל / משותף / אישי filter, add by type + name + scope, fill with the list-field widget, rename / hide / restore, edit table columns), and their print section (shared lists only). All logic lives in VT.sideLists.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -16,7 +16,7 @@
 
   /**
    * View state that survives the form being rebuilt (it lives in versionForm's `view`).
-   * @typedef {{showHidden:boolean}} SideListsState
+   * @typedef {{showHidden:boolean, scope?:'all'|'shared'|'personal'}} SideListsState scope = the filter above the lists (default 'all' = shared + my personal lists)
    */
 
   /**
@@ -29,6 +29,9 @@
   function create(o) {
     const { session, state, ctx } = o;
     const canEdit = !o.readOnly && !!o.editable;
+    const viewer = ctx && ctx.user ? ctx.user.id : '';  // personal lists of other users are never shown (an empty viewer sees shared lists only)
+    const scope = () => state.scope || 'all';
+    const SCOPES = [{ id: 'all', label: 'הכל' }, { id: 'shared', label: 'משותף' }, { id: 'personal', label: 'אישי' }];
     const cards = {}; // list id -> { el, headHost, body, headKey, widgetKey, last }
     let editing = null; // null (no form) | 'new' | { rename: id } | { columns: id }
     let listKey = null;
@@ -39,12 +42,13 @@
     const notice = !o.readOnly && !o.editable ? h('div', { class: 'banner banner-readonly sidelists-notice', role: 'status' }, o.notice || 'עריכת רשימות צד אינה מותרת כרגע.') : null;
     const listHost = h('ul', { class: 'sidelists-list' });
     const formHost = h('div', { class: 'sidelists-form-host' });
+    const scopeBar = h('div', { class: 'sidelists-scope' }, C.seg(SCOPES, scope(), (id) => { state.scope = id; update(); }, { label: 'סינון רשימות לפי שיתוף', small: true }));
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command sidelists-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
     const addBtn = h('button', { type: 'button', class: 'btn btn-command sidelists-add', onClick: () => openAddForm() }, '+ הוספת רשימה');
     const printEl = h('section', { class: 'print-block sidelists-print' });
     const emptyHost = h('div', { class: 'sidelists-empty-host' });
     const el = h('div', { class: 'sidelists-panel' },
-      h('div', { class: 'sidelists-body' }, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost, emptyHost));
+      h('div', { class: 'sidelists-body' }, scopeBar, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost, emptyHost));
 
     const textCtx = { userName: (id) => O.userName(ctx, id) };
     const currentOf = (id) => SL.list(session.working, { includeHidden: true }).find((x) => x.id === id) || null;
@@ -96,7 +100,7 @@
 
     function openAddForm() {
       editing = 'new';
-      const draft = { type: null, config: { columns: [] } };
+      const draft = { type: null, config: { columns: [] }, scope: scope() === 'personal' && viewer ? 'personal' : 'shared' }; // a personal list needs a signed-in owner
       const errors = h('div', { class: 'form-error', role: 'alert', hidden: true });
       const name = C.text('', () => {}, { 'aria-label': 'שם הרשימה', placeholder: 'שם הרשימה' });
       const columnsHost = h('div', { class: 'sidelists-columns' });
@@ -105,8 +109,14 @@
         picker.tiles.forEach((t) => { const on = t.dataset.type === type; t.setAttribute('aria-pressed', on ? 'true' : 'false'); t.className = 'tp-tile sidelists-type' + (on ? ' is-selected' : ''); });
         root.VT.dom.mount(columnsHost, type === 'list_table' ? CE.renderColumns(draft.config, { roles: [] }) : null);
       });
+      // the scope is chosen here and never changes afterwards (the owner of a personal list is fixed at creation)
+      // without a signed-in user there is nobody to own a personal list: only "משותף" is offered, with the reason (never a silent fallback)
+      const scopeOptions = viewer ? [{ id: 'shared', label: 'משותף' }, { id: 'personal', label: 'אישי' }] : [{ id: 'shared', label: 'משותף' }];
+      const scopeChoice = h('div', { class: 'sidelists-scope-choice' }, C.seg(scopeOptions, draft.scope, (id) => { draft.scope = id; }, { label: 'שיתוף הרשימה', small: true }),
+        viewer ? null : h('span', { class: 'sidelists-scope-note muted' }, 'רשימה אישית דורשת משתמש מחובר'));
       const submit = () => {
-        const input = { name: name.value, type: draft.type, config: draft.config };
+        const input = { name: name.value, type: draft.type, config: draft.config, owner: draft.scope === 'personal' ? viewer : undefined };
+        if (draft.scope === 'personal' && !viewer) { showErrors(errors, ['לא ניתן ליצור רשימה אישית ללא משתמש מחובר']); return; }
         if (showErrors(errors, SL.validate(input))) return;
         const created = SL.newList(session.working, input);
         writeList(created.id, created.content);
@@ -115,7 +125,7 @@
       };
       addBtn.hidden = true;
       emptyHost.hidden = true;
-      root.VT.dom.mount(formHost, formShell('רשימה חדשה', [picker.el, name, columnsHost], errors, 'הוספה', submit));
+      root.VT.dom.mount(formHost, formShell('רשימה חדשה', [picker.el, name, scopeChoice, columnsHost], errors, 'הוספה', submit));
     }
 
     function openRenameForm(id) {
@@ -170,6 +180,7 @@
       const marks = [];
       if (VE.isSideListDirty(session, sl.id)) marks.push(h('span', { class: 'dirty-marker' }, '● לא נשמר'));
       if (o.isStale(sl.id)) marks.push(h('span', { class: 'badge badge-overdue' }, 'השתנה ברקע'));
+      if (sl.owner) marks.push(h('span', { class: 'badge badge-readonly sidelist-personal' }, 'אישי'));
       if (sl.hidden) marks.push(h('span', { class: 'badge badge-readonly' }, 'מוסתרת'));
       const btn = (label, fn) => h('button', { type: 'button', class: 'btn btn-command', onClick: fn }, label);
       const actions = !canEdit ? [] : [
@@ -187,7 +198,7 @@
         c.el = h('li', { class: 'sidelist-card' }, c.headHost, c.body);
         cards[sl.id] = c;
       }
-      const headKey = JSON.stringify([sl.name, sl.type, sl.hidden, VE.isSideListDirty(session, sl.id), o.isStale(sl.id), canEdit]);
+      const headKey = JSON.stringify([sl.name, sl.type, sl.hidden, sl.owner, VE.isSideListDirty(session, sl.id), o.isStale(sl.id), canEdit]);
       if (headKey !== c.headKey) { c.headKey = headKey; root.VT.dom.mount(c.headHost, headParts(sl)); }
       c.el.className = 'sidelist-card' + (sl.hidden ? ' is-hidden' : '');
       c.body.disabled = !canEdit || sl.hidden;
@@ -213,7 +224,7 @@
 
     function update() {
       const doc = session.working;
-      const all = SL.list(doc, { includeHidden: true });
+      const all = SL.list(doc, { includeHidden: true, viewer, scope: scope() });
       const hiddenCount = all.filter((s) => s.hidden).length;
       const shown = state.showHidden ? all : all.filter((s) => !s.hidden);
       const skipped = SL.skippedCount(doc);

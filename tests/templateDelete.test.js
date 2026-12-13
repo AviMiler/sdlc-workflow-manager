@@ -61,15 +61,12 @@ test('deleteStage deletes its fields too and strips dependencies on the stage an
   assert.strictEqual(P.findItem(disk, 'itm_one00001'), null);
 });
 
-test('deleting something never saved just drops the pending add; deleting the details stage is refused', () => {
+test('deleting something never saved just drops the pending add', () => {
   const { s } = setup();
   const id = ST.addField(s, 'stg_bbbbbbbb', 'text', { label: 'חדש' }, YOSI, T2);
   ST.deleteField(s, id);
   assert.strictEqual(s.isDirty(), false);
   assert.throws(() => ST.deleteStage(s, 'stg_nope0000'), /Unknown stage/);
-  const d = open(makeTemplate());
-  ST.addField(d, 'stg_vdetails', 'text', { label: 'פרט' }, YOSI, T2);
-  assert.throws(() => ST.deleteStage(d, 'stg_vdetails'), /./);
 });
 
 test('a field someone changed meanwhile is a conflict; "theirs" keeps it, "mine" deletes it', async () => {

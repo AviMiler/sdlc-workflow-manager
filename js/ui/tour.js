@@ -24,7 +24,7 @@
    * @property {'success'} [tone] the finishing bubble of a part
    */
 
-  const state = { steps: null, index: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {} };
+  const state = { steps: null, index: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {}, revealer: null };
 
   /** @returns {Object} the #tour-root element (created under <body> when the page lacks it) */
   function rootEl() {
@@ -49,20 +49,39 @@
     return out;
   }
 
-  /** @param {string} target data-tour name or ".class" @returns {Object|null} the first shown match in the page (view and top bar) */
+  /** @param {string} target data-tour name or ".class" @param {Object} node @returns {boolean} the node matches */
+  const matches = (target, node) => (target.charAt(0) === '.'
+    ? typeof node.className === 'string' && node.className.split(' ').indexOf(target.slice(1)) !== -1
+    : typeof node.getAttribute === 'function' && node.getAttribute('data-tour') === target);
+
+  /**
+   * Lets a screen that hides parts of itself (the version page: one stage at a time, tabs, a drawer) make a hidden target visible.
+   * @param {((node:Object)=>boolean)|null} fn called with the first hidden match under #view; returns true when it changed something so the search is repeated
+   * @returns {()=>void} removes the hook again (only if it is still this one)
+   */
+  function setRevealer(fn) {
+    state.revealer = fn;
+    return () => { if (state.revealer === fn) state.revealer = null; };
+  }
+
+  /** @param {string} target data-tour name or ".class" @returns {Object|null} the first shown match in the page (view and top bar); a hidden match under the view is revealed through the revealer first */
   function findTarget(target) {
     if (!target) return null;
     const doc = root.document;
     if (target === 'save') return VT.ui.shortcuts.saveButton(doc);
-    const match = target.charAt(0) === '.'
-      ? (n) => typeof n.className === 'string' && n.className.split(' ').indexOf(target.slice(1)) !== -1
-      : (n) => typeof n.getAttribute === 'function' && n.getAttribute('data-tour') === target;
     const scopes = ['view', 'topbar'].map((id) => doc.getElementById(id)).filter(Boolean);
-    for (const s of scopes) {
-      const hit = findAll(s, match).find(shown);
-      if (hit) return hit;
-    }
-    return null;
+    const scan = () => {
+      for (const s of scopes) {
+        const hit = findAll(s, (n) => matches(target, n)).find(shown);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const hit = scan();
+    if (hit || !state.revealer) return hit;
+    const view = doc.getElementById('view');
+    const hidden = view ? findAll(view, (n) => matches(target, n) && !n.disabled)[0] : null;
+    return hidden && state.revealer(hidden) ? scan() : null;
   }
 
   const modalOpen = () => { const m = root.document.getElementById('modal-root'); return !!(m && m.children && m.children.length); };
@@ -204,5 +223,5 @@
     if (onEnd && how !== 'replaced') onEnd(how);
   }
 
-  VT.ui.tour = { start, stop, tick, next: () => go(state.index + 1), isActive, current: () => (isActive() ? { index: state.index, step: step(), total: state.steps.length } : null), findTarget };
+  VT.ui.tour = { start, stop, tick, setRevealer, next: () => go(state.index + 1), isActive, current: () => (isActive() ? { index: state.index, step: step(), total: state.steps.length } : null), findTarget };
 })(window);

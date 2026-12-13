@@ -1,10 +1,11 @@
-// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters.
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), the per-system risk rule (riskRuleOf / setProductRiskRule), tunable parameters, and the stable colour tone of a system (productTone).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const U = isNode ? require('./users.js') : root.VT.users;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
   const DEFAULT_ARCHIVE_AFTER_DAYS = 30;
@@ -40,6 +41,13 @@
     return settings.positions ? 'positions' : 'roles';
   }
 
+  /** @param {Object} p a products entry @returns {Object} a copy without a corrupt `riskRule` (absent = the default), so no products edit ever carries invalid content on, and the authorizer never refuses the save because of it */
+  function cleanProduct(p) {
+    const c = Object.assign({}, p);
+    if ('riskRule' in c && !C.isRiskRule(c.riskRule)) delete c.riskRule;
+    return c;
+  }
+
   /**
    * Content for session.set('products', content) with a new product appended.
    * @param {Object} settings @param {string} name @param {() => number} [rng]
@@ -50,12 +58,12 @@
     if (!clean) return { ok: false, error: 'name' };
     if (settings.products.list.some((p) => same(p.name, clean))) return { ok: false, error: 'duplicate' };
     const id = IDS.newId('prd', rng);
-    return { ok: true, id, content: { list: settings.products.list.map((p) => Object.assign({}, p)).concat([{ id, name: clean, hidden: false }]) } };
+    return { ok: true, id, content: { list: settings.products.list.map(cleanProduct).concat([{ id, name: clean, hidden: false }]) } };
   }
 
   function editProduct(settings, id, patch) {
     if (!settings.products.list.some((p) => p.id === id)) return { ok: false, error: 'unknown' };
-    return { ok: true, content: { list: settings.products.list.map((p) => (p.id === id ? Object.assign({}, p, patch) : Object.assign({}, p))) } };
+    return { ok: true, content: { list: settings.products.list.map((p) => (p.id === id ? cleanProduct(Object.assign({}, p, patch)) : cleanProduct(p))) } };
   }
 
   /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:string}} */
@@ -66,6 +74,30 @@
   /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} products are hidden, never deleted */
   function setProductHidden(settings, id, hidden) {
     return editProduct(settings, id, { hidden: !!hidden });
+  }
+
+  /** The risk rule of a system with none stored (owned by compute.js, which decides health from it): blocked field, or release within 7 days while not ready. */
+  const DEFAULT_RISK_RULE = C.DEFAULT_RISK_RULE;
+
+  /**
+   * The risk rule of a system (SPEC 5.7), stored as `riskRule` on its settings.products entry. Anything missing or invalid (unknown system, no settings, a stored value that is not exactly
+   * {blocked:boolean, soon:boolean, soonDays:integer 0-60}) reads as the WHOLE default rule; a half-valid rule is never mixed with defaults.
+   * @param {Object|undefined} settings @param {string} productId @returns {{blocked:boolean, soon:boolean, soonDays:number}} a fresh object
+   */
+  function riskRuleOf(settings, productId) {
+    const list = settings && settings.products && Array.isArray(settings.products.list) ? settings.products.list : [];
+    const p = list.find((x) => x && x.id === productId);
+    return C.riskRuleOrDefault(p ? p.riskRule : undefined);
+  }
+
+  /**
+   * Content for session.set('products', content) with the risk rule of one system replaced.
+   * @param {Object} settings @param {string} id product id @param {{blocked:boolean, soon:boolean, soonDays:number}} rule
+   * @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'unknown'|'rule'}} 'rule' = not exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}
+   */
+  function setProductRiskRule(settings, id, rule) {
+    if (!C.isRiskRule(rule)) return { ok: false, error: 'rule' };
+    return editProduct(settings, id, { riskRule: { blocked: rule.blocked, soon: rule.soon, soonDays: rule.soonDays } });
   }
 
   /** @param {Object} settings @returns {{id:string,name:string}[]} the tag catalog (empty for a file saved before tags existed) */
@@ -129,6 +161,18 @@
   function productName(settings, id) {
     const p = settings.products.list.find((x) => x.id === id);
     return p ? p.name : id;
+  }
+
+  const SYSTEM_TONES = 8;
+
+  /**
+   * The colour tone of a system (css --sys-1..8): its position in the settings product list (hidden ones keep their place, so hiding never recolours the others), wrapping after eight.
+   * @param {Object|undefined} settings @param {string} id product id @returns {number} 1..8; 8 (the neutral slate) for an unknown system or no settings
+   */
+  function productTone(settings, id) {
+    const list = settings && settings.products && settings.products.list;
+    const at = list ? list.findIndex((p) => p.id === id) : -1;
+    return at === -1 ? SYSTEM_TONES : (at % SYSTEM_TONES) + 1;
   }
 
   /**
@@ -237,7 +281,7 @@
   }
 
   const api = {
-    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName,
+    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, DEFAULT_RISK_RULE, riskRuleOf, setProductRiskRule, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
     positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };

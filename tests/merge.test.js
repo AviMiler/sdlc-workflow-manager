@@ -11,7 +11,7 @@ const ctx = (extra) => Object.assign({ actor: YOSI, now: T2, requireNoteOnOverri
 
 test('merge applies a dirty element whose baseRev matches fresh', () => {
   const fresh = makeVersionDoc();
-  const dirty = { 'item:itm_task0001.value': { baseRev: 1, newContent: { data: { done: true }, na: null, dueDate: null, assignee: null }, note: 'ok' } };
+  const dirty = { 'item:itm_task0001.value': { baseRev: 1, newContent: { data: { done: true }, na: null, dueDate: null }, note: 'ok' } };
   const r = M.mergeDirty(fresh, dirty, ctx());
   const el = P.getAt(r.merged, 'item:itm_task0001.value');
   assert.strictEqual(el.rev, 2);
@@ -244,7 +244,7 @@ test('a user edit (baseRev set) is a normal element edit, a user add (baseRev nu
 
 test('merging a def edit that names another stage moves the item there with the value someone else saved meanwhile', () => {
   const fresh = makeVersionDoc();
-  fresh.stages[0].items[1].value = E.applyChange(fresh.stages[0].items[1].value, { data: { text: 'release/4.2' }, na: null, dueDate: null, assignee: null }, DANA, T1);
+  fresh.stages[0].items[1].value = E.applyChange(fresh.stages[0].items[1].value, { data: { text: 'release/4.2' }, na: null, dueDate: null }, DANA, T1);
   const def = Object.assign(E.contentOf(fresh.stages[0].items[1].def), { stageId: 'stg_bbbbbbbb', order: 30 });
   const r = M.mergeDirty(fresh, { 'item:itm_text0001.def': { baseRev: 1, newContent: def, note: 'העברה לשלב השחרור' } }, ctx());
   assert.deepStrictEqual(r.conflicts, []);
@@ -297,8 +297,7 @@ test('a row added where the fresh item has no value element creates the value (i
   assert.deepStrictEqual(r.conflicts, []);
   const value = P.getAt(r.merged, 'item:itm_text0001.value');
   assert.strictEqual(value.rev, 1);
-  assert.deepStrictEqual(value.data, {});
-  assert.strictEqual(value.na, null);
+  assert.deepStrictEqual(E.contentOf(value), { data: {}, na: null, dueDate: null });
   assert.strictEqual(P.getAt(r.merged, row).data.text, 'א');
   assert.deepStrictEqual(r.applied.map((a) => a.path), [row]);
 });

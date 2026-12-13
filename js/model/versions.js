@@ -1,4 +1,4 @@
-// Versions: template -> version copy (field performers, team picks), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template (the details group matched by kind), dashboard summary.
+// Versions: template -> version copy (field performers, team picks), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template, dashboard summary.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -29,7 +29,7 @@
     const item = { id: tplItem.id, origin: { templateItemId: tplItem.id }, def: E.newElement(E.contentOf(tplItem.def), actor, now) };
     if (access && !F.isDisplayOnly(tplItem.def.type)) item.access = E.newElement(access, actor, now);
     if (!F.isDisplayOnly(tplItem.def.type)) {
-      item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned), assignee: null }, actor, now);
+      item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned) }, actor, now);
     }
     return item;
   }
@@ -154,7 +154,6 @@
   /**
    * What the template has that the version lacks (DATA_MODEL §6): stages whose id is in no version stage origin, and
    * fields whose id is in no version field origin. Template-hidden stages/fields are left out unless includeHidden.
-   * The details group is matched by kind (a version's lazily created group has no origin): its new template fields are offered inside the version's group, never as a second group.
    * @param {Object} versionDoc @param {Object} tplDoc @param {{includeHidden?:boolean}} [opts]
    * @returns {{stages:{stage:Object, items:Object[]}[], items:{versionStageId:string, stage:Object, item:Object}[], isEmpty:boolean}}
    */
@@ -162,7 +161,6 @@
     const includeHidden = !!(opts && opts.includeHidden);
     const knownStages = {};
     const knownItems = {};
-    const versionDetails = versionDoc.stages.find(IDS.isDetailsStage) || null;
     versionDoc.stages.forEach((s) => {
       if (s.origin && s.origin.templateStageId) knownStages[s.origin.templateStageId] = s;
       s.items.forEach((i) => { if (i.origin && i.origin.templateItemId) knownItems[i.origin.templateItemId] = true; });
@@ -171,7 +169,7 @@
     tplDoc.stages.forEach((ts) => {
       if (ts.def.hidden && !includeHidden) return;
       const visible = ts.items.filter((i) => includeHidden || !i.def.hidden);
-      const vs = IDS.isDetailsStage(ts) ? versionDetails : knownStages[ts.id];
+      const vs = knownStages[ts.id];
       if (!vs) {
         out.stages.push({ stage: ts, items: visible });
         return;
@@ -225,18 +223,21 @@
 
   /**
    * One dashboard row for a version.
-   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string}} ctx tagName: '' for a deleted tag @param {Date|string|number} now
+   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(productId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the system's risk rule (settings.riskRuleOf), absent = the default @param {Date|string|number} now
    * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
-   *   progressPercent:number, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, teamDamaged:boolean, teamMapDamaged:boolean}}
-   *   unstaffed = how many positions of the version nobody is assigned to;
+   *   progressPercent:number, riskRule:{blocked:boolean, soon:boolean, soonDays:number}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
+   *   health = compute.versionHealth under the system's risk rule; currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
+   *   unstaffed = how many positions of the version nobody is assigned to (unstaffedPositions = their ids);
    *   teamDamaged = the team list in the file is damaged (the whole `team` is not an object, or a key/element in it is malformed);
    *   teamMapDamaged = the whole `team` is not an object (then unstaffed is meaningless); implies teamDamaged
    */
   function summarize(doc, ctx, now) {
     const st = C.versionState(doc, now);
+    const riskRule = C.riskRuleOrDefault(ctx.riskRule ? ctx.riskRule(doc.meta.productId.value) : undefined);
     const teamIdx = TEAM.teamIndex(doc);
     const m = (k) => doc.meta[k].value;
     const tagIds = doc.meta.tags && Array.isArray(doc.meta.tags.value) ? doc.meta.tags.value.filter((x) => typeof x === 'string') : [];
+    const unstaffedIds = TEAM.unstaffedPositions(doc, teamIdx);
     const alerts = [];
     if (st.blockedItems.length) alerts.push('שדה חסום');
     if (st.overdueItems.length) alerts.push('שדה באיחור');
@@ -246,7 +247,10 @@
       tagIds, tags: tagIds.map((id) => (ctx.tagName ? ctx.tagName(id) : id)).filter(Boolean),
       status: m('status'), plannedRelease: m('plannedRelease'),
       progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue,
-      unstaffed: TEAM.unstaffedPositions(doc, teamIdx).length,
+      unstaffed: unstaffedIds.length, unstaffedPositions: unstaffedIds,
+      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length }, now, riskRule),
+      riskRule,
+      currentStage: C.stageForNow(doc), teamUserIds: teamIdx.members.slice(),
       teamDamaged: teamIdx.damagedMap || teamIdx.damagedKeys.length > 0, teamMapDamaged: teamIdx.damagedMap
     };
   }

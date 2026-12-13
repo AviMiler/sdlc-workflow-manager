@@ -68,7 +68,7 @@ test('the waiting screen checks again: still pending says so, after approval it 
   app.mem.put('config/permissions.json', JSON.stringify(perms));
   click(byText(app.$('view'), 'button', 'בדיקה מחדש'));
   await flush();
-  assert.ok(byText(app.$('topbar'), 'button', 'דשבורד'), 'the tabs are back');
+  assert.ok(byText(app.$('topbar'), 'button', 'שחרורים'), 'the tabs are back');
   assert.ok(textOf(app.$('view')).indexOf('הרשמה ממתינה') === -1);
 });
 
