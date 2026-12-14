@@ -56,7 +56,8 @@
 
     function rowEl(e) {
       const m = (k) => e.doc.meta[k].value;
-      const open = () => Promise.resolve(ctx.nav('version', { file: e.path, archived: true })).catch((err) => toast.reportError('פתיחת גירסה', err));
+      const params = { file: e.path, archived: true };
+      const open = () => Promise.resolve(ctx.nav('version', params)).catch((err) => toast.reportError('פתיחת גירסה', err));
       const doRestore = async () => { try { if (await restore(ctx, e)) await load(); } catch (err) { toast.reportError('שחזור גירסה', err); } };
       const tags = VT.settings.tagNames(ctx.settings, e.doc.meta.tags && e.doc.meta.tags.value);
       const at = e.doc.meta.status.at;
@@ -68,7 +69,7 @@
           h('span', { class: 'vrow-sub' }, m('versionNumber') + ' · ' + VT.settings.productName(ctx.settings, m('productId')) + (tags.length ? ' · ' + tags.join(', ') : ''))),
         h('td', null, h('span', { class: 'hpill ' + (cancelled ? 'h-neutral' : 'h-ok') }, F.statusText(m('status')))),
         h('td', null, h('span', { class: 'vrow-due-rel' }, day), ago ? h('span', { class: 'vrow-due-date' }, ago) : null),
-        h('td', { class: 'archive-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: open }, 'פתיחה'), ' ',
+        h('td', { class: 'archive-actions' }, h('a', Object.assign({ class: 'btn btn-small' }, VT.ui.routeHash.linkProps('version', params, open)), 'פתיחה'), ' ',
           ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-small', onClick: doRestore }, 'שחזר לפעילות')));
     }
 

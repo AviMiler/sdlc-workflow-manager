@@ -196,3 +196,14 @@ test('a restored archived version opens read-only under the archive tab and brea
   assert.ok(require('./helpers/fakeDom.js').findAll(app2.$('view'), (n) => n.className === 'crumb-link' && textOf(n) === 'ארכיון').length === 1, 'the breadcrumb goes back to the archive');
   assert.ok(textOfTop(app2).indexOf('ארכיון') !== -1);
 });
+
+test('linkProps: href is the route hash; only a plain primary click is intercepted (QA 43)', () => {
+  const { linkProps } = require('../js/ui/router.js');
+  let opened = 0; let prevented = 0;
+  const p = linkProps('version', { file: 'a.json', archived: true }, () => { opened++; });
+  assert.strictEqual(p.href, '#/version?file=a.json&archived=1');
+  for (const extra of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { button: 2 }, { defaultPrevented: true }]) p.onClick(Object.assign({ preventDefault() { prevented++; } }, extra));
+  assert.deepStrictEqual([opened, prevented], [0, 0]);
+  p.onClick({ button: 0, preventDefault() { prevented++; } });
+  assert.deepStrictEqual([opened, prevented], [1, 1]);
+});

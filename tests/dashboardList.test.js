@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
+const { findAll, textOf, byText, fire } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const { bootSignedIn, flush, click, tab, viewText } = H;
 const DEF = require('../js/model/defaults.js');
@@ -104,12 +104,22 @@ test('list: rows are grouped by system in settings order with a count; each row 
   assert.deepStrictEqual(heads, ['גבייה1', 'חיוב2']);
   const row = rowOf(app, '1.0.0');
   assert.strictEqual(row.dataset.file, f1);
-  assert.strictEqual(row.attrs.role, 'link');
-  row.listeners.keydown[0]({ key: 'Enter' });
+  assert.strictEqual(row.tag, 'a');
+  assert.strictEqual(row.attrs.href, '#/version?file=' + encodeURIComponent(f1));
+  const calls = [];
+  const ev = (extra) => Object.assign({ preventDefault() { calls.push('prevented'); } }, extra);
+  fire(row, 'click', ev({ ctrlKey: true }));
+  fire(row, 'click', ev({ metaKey: true }));
+  fire(row, 'click', ev({ shiftKey: true }));
+  fire(row, 'click', ev({ button: 1 }));
+  await flush();
+  assert.deepStrictEqual([calls.length, app.navs.length], [0, 0], 'modified and middle clicks are left to the browser (new tab)');
+  fire(row, 'click', ev({ button: 0 }));
   await flush();
   click(row);
   await flush();
-  assert.deepStrictEqual(app.navs.map((n) => n.params.file), [f1, f1]);
+  assert.deepStrictEqual(app.navs.map((n) => n.params.file), [f1, f1], 'a plain click opens in place');
+  assert.strictEqual(calls.length, 1, 'only the explicit plain click was intercepted');
 });
 
 test('the rail\'s system filter shows as a chip "מערכת: X" in the toolbar that removes it again; the list and counts follow', async () => {

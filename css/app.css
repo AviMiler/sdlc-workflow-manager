@@ -532,6 +532,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
   user-select: none;
   transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
+a.btn, a.btn:hover { color: var(--c-text); text-decoration: none; } /* a link styled as a button (QA 43) */
 .btn .icon { color: var(--c-muted); }
 .btn:hover:not(:disabled) { background: var(--c-hover); }
 .btn:active:not(:disabled) { background: var(--c-pressed); }

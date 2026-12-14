@@ -113,11 +113,26 @@
     return { name, params };
   }
 
+  /**
+   * Props for an <a> that is a real link to a route (QA 43): `href` is the route hash, so Ctrl/Shift/middle click and "open in new tab" use the browser; a plain left click is intercepted and runs `open` (same as before).
+   * @param {string} name view id @param {Object} [params] route params @param {()=>void} open called on a plain click @returns {{href:string, onClick:(e:Object)=>void}}
+   */
+  function linkProps(name, params, open) {
+    return {
+      href: formatHash(name, params),
+      onClick: (e) => {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) return;
+        e.preventDefault();
+        open();
+      }
+    };
+  }
+
   const router = createRouter();
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
   VT.ui.router = router;
   VT.ui.registerView = router.registerView;
-  VT.ui.routeHash = { formatHash, parseHash };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { createRouter, router, formatHash, parseHash };
+  VT.ui.routeHash = { formatHash, parseHash, linkProps };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { createRouter, router, formatHash, parseHash, linkProps };
 })(typeof window !== 'undefined' ? window : globalThis);

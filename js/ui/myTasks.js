@@ -40,7 +40,8 @@
   }
 
   function openBtn(ctx, group, t) {
-    return h('button', { type: 'button', class: 'btn btn-small task-open', onClick: () => Promise.resolve(ctx.nav('version', targetOf(group, t))).catch((e) => toast.reportError('פתיחת גירסה', e)) }, 'פתיחה');
+    const params = targetOf(group, t);
+    return h('a', Object.assign({ class: 'btn btn-small task-open' }, VT.ui.routeHash.linkProps('version', params, () => Promise.resolve(ctx.nav('version', params)).catch((e) => toast.reportError('פתיחת גירסה', e)))), 'פתיחה');
   }
 
   /** A "staff" entry (managers only): a position of the version nobody is assigned to; it opens the version on its team tab. */
