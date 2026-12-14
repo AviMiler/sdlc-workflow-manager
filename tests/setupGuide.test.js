@@ -204,6 +204,9 @@ test('tour: the products part advances by itself (type, add, Ctrl+S) and ends wi
   await flush();
   typeInto(app.VT.ui.tour.findTarget('product-name'), 'שכר');
   await tick(app);
+  assert.strictEqual(tourTitle(app), 'שם המערכת', 'still typing: the bubble stays');
+  app.VT.ui.tour.findTarget('product-name').blur();
+  await tick(app);
   assert.strictEqual(tourTitle(app), 'הוספה לרשימה');
   click(app.VT.ui.tour.findTarget('product-add'));
   await flush();
@@ -285,4 +288,35 @@ test('tour: every setup step with a screen has spotlight steps whose targets exi
   const targets = Array.from(tours.matchAll(/target: '([\w-]+)'/g)).map((m) => m[1]).filter((t) => t !== 'save');
   assert.ok(targets.length >= 15);
   targets.forEach((t) => assert.ok(src.indexOf("'data-tour': '" + t + "'") !== -1 || src.indexOf("? null : '" + t + "'") !== -1, 'no element tagged ' + t));
+});
+
+test('tour: a typing step ("typed") waits while the field is focused, and advances on blur or Enter with a value; empty never advances', () => {
+  const win = { document: null };
+  const app = require('./helpers/uiHarness.js');
+  return app.boot().then((a) => {
+    const typed = a.VT.ui.setupTours.typed;
+    const el = () => a.doc.createElement('input');
+    const f = el();
+    assert.strictEqual(typed(null), false);
+    assert.strictEqual(typed(f), false, 'empty');
+    f.focus(); f.value = 'ש';
+    assert.strictEqual(typed(f), false, 'one character while focused keeps the step');
+    f.value = 'שכר';
+    assert.strictEqual(typed(f), false, 'still focused');
+    f.blur();
+    assert.strictEqual(typed(f), true, 'blur with a value advances');
+    const g = el();
+    g.focus(); g.value = 'x';
+    typed(g);
+    (g.listeners.keydown || []).forEach((fn) => fn({ key: 'a' }));
+    assert.strictEqual(typed(g), false, 'other keys do not count');
+    (g.listeners.keydown || []).forEach((fn) => fn({ key: 'Enter' }));
+    assert.strictEqual(typed(g), true, 'Enter with a value advances while focused');
+    const e = el();
+    e.focus(); typed(e);
+    (e.listeners.keydown || []).forEach((fn) => fn({ key: 'Enter' }));
+    e.blur();
+    assert.strictEqual(typed(e), false, 'empty after blur/Enter does not advance');
+    void win;
+  });
 });
