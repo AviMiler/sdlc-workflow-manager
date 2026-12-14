@@ -171,3 +171,12 @@ test('heights that used to follow the window now follow the sheet (--sheet-h); t
   assert.match(cssText('permissions.css'), /\.perm-roles-list\s*\{[^}]*max-height:\s*calc\(var\(--sheet-h\)/);
   assert.match(b, /\.type-palette\s*\{[^}]*100vh/);
 });
+
+test('QA 6: read-only list tables wrap long text (scoped to .ro-table); the dashboard grid cells stay nowrap', () => {
+  const v = cssText('version.css');
+  const m = v.match(/table\.data\.ro-table th, table\.data\.ro-table td\s*\{([^}]*)\}/);
+  assert.ok(m, 'a rule scoped to the read-only list table');
+  assert.match(m[1], /white-space:\s*normal/);
+  assert.match(m[1], /overflow-wrap:\s*anywhere/);
+  assert.match(cssText('grid.css'), /table\.data th, table\.data td\s*\{[^}]*white-space:\s*nowrap/);
+});
