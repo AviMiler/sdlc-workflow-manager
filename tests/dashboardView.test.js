@@ -408,3 +408,43 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id } }], 'a list row opens the stage of its field');
 });
+
+test('dashboard (QA 44): "N need attention" in the subtitle is a link that selects the attention view and scrolls to the list', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2027-02-01' } });
+  addVersion(app, { meta: { versionNumber: '3.0.0', plannedRelease: '2026-11-01' } });
+  await open(app, 'שחרורים');
+  assert.strictEqual(trs(app).length, 2);
+  const link = findAll(app.$('view'), (n) => n.tag === 'button' && /\bdash-attention-link\b/.test(n.className))[0];
+  assert.ok(link, 'the attention count is a button');
+  assert.match(textOf(link), /דורשת טיפול/);
+  const list = findAll(app.$('view'), (n) => /\bdash-list\b/.test(n.className))[0];
+  let scrolled = 0;
+  list.scrollIntoView = () => { scrolled += 1; };
+  click(link);
+  assert.strictEqual(viewBtn(app, 'דורש טיפול').attrs['aria-selected'], 'true');
+  assert.strictEqual(trs(app).length, 1);
+  assert.strictEqual(JSON.parse(app.store.get('vt.dashboardFilters')).view, 'attention');
+  assert.strictEqual(scrolled, 1);
+});
+
+test('dashboard (QA 44): the release timeline can be folded; the choice is saved in localStorage and restored', async () => {
+  const app = await boot();
+  addVersion(app, { meta: { versionNumber: '1.0.0', plannedRelease: '2026-12-05' } });
+  await open(app, 'שחרורים');
+  const tl = () => findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
+  const body = () => findAll(tl(), (n) => /\btl-body\b/.test(n.className))[0];
+  const toggle = () => findAll(tl(), (n) => n.tag === 'button' && /\btl-toggle\b/.test(n.className))[0];
+  assert.ok(!body().hidden);
+  assert.strictEqual(toggle().attrs['aria-expanded'], 'true');
+  click(toggle());
+  assert.ok(body().hidden, 'folded');
+  assert.strictEqual(toggle().attrs['aria-expanded'], 'false');
+  assert.strictEqual(app.store.get('vt.timelineCollapsed'), '1');
+  await open(app, 'ארכיון');
+  await open(app, 'שחרורים');
+  assert.ok(body().hidden, 'restored folded after leaving and returning');
+  click(toggle());
+  assert.ok(!body().hidden);
+  assert.strictEqual(app.store.get('vt.timelineCollapsed'), '0');
+});

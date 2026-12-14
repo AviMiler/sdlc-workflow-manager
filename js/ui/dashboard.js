@@ -82,14 +82,17 @@
 
   /**
    * The subtitle: "N active versions. M need attention, and the next release is <due> (<number>)."
-   * @param {{active:number, attention:number, next:{versionNumber:string, plannedRelease:string}|null}} nar dashboard.narrative @param {string} today "YYYY-MM-DD" @returns {(Node|string)[]}
+   * @param {{active:number, attention:number, next:{versionNumber:string, plannedRelease:string}|null}} nar dashboard.narrative @param {string} today "YYYY-MM-DD"
+   * @param {()=>void} [onAttention] when given, "N need attention" is a link that calls it (the dashboard selects the 'דורש טיפול' view and scrolls to the list)
+   * @returns {(Node|string)[]}
    */
-  function subtitleParts(nar, today) {
+  function subtitleParts(nar, today, onAttention) {
     if (!nar.active) return ['אין גירסאות פעילות.'];
     const out = [(nar.active === 1 ? 'גירסה פעילה אחת. ' : nar.active + ' גירסאות פעילות. ')];
     const nextText = nar.next ? 'השחרור הבא ' + FMT.dueText(nar.next.plannedRelease, today) + ' (' + nar.next.versionNumber + ').' : '';
     if (nar.attention) {
-      out.push(h('b', { class: 'text-danger' }, nar.attention === 1 ? 'אחת דורשת טיפול' : nar.attention + ' דורשות טיפול'), nextText ? ', ו' + nextText : '.');
+      const text = nar.attention === 1 ? 'אחת דורשת טיפול' : nar.attention + ' דורשות טיפול';
+      out.push(onAttention ? h('button', { type: 'button', class: 'link-btn text-danger dash-attention-link', onClick: onAttention }, text) : h('b', { class: 'text-danger' }, text), nextText ? ', ו' + nextText : '.');
     } else if (nextText) out.push(nextText);
     return out;
   }
@@ -136,6 +139,12 @@
       drawResults();
     }
 
+    /** The subtitle link: switches to the 'דורש טיפול' view and scrolls the list into view. */
+    function showAttention() {
+      toolbar.setView('attention');
+      if (typeof listSlot.scrollIntoView === 'function') listSlot.scrollIntoView({ block: 'start' });
+    }
+
     function emptyEl() {
       if (built.rows.length) {
         return C.emptyState({ icon: 'search', title: 'אין גירסאות שמתאימות לסינון', text: 'נסו לשנות את הסינון או לנקות אותו.',
@@ -152,7 +161,7 @@
       const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
       visible = D.sortRows(D.filterRows(built.rows, filters, now), sort.key, sort.dir);
       toolbar.setCounts(D.viewCounts(built.rows, filters, now));
-      VT.dom.mount(subtitle, subtitleParts(D.narrative(built.rows, now), VT.compute.todayStr(now)));
+      VT.dom.mount(subtitle, subtitleParts(D.narrative(built.rows, now), VT.compute.todayStr(now), showAttention));
       timelineSlot.hidden = !hasRows;
       VT.dom.mount(warnSlot, warningEls(built.warnings));
       VT.dom.mount(timelineSlot, hasRows ? VT.ui.dashboardTimeline.createTimeline(ctx, VT.timeline.build(D.filterRows(built.rows, Object.assign({}, filters, { view: '', scope: '' }), now), now, { products })) : null);
