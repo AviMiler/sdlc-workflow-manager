@@ -44,11 +44,14 @@
     const formHost = h('div', { class: 'sidelists-form-host' });
     const scopeBar = h('div', { class: 'sidelists-scope' }, C.seg(SCOPES, scope(), (id) => { state.scope = id; update(); }, { label: 'סינון רשימות לפי שיתוף', small: true }));
     const hiddenToggle = h('button', { type: 'button', class: 'btn btn-command sidelists-show-hidden', onClick: () => { state.showHidden = !state.showHidden; update(); } });
+    // the ONE add button: centered inside the empty state while there are no lists, first in the tools row once there are (update() moves it)
     const addBtn = h('button', { type: 'button', class: 'btn btn-command sidelists-add', onClick: () => openAddForm() }, '+ הוספת רשימה');
+    const toolsEl = h('div', { class: 'sidelists-tools' }, hiddenToggle);
+    const emptyAction = h('div', { class: 'sidelists-empty-action' });
     const printEl = h('section', { class: 'print-block sidelists-print' });
     const emptyHost = h('div', { class: 'sidelists-empty-host' });
     const el = h('div', { class: 'sidelists-panel' },
-      h('div', { class: 'sidelists-body' }, scopeBar, warning, notice, h('div', { class: 'sidelists-tools' }, canEdit ? addBtn : null, hiddenToggle), formHost, listHost, emptyHost));
+      h('div', { class: 'sidelists-body' }, scopeBar, warning, notice, toolsEl, formHost, listHost, emptyHost));
 
     const textCtx = { userName: (id) => O.userName(ctx, id) };
     const currentOf = (id) => SL.list(session.working, { includeHidden: true }).find((x) => x.id === id) || null;
@@ -95,11 +98,23 @@
       return problems.length > 0;
     }
 
-    /** The type picker: one tile per list type with the builder palette's icon, label and description. */
+    // simple types first (text, tasks, links, risks), then the "מתקדם" heading and the rest (table, checklist, key-value, runbook); QA decision 51
+    const SIMPLE_TYPES = ['list_text', 'list_tasks', 'list_links', 'list_risks'];
+    const ADVANCED_TYPES = ['list_table', 'list_checklist', 'list_kv', 'list_runbook'];
+
+    /** The type picker: one tile per list type with the builder palette's icon, label and description; a "מתקדם" heading splits the groups. */
     function typePicker(onPick) {
-      const tiles = F.catalog().filter((t) => t.group === 'lists').map((t) => h('button', { type: 'button', class: 'tp-tile sidelists-type', 'aria-pressed': 'false', dataset: { type: t.id }, onClick: () => onPick(t.id) },
-        K.typeTile(t.id, 'lg'), h('span', { class: 'tp-text' }, h('span', { class: 'tp-label' }, t.label), h('span', { class: 'tp-desc' }, t.description || ''))));
-      return { el: h('div', { class: 'tp-grid sidelists-types', role: 'group', 'aria-label': 'סוג הרשימה' }, tiles), tiles };
+      const byId = {};
+      F.catalog().filter((t) => t.group === 'lists').forEach((t) => { byId[t.id] = t; });
+      const tileOf = (id) => byId[id] ? h('button', { type: 'button', class: 'tp-tile sidelists-type', 'aria-pressed': 'false', dataset: { type: id }, onClick: () => onPick(id) },
+        K.typeTile(id, 'lg'), h('span', { class: 'tp-text' }, h('span', { class: 'tp-label' }, byId[id].label), h('span', { class: 'tp-desc' }, byId[id].description || ''))) : null;
+      const simple = SIMPLE_TYPES.map(tileOf).filter(Boolean);
+      const advanced = ADVANCED_TYPES.map(tileOf).filter(Boolean);
+      const el = h('div', { class: 'sidelists-types-wrap', role: 'group', 'aria-label': 'סוג הרשימה' },
+        h('div', { class: 'tp-grid sidelists-types' }, simple),
+        h('h5', { class: 'sidelists-types-advanced' }, 'מתקדם'),
+        h('div', { class: 'tp-grid sidelists-types' }, advanced));
+      return { el, tiles: simple.concat(advanced) };
     }
 
     function openAddForm() {
@@ -237,17 +252,20 @@
       hiddenToggle.hidden = hiddenCount === 0;
       hiddenToggle.textContent = (state.showHidden ? 'הסתר מוסתרות (' : 'הצג מוסתרות (') + hiddenCount + ')';
       if (editing === null) addBtn.hidden = !canEdit;
+      addBtn.className = 'btn sidelists-add ' + (shown.length === 0 ? 'btn-primary' : 'btn-command');
       const live = {};
       const built = shown.map((sl) => { live[sl.id] = true; return cardFor(sl); });
       Object.keys(cards).forEach((id) => { if (!live[id]) delete cards[id]; });
       const key = JSON.stringify(shown.map((s) => s.id));
       if (key !== listKey) {
         listKey = key;
+        const add = canEdit ? addBtn : null; // nobody who may not add gets the button at all
+        if (!built.length) { root.VT.dom.mount(toolsEl, [hiddenToggle]); root.VT.dom.mount(emptyAction, [add]); } else root.VT.dom.mount(toolsEl, [add, hiddenToggle]);
         root.VT.dom.mount(listHost, built.map((c) => c.el));
         // empty state: an explanation, and the primary add button only for whoever may add
         root.VT.dom.mount(emptyHost, built.length ? null : C.emptyState({
           icon: 'info', title: 'אין רשימות צד', text: 'רשימות צד הן רשימות מידע חופשיות של הגירסה (משימות, קישורים, סיכונים ועוד). הן לא משפיעות על חישוב מצב הגירסה.',
-          action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary sidelists-empty-add', onClick: () => openAddForm() }, 'הוספה') : null
+          action: canEdit ? emptyAction : null
         }));
       }
       emptyHost.hidden = editing !== null;

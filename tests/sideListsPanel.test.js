@@ -252,7 +252,14 @@ test('the add form offers exactly the eight list types with their palette label 
   openPanel(app);
   click(btn(panel(app), '+ הוספת רשימה'));
   const labels = ofClass(panel(app), 'tp-tile').map((t) => textOf(ofClass(t, 'tp-label')[0]).trim());
-  assert.deepStrictEqual(labels, ['טבלה דינמית', 'צ׳קליסט דינמי', 'רשימת קישורים', 'רשימת טקסט', 'רשימת משימות', 'שלבי פריסה', 'מפתח וערך', 'סיכונים ובעיות']);
+  // QA 51: simple types first, then the "מתקדם" heading, then table / checklist / key-value / runbook
+  assert.deepStrictEqual(labels, ['רשימת טקסט', 'רשימת משימות', 'רשימת קישורים', 'סיכונים ובעיות', 'טבלה דינמית', 'צ׳קליסט דינמי', 'מפתח וערך', 'שלבי פריסה']);
+  const heading = ofClass(panel(app), 'sidelists-types-advanced')[0];
+  assert.strictEqual(textOf(heading).trim(), 'מתקדם');
+  const grids = ofClass(panel(app), 'sidelists-types');
+  assert.strictEqual(grids.length, 2);
+  assert.strictEqual(ofClass(grids[0], 'tp-tile').length, 4, 'four simple tiles above the heading');
+  assert.ok(panel(app).children.length && findAll(panel(app), (n) => n === heading).length === 1);
   assert.match(textOf(tile(app, 'רשימת משימות')), /משימות עם אחראי ותאריך/, 'the description of the builder palette');
   assert.ok(ofClass(tile(app, 'רשימת משימות'), 'icon-ft-list_tasks').length === 1, 'the palette icon');
 });
@@ -704,4 +711,19 @@ test('with no signed-in user a personal list cannot be created: the form offers 
   const paths = plain(session.dirtyPaths());
   assert.strictEqual(paths.length, 1);
   assert.ok(!('owner' in plain(session.get(paths[0]))), 'created shared, never silently personal-without-owner');
+});
+
+test('QA 51: ONE add button "+ הוספת רשימה": primary and centered in the empty state, a normal button first in the tools row once lists exist; never twice', async () => {
+  const app = await open();
+  openPanel(app);
+  const count = () => findAll(panel(app), (n) => n.tag === 'button' && textOf(n).trim() === '+ הוספת רשימה').length;
+  assert.strictEqual(count(), 1);
+  const add = btn(panel(app), '+ הוספת רשימה');
+  assert.ok(cls(add, 'btn-primary'), 'primary while empty');
+  assert.ok(ofClass(panel(app), 'sidelists-empty-action')[0].children.indexOf(add) !== -1, 'centered inside the empty state');
+  await addList(app, 'רשימת טקסט', 'א');
+  assert.strictEqual(count(), 1);
+  const add2 = btn(panel(app), '+ הוספת רשימה');
+  assert.ok(!cls(add2, 'btn-primary'));
+  assert.strictEqual(ofClass(panel(app), 'sidelists-tools')[0].children[0], add2, 'first in the tools row, above the lists');
 });
