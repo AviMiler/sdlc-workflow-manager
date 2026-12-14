@@ -49,6 +49,20 @@
     return rows;
   }
 
+  /**
+   * The reason given when a status field became "blocked": the note of the newest edit of the value within the current run of "blocked" states (current content first, then the history).
+   * @param {Object} item @returns {string} '' when the field is not blocked or no reason was recorded
+   */
+  function blockedReason(item) {
+    const rows = historyRows(item.value);
+    for (let i = 0; i < rows.length; i++) {
+      const status = ((rows[i].content || {}).data || {}).status;
+      if (status !== 'blocked') return '';
+      if (rows[i].note) return rows[i].note;
+    }
+    return '';
+  }
+
   /** @param {Object} item @returns {{key:string|null, el:Object}[]} elements whose history is worth showing: the value, then each entry (key = entry id) */
   function historySources(item) {
     const out = [];
@@ -232,7 +246,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, blockedReason, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

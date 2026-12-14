@@ -260,12 +260,12 @@ test('approval card: shows the pending state and the role hint; a refused decisi
 test('approval card: after an accepted decision the card shows the new state with the matching badge and keeps the comment', async () => {
   const r = await setup('approval', { role: 'qa' }, {});
   r.env.decide = (input) => { r.item.value.data = { decision: input.decision, comment: input.comment }; return { ok: true }; };
-  typeInto(findAll(r.el, (n) => n.tag === 'input')[0], 'נבדק');
+  typeInto(findAll(r.el, (n) => n.tag === 'textarea')[0], 'נבדק');
   click(byText(r.el, 'button', 'דחה'));
   assert.match(textOf(r.el), /נדחה/);
   assert.strictEqual(withClass(r.el, 'badge-rejected').length, 1);
   assert.strictEqual(withClass(r.el, 'badge-ok').length, 0);
-  assert.strictEqual(findAll(r.el, (n) => n.tag === 'input')[0].value, 'נבדק');
+  assert.strictEqual(findAll(r.el, (n) => n.tag === 'textarea')[0].value, 'נבדק');
 });
 
 test('approval of kind "all": one row per position with "אושר על ידי <name>", enabled only for the slots the user may act for; the hint says every position must approve', async () => {
@@ -326,3 +326,73 @@ test('hidden options and checklist entries are not offered, except one that is a
   assert.deepStrictEqual(withClass(chk.el, 'check-text').map(textOf), ['גלוי', 'מוסתר ומסומן']);
   assert.strictEqual(checks(chk.el).length, 2);
 });
+
+// ---- QA 11-16 (docs/QA_DECISIONS_2026-12-14.md) ----
+const keydown = (n, key) => { const e = { key, preventDefault() {}, stopPropagation() {} }; (n.listeners.keydown || []).forEach((fn) => fn(e)); };
+
+test('QA 11: approval in "all" mode uses the same card layout as go/no-go (CSS covers both)', async () => {
+  const fs = require('node:fs');
+  const css = fs.readFileSync(require('node:path').join(__dirname, '..', 'css', 'fields.css'), 'utf8');
+  assert.match(css, /\.gonogo > \.list-row, \.approval-all > \.list-row \{/);
+  const r = await setup('approval', { roles: ['qa', 'dba'], approvalMode: 'all' }, {});
+  assert.ok(withClass(r.el, 'approval-all').length >= 1 || String(r.el.className).indexOf('approval-all') !== -1);
+});
+
+test('QA 12: test results warn when total < passed+failed+blocked and when failed exceeds maxFailed; tiles are wide', async () => {
+  const r = await setup('testResults', { maxFailed: 1 }, { passed: 8, failed: 2, blocked: 1, total: 5 });
+  const warn = withClass(r.el, 'tr-warn')[0];
+  assert.strictEqual(warn.hidden, false);
+  assert.match(textOf(warn), /סה"כ \(5\) קטן מסכום.*\(11\)/);
+  assert.match(textOf(warn), /הנכשלים \(2\) עובר את המותר \(1\)/);
+  const total = findAll(r.el, (n) => n.tag === 'input')[3];
+  total.value = '11';
+  fire(total, 'input');
+  assert.doesNotMatch(textOf(warn), /קטן מסכום/);
+  const ok = await setup('testResults', { maxFailed: 5 }, { passed: 8, failed: 2, total: 10 });
+  assert.strictEqual(withClass(ok.el, 'tr-warn')[0].hidden, true);
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'css', 'fields.css'), 'utf8');
+  assert.match(css, /\.tr-tiles \{[^}]*minmax\(128px/);
+});
+
+test('QA 14: text field is a wide input carrying its full text as tooltip, kept in sync while typing', async () => {
+  const r = await setup('text', {}, { text: 'טקסט ארוך מאוד' });
+  const input = findAll(r.el, (n) => n.tag === 'input')[0];
+  assert.match(String(input.className), /field-text/);
+  assert.strictEqual(input.attrs.title || input.title, 'טקסט ארוך מאוד');
+  typeInto(input, 'חדש');
+  assert.strictEqual(input.title, 'חדש');
+});
+
+test('QA 15: link inputs: Enter finishes, Escape cancels back to the old value; a non-clickable link explains itself; the button tooltip is caption + url', async () => {
+  const r = await setup('link', {}, { url: 'https://wiki/x', label: 'הוויקי' });
+  assert.strictEqual(anchorsOf(r.el)[0].attrs.title || anchorsOf(r.el)[0].title, 'הוויקי\nhttps://wiki/x');
+  click(byText(r.el, 'button', 'שינוי'));
+  const urlIn = findAll(r.el, (n) => n.tag === 'input')[0];
+  typeInto(urlIn, 'https://other/y');
+  keydown(urlIn, 'Escape');
+  assert.strictEqual(r.calls[r.calls.length - 1][1].url, 'https://wiki/x');
+  assert.strictEqual(anchorsOf(r.el)[0].attrs.href, 'https://wiki/x');
+  click(byText(r.el, 'button', 'שינוי'));
+  typeInto(findAll(r.el, (n) => n.tag === 'input')[0], 'M:\\docs\\a.txt');
+  keydown(findAll(r.el, (n) => n.tag === 'input')[0], 'Enter');
+  assert.strictEqual(withClass(r.el, 'link-note').length, 1, 'a drive path says why it is not a link');
+  assert.match(textOf(withClass(r.el, 'link-note')[0]), /לא לחיץ/);
+});
+
+test('QA 16: a blocked status shows "סיבה: …" from the note of the change (also past later edits); the approval comment is an auto-growing textarea', async () => {
+  const VE = require('../js/model/versionEdit.js');
+  const el = (status, note, rev, history) => ({ rev, note, data: { status }, history: history || [] });
+  const item = { value: Object.assign(el('blocked', '', 3, [{ rev: 2, value: { data: { status: 'blocked' } }, note: 'ממתין לסביבה' }, { rev: 1, value: { data: { status: 'in_progress' } }, note: 'x' }])) };
+  assert.strictEqual(VE.blockedReason(item), 'ממתין לסביבה');
+  assert.strictEqual(VE.blockedReason({ value: el('done', 'y', 2) }), '', 'only a blocked status has a reason');
+  const r = await setup('status', {}, { status: 'blocked' });
+  r.item.value.note = 'ממתין לסביבה';
+  const again = VT_render(r);
+  assert.match(textOf(again), /סיבה: ממתין לסביבה/);
+  const a = await setup('approval', { role: 'qa' }, { decision: 'rejected', comment: 'הערה ארוכה מאוד' });
+  assert.strictEqual(findAll(a.el, (n) => n.tag === 'textarea').length, 1);
+  assert.strictEqual(findAll(a.el, (n) => n.tag === 'textarea')[0].value, 'הערה ארוכה מאוד');
+});
+
+/** Renders the item of a setup() result again (the status editor reads its reason when built). */
+function VT_render(r) { return r.app.VT.ui.fieldRenderers.render(r.item, r.env); }

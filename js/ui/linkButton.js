@@ -5,6 +5,7 @@
   const C = root.VT.ui.controls;
   const U = root.VT.urls;
 
+  const NOT_CLICKABLE = 'רק כתובת http/https נפתחת כקישור';
   const isEmpty = (v) => String(v || '').trim() === '';
 
   /** @param {string} url a valid web url @returns {string} its host without port ("https://jira.corp:8443/x" gives "jira.corp") */
@@ -64,9 +65,14 @@
     let snapshot = { url, label };
 
     // a read-only widget has no inputs or buttons of the edit pane at all (SPEC 5.10: a field the user may not edit is data)
-    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב' }, o.urlProps || {})) : null;
+    /** Enter finishes (when there is a url), Escape cancels (back to the value as it was; a new, still empty link has nothing to go back to). */
+    const keys = (e) => {
+      if (e.key === 'Enter' && !isEmpty(url)) { if (e.preventDefault) e.preventDefault(); editing = false; paint(); }
+      else if (e.key === 'Escape' && !isEmpty(snapshot.url)) { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); revert(); }
+    };
+    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב', onKeydown: keys }, o.urlProps || {})) : null;
     const labelInput = canEdit && o.withLabel
-      ? C.text(label, (v) => { label = v; if (o.onLabel) o.onLabel(v); paintPrint(); }, Object.assign({ placeholder: 'תיאור (רשות)' }, o.labelProps || {}))
+      ? C.text(label, (v) => { label = v; if (o.onLabel) o.onLabel(v); paintPrint(); }, Object.assign({ placeholder: 'תיאור (רשות)', onKeydown: keys }, o.labelProps || {}))
       : null;
     const done = canEdit ? h('button', { type: 'button', class: 'btn btn-small link-done', onClick: () => { editing = false; paint(); } }, 'סיום') : null;
     const cancel = canEdit ? h('button', { type: 'button', class: 'btn btn-small btn-ghost link-cancel', onClick: revert }, 'ביטול') : null;
@@ -122,10 +128,10 @@
         root.VT.dom.mount(viewPane, h('span', { class: 'link-empty muted' }, '—'));
       } else if (safe) {
         root.VT.dom.mount(viewPane,
-          h('a', { class: 'btn btn-small btn-primary link-btn', href: safe, target: '_blank', rel: 'noopener noreferrer', title: safe }, isEmpty(label) ? hostOf(safe) : label.trim()),
+          h('a', { class: 'btn btn-small btn-primary link-btn', href: safe, target: '_blank', rel: 'noopener noreferrer', title: (isEmpty(label) ? '' : label.trim() + '\n') + safe }, isEmpty(label) ? hostOf(safe) : label.trim()),
           change);
       } else {
-        root.VT.dom.mount(viewPane, h('span', { class: 'link-text ltr' }, url.trim()), copyControl(), change);
+        root.VT.dom.mount(viewPane, h('span', { class: 'link-text ltr', title: url.trim() }, url.trim()), copyControl(), h('span', { class: 'link-note muted', title: NOT_CLICKABLE }, 'לא לחיץ: ' + NOT_CLICKABLE), change);
       }
     }
 

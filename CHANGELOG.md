@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA fixes 11-16: approval 'all' cards styled like go/no-go; test-results warnings + wider tiles; formatted dates in read-only/'יעד'; wide text field with tooltip; link Enter/Escape, 'לא לחיץ' note, tooltip; 'סיבה:' under blocked status; growing approval comment. Not browser-tested.
 - 2026-12-14: QA fix 17 (+35): template-builder inspector applies each valid edit to the session at once (no "החל"); "ביטול" restores the stage/field as opened; an invalid edit keeps the last valid value and shows the message. New fields/stages still use "הוספה".
 - 2026-12-14: QA fixes 1/6/7 (owner decisions in `docs/QA_DECISIONS_2026-12-14.md`): edits typed during a save stay dirty (`session.accept(saved, sent)`); read-only list tables wrap long text; number inputs report on every keystroke so Ctrl+S saves them.
 - 2026-12-14: QA report `docs/QA_FINDINGS_2026-12-14.md` (Chromium run on OPFS + code review): logic bugs, per-field-type UI check of all 25 types, layout/flow issues and UX suggestions. Findings only, nothing fixed. 1631 tests.
