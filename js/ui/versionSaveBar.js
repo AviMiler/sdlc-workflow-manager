@@ -19,7 +19,7 @@
     const count = o.countOf || VE.dirtyCount;
     const text = h('span', { class: 'savebar-text', role: 'status' });
     const shortcut = o.inline ? {} : root.VT.ui.shortcuts.saveAttrs();
-    const saveBtn = h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, shortcut), 'שמור');
+    const saveBtn = h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, shortcut), 'שמירה');
     async function discard() {
       const ok = await modal.confirm('ביטול שינויים', o.discardText || 'לבטל את כל השינויים שלא נשמרו? הפעולה אינה הפיכה.', { okLabel: 'ביטול השינויים', cancelLabel: 'חזרה', danger: true });
       if (ok) o.onDiscard();

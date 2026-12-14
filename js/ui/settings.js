@@ -211,7 +211,7 @@
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },
           h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'),
           h('button', { type: 'button', class: 'btn btn-ghost', onClick: guard('ביטול שינויים', discard) }, 'בטל שינויים'),
-          h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: guard('שמירת הגדרות', save) }, root.VT.ui.shortcuts.saveAttrs()), 'שמור'))));
+          h('button', Object.assign({ type: 'button', class: 'btn btn-primary', onClick: guard('שמירת הגדרות', save) }, root.VT.ui.shortcuts.saveAttrs()), 'שמירה'))));
       updateStatus();
     }
     draw();

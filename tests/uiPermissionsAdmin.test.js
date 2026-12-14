@@ -225,7 +225,7 @@ test('users: positions and direct roles are edited in a dialog and saved; the ef
   await flush();
   setChecked(checkboxOf(app.$('modal-root'), 'פיתוח'), true);
   setChecked(checkboxOf(app.$('modal-root'), 'lead'), true);
-  click(modalBtn(app, 'שמור'));
+  click(modalBtn(app, 'שמירה'));
   await flush();
   click(saveBtn(app, 'שמירת משתמשים'));
   await flush();

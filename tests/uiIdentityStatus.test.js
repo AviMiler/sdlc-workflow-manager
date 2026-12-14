@@ -137,7 +137,7 @@ test('editing my positions on a schema-2 file writes positions (no legacy roles 
   const done = app.VT.ui.app.ctx.editRoles();
   await flush();
   setChecked(checkboxOf(app.$('modal-root'), 'פיתוח'), true);
-  click(byText(app.$('modal-root'), 'button', 'שמור'));
+  click(byText(app.$('modal-root'), 'button', 'שמירה'));
   await done;
   await flush();
   const rec = usersOnDisk(app).usr_sys00001;

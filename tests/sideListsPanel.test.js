@@ -50,7 +50,7 @@ const dirty = (app) => plain(app.session.dirtyPaths()).sort();
 const field = (root, label) => findAll(root, (n) => (n.tag === 'input' || n.tag === 'select') && n.attrs['aria-label'] === label)[0];
 const tile = (app, label) => ofClass(panel(app), 'tp-tile').find((t) => textOf(ofClass(t, 'tp-label')[0]).trim() === label);
 const widgetRows = (card) => ofClass(card, 'lw-row');
-const save = async (app) => { click(btn(view(app), 'שמור')); await flush(); };
+const save = async (app) => { click(btn(view(app), 'שמירה')); await flush(); };
 const disk = (app) => app.mem.peek('versions/' + VFILE);
 
 async function addList(app, typeLabel, name) {

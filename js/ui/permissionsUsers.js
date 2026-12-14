@@ -71,7 +71,7 @@
       const direct = (el.directRoles || []).slice();
       const ok = await modal.open({ title: 'עריכת תפקידים: ' + el.name,
         body: [h('h4', null, 'תפקידים'), checkGroup(positions, chosen), h('h4', null, 'רולים ישירים (חריגה)'), checkGroup(roles, direct)],
-        buttons: [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }] });
+        buttons: [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }] });
       if (ok !== 'ok') return;
       const content = modern(env) ? U.positionsContent(el, chosen) : U.rolesContent(el, chosen);
       if (direct.length || el.directRoles) content.directRoles = direct;

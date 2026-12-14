@@ -22,7 +22,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים חובה ולא הושלמו:'), h('ul', null, r.gate.blockers.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }
@@ -30,7 +30,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים לא הושלמו, ועקיפת שער השחרור דורשת הרשאה (עקיפת שער שחרור) שאין לך:'), h('ul', null, r.gate.warnings.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }
@@ -75,7 +75,7 @@
     const modalOpen = () => { const m = root.document.getElementById('modal-root'); return !!(m && m.children && m.children.length); };
     const closeBtn = h('button', { type: 'button', class: 'btn', onClick: () => close() }, 'סגירה');
     // same save as the floating bar (the host's guarded save); no data-shortcut here, so Ctrl+S still finds exactly one button (the floating bar's)
-    const saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, 'שמור');
+    const saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, 'שמירה');
     const aside = h('aside', { class: 'drawer vh-drawer', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'פרטי גירסה' },
       h('h2', { class: 'vh-drawer-title' }, 'פרטי גירסה'),
       grid, h('div', { class: 'vh-drawer-foot' }, o.readOnly ? null : saveBtn, closeBtn));

@@ -102,7 +102,7 @@ test('a draft typed in one stage survives a switch to another stage and back, in
   click(steps(app)[0]);
   assert.strictEqual(textIn(rowOf(app, 'Branch')), input, 'the editor was not rebuilt');
   assert.strictEqual(input.value, 'release/4.2');
-  click(byText(savebar(app), 'button', 'שמור'));
+  click(byText(savebar(app), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.mem.peek('versions/' + VFILE).stages[0].items[1].value.data.text, 'release/4.2');
   assert.deepStrictEqual(app.errorToasts(), []);
@@ -153,7 +153,7 @@ test('the save bar counts the changes (one per field and meta key) and "ביטו
 
 test('the save button of the bar is the Ctrl+S target (data-shortcut="save")', async () => {
   const app = await openVersion();
-  assert.strictEqual(byText(savebar(app), 'button', 'שמור').attrs['data-shortcut'], 'save');
+  assert.strictEqual(byText(savebar(app), 'button', 'שמירה').attrs['data-shortcut'], 'save');
 });
 
 test('the details drawer holds every meta field and the status; it opens from "עריכת פרטים", closes with its button, Esc and the scrim, and an edit there marks the page dirty', async () => {
@@ -190,7 +190,7 @@ test('the details drawer stays open across a redraw (a refresh), and the release
   setSelect(status, 'released');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
-  click(modalBtn(app, 'סגור'));
+  click(modalBtn(app, 'סגירה'));
   await flush();
   assert.strictEqual(app.session.working.meta.status.value, 'development');
 });
@@ -278,7 +278,7 @@ async function answerNote(app) {
   const area = findAll(app.$('modal-root'), (n) => n.tag === 'textarea')[0];
   assert.ok(area, 'the overwrite-note dialog is open');
   typeInto(area, 'עדכון');
-  click(modalBtn(app, 'שמור'));
+  click(modalBtn(app, 'שמירה'));
   await flush();
 }
 // the document listener is installed once per process (first booted app), so the handler is called directly on this app's document
@@ -289,10 +289,10 @@ test('the details drawer footer has "שמור" and "סגירה", and the hint po
   const app = await openVersion();
   const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
   const foot = ofClass(wrap, 'vh-drawer-foot')[0];
-  assert.ok(byText(foot, 'button', 'שמור') && byText(foot, 'button', 'סגירה'));
+  assert.ok(byText(foot, 'button', 'שמירה') && byText(foot, 'button', 'סגירה'));
   assert.strictEqual(ofClass(wrap, 'vh-drawer-hint').length, 0);
   assert.ok(textOf(wrap).indexOf('בתחתית המסך') === -1);
-  assert.strictEqual(byText(foot, 'button', 'שמור').disabled, true, 'nothing to save yet');
+  assert.strictEqual(byText(foot, 'button', 'שמירה').disabled, true, 'nothing to save yet');
 });
 
 test('the drawer\'s "שמור" saves the pending edit through the same save as the floating bar', async () => {
@@ -300,12 +300,12 @@ test('the drawer\'s "שמור" saves the pending edit through the same save as t
   const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
   click(byText(app.$('view'), 'button', 'עריכת פרטים'));
   typeInto(H.inputs(formRow(wrap, 'שם'))[0], 'שם מהמגירה');
-  const btn = byText(ofClass(wrap, 'vh-drawer-foot')[0], 'button', 'שמור');
+  const btn = byText(ofClass(wrap, 'vh-drawer-foot')[0], 'button', 'שמירה');
   assert.strictEqual(btn.disabled, false);
   click(btn);
   await answerNote(app);
   assert.strictEqual(diskName(app), 'שם מהמגירה');
-  assert.strictEqual(byText(ofClass(app.$('view'), 'vh-drawer-foot')[0], 'button', 'שמור').disabled, true, 'saved: nothing pending');
+  assert.strictEqual(byText(ofClass(app.$('view'), 'vh-drawer-foot')[0], 'button', 'שמירה').disabled, true, 'saved: nothing pending');
 });
 
 test('Ctrl+S saves exactly once with the drawer closed and with it open (one visible data-shortcut button, none in the drawer)', async () => {

@@ -87,7 +87,7 @@ test('a valid add creates a screen:scr_* element, shows it, and saving writes it
   assert.match(dirty(app)[0], /^screen:scr_[a-z0-9]{8}$/);
   assert.strictEqual(rows(app).length, 1);
   assert.match(textOf(rows(app)[0]), /קופה/);
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const disk = app.mem.peek('versions/' + VFILE).linkedScreens;
   const id = Object.keys(disk)[0];
@@ -239,7 +239,7 @@ test('rebuilding the form (save) closes an open overlay: no key listener left, a
   click(btn(panel(app), 'מסך מלא'));
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), true);
   assert.strictEqual(keys(), baseline + 1);
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.VT.ui.embedFrame.isActive(), false);
   assert.strictEqual(keys(), baseline, 'the overlay listener is gone (the rebuilt drawer has its single listener again)');

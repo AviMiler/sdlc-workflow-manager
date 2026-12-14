@@ -113,7 +113,7 @@ const templateCard = (app, name) => findAll(app.$('view'), (n) => n.tag === 'art
 async function openTemplate(app, name) {
   click(tab(app, 'תבניות'));
   await flush();
-  click(byText(templateCard(app, name), 'button', 'פתח בבונה'));
+  click(byText(templateCard(app, name), 'button', 'פתיחה בבונה'));
   await flush();
 }
 

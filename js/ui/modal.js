@@ -2,6 +2,44 @@
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
+  let counter = 0;
+
+  const FOCUSABLE = ['button', 'input', 'select', 'textarea', 'a'];
+  /** @param {Object} n @returns {boolean} the node is a text-like single-line input (Enter there means "submit") */
+  function isLineInput(n) {
+    return !!n && n.tag === 'input' && ['text', 'search', 'number', 'url', 'email', 'tel', 'password', 'date', undefined, null, ''].indexOf(n.type || (n.getAttribute && n.getAttribute('type'))) !== -1;
+  }
+  /** @param {Object} n @returns {boolean} the node can take focus: enabled, not hidden itself or under a hidden ancestor, not tabindex=-1 */
+  function canFocus(n) {
+    if (FOCUSABLE.indexOf(n.tag) === -1 || n.disabled) return false;
+    if (n.tag === 'a' && !(n.getAttribute && n.getAttribute('href'))) return false;
+    if (n.tag === 'input' && (n.type === 'hidden' || (n.getAttribute && n.getAttribute('type') === 'hidden'))) return false;
+    if (n.getAttribute && n.getAttribute('tabindex') === '-1') return false;
+    for (let x = n; x; x = x.parentNode || x.parent) if (x.hidden) return false;
+    return true;
+  }
+  /** @param {Object} node @returns {Object[]} focusable descendants in document order */
+  function focusables(node) {
+    const out = [];
+    (function walk(n) { Array.from(n.children || []).forEach((c) => { if (c.nodeType === 1 || c.tag) { if (canFocus(c)) out.push(c); walk(c); } }); })(node);
+    return out;
+  }
+  /** @param {Object} container @returns {void} focuses the first text-like field in it (after it is mounted) */
+  function focusFirst(container) {
+    const first = focusables(container).find((n) => n.tag === 'input' || n.tag === 'textarea' || n.tag === 'select');
+    if (first) first.focus();
+  }
+  /**
+   * Enter in a single-line field of `container` runs onEnter (the form's primary action) instead of the browser default. Textareas, selects and buttons keep Enter.
+   * @param {Object} container @param {()=>void} onEnter @returns {void}
+   */
+  function enterSubmits(container, onEnter) {
+    container.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || !isLineInput(e.target)) return;
+      e.preventDefault();
+      onEnter();
+    });
+  }
 
   /**
    * @typedef {Object} ModalOptions
@@ -23,14 +61,31 @@
       const host = root.document.getElementById('modal-root');
       const errorEl = h('p', { class: 'form-error', role: 'alert', hidden: true });
       let backdrop = null;
+      let dialog = null;
+      const opener = root.document.activeElement;
+      const titleId = 'modal-title-' + (++counter);
 
       function close(value) {
         root.document.removeEventListener('keydown', onKey);
         backdrop.remove();
+        if (opener && typeof opener.focus === 'function' && opener.isConnected !== false) opener.focus();
         resolve(value);
       }
       function onKey(e) {
-        if (e.key === 'Escape') close(null);
+        if (e.key === 'Escape') { close(null); return; }
+        if (e.key === 'Tab') trap(e);
+        else if (e.key === 'Enter' && !e.defaultPrevented && isLineInput(e.target) && dialog.contains(e.target)) {
+          const primary = primaryBtn();
+          if (primary) { e.preventDefault(); primary.click(); }
+        }
+      }
+      function trap(e) {
+        const list = focusables(dialog);
+        if (!list.length) { e.preventDefault(); return; }
+        const active = root.document.activeElement;
+        const at = list.indexOf(active);
+        if (e.shiftKey && at <= 0) { e.preventDefault(); list[list.length - 1].focus(); }
+        else if (!e.shiftKey && (at === -1 || at === list.length - 1)) { e.preventDefault(); list[0].focus(); }
       }
       function submit(value) {
         const msg = opts.validate ? opts.validate(value) : null;
@@ -40,15 +95,15 @@
       }
 
       const buttons = opts.buttons.map((b) => h('button', { type: 'button', class: 'btn' + (b.kind ? ' btn-' + b.kind : ''), onClick: () => submit(b.value) }, b.label));
-      backdrop = h('div', { class: 'modal-backdrop' },
-        h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', style: opts.width ? { width: 'min(' + opts.width + ', 100%)' } : null },
-          h('div', { class: 'modal-header' }, opts.title),
+      const primaryBtn = () => buttons[Math.max(0, opts.buttons.findIndex((b) => b.kind === 'primary'))] || null;
+      dialog = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, style: opts.width ? { width: 'min(' + opts.width + ', 100%)' } : null },
+          h('div', { class: 'modal-header', id: titleId }, opts.title),
           h('div', { class: 'modal-body' }, opts.body, errorEl),
-          h('div', { class: 'modal-footer' }, buttons)));
+          h('div', { class: 'modal-footer' }, buttons));
+      backdrop = h('div', { class: 'modal-backdrop' }, dialog);
       host.appendChild(backdrop);
       root.document.addEventListener('keydown', onKey);
-      const first = backdrop.querySelector('input, select, textarea');
-      if (first) first.focus();
+      focusFirst(dialog);
     });
   }
 
@@ -84,5 +139,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.modal = { open, confirm, prompt };
+  VT.ui.modal = { open, confirm, prompt, enterSubmits, focusFirst };
 })(window);

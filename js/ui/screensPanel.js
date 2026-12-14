@@ -87,10 +87,13 @@
       };
       addBtn.hidden = true;
       emptyHost.hidden = true;
-      root.VT.dom.mount(formHost, h('div', { class: 'screens-form' }, name, url, errors,
+      const form = h('div', { class: 'screens-form' }, name, url, errors,
         h('div', { class: 'screens-form-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', onClick: submit }, 'שמירה'),
-          h('button', { type: 'button', class: 'btn btn-command', onClick: () => closeForm() }, 'ביטול'))));
+          h('button', { type: 'button', class: 'btn btn-command', onClick: () => closeForm() }, 'ביטול')));
+      root.VT.ui.modal.enterSubmits(form, submit);
+      root.VT.dom.mount(formHost, form);
+      root.VT.ui.modal.focusFirst(form);
     }
 
     function rowEl(s) {
@@ -145,7 +148,7 @@
         // empty state: an explanation, and the primary add button only for whoever may add
         root.VT.dom.mount(emptyHost, rows.length ? null : C.emptyState({
           icon: 'info', title: 'אין מסכים מקושרים', text: 'מסך מקושר מציג מערכת חיצונית (כתובת http/https) בתוך הגירסה, בלי לעזוב את הטופס.',
-          action: o.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary screens-empty-add', onClick: () => openForm('new') }, 'הוסף')
+          action: o.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary screens-empty-add', onClick: () => openForm('new') }, 'הוספה')
         }));
       }
       emptyHost.hidden = editing !== null;
