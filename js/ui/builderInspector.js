@@ -32,39 +32,82 @@
     const adding = sel.kind === 'new-stage';
     const d = b.state.draft;
     const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
-    function apply() {
-      if (!d.title.trim()) { errorBox.textContent = 'יש להזין שם לשלב'; errorBox.hidden = false; return; }
-      const props = { title: d.title.trim(), description: d.description, dependsOn: d.dependsOn };
-      if (adding) {
-        b.commit({ kind: 'stage', id: ST.addStage(b.session, props, b.ctx.user, b.ctx.now()) });
-      } else {
-        ST.patchDef(b.session, 'stage', sel.id, props);
-        b.commit(sel);
-      }
+    const propsOf = () => ({ title: d.title.trim(), description: d.description, dependsOn: d.dependsOn });
+    const titleError = () => (d.title.trim() ? '' : 'יש להזין שם לשלב');
+    /** "הוספה" (new stage only). */
+    function add() {
+      const err = titleError();
+      errorBox.textContent = err; errorBox.hidden = !err;
+      if (err) return;
+      b.commit({ kind: 'stage', id: ST.addStage(b.session, propsOf(), b.ctx.user, b.ctx.now()) });
     }
-    const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השלב עודכן בינתיים על ידי אחר — בדקו לפני החלה. ',
+    /** Existing stage: every valid edit goes into the session at once; an empty title keeps the last valid one and shows the message. */
+    let applied = JSON.stringify(d);
+    const autoApply = () => {
+      const err = titleError();
+      errorBox.textContent = err; errorBox.hidden = !err;
+      if (err) { b.state.pending = true; return; }
+      const now = JSON.stringify(d);
+      if (now === applied && !b.state.pending) return;
+      applyExisting(b, sel, d);
+      applied = now;
+      b.applied();
+    };
+    const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השלב עודכן בינתיים על ידי אחר — בדקו לפני המשך עריכה. ',
       h('button', { type: 'button', class: 'btn btn-small', onClick: () => b.reload() }, 'טען מחדש')) : null;
     const stage = adding ? null : P.findStage(b.session.working, sel.id);
     const count = stage ? ST.itemsOf(stage).filter((i) => !i.def.hidden).length : 0;
     const positions = stage ? root.VT.team.stagePositions(stage) : [];
+    const form = h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
+      C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA', 'data-tour': 'stage-title' })),
+      C.row('תיאור', C.textarea(d.description, (v) => { d.description = v; }, { rows: '2' })),
+      stage ? C.row('תפקידים בשלב', h('span', { class: 'chip-group', role: 'group' }, positions.length ? positions.map((p) => C.chip(root.VT.settings.roleName(b.ctx.settings, p), 'info')) : h('span', { class: 'muted' }, 'אין תפקידים בשדות השלב')), 'נגזר מהשדות של השלב. משנים אותם בכל שדה') : null,
+      root.VT.ui.depsEditor.render({
+        candidates: ST.stageCandidates(b.session.working, adding ? '__new__' : sel.id), deps: d.dependsOn, key: 'stageId', title: 'תלות בשלבים קודמים',
+        onChange: (deps) => { d.dependsOn = deps; }
+      }));
+    if (!adding && !b.readOnly) { // edits of an existing stage reach the session as they are made (input/change/click events bubble from the controls)
+      form.addEventListener('input', autoApply);
+      form.addEventListener('change', autoApply);
+      form.addEventListener('click', autoApply);
+    }
     return h('div', { class: 'b-inspector-inner' },
       h('div', { class: 'b-inspector-head' },
         h('span', { class: 'icon-tile icon-tile-lg', 'aria-hidden': 'true' }, K.icon('templates')),
         h('div', { class: 'b-inspector-titles' }, h('h3', null, adding ? 'שלב חדש' : d.title || stage.def.title), h('span', { class: 'muted' }, adding ? 'הגדרת שלב בתהליך' : 'שלב · ' + (count === 1 ? 'שדה אחד' : count + ' שדות'))),
         K.iconBtn('close', 'סגירת הפאנל', () => b.cancel())),
       stale,
-      h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
-        C.row('שם השלב', C.text(d.title, (v) => { d.title = v; }, { placeholder: 'למשל: בדיקות QA', 'data-tour': 'stage-title' })),
-        C.row('תיאור', C.textarea(d.description, (v) => { d.description = v; }, { rows: '2' })),
-        stage ? C.row('תפקידים בשלב', h('span', { class: 'chip-group', role: 'group' }, positions.length ? positions.map((p) => C.chip(root.VT.settings.roleName(b.ctx.settings, p), 'info')) : h('span', { class: 'muted' }, 'אין תפקידים בשדות השלב')), 'נגזר מהשדות של השלב. משנים אותם בכל שדה') : null,
-        root.VT.ui.depsEditor.render({
-          candidates: ST.stageCandidates(b.session.working, adding ? '__new__' : sel.id), deps: d.dependsOn, key: 'stageId', title: 'תלות בשלבים קודמים',
-          onChange: (deps) => { d.dependsOn = deps; }
-        })),
+      form,
       errorBox,
       b.readOnly ? null : h('div', { class: 'b-inspector-foot' },
-        h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'stage-apply', onClick: apply }, adding ? 'הוספה' : 'החל'),
-        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.cancel() }, 'ביטול')));
+        adding ? h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'stage-apply', onClick: add }, 'הוספה') : null,
+        h('button', { type: 'button', class: adding ? 'btn btn-ghost' : 'btn', onClick: () => (adding ? b.cancel() : b.revert()) }, 'ביטול'),
+        adding ? null : h('span', { class: 'muted b-inspector-hint' }, 'השינויים נשמרים בסשן מיד. "ביטול" מחזיר את השלב למצבו בפתיחה.')));
+  }
+
+  /** @param {Object} b builder @param {{kind:'stage'|'item', id:string}} sel @returns {{def:Object, access?:Object}} the stored contents of the stage/field as they are now (for "ביטול") */
+  function snapshot(b, sel) {
+    if (sel.kind === 'item') {
+      const item = P.findItem(b.session.working, sel.id).item;
+      return { def: E.deepClone(E.contentOf(item.def)), access: item.access ? E.deepClone(E.contentOf(item.access)) : null };
+    }
+    return { def: E.deepClone(E.contentOf(P.findStage(b.session.working, sel.id).def)) };
+  }
+
+  /** Puts a snapshot back (an element equal to its saved one stops being dirty). */
+  function restore(b, sel, snap) {
+    const prefix = (sel.kind === 'item' ? 'item:' : 'stage:') + sel.id;
+    b.session.set(prefix + '.def', E.deepClone(snap.def));
+    if (snap.access) b.session.set(prefix + '.access', E.deepClone(snap.access));
+  }
+
+  /**
+   * Writes a (valid) draft of an EXISTING stage or field into the session.
+   * @param {Object} b builder @param {{kind:'stage'|'item', id:string}} sel @param {Object} d draft
+   */
+  function applyExisting(b, sel, d) {
+    if (sel.kind === 'item') { root.VT.ui.builderFieldInspector.applyExisting(b, sel, d); return; }
+    ST.patchDef(b.session, 'stage', sel.id, { title: d.title.trim(), description: d.description, dependsOn: d.dependsOn });
   }
 
   /** @param {Object} doc @returns {{label:string, value:number}[]} summary numbers of the process (visible stages and fields) */
@@ -106,5 +149,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.builderInspector = { makeDraft, render };
+  VT.ui.builderInspector = { makeDraft, render, applyExisting, snapshot, restore };
 })(window);

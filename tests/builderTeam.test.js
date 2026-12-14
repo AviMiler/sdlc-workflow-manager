@@ -69,7 +69,6 @@ test('fixing the field in the inspector (positions) unblocks the save and writes
   let insp = inspector(app);
   assert.ok(!checkOf(insp, 'QA').checked);
   setChecked(checkOf(insp, 'QA'), true);
-  click(btn(insp, 'החל'));
   await flush();
   assert.strictEqual(ofClass(app.$('view'), 'is-invalid').length, 0);
   click(btn(savebar(app), 'שמור'));
