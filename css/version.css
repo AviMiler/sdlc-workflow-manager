@@ -135,6 +135,8 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
 .ro-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ro-lines { white-space: normal; }
 .ro-table { width: 100%; }
+/* long text in a read-only list field wraps inside its cell (table.data cells are nowrap for the dashboard grids); the page never gets sideways scroll from one long row */
+table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-wrap: anywhere; min-width: 0; height: auto; min-height: 48px; padding-block: var(--sp-2); vertical-align: top; }
 .ro-na { padding-top: var(--sp-2); }
 .field-planning-ro { font-size: var(--fs-sm); color: var(--c-muted); }
 .field-display { display: block; padding: var(--sp-2) 0; }
