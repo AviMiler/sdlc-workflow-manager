@@ -9,12 +9,12 @@
   const HEALTH = () => VT.ui.dashboardList.HEALTH;
 
   /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, in file order; health is the saved document's under its system's risk rule (compute.healthOfDoc) */
-  function groupTasks(ctx, entries) {
+  function groupTasks(ctx, entries, prefs) {
     const split = D.splitEntries(entries);
     const byId = {};
     split.docs.forEach((d) => { byId[d.doc.id] = d; });
     const groups = [];
-    D.myTasks(split.docs.map((d) => d.doc), ctx.user, ctx.now(), { settings: ctx.settings }).forEach((t) => {
+    D.myTasks(split.docs.map((d) => d.doc), ctx.user, ctx.now(), { settings: ctx.settings, scope: prefs ? prefs.scope : 'all', product: prefs ? prefs.product : '' }).forEach((t) => {
       let g = groups.find((x) => x.id === t.versionId);
       if (!g) {
         const d = byId[t.versionId];
@@ -80,12 +80,20 @@
     const loading = h('span', { class: 'loading-indicator' }, 'טוען…');
     const subtitle = h('p', { class: 'view-subtitle muted' }, 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.');
     let busy = false;
+    const prefs = VT.ui.dashboard.loadTaskPrefs();
+    let lastEntries = null;
+    const C = VT.ui.controls;
+    const changed = () => { VT.ui.dashboard.saveTaskPrefs(prefs); VT.ui.dashboard.publishCounts(ctx); if (lastEntries) draw(lastEntries); };
+    const scopeSeg = C.seg([{ id: 'current', label: 'בשלב הנוכחי' }, { id: 'all', label: 'כל הפתוחות' }], prefs.scope, (v) => { prefs.scope = v; changed(); }, { label: 'היקף המשימות', small: true });
+    const productSel = C.select([{ id: '', label: 'כל המערכות' }].concat(VT.ui.versionOptions.productOptions(ctx, prefs.product)), prefs.product, (v) => { prefs.product = v; changed(); }, { 'aria-label': 'סינון לפי מערכת' });
 
     function draw(entries) {
-      const groups = groupTasks(ctx, entries);
+      lastEntries = entries;
+      const groups = groupTasks(ctx, entries, prefs);
       const unreadable = D.splitEntries(entries).warnings.length;
       const open = groups.reduce((n, g) => n + g.tasks.length, 0);
-      subtitle.textContent = open ? open + ' משימות פתוחות בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
+      const what = prefs.scope === 'current' ? 'בשלב הנוכחי (באיחור מוצג תמיד)' : 'פתוחות';
+      subtitle.textContent = open ? open + ' משימות ' + what + ' בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))
@@ -107,7 +115,7 @@
       }
     }
 
-    VT.dom.mount(container, h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'המשימות שלי'), subtitle), loading, h('span', { class: 'topbar-spacer' }),
+    VT.dom.mount(container, h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'המשימות שלי'), subtitle), loading, h('span', { class: 'topbar-spacer' }), scopeSeg, productSel,
       h('button', { type: 'button', class: 'btn', onClick: load }, 'רענון')), body);
     load();
   }

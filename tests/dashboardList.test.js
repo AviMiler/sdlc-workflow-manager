@@ -142,7 +142,7 @@ test('the "סינון נוסף" panel opens by itself when a filter other than t
   const app = await boot();
   addVersion(app, { number: '1.0.0' });
   await open(app, 'תבניות');
-  app.store.set('vt.dashboardFilters', JSON.stringify({ status: 'testing' }));
+  app.store.set('vt.dashboardFilters', JSON.stringify({ status: 'on_hold' }));
   await open(app, 'שחרורים');
   const panel = first(app.$('view'), 'dash-more');
   assert.strictEqual(panel.hidden, false);

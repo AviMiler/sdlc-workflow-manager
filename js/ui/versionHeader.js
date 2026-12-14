@@ -38,12 +38,34 @@
     const detailsBtn = h('button', { type: 'button', class: 'btn', dataset: { tour: 'version-details' }, onClick: () => o.onOpenDetails() }, o.readOnly ? 'פרטי הגירסה' : 'עריכת פרטים');
     const dirtyDot = h('span', { class: 'dirty-dot', hidden: true, role: 'img', 'aria-label': 'יש בפרטים שינויים שלא נשמרו' });
     detailsBtn.appendChild(dirtyDot);
-    const items = [];
-    if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
-    if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
+    /** The "⋯" items; the lifecycle actions (SPEC 5.4: release through the gate, hold / resume, cancel) replace the old manual status select and depend on where the version is now. */
+    function menuItems() {
+      const items = [];
+      const life = CMP.lifecycleOf(meta('status'));
+      if (!o.readOnly && o.onStatus) {
+        const st = (label, icon, to) => ({ label, icon, onSelect: () => o.onStatus(to) });
+        if (life === 'active') {
+          if (o.perm.release) items.push(st('שחרור', 'check', 'released'));
+          if (o.perm.status) items.push(st('השהיה', 'clock', 'on_hold'));
+        } else if (o.perm.status) items.push(st(life === 'on_hold' ? 'חידוש' : 'החזרה לפעילות', 'back', CMP.ACTIVE_VALUE));
+        if (life !== 'cancelled' && life !== 'released' && o.perm.status) items.push(st('ביטול גירסה', 'x', 'cancelled'));
+      }
+      if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
+      if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
+      return items;
+    }
+    const menuSlot = h('span', { class: 'vh-menu-slot' });
+    let menuLife = null;
+    function drawMenu() {
+      const life = CMP.lifecycleOf(meta('status'));
+      if (life === menuLife) return;
+      menuLife = life;
+      const items = menuItems();
+      root.VT.dom.mount(menuSlot, items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
+    }
     const notebookBtn = o.onOpenNotebook ? h('button', { type: 'button', class: 'btn btn-icon vh-notebook-btn', title: 'מחברת צוות', 'aria-label': 'מחברת צוות', onClick: () => o.onOpenNotebook() }, C.icon('flow')) : null; // shown by css only under 1000px, where it replaces the edge tab
     const actions = h('div', { class: 'vh-actions no-print' }, o.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null, notebookBtn, detailsBtn,
-      items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
+      menuSlot);
 
     const fact = (label, value) => h('div', { class: 'vh-fact' }, h('dt', null, label), h('dd', null, value));
 
@@ -55,8 +77,17 @@
       return safe ? h('a', { class: 'vh-link ltr', href: safe, target: '_blank', rel: 'noopener noreferrer' }, String(link).trim().replace(/^https?:\/\//i, '')) : h('span', { class: 'ltr' }, String(link).trim());
     }
 
+    /** @returns {string} the current stage ("title n/m"), with the lifecycle when the version is not running (on hold / released / cancelled) */
+    function stageText(doc) {
+      const cur = CMP.stageForNow(doc);
+      const life = CMP.lifecycleOf(meta('status'));
+      const now = cur ? cur.title + ' ' + cur.index + '/' + cur.total : '—';
+      return life === 'active' ? now : O.statusLabel(life) + (cur && life === 'on_hold' ? ' · ' + now : '');
+    }
+
     function update() {
       const doc = session.working;
+      drawMenu();
       const now = ctx.now();
       const st = CMP.versionState(doc, now);
       title.textContent = meta('name') || '';
@@ -78,7 +109,7 @@
       root.VT.dom.mount(crumbSlot, C.crumb([{ label: o.archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(o.archived ? 'archive' : 'dashboard') }], SET.productName(ctx.settings, meta('productId')) || '—'));
       root.VT.dom.mount(facts,
         fact('שחרור', validPlanned ? h('span', { class: 'ltr-num' + (late ? ' is-late' : '') }, dmy(planned) + (active ? ' · ' + FMT.dueText(planned, CMP.todayStr(now)) : '')) : '—'),
-        fact('סטטוס', O.statusLabel(meta('status'))),
+        fact('שלב', stageText(doc)),
         fact('מנהלים', people.join(', ') || '—'),
         jira ? fact('Jira', jira) : null,
         tags.length ? fact('תגיות', h('span', { class: 'tag-list' }, tags.map((t) => C.chip(t, 'neutral')))) : null,

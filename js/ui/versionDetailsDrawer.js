@@ -1,4 +1,4 @@
-// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field (name, number, system, tags, planned date, Jira, notes) and the status select through the release gate; edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
+// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -54,17 +54,11 @@
     const field = (k, label, control) => { rows[k] = C.row(label, control); return rows[k]; };
     const perm = o.perm || { meta: true, status: true, release: true, gateOverride: true };
     const dis = { disabled: !!o.readOnly || !perm.meta };
-    // status: "released" needs version.release, every other status needs version.status.set; the current status is always listed
-    const statusOptions = O.STATUSES.filter((s) => s.id === meta('status') || (s.id === 'released' ? perm.release : perm.status));
-    const statusSel = C.select(statusOptions, meta('status'), (v) => {
-      requestStatus(session, v, perm).then(() => { statusSel.value = meta('status'); o.onChange(); }).catch((e) => toast.reportError('שינוי סטטוס', e));
-    }, { disabled: !!o.readOnly || statusOptions.length < 2 });
 
     const grid = h('div', { class: 'vh-fields form-grid' },
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
       field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
-      field('status', 'סטטוס', statusSel),
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),

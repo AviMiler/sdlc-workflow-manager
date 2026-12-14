@@ -25,10 +25,27 @@
   /** @param {Object} ctx @returns {Object[]} entries of the last load for this folder (empty before the first load) */
   const cachedEntries = (ctx) => (memo.store === ctx.store ? memo.entries : []);
 
+  const TASK_PREFS_KEY = 'vt.myTasksPrefs';
+
+  /** @returns {{scope:'current'|'all', product:string}} the saved "my tasks" choice: current stage (default) or all open, and the system filter (localStorage; defaults when unavailable or garbage) */
+  function loadTaskPrefs() {
+    try {
+      const p = JSON.parse(root.localStorage.getItem(TASK_PREFS_KEY));
+      return { scope: p && p.scope === 'all' ? 'all' : 'current', product: p && typeof p.product === 'string' ? p.product : '' };
+    } catch (e) {
+      return { scope: 'current', product: '' };
+    }
+  }
+
+  /** @param {{scope:string, product:string}} prefs @returns {void} */
+  function saveTaskPrefs(prefs) {
+    try { root.localStorage.setItem(TASK_PREFS_KEY, JSON.stringify({ scope: prefs.scope === 'all' ? 'all' : 'current', product: prefs.product || '' })); } catch (e) { /* the choice is a convenience */ }
+  }
+
   /** Paints the side rail's numbers from the cached versions (no file reads). @param {Object} ctx @param {{rows:Object[], docs:Object[]}} [built] rows already built from the cache (saves a rebuild) @returns {void} */
   function publishCounts(ctx, built0) {
     const built = built0 || D.buildDashboard(visibleEntries(ctx, cachedEntries(ctx)), rowContext(ctx), ctx.now());
-    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings }) : [];
+    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings, scope: loadTaskPrefs().scope }) : [];
     VT.ui.topbar.setCounts(D.railCounts(built.rows, tasks));
   }
 
@@ -244,7 +261,7 @@
     };
   }
 
-  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved };
+  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved, loadTaskPrefs, saveTaskPrefs };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);

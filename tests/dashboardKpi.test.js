@@ -20,12 +20,12 @@ const R = [
 ];
 const ids = (rows) => rows.map((r) => r.id).join('');
 
-test('kpiCounts: counts active, testing, blocked, overdue and releasing-within-7-days versions', () => {
-  assert.deepStrictEqual(D.kpiCounts(R, NOW), { active: 6, testing: 2, blocked: 1, overdue: 2, soon: 3 });
+test('kpiCounts: counts active, blocked, overdue and releasing-within-7-days versions', () => {
+  assert.deepStrictEqual(D.kpiCounts(R, NOW), { active: 6, blocked: 1, overdue: 2, soon: 3 });
 });
 
 test('kpiCounts: empty or missing list gives zeros', () => {
-  const zero = { active: 0, testing: 0, blocked: 0, overdue: 0, soon: 0 };
+  const zero = { active: 0, blocked: 0, overdue: 0, soon: 0 };
   assert.deepStrictEqual(D.kpiCounts([], NOW), zero);
   assert.deepStrictEqual(D.kpiCounts(null, NOW), zero);
 });
@@ -51,11 +51,12 @@ test('matchesKpi: an unknown key matches nothing; rows missing item lists do not
 
 test('filterRows: the kpi key narrows rows to the tile and combines with other filters', () => {
   assert.strictEqual(ids(D.filterRows(R, { kpi: 'active' }, NOW)), 'abcdgh');
-  assert.strictEqual(ids(D.filterRows(R, { kpi: 'testing' }, NOW)), 'bh');
+  assert.strictEqual(ids(D.filterRows(R, { kpi: 'testing' }, NOW)), 'abcdefgh', 'the testing tile is gone: an unknown kpi is dropped');
   assert.strictEqual(ids(D.filterRows(R, { kpi: 'blocked' }, NOW)), 'b');
   assert.strictEqual(ids(D.filterRows(R, { kpi: 'overdue' }, NOW)), 'cd');
   assert.strictEqual(ids(D.filterRows(R, { kpi: 'soon' }, NOW)), 'adg');
-  assert.strictEqual(ids(D.filterRows(R, { kpi: 'soon', status: 'ready' }, NOW)), 'd');
+  assert.strictEqual(ids(D.filterRows(R, { kpi: 'soon', status: 'on_hold' }, NOW)), 'g');
+  assert.strictEqual(ids(D.filterRows(R, { kpi: 'soon', status: 'active' }, NOW)), 'ad');
 });
 
 test('parseFilters: a stored kpi survives the round trip, an unknown one is dropped', () => {

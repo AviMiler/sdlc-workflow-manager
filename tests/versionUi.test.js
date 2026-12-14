@@ -176,23 +176,21 @@ test('dependencies: a warn dependency shows a warning, a block dependency locks 
 test('release gate: enforce blocks the move to released and lists the missing fields; warn asks for confirmation then saves', async () => {
   const app = await boot2b();
   await openVersion(app, (d) => { d.rules.releaseGate = 'enforce'; });
-  const status = () => selects(app.$('view')).find((s) => s.rawValue === 'development' || s.rawValue === 'released');
-  setSelect(status(), 'released');
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
   click(modalBtn(app, 'סגירה'));
   await flush();
-  assert.strictEqual(status().value, 'development');
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
 
   await app.ctx.nav('dashboard');
   await openVersion(app); // gate 'warn'
-  setSelect(status(), 'released');
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
   click(modalBtn(app, 'המשך בכל זאת'));
   await flush();
-  assert.strictEqual(status().value, 'released');
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), true, 'the status change is pending until saved');
   await saveForm(app);
   assert.strictEqual(app.mem.peek('versions/' + VFILE).meta.status.value, 'released');
 });

@@ -3,13 +3,11 @@
   'use strict';
   const U = root.VT.users;
 
-  const STATUSES = [
-    { id: 'planning', label: 'תכנון' }, { id: 'development', label: 'פיתוח' }, { id: 'testing', label: 'בדיקות' }, { id: 'ready', label: 'מוכן לשחרור' },
-    { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }, { id: 'on_hold', label: 'מושהה' }
-  ];
+  /** The lifecycle of a version (SPEC 5.4): there is no manual planning/development/testing/ready status; those old stored values all read as "active". */
+  const STATUSES = [{ id: 'active', label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }, { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }];
 
-  /** @param {string} id @returns {string} status label (the id if unknown) */
-  const statusLabel = (id) => { const s = STATUSES.find((x) => x.id === id); return s ? s.label : id; };
+  /** @param {string} id stored status or lifecycle @returns {string} label of its lifecycle ("פעיל" for any old active value) */
+  const statusLabel = (id) => { const s = STATUSES.find((x) => x.id === root.VT.compute.lifecycleOf(id)); return s ? s.label : id; };
 
   /**
    * @param {{usersDoc:Object}} ctx @param {string} [currentId] kept in the list even if hidden or lacking the role @param {string|null} [role] only users with this role

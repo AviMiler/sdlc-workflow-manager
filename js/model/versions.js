@@ -248,7 +248,7 @@
       status: m('status'), plannedRelease: m('plannedRelease'),
       progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue,
       unstaffed: unstaffedIds.length, unstaffedPositions: unstaffedIds,
-      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length }, now, riskRule),
+      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, lastStageDone: C.lastStageDone(doc) }, now, riskRule),
       riskRule,
       currentStage: C.stageForNow(doc), teamUserIds: teamIdx.members.slice(),
       teamDamaged: teamIdx.damagedMap || teamIdx.damagedKeys.length > 0, teamMapDamaged: teamIdx.damagedMap

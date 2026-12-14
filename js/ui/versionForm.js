@@ -149,6 +149,12 @@
 
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
 
+    /** A "⋯" lifecycle action (release through the gate, hold / resume / cancel): an edit of meta.status in the session, saved with the save bar like any other edit. */
+    async function changeLifecycle(to) {
+      if (to === 'cancelled' && !(await root.VT.ui.modal.confirm('ביטול גירסה', 'לבטל את הגירסה? אפשר להחזיר אותה לפעילות מתפריט הפעולות.', { okLabel: 'ביטול גירסה', cancelLabel: 'חזרה', danger: true }))) return;
+      if (await root.VT.ui.versionDetailsDrawer.requestStatus(session, to, perm())) updateAll();
+    }
+
     async function save() {
       view.busy = true;
       let out = null;
@@ -234,7 +240,7 @@
       if (view.details) view.details.destroy();
       view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
       });
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });

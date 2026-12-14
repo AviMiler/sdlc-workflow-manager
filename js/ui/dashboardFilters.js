@@ -6,18 +6,17 @@
   const D = root.VT.dashboard;
 
   const STORAGE_KEY = 'vt.dashboardFilters';
-  const STATUSES = [
-    { id: 'planning', label: 'תכנון' }, { id: 'development', label: 'פיתוח' }, { id: 'testing', label: 'בדיקות' }, { id: 'ready', label: 'מוכן' },
-    { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }, { id: 'on_hold', label: 'מושהה' }
-  ];
-  const labelIn = (list) => (id) => { const x = list.find((y) => y.id === id); return x ? x.label : id; };
+  /** The status filter (SPEC 5.7): active / on hold; the stage is its own filter. */
+  const STATUSES = [{ id: 'active', label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }];
+  const LIFECYCLES = [{ id: 'active', label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }, { id: 'released', label: 'שוחרר' }, { id: 'cancelled', label: 'בוטל' }];
+  const labelIn = (list) => (id) => { const x = list.find((y) => y.id === root.VT.compute.lifecycleOf(id)); return x ? x.label : id; };
   const ANY = { id: '', label: 'הכל' };
   /** Filter keys that a "clear" resets; any non-empty one marks the toolbar as filtered. */
-  const KEYS = ['text', 'product', 'status', 'tag', 'assignee', 'from', 'to', 'kpi'];
+  const KEYS = ['text', 'product', 'status', 'stage', 'tag', 'assignee', 'from', 'to', 'kpi'];
   /** The filters that live in the "more filters" panel (their count is the badge on the button). */
-  const PANEL_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'kpi'];
+  const PANEL_KEYS = ['product', 'status', 'stage', 'tag', 'assignee', 'from', 'to', 'kpi'];
   const VIEW_LABELS = { all: 'הכל', mine: 'שלי', attention: 'דורש טיפול', week: 'השבוע' };
-  const KPI_OPTIONS = [{ id: 'active', label: 'פעילות' }, { id: 'testing', label: 'בבדיקות' }, { id: 'blocked', label: 'חסומות' }, { id: 'overdue', label: 'באיחור' }, { id: 'soon', label: 'שחרור בשבוע הקרוב' }];
+  const KPI_OPTIONS = [{ id: 'active', label: 'פעילות' }, { id: 'blocked', label: 'חסומות' }, { id: 'overdue', label: 'באיחור' }, { id: 'soon', label: 'שחרור בשבוע הקרוב' }];
 
   /** @param {Object} ctx @returns {'mine'|'all'} the view a user starts with: their own versions while permissions are enforced, everything otherwise */
   const defaultView = (ctx) => (ctx.access && ctx.access.enforcement === 'on' ? 'mine' : 'all');
@@ -55,6 +54,13 @@
     const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
     const tags = root.VT.settings.tagsOf(ctx.settings || {}).map((t) => ({ id: t.id, label: t.name }));
     const users = ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc, { includeHidden: true }).map((u) => ({ id: u.id, label: u.name })) : [];
+    // the current stages of the loaded versions (titles), plus the chosen one so it never disappears from the list
+    const stages = [];
+    const addStage = (t) => { if (t && stages.indexOf(t) === -1) stages.push(t); };
+    try {
+      root.VT.ui.dashboard.cachedEntries(ctx).forEach((e) => { if (e.state === 'ok' && e.doc && e.doc.stages && root.VT.compute.lifecycleOf(e.doc.meta.status.value) !== 'released') { const cur = root.VT.compute.stageForNow(e.doc); if (cur) addStage(cur.title); } });
+    } catch (e) { /* the stage list is a convenience */ }
+    addStage(filters.stage);
     let clearBtn = null;
 
     function refreshMarks() {
@@ -78,6 +84,7 @@
         h('div', { class: 'filter-pills' },
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
+          pill('stage', 'שלב', stages.map((t) => ({ id: t, label: t }))),
           tagFilter(),
           pill('assignee', 'אחראי', users),
           pill('kpi', 'מדד', KPI_OPTIONS),
@@ -160,5 +167,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.dashboardFilters = { STATUSES, statusText: labelIn(STATUSES), loadFilters, saveFilters, createBar, createToolbar, defaultView, panelCount };
+  VT.ui.dashboardFilters = { STATUSES, statusText: labelIn(LIFECYCLES), loadFilters, saveFilters, createBar, createToolbar, defaultView, panelCount };
 })(window);
