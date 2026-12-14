@@ -96,6 +96,12 @@
     return dropped.length + ' שינויים שלך לא נשמרו, כי נבחר להשאיר את הערך של המשתמש האחר: ' + dropped.map((p) => F.pathLabel(doc, p, viewer)).join(', ');
   }
 
+  /** A successful save closes the open error toasts of earlier failed attempts (QA 27). */
+  function dismissStaleErrors() {
+    const t = root.VT && root.VT.ui && root.VT.ui.toast;
+    if (t && t.dismissErrors) t.dismissErrors();
+  }
+
   function reportSaved(notify, r, viewer) {
     if (r.applied.some((a) => !a.already)) notify('success', 'נשמר');
     if (r.dropped.length) notify('warn', droppedMessage(r.doc, r.dropped, viewer));
@@ -128,6 +134,7 @@
       });
       if (r.status === 'saved') {
         session.accept(r.doc, sent);
+        dismissStaleErrors();
         reportSaved(notify, r, viewerId);
         return { status: 'saved', doc: r.doc, applied: r.applied, dropped: r.dropped };
       }

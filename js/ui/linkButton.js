@@ -70,7 +70,7 @@
       if (e.key === 'Enter' && !isEmpty(url)) { if (e.preventDefault) e.preventDefault(); editing = false; paint(); }
       else if (e.key === 'Escape' && !isEmpty(snapshot.url)) { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); revert(); }
     };
-    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב', onKeydown: keys }, o.urlProps || {})) : null;
+    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'https://… / \\\\server\\share', onKeydown: keys }, o.urlProps || {})) : null;
     const labelInput = canEdit && o.withLabel
       ? C.text(label, (v) => { label = v; if (o.onLabel) o.onLabel(v); paintPrint(); }, Object.assign({ placeholder: 'תיאור (רשות)', onKeydown: keys }, o.labelProps || {}))
       : null;

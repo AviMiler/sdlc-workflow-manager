@@ -24,6 +24,13 @@
     if (AUTO_CLOSE_MS[kind]) root.setTimeout(() => el.remove(), AUTO_CLOSE_MS[kind]);
   }
 
+  /** Closes every open error toast (a successful save makes the old failure messages stale). */
+  function dismissErrors() {
+    const host = root.document.getElementById('toast-root');
+    if (!host) return;
+    Array.prototype.slice.call(host.children).forEach((el) => { if (String(el.className).split(' ').indexOf('toast-error') !== -1) el.remove(); });
+  }
+
   /**
    * Logs the error and shows "<context>: <message>" as an error toast.
    * @param {string} context what was being done, e.g. "טעינת תבניות" @param {*} err
@@ -36,5 +43,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.toast = { show, reportError, messageOf };
+  VT.ui.toast = { show, reportError, dismissErrors, messageOf };
 })(window);

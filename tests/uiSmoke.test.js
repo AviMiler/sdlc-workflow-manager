@@ -234,5 +234,5 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   const ids = app.mem.peek('config/settings.json').roles.list.map((r) => r.id);
   assert.strictEqual(ids.includes('legal'), false);
   assert.strictEqual(ids.includes('qa'), true);
-  assert.strictEqual(app.errorToasts().length, 1);
+  assert.strictEqual(app.errorToasts().length, 0, 'a successful save closes the earlier error toast (QA 27)');
 });
