@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (systems with their colour dot, tags, system owners, per-system risk rule, roles, parameters) for products (add/rename/hide), the risk rule of each system, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), risk rule, rename/hide actions; tags, roles, parameters) for products (add/rename/hide), owners, the risk rule of each system, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -15,17 +15,15 @@
   const RISK_DAYS_MESSAGE = 'ימים לשחרור קרוב: מספר שלם בין 0 ל-60';
   const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
-  /** Applies a settings-model result to the session, or shows its error. @returns {boolean} true when applied */
-  function applyResult(session, path, result, errors) {
-    if (!result.ok) { toast.show('error', errors[result.error] || result.error); return false; }
-    session.set(path, result.content);
-    return true;
+  /** Inline error line of a card (role=alert, hidden when there is no message). @param {string} [text] @returns {HTMLElement} */
+  function errorLine(text) {
+    return h('p', { class: 'form-error', role: 'alert', hidden: !text }, text || '');
   }
 
   /**
    * A card with a table of items (name, optional id, hidden badge, actions) and the add form under it.
    * @param {string} title @param {{id:string,name:string,hidden?:boolean}[]} items
-   * @param {{readOnly:boolean, showId?:boolean, onRename:function, onToggle:function, onDelete?:function, addForm:Node, hint?:string, dot?:(x:Object)=>Node, wide?:boolean}} o onDelete adds a delete button; hint = a line under the title; dot = a marker before the name; wide = the panel spans the whole grid row
+   * @param {{readOnly:boolean, showId?:boolean, onRename:function, onToggle:function, onDelete?:function, addForm:Node, hint?:string, dot?:(x:Object)=>Node, wide?:boolean, error?:HTMLElement}} o onDelete adds a delete button; hint = a line under the title; dot = a marker before the name; wide = the panel spans the whole grid row
    */
   function listCard(title, items, o) {
     const actions = (x) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
@@ -42,7 +40,7 @@
         h('th', { class: 'settings-name' }, 'שם'), o.showId ? h('th', { class: 'settings-id' }, 'מזהה') : null,
         h('th', { class: 'settings-status' }, 'סטטוס'), o.readOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
       h('tbody', null, rows)));
-    return h('div', { class: 'card settings-panel' + (o.wide ? ' is-wide' : '') }, h('h3', null, title), o.hint ? h('p', { class: 'muted settings-hint' }, o.hint) : null, rows.length ? table : h('p', { class: 'muted' }, 'אין פריטים'), o.readOnly ? null : o.addForm);
+    return h('div', { class: 'card settings-panel' + (o.wide ? ' is-wide' : '') }, h('h3', null, title), o.hint ? h('p', { class: 'muted settings-hint' }, o.hint) : null, rows.length ? table : h('p', { class: 'muted' }, 'אין פריטים'), o.readOnly ? null : o.addForm, o.error || null);
   }
 
   /** View renderer for the 'settings' tab. @param {HTMLElement} container @param {Object} ctx @returns {function():void} cleanup */
@@ -55,22 +53,30 @@
     const settingsReadOnly = readOnly || !A.can(ctx, 'settings.manage');
     const guard = (label, fn) => (arg) => Promise.resolve().then(() => fn(arg)).then(draw).catch((e) => toast.reportError(label, e));
     const settings = () => session.working;
+    const msgs = {}; // inline form errors per card (systems|tags|roles), kept across redraws; a successful change clears the card's message
+    /** Applies a settings-model result to the session, or keeps its error for the card's error line. @returns {boolean} true when applied */
+    function applyResult(key, path, result, errors) {
+      if (!result.ok) { msgs[key] = errors[result.error] || result.error; return false; }
+      delete msgs[key];
+      session.set(path, result.content);
+      return true;
+    }
 
     async function renameProduct(p) {
       const name = await modal.prompt('שינוי שם מערכת', 'שם המערכת', { initial: p.name });
-      if (name) applyResult(session, 'products', SET.renameProduct(settings(), p.id, name), PRODUCT_ERRORS);
+      if (name) applyResult('systems', 'products', SET.renameProduct(settings(), p.id, name), PRODUCT_ERRORS);
     }
     async function renameTag(t) {
       const name = await modal.prompt('שינוי שם תגית', 'שם התגית', { initial: t.name });
-      if (name) applyResult(session, 'tags', SET.renameTag(settings(), t.id, name), TAG_ERRORS);
+      if (name) applyResult('tags', 'tags', SET.renameTag(settings(), t.id, name), TAG_ERRORS);
     }
     async function deleteTag(t) {
       const ok = await modal.confirm('מחיקת תגית', 'למחוק את התגית "' + t.name + '"?\nהתגית תפסיק להופיע בגירסאות שהשתמשו בה.', { okLabel: 'מחיקה', danger: true });
-      if (ok) applyResult(session, 'tags', SET.deleteTag(settings(), t.id), TAG_ERRORS);
+      if (ok) applyResult('tags', 'tags', SET.deleteTag(settings(), t.id), TAG_ERRORS);
     }
     async function renameRole(r) {
       const name = await modal.prompt('שינוי שם תפקיד', 'שם התפקיד', { initial: r.name });
-      if (name) applyResult(session, SET.positionsPath(settings()), SET.renameRole(settings(), r.id, name), ROLE_ERRORS);
+      if (name) applyResult('roles', SET.positionsPath(settings()), SET.renameRole(settings(), r.id, name), ROLE_ERRORS);
     }
 
     /** Loads templates and active versions to count references. @returns {Promise<{templates:Object[], versions:Object[], unreadable:number}>} */
@@ -88,8 +94,8 @@
       if (!blocked.ok) {
         if (blocked.error === 'in_use') {
           const parts = [usage.users ? usage.users + ' משתמשים' : '', usage.templates ? usage.templates + ' תבניות' : '', usage.versions ? usage.versions + ' גירסאות פעילות' : ''].filter(Boolean);
-          toast.show('error', ROLE_ERRORS.in_use + ' בשימוש אצל: ' + parts.join(', ') + '.');
-        } else applyResult(session, SET.positionsPath(settings()), blocked, ROLE_ERRORS);
+          msgs.roles = ROLE_ERRORS.in_use + ' בשימוש אצל: ' + parts.join(', ') + '.';
+        } else applyResult('roles', SET.positionsPath(settings()), blocked, ROLE_ERRORS);
         return;
       }
       const notes = ['בדקנו משתמשים, תבניות וגירסאות פעילות, ולא נמצא שימוש בתפקיד.'];
@@ -97,25 +103,25 @@
       const ok = await modal.confirm('מחיקת תפקיד', 'למחוק את התפקיד "' + r.name + '" (' + r.id + ')?\n' + notes.join(' ') +
         '\nהמחיקה היא סופית. גירסאות בארכיון ותבניות מוסתרות לא נבדקו ועדיין עשויות להפנות לתפקיד, ולכן הסתרה בטוחה יותר.' +
         '\nאין להוסיף מחדש תפקיד עם אותו מזהה.', { okLabel: 'מחיקה', danger: true });
-      if (ok) applyResult(session, SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
+      if (ok) applyResult('roles', SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
     }
 
     function productForm() {
       const input = C.text('', () => {}, { placeholder: 'שם מערכת חדשה', 'data-tour': 'product-name' });
-      const add = () => { if (applyResult(session, 'products', SET.addProduct(settings(), input.value), PRODUCT_ERRORS)) input.value = ''; };
+      const add = () => { if (applyResult('systems', 'products', SET.addProduct(settings(), input.value), PRODUCT_ERRORS)) input.value = ''; };
       return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'product-add', onClick: guard('הוספת מערכת', add) }, '+ הוספה'));
     }
 
     function tagForm() {
       const input = C.text('', () => {}, { placeholder: 'שם תגית חדשה' });
-      const add = () => { if (applyResult(session, 'tags', SET.addTag(settings(), input.value), TAG_ERRORS)) input.value = ''; };
+      const add = () => { if (applyResult('tags', 'tags', SET.addTag(settings(), input.value), TAG_ERRORS)) input.value = ''; };
       return h('div', { class: 'list-row' }, input, h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הוספת תגית', add) }, '+ הוספה'));
     }
 
     function roleForm() {
       const id = C.text('', () => {}, { placeholder: 'מזהה (למשל team_lead)', class: 'ltr', 'data-tour': 'role-id' });
       const name = C.text('', () => {}, { placeholder: 'שם תפקיד', 'data-tour': 'role-name' });
-      const add = () => { if (applyResult(session, SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
+      const add = () => { if (applyResult('roles', SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
       return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'role-add', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
     }
 
@@ -152,49 +158,55 @@
     }
     const discard = () => { session.accept(session.base); };
 
-    /** "אחראי מערכת": per system the owners (chips with remove) and a picker to add one; edits are owner:<prd>:<usr> elements saved with the rest of the settings. */
-    function ownersCard() {
+    const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
+
+    /**
+     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; an owner element is hidden, never deleted),
+     * the risk rule (two checkboxes + the "soon" window, 0-60 days) and rename/hide; the add form is under the table. Errors show in a line inside the card.
+     */
+    function systemsCard() {
       const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
       const nameOf = (id) => (users[id] ? users[id].name : id);
       const active = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active');
-      const rows = SET.activeProducts(settings()).map((p) => {
+      const riskError = h('p', { class: 'form-error', role: 'alert', hidden: true });
+      const applyRisk = (p, patch) => { riskError.hidden = true; applyResult('systems', 'products', SET.setProductRiskRule(settings(), p.id, Object.assign({}, SET.riskRuleOf(settings(), p.id), patch)), RISK_ERRORS); };
+      const ownersCell = (p) => {
         const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
-        const select = C.select([{ id: '', label: 'בחרו משתמש' }].concat(active.filter((id) => owners.indexOf(id) === -1).map((id) => ({ id, label: nameOf(id) }))), '', () => {});
-        const set = (id, hidden) => { session.set(SET.ownerPath(p.id, id), SET.ownerContent(hidden)); draw(); };
-        return h('tr', null, h('td', null, p.name),
-          h('td', null, owners.length ? owners.map((id) => h('span', { class: 'chip chip-primary' }, nameOf(id), productsReadOnly ? null : h('button', { type: 'button', class: 'link-btn', onClick: () => set(id, true) }, 'הסרה'))) : h('span', { class: 'muted' }, 'אין אחראי')),
-          productsReadOnly ? null : h('td', null, select, h('button', { type: 'button', class: 'btn btn-small', onClick: () => { if (select.value) set(select.value, false); } }, 'הוספת אחראי')));
-      });
-      const skipped = root.VT.versionAccess.malformedOwners(settings());
-      return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'אחראי מערכת'),
-        skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
-        h('p', { class: 'muted' }, 'אחראי מערכת פותח גירסאות במערכת ומנהל את כל גירסאותיה. מינוי מוסיף ולא מחליף.'),
-        rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, h('th', null, 'מערכת'), h('th', null, 'אחראי מערכת'), productsReadOnly ? null : h('th', null, 'הוספה'))), h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'));
-    }
-
-    const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
-
-    /** "כלל סיכון לפי מערכת": per active system two checkboxes (blocked field / release soon while not ready) and the "soon" window in days (0-60); the rule is the `riskRule` of the settings.products entry. */
-    function riskCard() {
-      const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
-      const apply = (p, patch) => { error.hidden = true; applyResult(session, 'products', SET.setProductRiskRule(settings(), p.id, Object.assign({}, SET.riskRuleOf(settings(), p.id), patch)), RISK_ERRORS); };
-      const rows = SET.activeProducts(settings()).map((p) => {
+        const options = active.concat(owners.filter((id) => active.indexOf(id) === -1 && users[id])).map((id) => ({ id, label: nameOf(id) }));
+        return root.VT.ui.multiCombo.create(options, owners, (ids) => {
+          owners.filter((id) => ids.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(true)));
+          ids.filter((id) => owners.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(false)));
+          draw();
+        }, { readOnly: productsReadOnly, label: 'אחראי מערכת ' + p.name, placeholder: 'חיפוש משתמש…', emptyCatalogText: 'אין משתמשים' });
+      };
+      const riskCell = (p) => {
         const rule = SET.riskRuleOf(settings(), p.id);
-        const reject = () => { error.textContent = RISK_DAYS_MESSAGE; error.hidden = false; }; // while typing: only the message; the field goes back to the stored value on blur (below)
-        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); daysInput.setAttribute('aria-invalid', 'true'); return; } guard('כלל סיכון', () => apply(p, { soonDays: n }))(); },
+        const reject = () => { riskError.textContent = RISK_DAYS_MESSAGE; riskError.hidden = false; }; // while typing: only the message; the field goes back to the stored value on blur (below)
+        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); daysInput.setAttribute('aria-invalid', 'true'); return; } guard('כלל סיכון', () => applyRisk(p, { soonDays: n }))(); },
           { disabled: productsReadOnly, int: true, min: 0, max: 60, onInvalid: reject });
         daysInput.addEventListener('change', () => { if (daysInput.getAttribute('aria-invalid') === 'true') { daysInput.value = String(SET.riskRuleOf(settings(), p.id).soonDays); daysInput.setAttribute('aria-invalid', 'false'); } });
         daysInput.style.width = '6rem';
-        return h('tr', { dataset: { product: p.id } },
-          h('td', { class: 'settings-name' }, sysDot(p), p.name),
-          h('td', null, C.checkbox('שדה חסום', rule.blocked, (on) => guard('כלל סיכון', () => apply(p, { blocked: on }))(), productsReadOnly)),
-          h('td', null, C.checkbox('שחרור קרוב כשלא מוכן', rule.soon, (on) => guard('כלל סיכון', () => apply(p, { soon: on }))(), productsReadOnly)),
-          h('td', null, daysInput));
-      });
-      return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'כלל סיכון לפי מערכת'),
-        h('p', { class: 'muted settings-hint' }, 'גירסה מוצגת "בסיכון" כשיש בה שדה חסום, או כשהשחרור המתוכנן בתוך מספר הימים שנקבע והגירסה עדיין לא במצב "מוכן". "באיחור" ו"מושהה" לא משתנים. ברירת מחדל: שניהם פעילים, 7 ימים.'),
-        rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table' }, h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'שדה חסום'), h('th', null, 'שחרור קרוב'), h('th', null, 'ימים לשחרור קרוב'))), h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'),
-        error);
+        return h('div', { class: 'settings-risk' },
+          C.checkbox('שדה חסום', rule.blocked, (on) => guard('כלל סיכון', () => applyRisk(p, { blocked: on }))(), productsReadOnly),
+          C.checkbox('שחרור קרוב כשלא מוכן', rule.soon, (on) => guard('כלל סיכון', () => applyRisk(p, { soon: on }))(), productsReadOnly),
+          h('label', { class: 'settings-days' }, 'ימים לשחרור קרוב ', daysInput));
+      };
+      const actionsCell = (p) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
+        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('שינוי שם מערכת', () => renameProduct(p)) }, 'שינוי שם'),
+        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הסתרת מערכת', () => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }) }, p.hidden ? 'שחזור' : 'הסתרה')));
+      const rows = settings().products.list.map((p) => h('tr', { class: p.hidden ? 'is-hidden' : '', dataset: { product: p.id } },
+        h('td', { class: 'settings-name' }, sysDot(p), p.name, p.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
+        p.hidden ? h('td', { colspan: 2, class: 'muted' }, '') : h('td', null, ownersCell(p)),
+        p.hidden ? null : h('td', null, riskCell(p)),
+        productsReadOnly ? null : actionsCell(p)));
+      const skipped = root.VT.versionAccess.malformedOwners(settings());
+      return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'מערכות'),
+        skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
+        h('p', { class: 'muted settings-hint' }, 'לכל מערכת: אחראים (פותחים בה גירסאות ומנהלים את כולן; מינוי מוסיף ולא מחליף) וכלל סיכון. גירסה מוצגת "בסיכון" כשיש בה שדה חסום, או כשהשחרור המתוכנן בתוך מספר הימים שנקבע והגירסה עדיין לא "מוכן". "באיחור" ו"מושהה" לא משתנים. ברירת מחדל: שניהם פעילים, 7 ימים.'),
+        rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table settings-systems' },
+          h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'אחראים'), h('th', null, 'כלל סיכון'), productsReadOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
+          h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'),
+        productsReadOnly ? null : productForm(), errorLine(msgs.systems), riskError);
     }
 
     function draw() {
@@ -202,11 +214,9 @@
         h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'הגדרות'), h('p', { class: 'view-subtitle muted' }, 'מערכות, תגיות, תפקידים ופרמטרים. שינוי כאן חל על כל הגירסאות.')), status, h('span', { class: 'topbar-spacer' }),
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         h('div', { class: 'settings-grid' },
-          listCard('מערכות', settings().products.list, { readOnly: productsReadOnly, hint: 'לכל מערכת אחראי אחד או יותר שפותחים בה גירסאות.', dot: sysDot, onRename: guard('שינוי שם מערכת', renameProduct), onToggle: guard('הסתרת מערכת', (p) => { applyResult(session, 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }), addForm: productForm() }),
-          listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ בדשבורד.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm() }),
-          ownersCard(),
-          riskCard(),
-          listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult(session, SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm() }),
+          systemsCard(),
+          listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ בדשבורד.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm(), error: errorLine(msgs.tags) }),
+          listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult('roles', SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm(), error: errorLine(msgs.roles) }),
           paramsCard()),
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },
           h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'),

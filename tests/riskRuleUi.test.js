@@ -88,7 +88,7 @@ test('a version whose system is missing from the settings uses the default rule 
 
 // ---------- settings screen ----------
 
-const card = (app) => W.cardOf(app, 'כלל סיכון לפי מערכת');
+const card = (app) => W.cardOf(app, 'מערכות');
 const rowFor = (app, productId) => findAll(card(app), (n) => n.tag === 'tr' && n.dataset.product === productId)[0];
 const boxes = (row) => findAll(row, (n) => n.tag === 'input' && n.attrs.type === 'checkbox');
 const days = (row) => findAll(row, (n) => n.tag === 'input' && n.attrs.type === 'number')[0];
