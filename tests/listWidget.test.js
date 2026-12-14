@@ -139,8 +139,7 @@ test('a task row edits assignee, due date and status through its own controls', 
   const date = inputs(tr).find((n) => n.attrs.type === 'date');
   date.value = '2026-12-25';
   fire(date, 'change');
-  const userSel = selects(tr).find((s) => findAll(s, (n) => n.tag === 'option').some((o) => textOf(o).trim() === 'דנה כהן'));
-  setSelect(userSel, app.ctx.user.id);
+  H.pickUser(tr, app.ctx.user.id);
   assert.deepStrictEqual(plain(app.session.get(rowPath('row_aaaaaaaa')).data), { title: 'לעדכן DNS', assignee: app.ctx.user.id, dueDate: '2026-12-25', status: 'done' });
 });
 

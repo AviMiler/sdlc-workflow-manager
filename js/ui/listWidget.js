@@ -123,7 +123,7 @@
         case 'number': return reg('number', C.numberInput(v, (n) => edit(id, col.key, n), { int: col.key === 'seq' }));
         case 'date': return reg('date', h('input', Object.assign({ type: 'date', value: v || '', onChange: (e) => edit(id, col.key, e.target.value || null) }, label)));
         case 'datetime': return reg('datetime', h('input', Object.assign({ type: 'datetime-local', value: v || '', onChange: (e) => edit(id, col.key, e.target.value || null) }, label)));
-        case 'person': return reg('person', C.select(O.userOptions(env.ctx, v), v || '', (x) => edit(id, col.key, x || null)));
+        case 'person': return reg('person', root.VT.ui.userPicker.create(O.userOptions(env.ctx, v), v || '', (x) => edit(id, col.key, x || null), { clearLabel: '— ללא —' }));
         case 'enum': return reg('enum', C.select(col.options, v || '', (x) => edit(id, col.key, x)));
         case 'select': {
           const offered = (col.options || []).filter((o) => !o.hidden || o.id === v);

@@ -159,7 +159,7 @@
       const active = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active');
       const rows = SET.activeProducts(settings()).map((p) => {
         const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
-        const select = C.select([{ id: '', label: 'בחרו משתמש' }].concat(active.filter((id) => owners.indexOf(id) === -1).map((id) => ({ id, label: nameOf(id) }))), '', () => {});
+        const select = root.VT.ui.userPicker.create(active.filter((id) => owners.indexOf(id) === -1).map((id) => ({ id, label: nameOf(id), hint: root.VT.ui.versionOptions.positionNames({ settings: settings() }, users[id] || {}) })), '', () => {}, { placeholder: 'בחרו משתמש', label: 'אחראי מערכת ' + p.name });
         const set = (id, hidden) => { session.set(SET.ownerPath(p.id, id), SET.ownerContent(hidden)); draw(); };
         return h('tr', null, h('td', null, p.name),
           h('td', null, owners.length ? owners.map((id) => h('span', { class: 'chip chip-primary' }, nameOf(id), productsReadOnly ? null : h('button', { type: 'button', class: 'link-btn', onClick: () => set(id, true) }, 'הסרה'))) : h('span', { class: 'muted' }, 'אין אחראי')),

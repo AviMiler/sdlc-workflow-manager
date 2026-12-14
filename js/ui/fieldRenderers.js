@@ -234,7 +234,7 @@
   }
 
   function person(item, env) {
-    return C.select(O.userOptions(env.ctx, dataOf(item).userId, cfgOf(item).role), dataOf(item).userId || '', (v) => env.setData({ userId: v }));
+    return root.VT.ui.userPicker.create(O.userOptions(env.ctx, dataOf(item).userId, cfgOf(item).role), dataOf(item).userId || '', (v) => env.setData({ userId: v }), { clearLabel: '— ללא —' });
   }
 
   /** URL (or drive path) + description. A web address shows as a button (caption or host) that opens in a new window; "שינוי" (editors only) reveals the inputs; a drive path is text with "העתק" and is never a link. */

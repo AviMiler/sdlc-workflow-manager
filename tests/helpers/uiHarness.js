@@ -62,6 +62,11 @@ const click = (n) => fire(n, 'click');
 const typeInto = (n, v) => { n.value = v; fire(n, 'input'); };
 const setSelect = (n, v) => { n.value = v; fire(n, 'change'); };
 const setChecked = (n, on) => { n.checked = on; fire(n, 'change'); };
+const comboOf = (root) => findAll(root, (n) => n.tag === 'input' && n.attrs.role === 'combobox')[0];
+/** Opens the user picker / combo found in `root` (focus) and returns its option nodes. */
+const openCombo = (root) => { fire(comboOf(root), 'focus'); return findAll(root, (n) => n.attrs.role === 'option'); };
+/** Chooses user `id` in the user picker found in `root` (QA 50). */
+const pickUser = (root, id) => { const o = openCombo(root).find((x) => x.dataset && x.dataset.id === id); if (!o) throw new Error('no user option ' + id); fire(o, 'click'); };
 const inputs = (root) => findAll(root, (n) => n.tag === 'input');
 const selects = (root) => findAll(root, (n) => n.tag === 'select');
 const rowByLabel = (root, label) => findAll(root, (n) => n.tag === 'div' && n.className === 'form-row' && n.children[0] && textOf(n.children[0]).trim() === label)[0];
@@ -181,7 +186,7 @@ async function bootAs(userId, opts) {
 
 module.exports = {
   seedWorld, bootAs,
-  boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
+  boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, comboOf, openCombo, pickUser, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
   tplPathByName, templateCard, openTemplate, createFakeFs,
   hasClass, ofClass, btnNamed, titleIn, stageCard, fieldCard, fieldLabels, inspectorOf, savebarOf, menuItem, pickMenu, pickType, switchNamed
 };

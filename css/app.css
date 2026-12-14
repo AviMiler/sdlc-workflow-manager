@@ -1029,3 +1029,7 @@ tr.is-hidden { opacity: .55; }
 .print-only { display: none; }
 /* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */
 .print-block { display: none; }
+
+/* ---------- user picker (VT.ui.userPicker, QA 50): one search input, the same listbox as the combo; position beside the name ---------- */
+.up-input { width: 100%; }
+.up-hint { font-size: var(--fs-sm); }

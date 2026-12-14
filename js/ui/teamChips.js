@@ -58,7 +58,7 @@
 
   /** Dialog with one select over `choices`; resolves to the chosen id, or null when cancelled (or when there is nobody to choose). */
   function pickFrom(title, choices, emptyText) {
-    const sel = C.select([{ id: '', label: '(בחרו)' }].concat(choices), '', () => {});
+    const sel = VT.ui.userPicker.create(choices, '', () => {}, { label: 'משתמש' });
     return VT.ui.modal.open({
       title, body: choices.length ? [sel] : [h('p', { class: 'muted' }, emptyText)],
       buttons: choices.length ? [{ label: 'הוספה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }] : [{ label: 'סגירה', value: null }],
@@ -81,7 +81,7 @@
    */
   function managerPicker(ctx, skip) {
     const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
-    const choices = Object.keys(users).filter((id) => !users[id].hidden && VT.users.statusOf(users[id]) === 'active' && (skip || []).indexOf(id) === -1).map((id) => ({ id, label: users[id].name }));
+    const choices = Object.keys(users).filter((id) => !users[id].hidden && VT.users.statusOf(users[id]) === 'active' && (skip || []).indexOf(id) === -1).map((id) => ({ id, label: users[id].name, hint: VT.ui.versionOptions.positionNames(ctx, { roles: VT.users.positionsOf(users[id]) }) }));
     return pickFrom('הוספת מנהל', choices, 'אין משתמשים זמינים');
   }
 

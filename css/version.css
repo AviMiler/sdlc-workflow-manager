@@ -343,3 +343,8 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 /* tags: chip lists (the picker is the multi-select combo, app.css .mc) */
 .tag-list { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-3); align-items: center; }
 .tag-list { gap: var(--sp-1); }
+
+/* team row add control (QA 36): the multi-select combo + "שבצו אותי" */
+.team-add-wrap { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 160px; }
+.team-add-wrap .mc { flex: 1 1 160px; }
+.team-add-wrap.is-need .mc-box { border-style: dashed; border-color: var(--c-warn-accent); background: var(--bg-warn); }
