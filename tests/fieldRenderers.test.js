@@ -326,3 +326,53 @@ test('hidden options and checklist entries are not offered, except one that is a
   assert.deepStrictEqual(withClass(chk.el, 'check-text').map(textOf), ['גלוי', 'מוסתר ומסומן']);
   assert.strictEqual(checks(chk.el).length, 2);
 });
+
+// QA 9/10: a value that is saved but does not complete the field explains why, under the field
+const problemOf = (r) => { const m = findAll(r.el, (n) => n.tag === 'div' && /field-problem/.test(n.className || ''))[0]; return { text: textOf(m), hidden: !!m.hidden || !!m.attrs.hidden }; };
+const typeNum = (r, v) => { const i = findAll(r.el, (n) => n.tag === 'input')[0]; i.value = v; fire(i, 'input'); };
+
+test('number: out of range shows the range message, still saves; valid or empty hides it', async () => {
+  const r = await setup('number', { min: 1, max: 10 }, {});
+  assert.strictEqual(problemOf(r).hidden, true);
+  typeNum(r, '11');
+  assert.deepStrictEqual(r.calls[r.calls.length - 1], ['data', { number: 11 }, undefined]);
+  assert.strictEqual(problemOf(r).hidden, false);
+  assert.match(problemOf(r).text, /הערך מחוץ לטווח 1–10, ולכן השדה לא הושלם/);
+  typeNum(r, '5');
+  assert.strictEqual(problemOf(r).hidden, true);
+  typeNum(r, '0');
+  assert.strictEqual(problemOf(r).hidden, false);
+  typeNum(r, '');
+  assert.strictEqual(problemOf(r).hidden, true);
+});
+
+test('number: mustEqual message; an already stored bad value shows it on first render', async () => {
+  const r = await setup('number', { mustEqual: 5 }, { number: 3 });
+  assert.strictEqual(problemOf(r).text, 'הערך חייב להיות 5');
+  typeNum(r, '5');
+  assert.strictEqual(problemOf(r).hidden, true);
+});
+
+test('text: pattern mismatch shows a message, a match or blank hides it; no pattern never shows one', async () => {
+  const r = await setup('text', { pattern: '^v\\d+$' }, {});
+  const type = (v) => { const i = findAll(r.el, (n) => n.tag === 'input')[0]; i.value = v; fire(i, 'input'); };
+  type('abc');
+  assert.strictEqual(problemOf(r).text, 'הטקסט לא תואם לתבנית הנדרשת');
+  assert.strictEqual(problemOf(r).hidden, false);
+  type('v12');
+  assert.strictEqual(problemOf(r).hidden, true);
+  type('x'); type('');
+  assert.strictEqual(problemOf(r).hidden, true);
+  const free = await setup('text', {}, { text: 'anything' });
+  assert.strictEqual(problemOf(free).hidden, true);
+});
+
+test('fieldTypes.valueProblem: shares the complete rules (min only, max only, valid, other types)', async () => {
+  const { VT } = await boot();
+  const F = VT.fieldTypes;
+  const num = (cfg, n) => F.valueProblem({ def: { type: 'number', config: cfg }, value: { data: { number: n } } });
+  assert.match(num({ min: 3 }, 2), /המינימום 3/);
+  assert.match(num({ max: 3 }, 4), /המקסימום 3/);
+  assert.strictEqual(num({ min: 1, max: 3 }, 3), '');
+  assert.strictEqual(F.valueProblem({ def: { type: 'date', config: {} }, value: { data: {} } }), '');
+});

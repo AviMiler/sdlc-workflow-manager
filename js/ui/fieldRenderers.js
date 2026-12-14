@@ -173,12 +173,32 @@
     return wrap;
   }
 
-  const text = (item, env) => C.text(dataOf(item).text, (v) => env.setData({ text: v }), { placeholder: cfgOf(item).placeholder || '' });
+  /** Wraps an input with a form-error line (model rule: fieldTypes.valueProblem) that follows the typed value; the value is saved as before. */
+  function withProblem(item, input, key, read) {
+    const msg = h('div', { class: 'form-error field-problem', role: 'status', hidden: true });
+    const show = (v) => {
+      const problem = root.VT.fieldTypes.valueProblem({ def: item.def, value: { data: v === undefined || v === null || v === '' ? {} : { [key]: v } } });
+      msg.textContent = problem;
+      msg.hidden = !problem;
+    };
+    show(read);
+    return { msg, show, input };
+  }
+
+  function text(item, env) {
+    let ref;
+    const input = C.text(dataOf(item).text, (v) => { env.setData({ text: v }); ref.show(v); }, { placeholder: cfgOf(item).placeholder || '' });
+    ref = withProblem(item, input, 'text', dataOf(item).text);
+    return h('div', { class: 'field-with-problem' }, input, ref.msg);
+  }
   const textarea = (item, env) => C.textarea(dataOf(item).text, (v) => env.setData({ text: v }), { rows: String(cfgOf(item).rows || 4) });
 
   /** Number input with its unit attached as a suffix. */
   function number(item, env) {
-    return h('span', { class: 'unit-input' }, C.numberInput(dataOf(item).number, (n) => env.setData({ number: n })), cfgOf(item).unit ? h('span', { class: 'unit' }, cfgOf(item).unit) : null);
+    let ref;
+    const input = C.numberInput(dataOf(item).number, (n) => { env.setData({ number: n }); ref.show(n); });
+    ref = withProblem(item, input, 'number', dataOf(item).number);
+    return h('div', { class: 'field-with-problem' }, h('span', { class: 'unit-input' }, input, cfgOf(item).unit ? h('span', { class: 'unit' }, cfgOf(item).unit) : null), ref.msg);
   }
 
   const dateInput = (type, key) => (item, env) => h('input', { type, value: dataOf(item)[key] || '', onChange: (e) => env.setData({ [key]: e.target.value }) });
