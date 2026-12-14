@@ -55,7 +55,7 @@ test('a non-editor sees every representative type as text: no input, select, but
   });
   const text = (label) => textOf(findAll(rowOf(app, label), (n) => n.className === 'field-value')[0]);
   assert.match(text('שדה טקסט'), /main/);
-  assert.match(text('שדה תאריך'), /2026-12-24/);
+  assert.match(text('שדה תאריך'), /24\/12\/2026/);
   assert.match(text('שדה בחירה'), /אפשרות ב/);
   assert.match(text('שדה משימה'), /בוצע/);
   assert.match(text('שדה צקליסט'), /☑ פריט ראשון/);
@@ -87,7 +87,7 @@ test('a due date and the responsible people (derived from the team positions of 
   await H.flush();
   const planning = findAll(rowOf(app, 'שדה טקסט'), (n) => n.className === 'field-planning-ro')[0];
   assert.ok(planning);
-  assert.match(textOf(planning), /^יעד: 2026-12-30 · אחראי: /);
+  assert.match(textOf(planning), /^יעד: 30\/12\/2026 · אחראי: /);
   assert.ok(textOf(planning).indexOf(DANA.name) !== -1 || textOf(planning).indexOf(DANA.id) !== -1, 'the holder of the dev position: ' + textOf(planning));
   assert.ok(textOf(planning).indexOf(YOSI.id) === -1 && textOf(planning).indexOf(YOSI.name) === -1, 'the stale key names nobody');
 });
@@ -138,4 +138,18 @@ test('the link widget stays: a read-only web address is a button, a path is text
   assert.match(textOf(path), /העתק/);
   assert.deepStrictEqual(controls(path).map((n) => n.tag), []);
   assert.match(textOf(await mk('')), /—/);
+});
+
+test('QA 13/16: read-only date and datetime show formatted (invalid kept as typed); a blocked status shows its reason', async () => {
+  const app = await H.boot();
+  const RO = app.VT.ui.fieldReadOnly;
+  assert.strictEqual(RO.displayDate('2026-12-25'), '25/12/2026');
+  assert.strictEqual(RO.displayDate('2026-12-25T23:59', true), '25/12/2026 23:59');
+  assert.strictEqual(RO.displayDate('לא תאריך'), 'לא תאריך');
+  assert.strictEqual(RO.displayDate(''), '');
+  const it = withValue(item('itm_stat0001', 'status', 'סטטוס'), { data: { status: 'blocked' }, note: 'ממתין לסביבה' });
+  const env = { ctx: { settings: { roles: { list: [] } }, usersDoc: { users: {} } }, item: () => it };
+  assert.match(textOf(RO.render(it, env)), /סיבה: ממתין לסביבה/);
+  it.value.data.status = 'done';
+  assert.doesNotMatch(textOf(RO.render(it, env)), /סיבה/);
 });

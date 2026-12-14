@@ -8,6 +8,8 @@
   const SET = root.VT.settings;
   const TEAM = root.VT.team;
   const LB = root.VT.ui.linkButton;
+  const FMT = root.VT.format;
+  const VE = root.VT.versionEdit;
 
   const EMPTY = '—';
   const dataOf = (item) => (item.value && item.value.data) || {};
@@ -22,6 +24,14 @@
 
   /** @param {string[]} lines @returns {HTMLElement} one plain line each ("—" when there are none) */
   const lines = (list) => (list.length ? h('div', { class: 'ro-value ro-lines' }, list.map((t) => h('div', { class: 'ro-line' }, t))) : value(''));
+
+  /** @param {string} iso a stored date ("2026-12-25") or local date-time ("2026-12-25T23:59") @param {boolean} [withTime] @returns {string} "dd/mm/yyyy" / "dd/mm/yyyy hh:mm"; the stored text itself when it is not a valid date; '' when empty */
+  function displayDate(iso, withTime) {
+    const s = String(iso || '').trim();
+    if (!s) return '';
+    const local = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s + 'T00:00' : s; // a bare date is parsed as UTC otherwise and can show the day before
+    return (withTime ? FMT.formatDateTime(local) : FMT.formatDate(local)) || s;
+  }
 
   /** Checklist: one line per entry (the visible ones, plus a hidden one that is already checked), "☑" / "☐" in front. */
   function checklist(item) {
@@ -54,6 +64,13 @@
       const vote = d.vote || 'pending';
       return SET.roleName(env.ctx.settings, k) + ': ' + (T.VOTE_TEXT[vote] || vote) + (vote !== 'pending' ? by(item, k) : '') + (d.comment ? ' (' + d.comment + ')' : '');
     }));
+  }
+
+  /** Status as text, with the reason under a blocked one. */
+  function statusView(item, env) {
+    const reason = dataOf(item).status === 'blocked' ? VE.blockedReason(item) : '';
+    const main = value(F.csvValue(item, textCtx(env)));
+    return reason ? h('div', null, main, h('div', { class: 'field-note status-reason' }, 'סיבה: ' + reason)) : main;
   }
 
   /** The link widget without editing: a button for a web address, text + copy otherwise, "—" when empty. */
@@ -92,6 +109,9 @@
       case 'approval': return approval(item, env);
       case 'gonogo': return gonogo(item, env);
       case 'link': return link(item);
+      case 'date': return value(displayDate(dataOf(item).date));
+      case 'datetime': return value(displayDate(dataOf(item).datetime, true));
+      case 'status': return statusView(item, env);
       default: return value(F.csvValue(item, textCtx(env)));
     }
   }
@@ -109,7 +129,7 @@
   /** @param {Object} item @param {Object} env @returns {HTMLElement} "יעד: <date> · אחראי: <names>" as plain text ("—" for an empty one) */
   function planning(item, env) {
     const v = item.value || {};
-    return h('span', { class: 'field-planning-ro' }, 'יעד: ' + (v.dueDate || EMPTY) + ' · אחראי: ' + responsibleText(item, env));
+    return h('span', { class: 'field-planning-ro' }, 'יעד: ' + (displayDate(v.dueDate) || EMPTY) + ' · אחראי: ' + responsibleText(item, env));
   }
 
   /** @param {Object} item @returns {HTMLElement|null} the "not relevant" reason as a note line, null when the field is relevant */
@@ -120,5 +140,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldReadOnly = { render, planning, responsibleText, naNote };
+  VT.ui.fieldReadOnly = { render, planning, responsibleText, naNote, displayDate };
 })(window);

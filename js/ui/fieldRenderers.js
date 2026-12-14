@@ -56,15 +56,24 @@
       if (v === prev) return;
       if (v === 'blocked' && cfgOf(item).requireNoteOnBlocked) {
         root.VT.ui.modal.prompt('סיבת החסימה', 'למה השדה חסום?').then((reason) => {
-          if (reason) { prev = v; seg.set(v); env.setData({ status: v }, reason); }
+          if (reason) { prev = v; seg.set(v); env.setData({ status: v }, reason); paintReason(); }
         }).catch((e) => root.VT.ui.toast.reportError('עדכון סטטוס', e));
         return;
       }
       prev = v;
       seg.set(v);
       env.setData({ status: v });
+      paintReason();
     }, { label: 'מצב העבודה' });
-    return seg.el;
+    const reason = h('div', { class: 'field-note status-reason', hidden: true });
+    /** "סיבה: …" under a blocked status, taken from the history (the note of the change to blocked). */
+    function paintReason() {
+      const r = dataOf(env.item()).status === 'blocked' ? VE.blockedReason(env.item()) : '';
+      reason.textContent = r ? 'סיבה: ' + r : '';
+      reason.hidden = !r;
+    }
+    paintReason();
+    return h('div', { class: 'status-field' }, seg.el, reason);
   }
 
   /** Toggle rows (real checkboxes) with an "n/m" progress meter. */
@@ -81,6 +90,13 @@
     return h('div', { class: 'checklist' }, meter.el, h('div', { class: 'check-list' }, rows));
   }
 
+  /** Auto-growing textarea: the box follows its text (the CSS `field-sizing` does the same on load; this keeps it growing where unsupported). */
+  function growToFit(el) {
+    if (!el.style || !(el.scrollHeight > 0)) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 2 + 'px';
+  }
+
   /**
    * Decision card: state badge, optional hint, comment box and tone-colored buttons; redraws itself after each recorded decision.
    * @param {()=>{text:string, comment?:string, badge:string, tone:string}} current @param {{label:string, value:string, tone:string}[]} buttons
@@ -93,7 +109,7 @@
     function draw() {
       const state = current();
       box.className = 'decision decision-card state-' + state.tone + (opts.flat ? ' decision-flat' : '');
-      const comment = h('input', { type: 'text', class: 'decision-comment', placeholder: 'הערה', 'aria-label': 'הערה להחלטה', value: state.comment || '' });
+      const comment = h('textarea', { class: 'decision-comment', rows: '1', placeholder: 'הערה', 'aria-label': 'הערה להחלטה', value: state.comment || '', onInput: (e) => growToFit(e.target) });
       const msg = h('div', { class: 'form-error', role: 'alert', hidden: true });
       const act = (value) => () => {
         const r = decideWith(value, comment.value);
@@ -185,9 +201,10 @@
     return { msg, show, input };
   }
 
+  /** Single-line text up to ~640px wide (stylesheet); the full text is also its tooltip, so a long value that does not fit stays readable. */
   function text(item, env) {
     let ref;
-    const input = C.text(dataOf(item).text, (v) => { env.setData({ text: v }); ref.show(v); }, { placeholder: cfgOf(item).placeholder || '' });
+    const input = C.text(dataOf(item).text, (v) => { env.setData({ text: v }); input.title = v; ref.show(v); }, { class: 'field-text', placeholder: cfgOf(item).placeholder || '', title: dataOf(item).text || null });
     ref = withProblem(item, input, 'text', dataOf(item).text);
     return h('div', { class: 'field-with-problem' }, input, ref.msg);
   }
@@ -236,6 +253,7 @@
     const fail = seg('tr-fail');
     const block = seg('tr-block');
     const summary = h('span', { class: 'tr-summary' });
+    const warn = h('div', { class: 'tr-warn form-error', role: 'status', hidden: true });
     function paint() {
       const d = dataOf(env.item());
       const n = (k) => (typeof d[k] === 'number' && isFinite(d[k]) && d[k] > 0 ? d[k] : 0);
@@ -246,13 +264,19 @@
       const over = n('failed') > (typeof cfgOf(item).maxFailed === 'number' ? cfgOf(item).maxFailed : 0);
       summary.textContent = base > 0 ? W.percentOf(n('passed'), base) + '% עברו' : 'טרם הוזנו תוצאות';
       summary.className = 'tr-summary' + (base > 0 && over ? ' is-bad' : '');
+      const sum = n('passed') + n('failed') + n('blocked');
+      const problems = [];
+      if (n('total') > 0 && n('total') < sum) problems.push('סה"כ (' + n('total') + ') קטן מסכום עברו, נכשלו וחסומים (' + sum + ')');
+      if (over) problems.push('מספר הנכשלים (' + n('failed') + ') עובר את המותר (' + (typeof cfgOf(item).maxFailed === 'number' ? cfgOf(item).maxFailed : 0) + ')');
+      warn.textContent = problems.join('. ');
+      warn.hidden = !problems.length;
     }
     const tile = (key, label, cls) => h('label', { class: 'tr-tile tile-' + cls }, h('span', { class: 'tr-tile-label' }, label),
       C.numberInput(dataOf(item)[key], (n) => { env.setData({ [key]: n }); paint(); }, { int: true, min: 0 }));
     paint();
     return h('div', { class: 'test-results' },
       h('div', { class: 'tr-tiles' }, tile('passed', 'עברו', 'pass'), tile('failed', 'נכשלו', 'fail'), tile('blocked', 'חסומים', 'block'), tile('total', 'סה"כ', 'total')),
-      h('div', { class: 'tr-bar', 'aria-hidden': 'true' }, pass, fail, block), summary);
+      h('div', { class: 'tr-bar', 'aria-hidden': 'true' }, pass, fail, block), summary, warn);
   }
 
   const heading = (item) => h('h4', { class: 'field-heading' }, cfgOf(item).text || item.def.label);
