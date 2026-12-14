@@ -47,7 +47,7 @@ const textIn = (row) => inputs(row).find((n) => n.attrs.type === 'text');
 
 /** Clicks Save; when the note dialog appears (overriding another user's value needs a note, SPEC 5.5) fills it in and confirms. */
 async function saveForm(app) {
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמור')); // the page's own bar (the details drawer has its own "שמור" too)
   await flush();
   if (modalOpen(app)) {
     findAll(app.$('modal-root'), (n) => n.tag === 'textarea').forEach((t) => typeInto(t, 'עדכון'));

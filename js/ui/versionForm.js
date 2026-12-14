@@ -230,7 +230,7 @@
       // the "עריכת פרטים" drawer is rebuilt with the view (its inputs follow session.working) and stays open if it was
       const detailsWasOpen = !!view.details && view.details.isOpen();
       if (view.details) view.details.destroy();
-      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onClose: () => view.header.detailsBtn.focus() });
+      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
       });
