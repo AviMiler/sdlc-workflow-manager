@@ -171,3 +171,22 @@ test('isActiveStatus: everything except released and cancelled', () => {
   ['planning', 'development', 'testing', 'ready', 'on_hold'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), true, s));
   ['released', 'cancelled'].forEach((s) => assert.strictEqual(C.isActiveStatus(s), false, s));
 });
+
+test('visibleStages and stageForNow follow def.order, not stored order (QA 2026-12-14 item 2)', () => {
+  const doc = makeVersionDoc();
+  const [a, b] = doc.stages.map((s) => s.id);
+  assert.deepStrictEqual(C.visibleStages(doc).map((s) => s.id), [a, b]);
+  doc.stages.forEach((s) => { s.def = E.applyChange(s.def, Object.assign(E.contentOf(s.def), { order: s.id === a ? 20 : 10 }), DANA, T0, ''); });
+  assert.deepStrictEqual(C.visibleStages(doc).map((s) => s.id), [b, a], 'sorted by def.order');
+  assert.deepStrictEqual(doc.stages.map((s) => s.id), [a, b], 'stored order untouched');
+  const now = C.stageForNow(doc);
+  assert.strictEqual(now.id, b, 'the first stage by order is current');
+  assert.strictEqual(now.index, 1);
+});
+
+test('visibleStages is stable for equal or missing order', () => {
+  const doc = { stages: [{ id: 's1', def: { order: 10 } }, { id: 's2', def: {} }, { id: 's3', def: { order: 10 } }, { id: 's4', def: { order: 5 } }] };
+  const ids = C.visibleStages(doc).map((s) => s.id);
+  assert.ok(ids.indexOf('s4') < ids.indexOf('s1'));
+  assert.deepStrictEqual(ids, ['s4', 's1', 's3', 's2'], 'equal keeps stored order, missing last');
+});
