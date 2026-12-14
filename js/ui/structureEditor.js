@@ -50,15 +50,19 @@
     const INS = root.VT.ui.builderInspector;
     const b = {
       session, kind: o.kind, ctx: o.ctx, readOnly: !!o.readOnly, rulesReadOnly: o.rulesReadOnly === undefined ? !!o.readOnly : !!o.rulesReadOnly, stageEls: {}, processExtras: o.processExtras || null,
-      state: { selection: null, draft: null, draftBase: '', stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null, invalid: [] }
+      state: { selection: null, draft: null, draftBase: '', origin: null, pending: false, stale: false, tab: 'general', mode: 'edit', showHidden: false, drag: null, invalid: [] }
     };
 
-    const draftDirty = () => !!b.state.draft && JSON.stringify(b.state.draft) !== b.state.draftBase;
-    function setSelection(sel, keepTab) {
+    const isNew = (sel) => !!sel && (sel.kind === 'new-item' || sel.kind === 'new-stage');
+    // A new field/stage is only in the session after "הוספה", so its draft can be unapplied; an existing one is applied on every valid edit (session.working always holds it), so only an invalid, rejected edit is "pending".
+    const draftDirty = () => !!b.state.draft && (isNew(b.state.selection) ? JSON.stringify(b.state.draft) !== b.state.draftBase : b.state.pending);
+    function setSelection(sel, keepTab, keepOpen) {
       const draft = INS.makeDraft(b, sel);
       b.state.selection = draft ? sel : null;
       b.state.draft = draft;
       b.state.draftBase = draft ? JSON.stringify(draft) : '';
+      if (!keepOpen) b.state.origin = draft && !isNew(sel) ? INS.snapshot(b, sel) : null;
+      b.state.pending = false;
       b.state.stale = false;
       if (!keepTab) b.state.tab = 'general';
     }
@@ -81,8 +85,11 @@
       const fresh = b.state.draft && selectionShown(sel) ? INS.makeDraft(b, sel) : null;
       if (!fresh) { setSelection(null); return; }
       const freshJson = JSON.stringify(fresh);
+      const owner = (sel.kind === 'stage' ? 'stage:' : 'item:') + sel.id;
+      // nothing of this element is pending (it was just saved): "ביטול" now goes back to the saved state
+      if (!isNew(sel) && ['', '.def', '.access'].every((x) => !session.dirty[owner + x])) b.state.origin = INS.snapshot(b, sel);
       if (freshJson === b.state.draftBase) return;
-      if (!draftDirty()) { setSelection(sel, true); return; }
+      if (!draftDirty()) { setSelection(sel, true, true); return; }
       b.state.draftBase = freshJson === JSON.stringify(b.state.draft) ? freshJson : b.state.draftBase;
       b.state.stale = freshJson !== JSON.stringify(b.state.draft);
     }
@@ -102,6 +109,25 @@
     b.reload = () => { setSelection(b.state.selection, true); render(); };
     b.commit = (sel) => { setSelection(sel); render(); b.notify(); };
     b.cancel = () => { setSelection(null); render(); };
+    // "ביטול" of an existing field/stage: put it back as it was when the inspector opened (edits were applied as typed), then close the panel
+    b.revert = () => {
+      const sel = b.state.selection;
+      if (sel && !isNew(sel) && b.state.origin) {
+        try { INS.restore(b, sel, b.state.origin); } catch (e) { toast.reportError('ביטול השינויים', e); }
+      }
+      setSelection(null);
+      render();
+      b.notify();
+    };
+    // after the inspector applied a valid edit to the session: re-base the draft, refresh the neighbouring panes (not the inspector: no focus loss while typing) and the save bar
+    b.applied = () => {
+      b.state.pending = false;
+      b.state.stale = false;
+      const fresh = INS.makeDraft(b, b.state.selection);
+      b.state.draftBase = fresh ? JSON.stringify(fresh) : '';
+      renderSides();
+      b.notify();
+    };
     b.select = (sel) => {
       const same = JSON.stringify(sel) === JSON.stringify(b.state.selection);
       if (same) return;
@@ -153,6 +179,18 @@
         b.state.mode === 'edit' ? C.switch('הצג מוסתרים', b.state.showHidden, (on) => { b.state.showHidden = on; render(); }) : null,
         h('span', { class: 'topbar-spacer' }),
         b.readOnly ? C.chip('לקריאה בלבד', 'neutral') : h('span', { class: 'muted b-toolbar-hint' }, 'גררו שדות ושלבים כדי לסדר, או השתמשו בתפריט "⋯"'));
+    }
+
+    /** Redraws the outline and the canvas in place (the inspector stays, so typing keeps its focus). */
+    function renderSides() {
+      const kids = (n) => Array.prototype.slice.call(n.children || []);
+      const hasClass = (n, c) => (' ' + (n.className || '') + ' ').indexOf(' ' + c + ' ') !== -1;
+      const host = kids(el).filter((n) => hasClass(n, 'builder'))[0];
+      const outline = host && kids(host).filter((n) => hasClass(n, 'b-outline'))[0];
+      const canvas = host && kids(host).filter((n) => hasClass(n, 'b-canvas'))[0];
+      if (!outline || !canvas || typeof outline.replaceWith !== 'function') { render(); return; }
+      [[outline, root.VT.ui.builderOutline.render(b)], [canvas, root.VT.ui.builderCanvas.render(b)]].forEach(([old, fresh]) => { const top = old.scrollTop; old.replaceWith(fresh); fresh.scrollTop = top; });
+      updateSavebar();
     }
 
     function render() {

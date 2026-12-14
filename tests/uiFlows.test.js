@@ -115,7 +115,6 @@ test('field editing: change requirement of an existing field, add a select field
 
   click(H.fieldCard(app, firstItem.def.label));
   click(H.btnNamed(rowByLabel(H.inspectorOf(app), 'דרישה'), 'רשות'));
-  click(H.btnNamed(H.inspectorOf(app), 'החל'));
   await flush();
 
   click(H.btnNamed(H.stageCard(app, firstStage.def.title), '+ הוספת שדה'));

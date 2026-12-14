@@ -91,33 +91,54 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
-test('field inspector: requirement (segmented) and N/A switch apply with "החל"; "ביטול" drops the draft; an unapplied draft asks before switching', async () => {
+test('field inspector: edits of an existing field reach the session at once (no "החל" button); the save bar and Ctrl+S see them; "ביטול" restores the field as opened', async () => {
   const app = await openBuilder();
   click(fieldCard(app, 'NOC עודכן'));
   let insp = inspector(app);
-  assert.strictEqual(inputs(rowByLabel(insp, 'שם השדה'))[0].value, 'NOC עודכן');
+  assert.strictEqual(btn(insp, 'החל'), undefined, 'no apply button for an existing field');
+  assert.strictEqual(savebar(app).hidden, true);
   click(btn(rowByLabel(insp, 'דרישה'), 'רשות'));
   setChecked(H.switchNamed(insp, 'מותר לסמן "לא רלוונטי" (עם סיבה)'), true);
-  click(btn(insp, 'החל'));
-  await flush();
+  assert.strictEqual(savebar(app).hidden, false, 'the save bar shows without any apply');
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), true, 'the leave-guard sees it');
+  assert.strictEqual(inspector(app), insp, 'the inspector is not rebuilt while editing (focus stays)');
   await save(app);
   assert.strictEqual(diskItem(app, 'NOC עודכן').item.def.requirement, 'optional');
   assert.strictEqual(diskItem(app, 'NOC עודכן').item.def.allowNA, true);
 
+  // "ביטול" puts the field back to how it was when the inspector opened
   click(fieldCard(app, 'NOC עודכן'));
   insp = inspector(app);
-  typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'שם שלא הוחל');
-  click(fieldCard(app, 'Smoke'));
-  await flush();
-  assert.match(textOf(app.$('modal-root')), /שינויים שלא הוחלו/);
-  click(btn(app.$('modal-root'), 'המשך עריכה'));
-  await flush();
-  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'שם שלא הוחל');
-  click(btn(inspector(app), 'ביטול'));
+  typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'שם חדש');
+  assert.ok(fieldCard(app, 'שם חדש'), 'the canvas follows the edit');
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), true);
+  click(btn(insp, 'ביטול'));
   await flush();
   assert.ok(fieldCard(app, 'NOC עודכן'));
+  assert.strictEqual(fieldCard(app, 'שם חדש'), undefined);
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
   assert.match(textOf(inspector(app)), /הגדרות תהליך/);
+});
+
+test('field inspector: an invalid intermediate value (empty name) keeps the last valid one in the session and shows the message; switching fields does not ask', async () => {
+  const app = await openBuilder();
+  click(fieldCard(app, 'NOC עודכן'));
+  const nameInput = () => inputs(rowByLabel(inspector(app), 'שם השדה'))[0];
+  typeInto(nameInput(), 'שם ראשון');
+  typeInto(nameInput(), '');
+  assert.match(errors(inspector(app)), /./, 'the validation message shows');
+  assert.ok(fieldCard(app, 'שם ראשון'), 'the session keeps the last valid name');
+  typeInto(nameInput(), 'שם שני');
+  assert.strictEqual(errors(inspector(app)), '');
+  assert.ok(fieldCard(app, 'שם שני'));
+  click(fieldCard(app, 'Smoke'));
+  await flush();
+  assert.strictEqual(app.$('modal-root').children.length, 0, 'applied edits need no confirmation to switch');
+  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'Smoke');
+  assert.ok(fieldCard(app, 'שם שני'));
+  await save(app);
+  assert.ok(diskItem(app, 'שם שני'));
+  assert.deepStrictEqual(app.errorToasts(), []);
 });
 
 test('menu path: move a field up, then to another stage; the save keeps it there with def.stageId', async () => {
@@ -265,11 +286,11 @@ test('after a save brings in another user\'s change to the selected field, a cle
   await save(app);
   assert.strictEqual(findAll(rowByLabel(inspector(app), 'הסבר'), (n) => n.tag === 'textarea')[0].value, 'עזרה של משה');
 
-  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], 'השם שלי');
+  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], ''); // an invalid edit is the only draft that is not in the session
   await otherEditsField(app, 'NOC עודכן', { help: 'עזרה שנייה' });
   click(btn(fieldCard(app, 'מה תוקן'), 'הסתרה'));
   await save(app);
-  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'השם שלי');
+  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, '');
   assert.match(textOf(inspector(app)), /השדה עודכן בינתיים על ידי אחר/);
   click(btn(inspector(app), 'טען מחדש'));
   assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'NOC עודכן');
@@ -285,16 +306,43 @@ test('hiding the selected field clears the selection back to the process setting
   assert.match(textOf(inspector(app)), /הגדרות תהליך/);
 });
 
-test('duplicating another field while the inspector holds unapplied edits asks first; "המשך עריכה" keeps the draft', async () => {
+test('duplicating another field while the inspector holds an unapplied (invalid) edit asks first; "המשך עריכה" keeps the draft', async () => {
   const app = await openBuilder();
   click(fieldCard(app, 'NOC עודכן'));
-  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], 'טיוטה');
+  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], '');
   click(btn(fieldCard(app, 'Smoke'), 'שכפול'));
   await flush();
   assert.match(textOf(app.$('modal-root')), /שינויים שלא הוחלו/);
   click(btn(app.$('modal-root'), 'המשך עריכה'));
   await flush();
-  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'טיוטה');
+  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, '');
+});
+
+test('a new field keeps "הוספה" and an unadded draft asks before switching; the stage inspector auto-applies too', async () => {
+  const app = await openBuilder();
+  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
+  await flush();
+  H.pickType(app, 'טקסט');
+  await flush();
+  assert.ok(btn(inspector(app), 'הוספה'));
+  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], 'טיוטה');
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), false, 'a new field is not in the session before "הוספה"');
+  click(btn(inspector(app), 'ביטול'));
+  await flush();
+  click(btn(stageCard(app, 'התקנה'), 'עריכת שלב'));
+  await flush();
+  const insp = inspector(app);
+  assert.strictEqual(btn(insp, 'החל'), undefined);
+  typeInto(inputs(rowByLabel(insp, 'שם השלב'))[0], 'התקנה חדשה');
+  assert.ok(stageCard(app, 'התקנה חדשה'));
+  assert.strictEqual(savebar(app).hidden, false);
+  typeInto(inputs(rowByLabel(inspector(app), 'שם השלב'))[0], '   ');
+  assert.match(errors(inspector(app)), /שם לשלב/);
+  assert.ok(stageCard(app, 'התקנה חדשה'), 'the empty title is not written');
+  click(btn(inspector(app), 'ביטול'));
+  await flush();
+  assert.ok(stageCard(app, 'התקנה'));
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
 });
 
 // ---------- dynamic list types ----------
@@ -357,7 +405,6 @@ test('once a list_table is saved, its column kind is locked and removing the col
   assert.strictEqual(findAll(rows[0], (n) => n.tag === 'select')[0].disabled, true);
   click(byText(rows[1], 'button', 'הסרה'));
   assert.strictEqual(ofClass(inspector(app), 'col-row')[1].className.indexOf('is-hidden') !== -1, true);
-  click(btn(inspector(app), 'החל'));
   await flush();
   await save(app);
   const cols = diskItem(app, 'טבלה').item.def.config.columns;
