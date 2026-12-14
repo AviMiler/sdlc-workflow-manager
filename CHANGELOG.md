@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA report `docs/QA_FINDINGS_2026-12-14.md` (Chromium run on OPFS + code review): logic bugs, per-field-type UI check of all 25 types, layout/flow issues and UX suggestions. Findings only, nothing fixed. 1631 tests.
 - 2026-12-13: Configurable risk per system (SPEC §6, §5.7, criterion 42): optional `riskRule {blocked, soon, soonDays 0-60}` per product, default {true,true,7} = the old rule; edited in settings card 'כלל סיכון לפי מערכת' (products.manage); the authorizer rejects an invalid rule (forbidden-content). 'השבוע' view, KPI and timeline stay at 7 days.
 - 2026-12-13: `.sheet-host` is the only scroller: viewport-high (`--sheet-h`), page does not scroll; scroll position kept via `keepScroll` (dom.js); print and mobile (<=900px) handled. Not browser-tested. 1631 tests.
 - 2026-12-12 (later): link hover colours (primary hover; tinted breadcrumb hover).
