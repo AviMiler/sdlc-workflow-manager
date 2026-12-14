@@ -7,6 +7,18 @@
   const WELCOME_KEY = 'vt.setup.welcomed';
 
   const filled = (el) => !!el && String(el.value || '').trim() !== '';
+  const enterPressed = new WeakSet();
+  const hooked = new WeakSet();
+  /** @param {Object} el a text field @returns {boolean} non-blank AND the user is done typing: the field lost focus, or Enter was pressed in it (the bubble stays while a character is typed) */
+  function typed(el) {
+    if (!el) return false;
+    if (!hooked.has(el) && typeof el.addEventListener === 'function') {
+      hooked.add(el);
+      el.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') enterPressed.add(el); });
+    }
+    if (!filled(el)) return false;
+    return enterPressed.has(el) || root.document.activeElement !== el;
+  }
   const present = (name) => !!tour.findTarget(name);
   const saveShown = () => !!VT.ui.shortcuts.saveButton(root.document);
   const route = () => VT.ui.routeHash.parseHash((root.location && root.location.hash) || '') || { name: 'dashboard', params: {} };
@@ -43,7 +55,7 @@
     if (id === 'products') {
       const before = productCount(ctx);
       return [
-        { view: 'settings', target: 'product-name', title: 'שם המערכת', text: 'הקלידו כאן את שם המערכת שאתם משחררים לה גירסאות, למשל "שכר" או "גבייה".', done: filled, waitText: 'מקלידים שם…' },
+        { view: 'settings', target: 'product-name', title: 'שם המערכת', text: 'הקלידו כאן את שם המערכת שאתם משחררים לה גירסאות, למשל "שכר" או "גבייה".', done: typed, waitText: 'מקלידים שם…' },
         { view: 'settings', target: 'product-add', title: 'הוספה לרשימה', text: 'לחצו "הוספה". המערכת תופיע בטבלה, ואפשר להוסיף עוד מערכות באותה דרך.', done: () => saveShown(), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'settings', target: 'save', title: 'שמירה', text: 'השינוי עדיין לא נשמר בתיקייה המשותפת. ' + SAVE_TEXT, done: () => productCount(ctx) > before, waitText: 'ממתין לשמירה' }
       ];
@@ -51,8 +63,8 @@
     if (id === 'roles') {
       const before = roleCount(ctx);
       return [
-        { view: 'settings', target: 'role-id', title: 'מזהה התפקיד', text: 'מזהה קצר באנגלית, בלי רווחים. הוא נשמר בקבצים ולא משתנה, למשל: qa, dev, dba.', done: filled, waitText: 'מקלידים מזהה…' },
-        { view: 'settings', target: 'role-name', title: 'שם התפקיד', text: 'השם שכולם יראו, למשל "בודק QA" או "ראש צוות פיתוח".', done: filled, waitText: 'מקלידים שם…' },
+        { view: 'settings', target: 'role-id', title: 'מזהה התפקיד', text: 'מזהה קצר באנגלית, בלי רווחים. הוא נשמר בקבצים ולא משתנה, למשל: qa, dev, dba.', done: typed, waitText: 'מקלידים מזהה…' },
+        { view: 'settings', target: 'role-name', title: 'שם התפקיד', text: 'השם שכולם יראו, למשל "בודק QA" או "ראש צוות פיתוח".', done: typed, waitText: 'מקלידים שם…' },
         { view: 'settings', target: 'role-add', title: 'הוספה לרשימה', text: 'לחצו "הוספה". מומלץ להוסיף כבר עכשיו את כל התפקידים שמשתתפים בשחרור.', done: () => saveShown(), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'settings', target: 'save', title: 'שמירה', text: SAVE_TEXT, done: () => roleCount(ctx) > before, waitText: 'ממתין לשמירה' }
       ];
@@ -70,10 +82,10 @@
         { view: 'templates', target: 'tpl-new', title: 'תבנית חדשה', text: 'תבנית היא "המתכון" של השחרור: השלבים והשדות. לחצו כאן, תנו לתבנית שם (למשל "שחרור רגיל"), והבונה ייפתח.',
           done: () => route().name === 'templates' && !!route().params.templateId, waitText: 'ממתין ליצירת התבנית' },
         { view: 'templates', target: 'stage-add', title: 'שלב ראשון', text: 'תהליך בנוי משלבים, למשל פיתוח, בדיקות, שחרור. לחצו כדי להוסיף את השלב הראשון.', done: () => present('stage-title'), waitText: 'ממתין ללחיצה' },
-        { view: 'templates', target: 'stage-title', title: 'שם השלב', text: 'תנו לשלב שם, למשל "פיתוח" או "בדיקות".', done: (el) => filled(el) || present('field-add'), waitText: 'מקלידים שם…' },
+        { view: 'templates', target: 'stage-title', title: 'שם השלב', text: 'תנו לשלב שם, למשל "פיתוח" או "בדיקות".', done: (el) => typed(el) || present('field-add'), waitText: 'מקלידים שם…' },
         { view: 'templates', target: 'stage-apply', title: 'הוספת השלב', text: 'לחצו "הוספה". השלב יופיע במרכז הבונה וברשימת השלבים.', done: () => present('field-add'), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'templates', target: 'field-add', title: 'שדה ראשון', text: 'בכל שלב יש שדות למילוי: משימה, אישור, תאריך, טקסט ועוד. לחצו ובחרו סוג שדה, למשל "משימה".', done: () => present('field-label'), waitText: 'ממתין לבחירת סוג שדה' },
-        { view: 'templates', target: 'field-label', title: 'שם השדה', text: 'מה צריך לעשות? למשל "בדיקות רגרסיה" או "אישור מנהל".', done: (el) => filled(el) || present('.b-field'), waitText: 'מקלידים שם…' },
+        { view: 'templates', target: 'field-label', title: 'שם השדה', text: 'מה צריך לעשות? למשל "בדיקות רגרסיה" או "אישור מנהל".', done: (el) => typed(el) || present('.b-field'), waitText: 'מקלידים שם…' },
         { view: 'templates', target: 'field-performers', title: 'מי מבצע', text: 'החלק החשוב: בחרו את התפקידים שממלאים את השדה, או "כל חברי הגירסה". בלי מבצע אי אפשר לפתוח גירסה מהתבנית.', done: performersChosen, waitText: 'ממתין לבחירת מבצע' },
         { view: 'templates', target: 'field-apply', title: 'הוספת השדה', text: 'לחצו "הוספה". אפשר להוסיף עוד שדות ועוד שלבים באותה דרך, גם אחר כך.', done: () => present('.b-field'), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'templates', target: 'save', title: 'שמירת התבנית', text: SAVE_TEXT, done: templateSaved(ctx), waitText: 'ממתין לשמירה' }
@@ -88,8 +100,8 @@
     if (id === 'version') {
       return [
         { view: 'versionNew', target: 'version-form', title: 'פרטי הגירסה', text: 'כאן בוחרים לאיזו מערכת הגירסה שייכת ומאיזו תבנית היא נבנית. תאריך שחרור מתוכנן, תגיות וקישור ל־Jira הם רשות.' },
-        { view: 'versionNew', target: 'version-name', title: 'שם הגירסה', text: 'שם קצר שיזהה את הגירסה בדשבורד, למשל "שכר דצמבר".', done: filled, waitText: 'מקלידים שם…' },
-        { view: 'versionNew', target: 'version-number', title: 'מספר גירסה', text: 'למשל 1.0.0. מספר הגירסה ייחודי לכל מערכת.', done: filled, waitText: 'מקלידים מספר…' },
+        { view: 'versionNew', target: 'version-name', title: 'שם הגירסה', text: 'שם קצר שיזהה את הגירסה בדשבורד, למשל "שכר דצמבר".', done: typed, waitText: 'מקלידים שם…' },
+        { view: 'versionNew', target: 'version-number', title: 'מספר גירסה', text: 'למשל 1.0.0. מספר הגירסה ייחודי לכל מערכת.', done: typed, waitText: 'מקלידים מספר…' },
         { view: 'versionNew', target: 'version-team', title: 'צוות הגירסה', text: 'שבצו אדם לכל תפקיד שמופיע בתבנית. מי שמשובץ יראה את המשימות שלו ב"המשימות שלי".' },
         { view: 'versionNew', target: 'version-create', title: 'יצירה', text: 'לחצו "צור גירסה". הגירסה תיפתח, ותופיע בדשבורד.', done: () => route().name === 'version', waitText: 'ממתין ליצירת הגירסה' }
       ];
@@ -150,5 +162,5 @@
     return true;
   }
 
-  VT.ui.setupTours = { stepsFor, startPart, startFromCurrent, welcome, performersChosen, WELCOME_KEY };
+  VT.ui.setupTours = { stepsFor, startPart, startFromCurrent, welcome, performersChosen, typed, WELCOME_KEY };
 })(window);

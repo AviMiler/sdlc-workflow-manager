@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: Setup tours: typing steps (name/id/number) advance only when the field has a value and the user left it (blur) or pressed Enter, not on the first character; `setupTours.typed`.
 - 2026-12-14: QA fix 17 (+35): template-builder inspector applies each valid edit to the session at once (no "החל"); "ביטול" restores the stage/field as opened; an invalid edit keeps the last valid value and shows the message. New fields/stages still use "הוספה".
 - 2026-12-14: QA fix 2: `visibleStages` (compute.js) sorts by `def.order` (stable, missing order last), so current stage, dashboard, CSV and release-gate follow a drag-reordered stage list.
 - 2026-12-14: QA 9/10: a number outside min/max/mustEqual or a text not matching its pattern is still saved, but now shows a Hebrew `form-error` line under the field (live; hidden when valid/empty). Rule in `fieldTypes.valueProblem`; tests in fieldRenderers.test.js.
