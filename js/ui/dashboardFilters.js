@@ -154,6 +154,8 @@
     return {
       el,
       setCounts: (c) => { counts = c; paintSeg(); },
+      /** Selects a view as if its tab was clicked (saved, list redrawn). */
+      setView: (v) => pickView(v),
       redraw: () => { if (!filters.view) filters.view = defaultView(ctx); draw(); }
     };
   }

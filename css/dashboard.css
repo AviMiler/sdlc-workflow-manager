@@ -10,6 +10,9 @@
 .tl { padding: var(--sp-4) var(--sp-5) var(--sp-3-5); margin-bottom: var(--sp-6); background: var(--c-surface-sunken); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
 .tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1-5) var(--sp-3-5); margin-bottom: var(--sp-2-5); }
 .tl-head b { font-size: var(--fs-base); }
+.tl-legend { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-3-5); }
+.tl-body[hidden], .tl-legend[hidden] { display: none; }
+.tl.is-collapsed .tl-head { margin-bottom: 0; }
 .tl-sub { font-size: var(--fs-sm); color: var(--c-muted); }
 .tl-leg { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); color: var(--c-muted); }
 .tl-leg::before, .tl-pill::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-faint); }

@@ -55,6 +55,16 @@
     return [h('div', { class: 'tl-name', title: 'ללא תאריך' }, 'ללא תאריך'), cell];
   }
 
+  const COLLAPSE_KEY = 'vt.timelineCollapsed';
+  /** @returns {boolean} whether the user folded the timeline (localStorage; false when unavailable) */
+  function loadCollapsed() {
+    try { return root.localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) { return false; }
+  }
+  /** @param {boolean} on remembered across loads; storage failures are ignored (a convenience only) */
+  function saveCollapsed(on) {
+    try { root.localStorage.setItem(COLLAPSE_KEY, on ? '1' : '0'); } catch (e) { /* not persisted */ }
+  }
+
   /**
    * @param {Object} ctx @param {Object} model timeline.build result @returns {HTMLElement} the timeline box
    */
@@ -68,12 +78,25 @@
         h('i', { class: 'tl-now', style: pctStyle(model.todayPct), 'aria-hidden': 'true' }),
         lane.pills.map((p) => pillEl(ctx, p)), outEl(ctx, lane.before, 'before'), outEl(ctx, lane.after, 'after'))
       )]), (model.undatedMarks || []).length ? undatedCells(ctx, model.undatedMarks) : null);
-    return h('section', { class: 'box tl', 'aria-label': 'ציר שחרורים' },
-      h('div', { class: 'tl-head' }, h('b', null, 'ציר שחרורים'), h('span', { class: 'tl-sub' }, '7 השבועות הקרובים'), h('span', { class: 'topbar-spacer' }),
-        LEGEND.map((l) => h('span', { class: 'tl-leg ' + l.cls }, l.label))),
-      model.lanes.length || (model.undatedMarks || []).length ? h('div', { class: 'tl-scroll' }, grid) : h('p', { class: 'tl-empty' }, 'אין גירסאות פעילות עם תאריך יעד בסינון הנוכחי.'),
-      null);
+    const body = h('div', { class: 'tl-body' },
+      model.lanes.length || (model.undatedMarks || []).length ? h('div', { class: 'tl-scroll' }, grid) : h('p', { class: 'tl-empty' }, 'אין גירסאות פעילות עם תאריך יעד בסינון הנוכחי.'));
+    const legend = h('span', { class: 'tl-legend' }, LEGEND.map((l) => h('span', { class: 'tl-leg ' + l.cls }, l.label)));
+    const toggle = h('button', { type: 'button', class: 'link-btn tl-toggle', onClick: () => paint(!collapsed, true) });
+    const box = h('section', { class: 'box tl', 'aria-label': 'ציר שחרורים' },
+      h('div', { class: 'tl-head' }, h('b', null, 'ציר שחרורים'), h('span', { class: 'tl-sub' }, '7 השבועות הקרובים'), h('span', { class: 'topbar-spacer' }), legend, toggle), body);
+    let collapsed = loadCollapsed();
+    function paint(on, persist) {
+      collapsed = on;
+      if (persist) saveCollapsed(on);
+      body.hidden = on;
+      legend.hidden = on;
+      box.className = 'box tl' + (on ? ' is-collapsed' : '');
+      toggle.textContent = on ? 'הצגת הציר' : 'קיפול הציר';
+      toggle.setAttribute('aria-expanded', on ? 'false' : 'true');
+    }
+    paint(collapsed, false);
+    return box;
   }
 
-  VT.ui.dashboardTimeline = { createTimeline };
+  VT.ui.dashboardTimeline = { createTimeline, COLLAPSE_KEY };
 })(window);
