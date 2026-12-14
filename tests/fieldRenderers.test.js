@@ -257,15 +257,30 @@ test('approval card: shows the pending state and the role hint; a refused decisi
   assert.match(textOf(r.el), /ממתין/);
 });
 
-test('approval card: after an accepted decision the card shows the new state with the matching badge and keeps the comment', async () => {
+test('approval card: after an accepted decision the whole card is the result (QA 49): big badge, who and when, the comment as text, one undo link back to pending', async () => {
   const r = await setup('approval', { role: 'qa' }, {});
-  r.env.decide = (input) => { r.item.value.data = { decision: input.decision, comment: input.comment }; return { ok: true }; };
+  r.env.decide = (input) => {
+    r.item.value.data = { decision: input.decision, comment: input.comment };
+    r.item.value.by = input.decision === 'pending' ? undefined : { id: 'u1', name: 'דנה' };
+    r.item.value.at = '2026-12-14T09:30:00';
+    return { ok: true };
+  };
   typeInto(findAll(r.el, (n) => n.tag === 'textarea')[0], 'נבדק');
   click(byText(r.el, 'button', 'דחה'));
-  assert.match(textOf(r.el), /נדחה/);
+  assert.match(textOf(r.el), /✕ נדחה/);
+  assert.match(textOf(r.el), /על ידי דנה · 14\/12\/2026 09:30/);
+  assert.match(textOf(r.el), /נבדק/);
   assert.strictEqual(withClass(r.el, 'badge-rejected').length, 1);
   assert.strictEqual(withClass(r.el, 'badge-ok').length, 0);
-  assert.strictEqual(findAll(r.el, (n) => n.tag === 'textarea')[0].value, 'נבדק');
+  assert.strictEqual(withClass(r.el, 'decided').length, 1, 'the card carries the decided class (green / red frame)');
+  assert.strictEqual(findAll(r.el, (n) => n.tag === 'textarea').length, 0, 'no comment box once decided');
+  assert.deepStrictEqual(buttons(r.el).map((b) => textOf(b)), ['ביטול הדחייה'], 'a single undo link, no decision buttons');
+  click(buttons(r.el)[0]);
+  assert.match(textOf(r.el), /ממתין/);
+  assert.ok(byText(r.el, 'button', 'אשר'), 'back to pending: the buttons return');
+  click(byText(r.el, 'button', 'אשר'));
+  assert.deepStrictEqual(buttons(r.el).map((b) => textOf(b)), ['ביטול האישור']);
+  assert.match(textOf(r.el), /✓ אושר/);
 });
 
 test('approval of kind "all": one row per position with "אושר על ידי <name>", enabled only for the slots the user may act for; the hint says every position must approve', async () => {
@@ -274,7 +289,8 @@ test('approval of kind "all": one row per position with "אושר על ידי <n
   assert.match(textOf(r.el), /נדרש אישור של כל התפקידים: QA, DBA/);
   const rows = withClass(r.el, 'approval-slot');
   assert.strictEqual(rows.length, 2);
-  assert.match(textOf(rows[0]), /אושר על ידי דנה/);
+  assert.match(textOf(rows[0]), /✓ אושר/);
+  assert.match(textOf(rows[0]), /על ידי דנה/);
   assert.strictEqual(buttons(rows[0]).length, 0, 'the QA slot is not one of the user slots: its result is text, no buttons');
   assert.ok(buttons(rows[1]).every((b) => !b.disabled));
   click(byText(rows[1], 'button', 'אשר'));
@@ -438,10 +454,23 @@ test('QA 16: a blocked status shows "סיבה: …" from the note of the change 
   r.item.value.note = 'ממתין לסביבה';
   const again = VT_render(r);
   assert.match(textOf(again), /סיבה: ממתין לסביבה/);
-  const a = await setup('approval', { role: 'qa' }, { decision: 'rejected', comment: 'הערה ארוכה מאוד' });
+  const a = await setup('approval', { role: 'qa' }, { decision: 'pending', comment: 'הערה ארוכה מאוד' });
   assert.strictEqual(findAll(a.el, (n) => n.tag === 'textarea').length, 1);
   assert.strictEqual(findAll(a.el, (n) => n.tag === 'textarea')[0].value, 'הערה ארוכה מאוד');
 });
 
 /** Renders the item of a setup() result again (the status editor reads its reason when built). */
 function VT_render(r) { return r.app.VT.ui.fieldRenderers.render(r.item, r.env); }
+
+test('go/no-go and "all" approval slots: a decided slot is the result card with who/when and one undo link (QA 49)', async () => {
+  const stamp = { by: { id: 'u1', name: 'דנה' }, at: '2026-12-14T09:30:00' };
+  const g = await setup('gonogo', { roles: ['qa'] }, {}, { qa: Object.assign({ data: { vote: 'no_go', comment: 'חסר' } }, stamp) });
+  assert.match(textOf(g.el), /✕ No-Go/);
+  assert.match(textOf(g.el), /על ידי דנה · 14\/12\/2026 09:30/);
+  assert.deepStrictEqual(buttons(g.el).map((b) => textOf(b)), ['ביטול ההצבעה']);
+  click(buttons(g.el)[0]);
+  assert.deepStrictEqual(g.calls, [['decide', { entryKey: 'qa', vote: 'pending', comment: '' }]]);
+  const a = await setup('approval', { roles: ['qa'], approvalMode: 'all' }, {}, { qa: Object.assign({ data: { decision: 'approved' } }, stamp) });
+  assert.deepStrictEqual(buttons(a.el).map((b) => textOf(b)), ['ביטול האישור']);
+  assert.strictEqual(withClass(a.el, 'decided').length, 1);
+});

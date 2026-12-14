@@ -148,6 +148,12 @@
 }
 .decision-card.state-ok { border-inline-start-color: var(--c-ok); }
 .decision-card.state-danger { border-inline-start-color: var(--c-danger); }
+.decision.decision-card.decided { padding: var(--sp-3) var(--sp-3-5); border-radius: var(--radius-lg); }
+.decision.decision-card.decided.state-ok { border: 2px solid var(--c-ok); background: var(--bg-ok); }
+.decision.decision-card.decided.state-danger { border: 2px solid var(--c-danger); background: var(--bg-error); }
+.decision-badge { font-size: var(--fs-lg); font-weight: 700; padding: var(--sp-1) var(--sp-3); }
+.decision-by { font-size: var(--fs-sm); color: var(--c-text); }
+.decision-undo { justify-self: start; padding: 0; border: 0; background: none; color: var(--c-primary); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--fs-sm); }
 .decision-card.decision-flat { max-width: none; padding: 0; border: 0; background: transparent; }
 .decision-head { display: flex; align-items: center; gap: var(--sp-2-5); flex-wrap: wrap; }
 .decision-hint { font-size: var(--fs-xs); color: var(--c-muted); }
