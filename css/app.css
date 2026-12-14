@@ -84,7 +84,7 @@
   --c-text: #16191e;
   --c-text-2: #383e48;
   --c-muted: #646b76;
-  --c-faint: #8c929c;
+  --c-faint: #6e7580;
   --c-hover: #f5f7fa;
   --c-pressed: #e8ebef;
   --c-row-hover: #f5f7fa;
@@ -250,7 +250,7 @@
     --c-text: #e8eaee;
     --c-text-2: #c3c7ce;
     --c-muted: #949aa3;
-    --c-faint: #6f757e;
+    --c-faint: #868d98;
     --c-hover: #1d2024;
     --c-pressed: #272a2f;
     --c-row-hover: #1d2024;
@@ -362,7 +362,7 @@
     --c-text: #e8eaee;
     --c-text-2: #c3c7ce;
     --c-muted: #949aa3;
-    --c-faint: #6f757e;
+    --c-faint: #868d98;
     --c-hover: #1d2024;
     --c-pressed: #272a2f;
     --c-row-hover: #1d2024;
@@ -745,6 +745,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
   top: calc(100% + 6px);
   inset-inline-end: 0;
   min-width: 210px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 2 * var(--sp-4)));
   padding: var(--sp-1-5);
   background: var(--c-surface-raised);
   border: 1px solid var(--c-border);
@@ -763,6 +765,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
   width: 100%;
   height: 36px;
   padding: 0 var(--sp-2-5);
+  white-space: nowrap; /* QA 28: the menu is as wide as its longest item */
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -822,7 +825,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .savebar .btn-primary:hover:not(:disabled), .savebar .btn-primary:active:not(:disabled) { background: var(--c-btn-primary-ink); opacity: .9; }
 .savebar .btn:focus-visible { box-shadow: 0 0 0 2px var(--c-btn-primary), 0 0 0 4px var(--c-btn-primary-ink); }
 .savebar-text { font-size: var(--fs-md); font-weight: var(--fw-medium); white-space: nowrap; }
-@media (min-width: 1200px) { .savebar { left: calc(50% + var(--sidedrawer-w, 0px) / 2); } } /* centred on the page beside the docked notebook */
+@media (min-width: 1500px) { .savebar { left: calc(50% + var(--sidedrawer-w, 0px) / 2); } } /* centred on the page beside the docked notebook */
 @keyframes vt-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- health pill (dashboard list, version header, tasks): dot + label ---------- */

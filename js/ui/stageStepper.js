@@ -25,7 +25,15 @@
       return { id: s.id, title: s.def.title, n, btn, iconSlot, small, badge, li: h('li', { class: 'pipe-item' }, btn), shownIcon: null };
     });
     const cap = h('p', { class: 'pipe-cap' });
-    const el = h('nav', { class: 'pipe no-print', 'aria-label': 'שלבי התהליך' }, cap, h('ol', { class: 'pipe-list' }, steps.map((x) => x.li)));
+    const list = h('ol', { class: 'pipe-list' }, steps.map((x) => x.li));
+    const el = h('nav', { class: 'pipe no-print', 'aria-label': 'שלבי התהליך' }, cap, list);
+    let shownCurrent; // the stage the strip was last scrolled to (QA 21)
+
+    /** When the strip scrolls sideways (narrow sheet), brings the current stage into view, centred; a no-op where it does not scroll or the browser lacks scrollIntoView. block 'nearest' keeps the page from moving up or down. */
+    function revealCurrent(step) {
+      if (!step || !step.btn.scrollIntoView || !(list.scrollWidth > list.clientWidth)) return;
+      step.btn.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
 
     function update(currentId, marks) {
       let done = 0;
@@ -51,10 +59,11 @@
         if (parts.length) x.badge.setAttribute('aria-label', parts.join(', ')); else x.badge.removeAttribute('aria-label');
         x.btn.setAttribute('aria-label', 'שלב ' + x.n + ': ' + x.title + ' (' + (STATE_TEXT[state] || state) + ')' + (parts.length ? ', ' + parts.join(', ') : ''));
       });
+      if (currentId !== shownCurrent) { shownCurrent = currentId; revealCurrent(steps.find((x) => x.id === currentId)); }
       cap.textContent = done + ' מתוך ' + steps.length + ' שלבים הושלמו';
     }
     update(o.currentId, o.marks);
-    return { el, update };
+    return { el, update, revealCurrent: () => revealCurrent(steps.find((x) => x.id === shownCurrent)) };
   }
 
   const VT = (root.VT = root.VT || {});

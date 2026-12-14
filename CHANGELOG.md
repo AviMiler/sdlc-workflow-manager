@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA layout fixes 8/19/20/21/28/32/37: notebook docks from 1500px, sheet padding under a shown save bar, list tables scroll inside the field (sticky actions, wide main column), stage strip scrolls to current, notebook button in header <1000px, wider ⋯ menu, darker --c-faint. Not browser-tested.
 - 2026-12-14: QA fix 17 (+35): template-builder inspector applies each valid edit to the session at once (no "החל"); "ביטול" restores the stage/field as opened; an invalid edit keeps the last valid value and shows the message. New fields/stages still use "הוספה".
 - 2026-12-14: QA fixes 1/6/7 (owner decisions in `docs/QA_DECISIONS_2026-12-14.md`): edits typed during a save stay dirty (`session.accept(saved, sent)`); read-only list tables wrap long text; number inputs report on every keystroke so Ctrl+S saves them.
 - 2026-12-14: QA report `docs/QA_FINDINGS_2026-12-14.md` (Chromium run on OPFS + code review): logic bugs, per-field-type UI check of all 25 types, layout/flow issues and UX suggestions. Findings only, nothing fixed. 1631 tests.

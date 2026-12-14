@@ -301,15 +301,15 @@ test('row actions stay in the DOM and focusable (revealed by hover and focus-wit
   assert.doesNotMatch(css.slice(css.indexOf('.row-hover-actions,')), /^[^}]*display:\s*none/);
 });
 
-test('clampWidth keeps the width between the minimum and the smaller of the maximum and 40% of the window (90% under 1200px, where the pane overlays)', async () => {
+test('clampWidth keeps the width between the minimum and the smaller of the maximum and 40% of the window (90% under 1500px, where the pane overlays)', async () => {
   const SD = (await bootSignedIn()).VT.ui.sideDrawer; // the real module, with its exported limits
   assert.strictEqual(SD.clampWidth(10, 1600), SD.MIN_WIDTH);
   assert.strictEqual(SD.clampWidth(5000, 3000), SD.MAX_WIDTH);
   assert.strictEqual(SD.clampWidth(700, 2000), 700);
   assert.strictEqual(SD.clampWidth(700, 1600), 640, 'docked: 40% of the window, so the page keeps its room');
   assert.strictEqual(SD.clampWidth(900, 800), 720, '90% of a narrow window');
-  assert.strictEqual(SD.clampWidth(900, 1100), 900, 'between 900 and 1200 the pane overlays too: up to 90% of the window');
-  assert.strictEqual(SD.clampWidth(900, 1200), 480, 'from 1200 up it docks, so 40%');
+  assert.strictEqual(SD.clampWidth(900, 1100), 900, 'between 900 and 1500 the pane overlays too: up to 90% of the window');
+  assert.strictEqual(SD.clampWidth(900, 1500), 600, 'from 1500 up it docks, so 40%');
   assert.strictEqual(SD.clampWidth(NaN, 2400), SD.DEFAULT_WIDTH);
   assert.strictEqual(SD.clampWidth(500, 300), 270, 'a very narrow window wins over the minimum');
 });
