@@ -234,7 +234,7 @@
       if (view.details) view.details.destroy();
       view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
       });
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });

@@ -150,7 +150,15 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
   .vbody { grid-template-columns: minmax(0, 1fr); }
   .pipe { position: static; padding: var(--sp-3-5) 0 var(--sp-1); }
   .pipe-cap { display: none; }
-  .pipe-list { display: flex; gap: var(--sp-1-5); overflow-x: auto; padding-bottom: var(--sp-1); }
+  .pipe-list {
+    display: flex; gap: var(--sp-1-5); overflow-x: auto; padding-bottom: var(--sp-1);
+    /* QA 21: edge shadows show that the strip scrolls (they follow the scroll position) */
+    background:
+      linear-gradient(to right, var(--c-surface) 30%, transparent) 0 0 / 32px 100% local no-repeat,
+      linear-gradient(to left, var(--c-surface) 30%, transparent) 100% 0 / 32px 100% local no-repeat,
+      radial-gradient(farthest-side at 0 50%, var(--c-border-strong), transparent) 0 0 / 12px 100% scroll no-repeat,
+      radial-gradient(farthest-side at 100% 50%, var(--c-border-strong), transparent) 100% 0 / 12px 100% scroll no-repeat;
+  }
   .pipe-item { flex: none; }
   .pipe-item:not(:last-child)::after { display: none; }
   .pipe-step { min-height: 44px; border: 1px solid var(--c-border); white-space: nowrap; }
@@ -191,6 +199,12 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .sidedrawer-handle:hover { background: var(--c-hover); }
 .sidedrawer-handle.is-open { display: none; } /* open: the pane's own close button replaces it */
 .sidedrawer-handle .icon { transform: rotate(90deg); color: currentColor; }
+/* QA 21: the header's small notebook button is for narrow windows only; there it replaces the edge tab, which would cover page content */
+.vh-notebook-btn { display: none; }
+@media (max-width: 999px) {
+  .sidedrawer-handle { display: none; }
+  .vh-notebook-btn { display: inline-flex; }
+}
 .sidedrawer {
   position: fixed;
   top: var(--sheet-gap);
@@ -214,7 +228,7 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
   .sidedrawer { animation: none; }
   .sidedrawer-handle { transition: none; }
 }
-@media (max-width: 1199px) {
+@media (max-width: 1499px) {
   /* narrow windows (the same breakpoint as the sheet margin in shell.css): the pane is a card on top of the page (above the rail strip and the floating save bar), never squeezing the page */
   .sidedrawer { z-index: 75; max-width: 90vw; box-shadow: var(--shadow-lg); } /* above the floating save bar (70): the pane's own footer does the same job */
 }

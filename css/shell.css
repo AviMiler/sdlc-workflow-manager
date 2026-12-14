@@ -129,12 +129,12 @@ body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
   background: var(--c-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sheet);
-  /* docked team notebook (js/ui/sideDrawer.js): while its card is open the sheet starts after the card's width plus one more gap (the pane is on the physical left); under 1200px the pane overlays instead (the sheet would be left with less than ~600px, too narrow for the version page, team and structure tabs) */
+  /* docked team notebook (js/ui/sideDrawer.js): while its card is open the sheet starts after the card's width plus one more gap (the pane is on the physical left); under 1500px the pane overlays instead (the sheet would be left with too little room for the page at 1366px: ~560px, too narrow for the version page, team and structure tabs) */
   margin-left: calc(var(--sheet-gap) * (1 + var(--sidedrawer-open, 0)) + var(--sidedrawer-w, 0px));
   transition: margin-left var(--t) var(--ease);
   container: sheet / inline-size; /* version-page layouts react to the room the SHEET has (rail, docked notebook), not to the window; it does not turn position:fixed children into sheet-relative ones */
 }
-@media (max-width: 1199px) { .sheet-host { margin-left: var(--sheet-gap); } }
+@media (max-width: 1499px) { .sheet-host { margin-left: var(--sheet-gap); } }
 @media (prefers-reduced-motion: reduce) { .sheet-host { transition: none; } }
 /* sign-in / folder screens: no rail, no sheet chrome */
 body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; height: 100dvh; background: none; border-radius: 0; box-shadow: none; }
@@ -328,7 +328,8 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
   .tabs { flex-direction: row; }
   .tab { flex: none; width: auto; padding: 0 var(--sp-3); }
   .tab .icon, .tab::after, .rail-group, .rail-systems { display: none; }
-  .rail-me { flex: none; margin-inline-start: auto; padding: 0; }
+  .rail-me { flex: none; position: sticky; inset-inline-end: 0; z-index: 1; margin-inline-start: auto; padding: 0 0 0 var(--sp-1); background: var(--c-bg); } /* QA 21: the user button (avatar only) stays on the strip's inline-end edge instead of scrolling out of sight */
+  .user-btn { flex: none; }
   .user-btn { width: auto; min-height: 0; padding: var(--sp-1); }
   .user-btn-text { display: none; }
   .user-menu.is-up { position: fixed; top: 60px; bottom: auto; inset-inline-start: auto; inset-inline-end: var(--sp-2); }
@@ -341,6 +342,11 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
 .permissions-bars { position: fixed; bottom: var(--sp-5); left: 50%; translate: -50% 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
 .permissions-bars .savebar { position: static; translate: none; animation: none; }
 .savebar[hidden] { display: none; }
+/* QA 20: while a floating save bar is shown the sheet keeps room equal to the bar (54px) + its bottom gap + a breath, so the last controls stay reachable; the permissions screen stacks up to three bars (each +62px) */
+:root { --savebar-room: calc(54px + var(--sp-5) + var(--sp-4)); }
+.sheet-host:has(.savebar:not([hidden]):not(.savebar-inline)) { padding-bottom: var(--savebar-room); }
+.sheet-host:has(.permissions-bars .savebar:not([hidden]) ~ .savebar:not([hidden])) { padding-bottom: calc(var(--savebar-room) + 62px); }
+.sheet-host:has(.permissions-bars .savebar:not([hidden]) ~ .savebar:not([hidden]) ~ .savebar:not([hidden])) { padding-bottom: calc(var(--savebar-room) + 124px); }
 .no-access { max-width: 640px; }
 .perm-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius-lg); }
 

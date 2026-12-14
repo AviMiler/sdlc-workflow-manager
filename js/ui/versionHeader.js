@@ -41,7 +41,8 @@
     const items = [];
     if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
     if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
-    const actions = h('div', { class: 'vh-actions no-print' }, o.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null, detailsBtn,
+    const notebookBtn = o.onOpenNotebook ? h('button', { type: 'button', class: 'btn btn-icon vh-notebook-btn', title: 'מחברת צוות', 'aria-label': 'מחברת צוות', onClick: () => o.onOpenNotebook() }, C.icon('flow')) : null; // shown by css only under 1000px, where it replaces the edge tab
+    const actions = h('div', { class: 'vh-actions no-print' }, o.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null, notebookBtn, detailsBtn,
       items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
 
     const fact = (label, value) => h('div', { class: 'vh-fact' }, h('dt', null, label), h('dd', null, value));
@@ -85,7 +86,7 @@
     }
     update();
     const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, h('span', { class: 'vh-progress' }, ringSlot, progressText), h('span', { class: 'topbar-spacer' }), actions), facts);
-    return { el, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn };
+    return { el, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
   }
 
   const VT = (root.VT = root.VT || {});

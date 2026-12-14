@@ -286,8 +286,25 @@
 .lw-table td.lw-kind-bool { width: 1%; text-align: center; }
 .lw-table td.lw-kind-number input { min-width: 70px; }
 .lw-actions { width: 1%; white-space: nowrap; }
+/* QA 8: a wide table scrolls sideways INSIDE its field (the wrapper may not grow past the field), shadows on the scrolling edges show there is more, and the actions column stays in view on the inline-end edge */
+.lw-screen, .lw-screen > .table-wrap { min-width: 0; max-width: 100%; }
+.lw-screen > .table-wrap {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--c-surface) 30%, transparent) 0 0 / 32px 100% local no-repeat,
+    linear-gradient(to left, var(--c-surface) 30%, transparent) 100% 0 / 32px 100% local no-repeat,
+    radial-gradient(farthest-side at 0 50%, var(--c-border-strong), transparent) 0 0 / 12px 100% scroll no-repeat,
+    radial-gradient(farthest-side at 100% 50%, var(--c-border-strong), transparent) 100% 0 / 12px 100% scroll no-repeat,
+    var(--c-surface);
+}
+.lw-table td.lw-actions, .lw-table th.lw-actions { position: sticky; inset-inline-end: 0; box-shadow: inset 1px 0 0 var(--c-border-subtle); }
+.lw-table td.lw-actions { z-index: 1; background: var(--c-surface); }
+.lw-table th.lw-actions { z-index: 3; }
+/* QA 37: the main text column takes the room, the short ones (date, number, person, choice, tick) stay tight */
+.lw-table td.lw-main, .lw-table th.lw-main { width: 60%; min-width: 260px; }
+.lw-table td:not(.lw-main):not(.lw-kind-text):not(.lw-kind-link):not(.lw-kind-url):not(.lw-actions) { width: 1%; white-space: nowrap; }
 .lw-url { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.lw-row.is-hidden td { opacity: .55; }
+.lw-row.is-hidden td:not(.lw-actions) { opacity: .55; }
 .lw-row.is-closed td { color: var(--c-muted); }
 .lw-row.lw-sev-high { box-shadow: inset 3px 0 0 var(--c-danger); }
 .lw-row.lw-sev-medium { box-shadow: inset 3px 0 0 var(--c-warn-accent); }
