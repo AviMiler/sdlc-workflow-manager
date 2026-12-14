@@ -215,8 +215,8 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
 
   click(byText(rowOf('qa'), 'button', 'מחיקה'));
   await flush();
-  assert.strictEqual(app.errorToasts().length, 1);
-  assert.match(app.errorToasts()[0], /הסתרה/);
+  assert.strictEqual(app.errorToasts().length, 0, 'QA 52: the error is a line in the card, not a toast');
+  assert.match(textOf(app.$('view')), /הסתרה/);
   assert.ok(rowOf('qa'), 'the role in use is still listed');
 
   typeInto(inputs(view).find((n) => n.attrs.placeholder === 'מזהה (למשל team_lead)'), 'legal');
