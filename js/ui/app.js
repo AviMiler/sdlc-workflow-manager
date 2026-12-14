@@ -18,7 +18,7 @@
    * @property {()=>string} now current time as ISO string
    * @property {(name:string, params?:Object)=>Promise<void>} nav switch view (asks first when there are unsaved edits)
    * @property {(path:string, session:Object, extra?:Object)=>Promise<Object>} save saveFlow.runSave with store/actor filled in; resolves to the SaveOutcome
-   * @property {(session:Object)=>void} trackSession include a session in the unsaved-changes guard
+   * @property {(session:Object, save?:()=>(void|Promise<void>))=>void} trackSession include a session in the unsaved-changes guard; `save` (the view's own save) lets the leave dialog offer "שמירה ומעבר"
    * @property {(session:Object)=>void} untrackSession
    * @property {()=>Promise<void>} reloadConfig re-read settings.json and users.json (and the permissions file) into ctx
    * @property {Object|null} perms permissions document (config/permissions.json), null when missing or unusable
@@ -76,6 +76,27 @@
   }
 
   /**
+   * The leave dialog. "שמירה ומעבר" (offered when every unsaved session has a save) saves first and leaves only if nothing is left unsaved (a conflict or a refused save keeps the user here).
+   * @returns {Promise<boolean>} true when the user may leave
+   */
+  async function confirmLeave() {
+    const title = 'שינויים שלא נשמרו';
+    if (!router.canSaveUnsaved()) return VT.ui.modal.confirm(title, 'יש שינויים שלא נשמרו. לעזוב את המסך ולאבד אותם?', { okLabel: 'עזיבה ללא שמירה', danger: true });
+    const choice = await VT.ui.modal.open({
+      title, body: h('p', { style: { whiteSpace: 'pre-wrap' } }, 'יש שינויים שלא נשמרו. לשמור אותם ולעבור, או לעזוב ולאבד אותם?'),
+      buttons: [{ label: 'שמירה ומעבר', kind: 'primary', value: 'save' }, { label: 'עזיבה ללא שמירה', kind: 'danger', value: 'discard' }, { label: 'ביטול', value: 'stay' }]
+    });
+    if (choice === 'discard') return true;
+    if (choice !== 'save') return false;
+    try {
+      return await router.saveUnsaved();
+    } catch (e) {
+      toast.reportError('שמירה', e);
+      return false;
+    }
+  }
+
+  /**
    * Switches to a registered view and records it in the URL hash. Refuses (returns false) if the user declines to drop unsaved edits.
    * @param {string} name @param {Object} params @param {'push'|'replace'|'none'} mode how the hash is written after a successful render
    * @returns {Promise<boolean>} false only when nothing was switched (unknown view, or the user declined to drop unsaved edits)
@@ -83,7 +104,7 @@
   async function navigate(name, params, mode) {
     const render = router.getView(name);
     if (!render) { toast.show('error', 'מסך לא קיים: ' + name); return false; }
-    if (router.hasUnsaved() && !(await VT.ui.modal.confirm('שינויים שלא נשמרו', 'יש שינויים שלא נשמרו. לעזוב את המסך ולאבד אותם?', { okLabel: 'עזיבה ללא שמירה', danger: true }))) return false;
+    if (router.hasUnsaved() && !(await confirmLeave())) return false;
     runCleanup();
     const token = ++state.token;
     const container = $('view');

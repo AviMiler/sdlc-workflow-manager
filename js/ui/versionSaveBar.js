@@ -1,4 +1,4 @@
-// Save bar of the version page: "N שינויים לא שמורים", "ביטול" (asks first, then the host drops every pending edit) and "שמור". The floating bar (form and team tabs) carries data-shortcut="save" for Ctrl+S; its inline variant is the footer of a side drawer and has no shortcut mark, so Ctrl+S always finds one button.
+// Save bar of the version page: "N שינויים שלא נשמרו", "ביטול" (asks first, then the host drops every pending edit) and "שמור". The floating bar (form and team tabs) carries data-shortcut="save" for Ctrl+S; its inline variant is the footer of a side drawer and has no shortcut mark, so Ctrl+S always finds one button.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -6,8 +6,8 @@
   const modal = root.VT.ui.modal;
   const toast = root.VT.ui.toast;
 
-  /** @param {number} n @returns {string} "שינוי אחד לא שמור" / "N שינויים לא שמורים" */
-  const countText = (n) => (n === 1 ? 'שינוי אחד לא שמור' : n + ' שינויים לא שמורים');
+  /** @param {number} n @returns {string} "שינוי אחד שלא נשמר" / "N שינויים שלא נשמרו" */
+  const countText = (n) => (n === 1 ? 'שינוי אחד שלא נשמר' : n + ' שינויים שלא נשמרו');
 
   /**
    * @param {{session:Object, onSave:()=>void, onDiscard:()=>void, inline?:boolean, countOf?:(session:Object)=>number, discardText?:string}} o onSave runs from the "שמור" button (the host guards errors); onDiscard runs after the user confirmed;

@@ -69,7 +69,7 @@
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
-    ctx.trackSession(session);
+    ctx.trackSession(session, () => save());
     /** What the signed-in user may do in this version right now (membership can change when the file is refreshed). */
     const perm = () => {
       const scope = root.VT.ui.access.versionScope(session.working);

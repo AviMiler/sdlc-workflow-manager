@@ -135,6 +135,32 @@ test('back with unsaved edits: declining the confirm restores the previous hash 
   assert.ok(!onVersionForm(app));
 });
 
+test('leave dialog with a saver offers "שמירה ומעבר": it saves, then leaves; a save that leaves edits keeps the user here (QA 38)', async () => {
+  const app = await signedInWithVersion();
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  const here = app.win.location.hash;
+  const flag = { dirty: true };
+  let saves = 0;
+  let fixes = false;
+  app.VT.ui.router.trackSession({ isDirty: () => flag.dirty }, async () => { saves++; if (fixes) flag.dirty = false; });
+
+  await goHash(app, '#/templates');
+  assert.ok(modalOpen(app));
+  click(modalBtn(app, 'שמירה ומעבר'));
+  await flush();
+  assert.strictEqual(saves, 1);
+  assert.strictEqual(app.win.location.hash, here, 'save did not clear the edits: still here');
+  assert.ok(onVersionForm(app));
+
+  fixes = true;
+  await goHash(app, '#/templates');
+  click(modalBtn(app, 'שמירה ומעבר'));
+  await flush();
+  assert.strictEqual(saves, 2);
+  assert.strictEqual(app.win.location.hash, '#/templates');
+  assert.ok(!onVersionForm(app));
+});
+
 test('switchUser goes to the dashboard and records it', async () => {
   const app = await bootSignedIn();
   click(tab(app, 'תבניות'));

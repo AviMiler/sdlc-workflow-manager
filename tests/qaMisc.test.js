@@ -67,7 +67,7 @@ async function openVersion(items) {
 }
 const rowOf = (app, label) => findAll(app.$('view'), (n) => hasCls(n, 'field-row') && n.tag === 'div' && textOf(n).indexOf(label) !== -1)[0];
 
-test('QA 26: an unsaved field shows "שינוי שלך, טרם נשמר" in place of the "updated by" line', async () => {
+test('QA 26: an unsaved field shows "לא נשמר" in place of the "updated by" line', async () => {
   const it = item('itm_text0001', 'text', 'שדה טקסט');
   it.value = E.newElement({ data: { text: 'ישן' }, na: null, dueDate: null }, DANA, T0);
   const app = await openVersion([it]);
@@ -76,7 +76,7 @@ test('QA 26: an unsaved field shows "שינוי שלך, טרם נשמר" in plac
   assert.ok(note().hidden && !updated().hidden, 'clean: the updated line');
   H.typeInto(H.inputs(rowOf(app, 'שדה טקסט')).find((n) => n.attrs.type === 'text'), 'חדש');
   assert.ok(!note().hidden && updated().hidden, 'dirty: the unsaved note only');
-  assert.strictEqual(textOf(note()), 'שינוי שלך, טרם נשמר');
+  assert.strictEqual(textOf(note()), 'לא נשמר');
 });
 
 // ---- dashboard / create / rail (world of permWorld, as rail.test.js) ----

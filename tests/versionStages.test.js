@@ -133,9 +133,9 @@ test('the save bar counts the changes (one per field and meta key) and "ביטו
   const app = await openVersion();
   assert.ok(savebar(app).hidden);
   typeInto(textIn(rowOf(app, 'Branch')), 'x');
-  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), 'שינוי אחד לא שמור');
+  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), 'שינוי אחד שלא נשמר');
   typeInto(H.inputs(formRow(app.$('view'), 'שם'))[0], 'שם חדש');
-  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), '2 שינויים לא שמורים');
+  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), '2 שינויים שלא נשמרו');
   assert.ok(!savebar(app).hidden);
   click(byText(savebar(app), 'button', 'ביטול'));
   await flush();
@@ -165,7 +165,7 @@ test('the details drawer holds every meta field and the status; it opens from "�
   assert.ok(!wrap.hidden);
   typeInto(H.inputs(formRow(wrap, 'שם'))[0], 'שם חדש');
   assert.ok(has(formRow(wrap, 'שם'), 'dirty'));
-  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), 'שינוי אחד לא שמור');
+  assert.strictEqual(textOf(ofClass(savebar(app), 'savebar-text')[0]), 'שינוי אחד שלא נשמר');
   assert.ok(!ofClass(ofClass(app.$('view'), 'vh')[0], 'dirty-dot')[0].hidden, 'the button shows that the details have unsaved changes');
   click(byText(wrap, 'button', 'סגירה'));
   assert.ok(wrap.hidden);

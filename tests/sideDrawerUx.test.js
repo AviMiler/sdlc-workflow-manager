@@ -121,7 +121,7 @@ test('the pane footer shows only the notebook\'s OWN pending items (side lists, 
   assert.strictEqual(ofClass(view(app), 'savebar').filter((n) => !cls(n, 'savebar-inline')).some((n) => !n.hidden), true);
   await addPaneList(app, 'רשימה');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), 'שינוי אחד לא שמור', 'counts the list only, not the name edit');
+  assert.strictEqual(footerText(app), 'שינוי אחד שלא נשמר', 'counts the list only, not the name edit');
   assert.strictEqual(app.session.dirtyPaths().length, 2);
 });
 
@@ -139,7 +139,7 @@ test('the footer stays visible on the "מסכים" tab and counts screens too; i
   H.typeInto(findAll(panelOf(app, 'screens-panel'), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם המסך')[0], 'קופה');
   H.typeInto(findAll(panelOf(app, 'screens-panel'), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'כתובת המסך')[0], 'https://pos.example');
   click(byText(panelOf(app, 'screens-panel'), 'button', 'שמירה'));
-  assert.strictEqual(footerText(app), '2 שינויים לא שמורים');
+  assert.strictEqual(footerText(app), '2 שינויים שלא נשמרו');
   const disk = app.mem.peek('versions/' + VFILE);
   disk.meta.notes.value = 'שונה על ידי אחר';
   disk.meta.notes.rev = 5;
@@ -148,7 +148,7 @@ test('the footer stays visible on the "מסכים" tab and counts screens too; i
   await flush();
   assert.strictEqual(app.session.base.meta.notes.value, 'שונה על ידי אחר', 'the form was redrawn from the new file');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), '2 שינויים לא שמורים', 'my pending notebook edits are still there');
+  assert.strictEqual(footerText(app), '2 שינויים שלא נשמרו', 'my pending notebook edits are still there');
 });
 
 test('footer "שמור" runs the page\'s session save (everything pending is written) and the footer hides afterwards', async () => {
@@ -188,7 +188,7 @@ test('footer save error path: a failed write keeps every edit pending, shows the
   await flush();
   assert.ok(app.errorToasts().length >= 1, 'the failure is shown, never silent');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), 'שינוי אחד לא שמור');
+  assert.strictEqual(footerText(app), 'שינוי אחד שלא נשמר');
   assert.strictEqual(app.session.dirtyPaths().length, 1);
   app.mem.hooks.failWrite = null;
   click(byText(footer(app), 'button', 'שמירה'));
