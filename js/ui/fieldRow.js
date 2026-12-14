@@ -167,7 +167,7 @@
     const updated = h('span', { class: 'field-updated' });
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
-    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'שינוי שלך, טרם נשמר');
+    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'לא נשמר');
     const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
     const dueChip = h('span', { class: 'due-chip', hidden: true });
     const markSlot = h('span', { class: 'field-mark' });

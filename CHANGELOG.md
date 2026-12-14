@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA 38 (+26 wording): the leave dialog offers "שמירה ומעבר" (`trackSession(session, save)`, `router.canSaveUnsaved/saveUnsaved`; a failed or conflicting save keeps the user on the screen); uniform wording: bar "N שינויים שלא נשמרו", per-field note "לא נשמר". Bottom spacing is item 20 (done earlier).
 - 2026-12-14: Setup tours: typing steps (name/id/number) advance only when the field has a value and the user left it (blur) or pressed Enter, not on the first character; `setupTours.typed`.
 - 2026-12-14: QA fixes 11-16: approval 'all' cards styled like go/no-go; test-results warnings + wider tiles; formatted dates in read-only/'יעד'; wide text field with tooltip; link Enter/Escape, 'לא לחיץ' note, tooltip; 'סיבה:' under blocked status; growing approval comment. Not browser-tested.
 - 2026-12-14: QA small fixes 4/22-27/29-31: archive year local, name tooltip, link placeholder, team heading outside form-grid, my-tasks counter after save, dirty row wording, save closes error toasts, guide text, no Jira field in default template, timeline 'ללא תאריך' row. 1650 tests.

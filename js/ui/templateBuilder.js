@@ -180,7 +180,7 @@
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.edit');
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
-    ctx.trackSession(session);
+    ctx.trackSession(session, () => save());
     const title = h('h2', null);
     const updateStatus = () => { title.textContent = 'עריכת תבנית: ' + session.get('def').name; };
 

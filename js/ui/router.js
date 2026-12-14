@@ -15,6 +15,7 @@
   function createRouter() {
     const views = {};
     const sessions = [];
+    const savers = new Map(); // session -> save function (optional: lets the leave dialog offer "שמירה ומעבר")
 
     /** @param {string} name view id (e.g. 'dashboard') @param {ViewRender} render replaces any earlier registration of the same name */
     function registerView(name, render) {
@@ -28,16 +29,19 @@
       return Object.prototype.hasOwnProperty.call(views, name) ? views[name] : null;
     }
 
-    /** @param {{isDirty:()=>boolean}} session add to the leave guard */
-    function trackSession(session) {
+    /** @param {{isDirty:()=>boolean}} session add to the leave guard @param {()=>(void|Promise<void>)} [save] the owner's save for this session (the leave dialog's "שמירה ומעבר") */
+    function trackSession(session, save) {
       if (!session || typeof session.isDirty !== 'function') throw new Error('trackSession: session must have isDirty()');
+      if (save !== undefined && typeof save !== 'function') throw new Error('trackSession: save must be a function');
       if (sessions.indexOf(session) === -1) sessions.push(session);
+      if (save) savers.set(session, save);
     }
 
     /** @param {Object} session */
     function untrackSession(session) {
       const i = sessions.indexOf(session);
       if (i !== -1) sessions.splice(i, 1);
+      savers.delete(session);
     }
 
     /** @returns {Object[]} tracked sessions that currently have unsaved edits */
@@ -45,9 +49,29 @@
       return sessions.filter((s) => s.isDirty());
     }
 
+    /** @returns {boolean} true when every session with unsaved edits has a save function (so "שמירה ומעבר" can be offered) */
+    function canSaveUnsaved() {
+      const dirty = unsavedSessions();
+      return dirty.length > 0 && dirty.every((s) => savers.has(s));
+    }
+
+    /**
+     * Runs the save of every session with unsaved edits, one after the other. A failed or refused save (conflict, validation) leaves its session dirty and stops the run.
+     * @returns {Promise<boolean>} true only when nothing is left unsaved afterwards
+     */
+    async function saveUnsaved() {
+      for (const s of unsavedSessions()) {
+        const save = savers.get(s);
+        if (!save) return false;
+        await save();
+        if (s.isDirty()) return false;
+      }
+      return !unsavedSessions().length;
+    }
+
     return {
       registerView, getView, viewNames: () => Object.keys(views),
-      trackSession, untrackSession, unsavedSessions, hasUnsaved: () => unsavedSessions().length > 0
+      trackSession, untrackSession, unsavedSessions, hasUnsaved: () => unsavedSessions().length > 0, canSaveUnsaved, saveUnsaved
     };
   }
 

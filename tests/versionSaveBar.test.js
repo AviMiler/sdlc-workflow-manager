@@ -35,10 +35,10 @@ test('the count text and visibility follow the pending edits and the host\'s vis
   Object.assign(session.dirty, sessionWith(1).dirty);
   bar.update(true);
   assert.strictEqual(bar.el.hidden, false);
-  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), 'שינוי אחד לא שמור');
+  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), 'שינוי אחד שלא נשמר');
   Object.assign(session.dirty, sessionWith(3).dirty);
   bar.update(true);
-  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), '3 שינויים לא שמורים');
+  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), '3 שינויים שלא נשמרו');
   assert.strictEqual(bar.saveBtn.disabled, false);
   bar.update(false);
   assert.strictEqual(bar.el.hidden, true, 'the host hides it (read-only)');
@@ -69,7 +69,7 @@ test('countOf narrows what the bar counts and shows for (the notebook footer ign
   const only = (s) => Object.keys(s.dirty).filter((p) => p.indexOf('sidelist:') === 0).length;
   const bar = app.VT.ui.versionSaveBar.create({ session, inline: true, countOf: only, discardText: 'שאלה מותאמת', onSave() {}, onDiscard() {} });
   bar.update(true);
-  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), 'שינוי אחד לא שמור', 'two pending, one counted');
+  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), 'שינוי אחד שלא נשמר', 'two pending, one counted');
   delete session.dirty['sidelist:lst_aaaaaaaa'];
   bar.update(true);
   assert.strictEqual(bar.el.hidden, true, 'only a foreign edit is pending: hidden');

@@ -48,7 +48,7 @@
   /** View renderer for the 'settings' tab. @param {HTMLElement} container @param {Object} ctx @returns {function():void} cleanup */
   function render(container, ctx) {
     const session = S.createSession(ctx.settings, { actor: ctx.user, now: ctx.now });
-    ctx.trackSession(session);
+    ctx.trackSession(session, () => save());
     const readOnly = !!ctx.readOnly;
     const A = root.VT.ui.access;
     const productsReadOnly = readOnly || !A.can(ctx, 'products.manage');

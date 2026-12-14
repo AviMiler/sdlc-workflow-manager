@@ -84,3 +84,24 @@ test('an untracked session no longer counts, and tracking the same session twice
 test('trackSession rejects an object that cannot report unsaved edits', () => {
   assert.throws(() => createRouter().trackSession({}), /isDirty/);
 });
+
+test('saveUnsaved runs each dirty session\'s save in order; a session still dirty afterwards stops the run (QA 38)', async () => {
+  const r = createRouter();
+  const a = { value: true }; const b = { value: true };
+  const order = [];
+  r.trackSession(fakeSession(a), async () => { order.push('a'); a.value = false; });
+  r.trackSession(fakeSession(b), async () => { order.push('b'); });
+  assert.strictEqual(r.canSaveUnsaved(), true);
+  assert.strictEqual(await r.saveUnsaved(), false, 'b stayed dirty (e.g. a conflict)');
+  assert.deepStrictEqual(order, ['a', 'b']);
+});
+
+test('canSaveUnsaved is false when a dirty session has no save, and when nothing is dirty; trackSession rejects a non-function save', () => {
+  const r = createRouter();
+  const d = { value: true };
+  r.trackSession(fakeSession(d));
+  assert.strictEqual(r.canSaveUnsaved(), false);
+  d.value = false;
+  assert.strictEqual(r.canSaveUnsaved(), false);
+  assert.throws(() => r.trackSession(fakeSession({ value: false }), 'x'), /save/);
+});
