@@ -66,7 +66,7 @@
     const { body, selection } = buildBody(diff);
     const choice = await modal.open({
       title: 'משיכת שדות חדשים מהתבנית', body, width: '640px',
-      buttons: [{ label: 'הוסף את הנבחרים', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      buttons: [{ label: 'הוספת הנבחרים', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       result: (v) => (v === 'ok' ? selection() : null)
     });
     if (!choice) return false;

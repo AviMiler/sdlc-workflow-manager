@@ -114,7 +114,7 @@ test('settings: editing the checkboxes and the days and saving writes riskRule o
   days(a).value = '21';
   (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   await H.flush();
-  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמור')[0]);
+  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמירה')[0]);
   await H.flush();
   const saved = app.mem.peek('config/settings.json').products.list;
   assert.deepStrictEqual(saved.find((p) => p.id === W.PRD_A).riskRule, { blocked: false, soon: true, soonDays: 21 });
@@ -158,7 +158,7 @@ test('settings: an invalid stored rule shows as the default (both checked, 7 day
   days(a).value = '9';
   (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   await H.flush();
-  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמור')[0]);
+  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמירה')[0]);
   await H.flush();
   assert.deepStrictEqual(app.errorToasts(), []);
   assert.deepStrictEqual(app.mem.peek('config/settings.json').products.list.find((p) => p.id === W.PRD_A).riskRule, { blocked: true, soon: true, soonDays: 9 });
@@ -171,7 +171,7 @@ test('settings: renaming ANOTHER system while one has a corrupt stored rule stil
   const row = findAll(W.cardOf(app, 'מערכות'), (n) => n.tag === 'tr' && textOf(n).indexOf('חיוב') !== -1)[0];
   H.click(findAll(row, (n) => n.tag === 'button' && textOf(n).trim() === 'שינוי שם')[0]);
   await H.flush();
-  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמור')[0]);
+  H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמירה')[0]);
   await H.flush();
   assert.deepStrictEqual(app.errorToasts(), []);
   const list = app.mem.peek('config/settings.json').products.list;

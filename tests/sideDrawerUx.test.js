@@ -156,7 +156,7 @@ test('footer "שמור" runs the page\'s session save (everything pending is wri
   click(handle(app));
   H.typeInto(nameBox(app), 'נשמר מהחלונית');
   await addPaneList(app, 'רשימה');
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   const saved = app.mem.peek('versions/' + VFILE);
   assert.strictEqual(saved.meta.name.value, 'נשמר מהחלונית');
@@ -184,14 +184,14 @@ test('footer save error path: a failed write keeps every edit pending, shows the
   click(handle(app));
   await addPaneList(app, 'רשימה');
   app.mem.hooks.failWrite = () => true;
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   assert.ok(app.errorToasts().length >= 1, 'the failure is shown, never silent');
   assert.strictEqual(footer(app).hidden, false);
   assert.strictEqual(footerText(app), 'שינוי אחד לא שמור');
   assert.strictEqual(app.session.dirtyPaths().length, 1);
   app.mem.hooks.failWrite = null;
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(footer(app).hidden, true, 'the retry saved it');
 });
@@ -245,14 +245,14 @@ test('empty states explain and offer a primary "הוסף" button that opens the 
   click(handle(app));
   const sl = panelOf(app, 'sidelists-panel');
   assert.match(textOf(sl), /אין רשימות צד/);
-  const add = byText(sl, 'button', 'הוסף');
+  const add = byText(sl, 'button', 'הוספה');
   assert.ok(add && cls(add, 'btn-primary'));
   click(add);
   assert.ok(ofClass(sl, 'sidelists-form').length === 1, 'the add form opened');
   click(tab(app, 'מסכים'));
   const sc = panelOf(app, 'screens-panel');
   assert.match(textOf(sc), /אין מסכים מקושרים/);
-  click(byText(sc, 'button', 'הוסף'));
+  click(byText(sc, 'button', 'הוספה'));
   assert.ok(ofClass(sc, 'screens-form').length === 1);
 });
 
@@ -261,7 +261,7 @@ test('read-only users see the empty-state explanation but no "הוסף" button',
   click(handle(app));
   assert.match(textOf(panelOf(app, 'sidelists-panel')), /אין רשימות צד/);
   assert.match(textOf(panelOf(app, 'screens-panel')), /אין מסכים מקושרים/);
-  assert.strictEqual(byText(drawer(app), 'button', 'הוסף'), undefined);
+  assert.strictEqual(byText(drawer(app), 'button', 'הוספה'), undefined);
 });
 
 test('a chosen screen opens inside the drawer with "חזרה לרשימה"; going back returns to the list and drops the frame; full screen and new window are prominent', async () => {
@@ -279,7 +279,7 @@ test('a chosen screen opens inside the drawer with "חזרה לרשימה"; goin
   assert.strictEqual(findAll(sc, (n) => n.tag === 'iframe').length, 1);
   assert.ok(cls(byText(sc, 'button', 'מסך מלא'), 'btn-primary'), 'full screen is a primary button');
   const newWin = findAll(sc, (n) => cls(n, 'embed-open'))[0];
-  assert.ok(cls(newWin, 'btn') && /פתח בחלון חדש/.test(textOf(newWin)));
+  assert.ok(cls(newWin, 'btn') && /פתיחה בחלון חדש/.test(textOf(newWin)));
   click(byText(sc, 'button', 'חזרה לרשימה'));
   assert.strictEqual(listView.hidden, false);
   assert.strictEqual(viewerView.hidden, true);

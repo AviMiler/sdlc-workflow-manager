@@ -19,7 +19,7 @@
     const host = root.document.getElementById('toast-root');
     const el = h('div', { class: 'toast toast-' + kind, role: kind === 'error' ? 'alert' : 'status' },
       h('div', { class: 'toast-body' }, message),
-      h('button', { type: 'button', class: 'toast-close', 'aria-label': 'סגור', onClick: () => el.remove() }, '×'));
+      h('button', { type: 'button', class: 'toast-close', 'aria-label': 'סגירה', onClick: () => el.remove() }, '×'));
     host.appendChild(el);
     if (AUTO_CLOSE_MS[kind]) root.setTimeout(() => el.remove(), AUTO_CLOSE_MS[kind]);
   }

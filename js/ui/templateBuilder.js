@@ -99,7 +99,7 @@
       h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('גירסאות פעילות', active, 'גירסאות פעילות שנוצרו מהתבנית'),
         stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—', 'רוויזיה ' + info.rev)),
       h('footer', { class: 'tpl-card-foot' },
-        h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתח בבונה')));
+        h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתיחה בבונה')));
   }
 
   function loadProblems(entries) {

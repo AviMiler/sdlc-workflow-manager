@@ -102,7 +102,7 @@ test('a draft typed in one stage survives a switch to another stage and back, in
   click(steps(app)[0]);
   assert.strictEqual(textIn(rowOf(app, 'Branch')), input, 'the editor was not rebuilt');
   assert.strictEqual(input.value, 'release/4.2');
-  click(byText(savebar(app), 'button', 'שמור'));
+  click(byText(savebar(app), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.mem.peek('versions/' + VFILE).stages[0].items[1].value.data.text, 'release/4.2');
   assert.deepStrictEqual(app.errorToasts(), []);
@@ -153,7 +153,7 @@ test('the save bar counts the changes (one per field and meta key) and "ביטו
 
 test('the save button of the bar is the Ctrl+S target (data-shortcut="save")', async () => {
   const app = await openVersion();
-  assert.strictEqual(byText(savebar(app), 'button', 'שמור').attrs['data-shortcut'], 'save');
+  assert.strictEqual(byText(savebar(app), 'button', 'שמירה').attrs['data-shortcut'], 'save');
 });
 
 test('the details drawer holds every meta field and the status; it opens from "עריכת פרטים", closes with its button, Esc and the scrim, and an edit there marks the page dirty', async () => {
@@ -190,7 +190,7 @@ test('the details drawer stays open across a redraw (a refresh), and the release
   setSelect(status, 'released');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
-  click(modalBtn(app, 'סגור'));
+  click(modalBtn(app, 'סגירה'));
   await flush();
   assert.strictEqual(app.session.working.meta.status.value, 'development');
 });

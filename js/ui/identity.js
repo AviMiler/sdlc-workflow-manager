@@ -175,7 +175,7 @@
     const answer = await modal.open({
       title: 'התפקידים שלי',
       body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
-      buttons: locked ? [{ label: 'סגור', value: null }] : [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      buttons: locked ? [{ label: 'סגירה', value: null }] : [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds, activeIds).map(I.errorText).join('\n') || null : null)
     });
     if (answer !== 'ok') return;

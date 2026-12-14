@@ -22,7 +22,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים חובה ולא הושלמו:'), h('ul', null, r.gate.blockers.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }
@@ -30,7 +30,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים לא הושלמו, ועקיפת שער השחרור דורשת הרשאה (עקיפת שער שחרור) שאין לך:'), h('ul', null, r.gate.warnings.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }

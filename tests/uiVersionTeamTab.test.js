@@ -29,7 +29,7 @@ async function openTeam(userId, w, opts) {
 }
 const teamRow = (app, pos) => findAll(app.$('view'), (n) => has(n, 'team-row') && n.dataset.position === pos)[0];
 const disk = (app, w) => app.mem.peek('versions/' + w.files.a1);
-const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור')); await flush(); };
+const save = async (app) => { click(byText(app.$('view'), 'button', 'שמירה')); await flush(); };
 
 test('the tab opens from params.tab and shows a row per position of the version with its users; a position nobody is assigned to says how many fields are locked', async () => {
   const w = world();

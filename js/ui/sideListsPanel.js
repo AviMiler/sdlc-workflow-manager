@@ -78,11 +78,15 @@
       emptyHost.hidden = false;
     }
 
+    function showForm(el) { root.VT.dom.mount(formHost, el); root.VT.ui.modal.focusFirst(el); }
+
     function formShell(title, fields, errors, submitLabel, onSubmit) {
-      return h('div', { class: 'sidelists-form' }, h('h4', null, title), fields, errors,
+      const form = h('div', { class: 'sidelists-form' }, h('h4', null, title), fields, errors,
         h('div', { class: 'sidelists-form-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', onClick: onSubmit }, submitLabel),
           h('button', { type: 'button', class: 'btn btn-command', onClick: () => closeForm() }, 'ביטול')));
+      root.VT.ui.modal.enterSubmits(form, onSubmit);
+      return form;
     }
 
     function showErrors(errors, problems) {
@@ -125,7 +129,7 @@
       };
       addBtn.hidden = true;
       emptyHost.hidden = true;
-      root.VT.dom.mount(formHost, formShell('רשימה חדשה', [picker.el, name, scopeChoice, columnsHost], errors, 'הוספה', submit));
+      showForm(formShell('רשימה חדשה', [picker.el, name, scopeChoice, columnsHost], errors, 'הוספה', submit));
     }
 
     function openRenameForm(id) {
@@ -141,7 +145,7 @@
       };
       addBtn.hidden = true;
       emptyHost.hidden = true;
-      root.VT.dom.mount(formHost, formShell('שינוי שם הרשימה', [name], errors, 'שמירה', submit));
+      showForm(formShell('שינוי שם הרשימה', [name], errors, 'שמירה', submit));
     }
 
     function openColumnsForm(id) {
@@ -157,7 +161,7 @@
       };
       addBtn.hidden = true;
       emptyHost.hidden = true;
-      root.VT.dom.mount(formHost, formShell('עמודות הטבלה: ' + cur.name, [CE.renderColumns(draft, { roles: [] })], errors, 'שמירה', submit));
+      showForm(formShell('עמודות הטבלה: ' + cur.name, [CE.renderColumns(draft, { roles: [] })], errors, 'שמירה', submit));
     }
 
     // ---------- cards ----------
@@ -243,7 +247,7 @@
         // empty state: an explanation, and the primary add button only for whoever may add
         root.VT.dom.mount(emptyHost, built.length ? null : C.emptyState({
           icon: 'info', title: 'אין רשימות צד', text: 'רשימות צד הן רשימות מידע חופשיות של הגירסה (משימות, קישורים, סיכונים ועוד). הן לא משפיעות על חישוב מצב הגירסה.',
-          action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary sidelists-empty-add', onClick: () => openAddForm() }, 'הוסף') : null
+          action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary sidelists-empty-add', onClick: () => openAddForm() }, 'הוספה') : null
         }));
       }
       emptyHost.hidden = editing !== null;

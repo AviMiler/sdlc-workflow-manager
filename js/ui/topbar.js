@@ -12,7 +12,7 @@
     { id: 'settings', label: 'הגדרות' },
     { id: 'permissions', label: 'הרשאות' }
   ];
-  const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'מערכת', icon: 'monitor' }];
+  const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'אוטומטי', icon: 'monitor' }];
 
   /** @param {Object} ctx @param {string} tabId @returns {boolean} whether the signed-in user may use the tab (a tab whose screen would only refuse is not offered) */
   function tabAllowed(ctx, tabId) {

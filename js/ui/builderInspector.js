@@ -71,6 +71,7 @@
       form.addEventListener('change', autoApply);
       form.addEventListener('click', autoApply);
     }
+    if (adding && !b.readOnly) { root.VT.ui.modal.enterSubmits(form, add); setTimeout(() => root.VT.ui.modal.focusFirst(form), 0); }
     return h('div', { class: 'b-inspector-inner' },
       h('div', { class: 'b-inspector-head' },
         h('span', { class: 'icon-tile icon-tile-lg', 'aria-hidden': 'true' }, K.icon('templates')),

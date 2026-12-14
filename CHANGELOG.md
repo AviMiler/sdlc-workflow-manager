@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA 34/54/55: Enter in a single-line field presses the dialog/add-form primary button (+ auto-focus); modal focus trap, focus back to opener, aria-labelledby; uniform button wording (שמירה/הוספה/פתיחה/סגירה), theme "אוטומטי". 1645 tests.
 - 2026-12-14: QA fix 17 (+35): template-builder inspector applies each valid edit to the session at once (no "החל"); "ביטול" restores the stage/field as opened; an invalid edit keeps the last valid value and shows the message. New fields/stages still use "הוספה".
 - 2026-12-14: QA fixes 1/6/7 (owner decisions in `docs/QA_DECISIONS_2026-12-14.md`): edits typed during a save stay dirty (`session.accept(saved, sent)`); read-only list tables wrap long text; number inputs report on every keystroke so Ctrl+S saves them.
 - 2026-12-14: QA report `docs/QA_FINDINGS_2026-12-14.md` (Chromium run on OPFS + code review): logic bugs, per-field-type UI check of all 25 types, layout/flow issues and UX suggestions. Findings only, nothing fixed. 1631 tests.

@@ -117,7 +117,7 @@ test('release gate: without version.gate.override a warning gate is a blocking m
   await flush();
   assert.ok(textOf(blocked.$('modal-root')).indexOf('לא ניתן לעבור') !== -1);
   assert.ok(textOf(blocked.$('modal-root')).indexOf('עקיפת שער') !== -1);
-  click(modalBtn(blocked, 'סגור'));
+  click(modalBtn(blocked, 'סגירה'));
   await flush();
   assert.strictEqual(blocked.VT.ui.router.hasUnsaved(), false, 'nothing was changed');
   const allowed = await openA1([NEUTRAL, 'version.release', 'version.gate.override'], { mutate: warn });
@@ -284,11 +284,11 @@ test('"my positions" is read-only under enforcement unless the user holds permis
   const openMenu = async (app) => { click(findAll(app.$('topbar'), (n) => n.tag === 'button' && /user-btn/.test(n.className))[0]); click(byText(app.$('topbar'), 'button', 'התפקידים שלי')); await flush(); };
   const plain = await as(BASE);
   await openMenu(plain);
-  assert.strictEqual(modalBtn(plain, 'שמור'), undefined);
+  assert.strictEqual(modalBtn(plain, 'שמירה'), undefined);
   assert.ok(findAll(plain.$('modal-root'), (n) => n.tag === 'input' && n.attrs.type === 'checkbox').every((n) => n.disabled));
   const admin = await as(BASE.concat(['permissions.manage']));
   await openMenu(admin);
-  assert.ok(modalBtn(admin, 'שמור'));
+  assert.ok(modalBtn(admin, 'שמירה'));
 });
 
 // ---- bypass ------------------------------------------------------------------------------------------------------------------
@@ -300,7 +300,7 @@ test('a stale or bypassed UI is still refused: a save by a user removed from the
   disk.team['dev:' + ONE].hidden = true; // another manager removed the user after the form was opened
   app.mem.put(file, JSON.stringify(disk));
   typeInto(inputs(editorOf(row))[0], 'main');
-  click(buttonText(app, 'שמור'));
+  click(buttonText(app, 'שמירה'));
   await flush();
   const text = app.errorToasts().join(' ');
   assert.ok(text.indexOf('אינך משובץ לתפקיד שמבצע את השדה') !== -1, text);
@@ -314,7 +314,7 @@ test('with enforcement on, what the form really sends (text, task tick, due date
   const tick = inputs(editorOf(fieldRow(app, 'Code Review הושלם')))[0];
   tick.checked = true;
   require('./helpers/fakeDom.js').fire(tick, 'change');
-  click(buttonText(app, 'שמור'));
+  click(buttonText(app, 'שמירה'));
   await flush();
   assert.deepStrictEqual(app.errorToasts(), []);
   const doc = app.mem.peek('versions/' + W.world().files.a1);

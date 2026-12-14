@@ -47,11 +47,11 @@ const textIn = (row) => inputs(row).find((n) => n.attrs.type === 'text');
 
 /** Clicks Save; when the note dialog appears (overriding another user's value needs a note, SPEC 5.5) fills it in and confirms. */
 async function saveForm(app) {
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   if (modalOpen(app)) {
     findAll(app.$('modal-root'), (n) => n.tag === 'textarea').forEach((t) => typeInto(t, 'עדכון'));
-    click(modalBtn(app, 'שמור'));
+    click(modalBtn(app, 'שמירה'));
     await flush();
   }
 }
@@ -180,7 +180,7 @@ test('release gate: enforce blocks the move to released and lists the missing fi
   setSelect(status(), 'released');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
-  click(modalBtn(app, 'סגור'));
+  click(modalBtn(app, 'סגירה'));
   await flush();
   assert.strictEqual(status().value, 'development');
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
@@ -247,11 +247,11 @@ test('structure tab: moving a filled field to another stage from its menu keeps 
   H.pickMenu(H.fieldCard(app, 'Branch'), 'פעולות נוספות', 'העברה לשלב "שחרור"');
   await flush();
   assert.strictEqual(H.fieldLabels(H.stageCard(app, 'שחרור')).pop(), 'Branch');
-  click(H.btnNamed(H.savebarOf(app), 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
   if (modalOpen(app)) {
     findAll(app.$('modal-root'), (n) => n.tag === 'textarea').forEach((t) => typeInto(t, 'העברה'));
-    click(modalBtn(app, 'שמור'));
+    click(modalBtn(app, 'שמירה'));
     await flush();
   }
   const disk = app.mem.peek('versions/' + VFILE);
@@ -299,7 +299,7 @@ test('pull from template: only the chosen stages/fields are added and saved; exi
   click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
   await flush();
   assert.match(textOf(app.$('modal-root')), /שלב חדש: שלב חדש/);
-  click(modalBtn(app, 'הוסף את הנבחרים'));
+  click(modalBtn(app, 'הוספת הנבחרים'));
   await flush();
   assert.match(viewText(app), /שדה חדש/);
   await saveForm(app);
@@ -327,7 +327,7 @@ test('pull from template: a chosen field without valid performers in the templat
   await openVersion(app, (d) => { d.origin.templateId = tpl.id; });
   click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
   await flush();
-  click(modalBtn(app, 'הוסף את הנבחרים'));
+  click(modalBtn(app, 'הוספת הנבחרים'));
   await flush();
   assert.match(viewText(app), /שדה תקין/);
   assert.doesNotMatch(viewText(app), /שדה בלי מבצעים/);
@@ -356,7 +356,7 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   const app = await boot2b();
   await openVersion(app, (d) => { d.schemaVersion = 99; });
   assert.match(viewText(app), /לקריאה בלבד/);
-  assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
+  assert.strictEqual(byText(app.$('view'), 'button', 'שמירה'), undefined);
   assert.strictEqual(findAll(rowOf(app, 'Branch'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0);
 
   app.mem.put('versions/bad.json', '{not json');
@@ -373,7 +373,7 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   await app.ctx.nav('version', { file: 'archive/2026/ver_old.json', archived: true });
   await flush();
   assert.match(viewText(app), /גירסה בארכיון/);
-  assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
+  assert.strictEqual(byText(app.$('view'), 'button', 'שמירה'), undefined);
   assert.strictEqual(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'), undefined);
 });
 
@@ -390,5 +390,5 @@ test('an old embed item in a version file renders as an unknown type: a note, no
   assert.match(textOf(row), /סוג שדה לא מוכר: embed/);
   assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'iframe').length, 0);
   assert.strictEqual(byText(row, 'button', 'שנה כתובת'), undefined);
-  assert.ok(byText(app.$('view'), 'button', 'שמור'), 'the form is fully built');
+  assert.ok(byText(app.$('view'), 'button', 'שמירה'), 'the form is fully built');
 });

@@ -56,7 +56,7 @@ test('blocked save (criterion 1): a template with a field without performers is 
   const before = app.mem.files.get(tplPathByName(app, TPL)).text;
   click(btn(fieldCard(app, 'Smoke'), 'הסתרה')); // any edit so the save bar appears
   await flush();
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   assert.strictEqual(app.mem.files.get(tplPathByName(app, TPL)).text, before, 'nothing written');
   assert.ok(toasts(app).some((t) => /אין מבצעים/.test(t) && /NOC עודכן/.test(t)), toasts(app).join('|'));
@@ -71,7 +71,7 @@ test('fixing the field in the inspector (positions) unblocks the save and writes
   setChecked(checkOf(insp, 'QA'), true);
   await flush();
   assert.strictEqual(ofClass(app.$('view'), 'is-invalid').length, 0);
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   assert.deepStrictEqual(diskItem(app, 'NOC עודכן').item.access.performers, ['qa']);
   assert.deepStrictEqual(toasts(app), []);
@@ -90,7 +90,7 @@ test('a new field needs performers: "הוספה" shows a Hebrew error until posi
   setChecked(switchNamed(insp, 'כל חברי הגירסה'), true);
   click(btn(inspector(app), 'הוספה'));
   await flush();
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   assert.strictEqual(diskItem(app, 'הערת התקנה').item.access.performers, 'all');
 });
@@ -115,7 +115,7 @@ test('approval: the kind seg ("אישור רגיל" / "אישור של כולם"
   setChecked(checkOf(insp, 'DBA'), true);
   click(btn(insp, 'הוספה'));
   await flush();
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   const saved = diskItem(app, 'אישור NOC').item;
   assert.strictEqual(saved.def.config.approvalMode, 'all');
@@ -154,7 +154,7 @@ test('"not relevant" is off and disabled for a field counted per position (go/no
   setChecked(checkOf(insp, 'QA'), true);
   click(btn(insp, 'הוספה'));
   await flush();
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   assert.strictEqual(diskItem(app, 'אישור NA').item.def.allowNA, false);
 });
@@ -168,7 +168,7 @@ test('an invalid combination in stored data (go/no-go performed by "all") is sho
   assert.ok(ofClass(app.$('view'), 'b-field').some((c) => has(c, 'is-invalid')));
   click(btn(fieldCard(app, 'Smoke'), 'הסתרה')); // any edit so the save bar appears
   await flush();
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
   assert.ok(toasts(app).some((t) => /אין מבצעים/.test(t)));
 });

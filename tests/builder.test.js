@@ -25,7 +25,7 @@ async function openBuilder() {
   return app;
 }
 async function save(app) {
-  click(btn(savebar(app), 'שמור'));
+  click(btn(savebar(app), 'שמירה'));
   await flush();
 }
 

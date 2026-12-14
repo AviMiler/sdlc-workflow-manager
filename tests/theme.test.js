@@ -43,7 +43,7 @@ test('user menu: the theme switch shows the current mode and changing it applies
   const app = await H.bootSignedIn();
   const top = app.$('topbar');
   const radios = () => findAll(top, (n) => n.attrs.role === 'radio');
-  assert.deepStrictEqual(radios().map(textOf), ['בהיר', 'כהה', 'מערכת']);
+  assert.deepStrictEqual(radios().map(textOf), ['בהיר', 'כהה', 'אוטומטי']);
   assert.strictEqual(radios()[2].attrs['aria-checked'], 'true');
   H.click(radios()[1]);
   assert.strictEqual(themeAttr(app), 'dark');
