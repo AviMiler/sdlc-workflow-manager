@@ -13,7 +13,7 @@
     exists: 'קיימת כבר גירסה בשם זה ברשימה הפעילה, השחזור בוטל', missing: 'הקובץ כבר לא קיים בארכיון', corrupt: 'קובץ הארכיון פגום, לא ניתן לשחזר',
     unsupported: 'הקובץ נכתב בגירסה חדשה יותר של הכלי, לא ניתן לשחזר'
   };
-  const ACTIVE_STATUSES = F.STATUSES.filter((s) => s.id !== 'released' && s.id !== 'cancelled');
+  const ACTIVE_STATUSES = [{ id: VT.compute.ACTIVE_VALUE, label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }];
 
   /** @param {Object} doc @param {Object} ctx @returns {string} lower-cased text the search runs over */
   function searchText(doc, ctx) {
@@ -23,7 +23,7 @@
 
   /** Asks for the status a restored version should get. @returns {Promise<string|null>} status id, null when cancelled */
   function askStatus() {
-    const select = C.select(ACTIVE_STATUSES, 'development', () => {});
+    const select = C.select(ACTIVE_STATUSES, VT.compute.ACTIVE_VALUE, () => {});
     return VT.ui.modal.open({
       title: 'שחזור לפעילות', body: [h('p', null, 'הגירסה הייתה מועברת שוב לארכיון מיד בסטטוס הנוכחי. יש לבחור סטטוס חדש.'), C.row('סטטוס חדש', select)],
       buttons: [{ label: 'שחזור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }], result: (v) => (v === 'ok' ? select.value : null)

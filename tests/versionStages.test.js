@@ -156,11 +156,11 @@ test('the save button of the bar is the Ctrl+S target (data-shortcut="save")', a
   assert.strictEqual(byText(savebar(app), 'button', 'שמירה').attrs['data-shortcut'], 'save');
 });
 
-test('the details drawer holds every meta field and the status; it opens from "עריכת פרטים", closes with its button, Esc and the scrim, and an edit there marks the page dirty', async () => {
+test('the details drawer holds every meta field (the status is in the "⋯" menu); it opens from "עריכת פרטים", closes with its button, Esc and the scrim, and an edit there marks the page dirty', async () => {
   const app = await openVersion();
   const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
   assert.ok(wrap.hidden);
-  ['שם', 'מספר גירסה', 'מערכת', 'סטטוס', 'תאריך שחרור מתוכנן', 'קישור Jira / Epic', 'תגיות', 'הערות'].forEach((label) => assert.ok(formRow(wrap, label), label));
+  ['שם', 'מספר גירסה', 'מערכת', 'תאריך שחרור מתוכנן', 'קישור Jira / Epic', 'תגיות', 'הערות'].forEach((label) => assert.ok(formRow(wrap, label), label));
   click(byText(app.$('view'), 'button', 'עריכת פרטים'));
   assert.ok(!wrap.hidden);
   typeInto(H.inputs(formRow(wrap, 'שם'))[0], 'שם חדש');
@@ -177,7 +177,7 @@ test('the details drawer holds every meta field and the status; it opens from "�
   assert.ok(wrap.hidden, 'the scrim closes it');
 });
 
-test('the details drawer stays open across a redraw (a refresh), and the release gate still blocks "released" from it', async () => {
+test('the details drawer stays open across a redraw (a refresh), and the release gate still blocks "released" from the "⋯" menu', async () => {
   const app = await openVersion((doc) => { doc.rules = E.applyChange(doc.rules, { releaseGate: 'enforce', requireNoteOnOverride: false }, DANA, T1); });
   click(byText(app.$('view'), 'button', 'עריכת פרטים'));
   const disk = app.mem.peek('versions/' + VFILE);
@@ -186,8 +186,7 @@ test('the details drawer stays open across a redraw (a refresh), and the release
   app.mem.put('versions/' + VFILE, JSON.stringify(disk));
   await refresh(app);
   assert.ok(!ofClass(app.$('view'), 'vh-drawer-wrap')[0].hidden, 'still open after the redraw');
-  const status = H.selects(rowByLabel(app.$('view'), 'סטטוס'))[0];
-  setSelect(status, 'released');
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
   click(modalBtn(app, 'סגירה'));
@@ -206,6 +205,29 @@ test('the header shows the key facts: how far the release is, status, tags and n
   click(findAll(app.$('view'), (n) => has(n, 'crumb-link'))[0]);
   await flush();
   assert.strictEqual(app.win.location.hash, '#/dashboard');
+});
+
+test('lifecycle actions (QA 39): hold, resume and cancel are edits of meta.status from the "⋯" menu; the header shows the stage, not a manual status', async () => {
+  const app = await openVersion();
+  const facts = () => textOf(ofClass(app.$('view'), 'vh-meta')[0]);
+  assert.doesNotMatch(facts(), /סטטוס/);
+  assert.match(facts(), /שלב/);
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'השהיה');
+  await flush();
+  assert.strictEqual(app.session.working.meta.status.value, 'on_hold');
+  assert.match(facts(), /מושהה/);
+  click(H.btnNamed(app.$('view'), 'פעולות נוספות'));
+  assert.ok(H.menuItem(app.$('view'), 'חידוש'), 'a version on hold offers resume');
+  assert.ok(!H.menuItem(app.$('view'), 'השהיה'));
+  click(H.menuItem(app.$('view'), 'חידוש'));
+  await flush();
+  assert.strictEqual(app.session.working.meta.status.value, app.VT.compute.ACTIVE_VALUE);
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'ביטול גירסה');
+  await flush();
+  click(modalBtn(app, 'ביטול גירסה'));
+  await flush();
+  assert.strictEqual(app.session.working.meta.status.value, 'cancelled');
 });
 
 test('the tour revealer shows a stage, a tab or the drawer that hides a target, and the target is found afterwards', async () => {

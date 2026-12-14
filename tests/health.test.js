@@ -88,13 +88,13 @@ test('late beats risk', () => {
   assert.strictEqual(health({ pastDue: true, blockedCount: 1 }), 'late');
 });
 
-test('release within 7 days is risk unless the version is ready; the edges are today and today+7', () => {
+test('release within 7 days is risk unless the last stage is done; the edges are today and today+7', () => {
   assert.strictEqual(health({ plannedRelease: '2026-12-10' }), 'risk');
   assert.strictEqual(health({ plannedRelease: '2026-12-17' }), 'risk');
   assert.strictEqual(health({ plannedRelease: '2026-12-18' }), 'ok');
   assert.strictEqual(health({ plannedRelease: '2026-12-09', pastDue: true }), 'late');
-  assert.strictEqual(health({ plannedRelease: '2026-12-12', status: 'ready' }), 'ok');
-  assert.strictEqual(health({ plannedRelease: '2026-12-12', status: 'ready', blockedCount: 1 }), 'risk');
+  assert.strictEqual(health({ plannedRelease: '2026-12-12', status: 'development', lastStageDone: true }), 'ok');
+  assert.strictEqual(health({ plannedRelease: '2026-12-12', status: 'development', lastStageDone: true, blockedCount: 1 }), 'risk');
 });
 
 test('on hold beats late and risk', () => {
@@ -151,14 +151,14 @@ test('both off: only ok or late (and the neutral statuses)', () => {
   assert.strictEqual(withRule(off, { status: 'released', blockedCount: 1 }), 'released');
 });
 
-test('soonDays sets the window: 0 is only today, 14 reaches two weeks, and a ready version is never risk by date', () => {
+test('soonDays sets the window: 0 is only today, 14 reaches two weeks, and a version whose last stage is done is never risk by date', () => {
   const days = (soonDays) => ({ blocked: true, soon: true, soonDays });
   assert.strictEqual(withRule(days(0), { plannedRelease: '2026-12-10' }), 'risk');
   assert.strictEqual(withRule(days(0), { plannedRelease: '2026-12-11' }), 'ok');
   assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-24' }), 'risk');
   assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-25' }), 'ok');
   assert.strictEqual(withRule(days(3), { plannedRelease: '2026-12-14' }), 'ok');
-  assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-24', status: 'ready' }), 'ok');
+  assert.strictEqual(withRule(days(14), { plannedRelease: '2026-12-24', status: 'development', lastStageDone: true }), 'ok');
 });
 
 // ---------- healthOfDoc ----------

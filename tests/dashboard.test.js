@@ -45,7 +45,7 @@ const rowOf = (doc, extra) => Object.assign(summarize(doc), extra || {});
 
 const R = [
   { id: 'a', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.2', versionNumber: '4.2.0', tagIds: ['t1'], tags: ['דחוף'], status: 'development', plannedRelease: '2026-12-20', notes: 'דחוף', assigneeIds: ['u2'] },
-  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', tagIds: ['t1', 't2'], tags: ['דחוף', 'ליבה'], status: 'testing', plannedRelease: '2027-01-10', notes: '', assigneeIds: ['u1', 'u2'] },
+  { id: 'b', productId: 'p2', productName: 'פורטל', name: 'Portal 1.0', versionNumber: '1.0.0', tagIds: ['t1', 't2'], tags: ['דחוף', 'ליבה'], status: 'on_hold', plannedRelease: '2027-01-10', notes: '', assigneeIds: ['u1', 'u2'] },
   { id: 'c', productId: 'p1', productName: 'גבייה', name: 'גבייה 4.3', versionNumber: '4.3.0', tagIds: ['t2'], tags: ['ליבה'], status: 'planning', plannedRelease: '', notes: 'Hotfix for BILLING', assigneeIds: [] }
 ];
 const ids = (rows) => rows.map((r) => r.id).join('');
@@ -59,10 +59,11 @@ test('filterRows: empty filters and empty list return everything / nothing', () 
 
 test('filterRows: product, status and tag are exact matches and combine with AND', () => {
   assert.strictEqual(ids(D.filterRows(R, { product: 'p1' }, NOW)), 'ac');
-  assert.strictEqual(ids(D.filterRows(R, { status: 'testing' }, NOW)), 'b');
+  assert.strictEqual(ids(D.filterRows(R, { status: 'on_hold' }, NOW)), 'b');
+  assert.strictEqual(ids(D.filterRows(R, { status: 'active' }, NOW)), 'ac');
   assert.strictEqual(ids(D.filterRows(R, { tag: 't2' }, NOW)), 'bc');
-  assert.strictEqual(ids(D.filterRows(R, { product: 'p1', status: 'planning' }, NOW)), 'c');
-  assert.strictEqual(ids(D.filterRows(R, { product: 'p2', status: 'planning' }, NOW)), '');
+  assert.strictEqual(ids(D.filterRows(R, { product: 'p1', status: 'active' }, NOW)), 'ac');
+  assert.strictEqual(ids(D.filterRows(R, { product: 'p1', status: 'on_hold' }, NOW)), '');
 });
 
 test('filterRows: product falls back to the product name when the row has no productId', () => {
@@ -98,8 +99,8 @@ test('filterRows: does not mutate the input list and works on real summarize row
   const copy = JSON.stringify(R);
   D.filterRows(R, { product: 'p1' }, NOW);
   assert.strictEqual(JSON.stringify(R), copy);
-  const rows = [rowOf(mk({ status: 'testing' })), rowOf(mk({ status: 'planning', name: 'אחר' }))];
-  assert.strictEqual(D.filterRows(rows, { status: 'planning' }, NOW).length, 1);
+  const rows = [rowOf(mk({ status: 'on_hold' })), rowOf(mk({ status: 'planning', name: 'אחר' }))];
+  assert.strictEqual(D.filterRows(rows, { status: 'active' }, NOW).length, 1);
   assert.strictEqual(D.filterRows(rows, { text: 'אחר' }, NOW).length, 1);
 });
 
@@ -395,11 +396,11 @@ test('dashboardCsvRows: missing fields become safe defaults; empty input gives a
 // ---------- filter persistence ----------
 
 test('defaultFilters: every key present and empty', () => {
-  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', tag: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '', view: '' });
+  assert.deepStrictEqual(D.defaultFilters(), { product: '', status: '', stage: '', tag: '', assignee: '', from: '', to: '', text: '', kpi: '', scope: '', view: '' });
 });
 
 test('serializeFilters/parseFilters: round trip', () => {
-  const f = Object.assign(D.defaultFilters(), { product: 'p1', status: 'testing', from: '2026-12-01', text: 'גבייה "x"' });
+  const f = Object.assign(D.defaultFilters(), { product: 'p1', status: 'on_hold', from: '2026-12-01', text: 'גבייה "x"' });
   assert.deepStrictEqual(D.parseFilters(D.serializeFilters(f)), f);
 });
 
@@ -519,7 +520,7 @@ test('archiveCandidates: agrees with archive.isArchiveEligible at the 30-day bou
 test('50 versions: build, filter, sort, tasks and CSV run quickly and keep warnings separate', () => {
   const entries = [];
   for (let i = 0; i < 50; i++) {
-    const d = mk({ name: 'v' + i, versionNumber: '1.' + i + '.0', status: i % 5 === 0 ? 'testing' : 'development', plannedRelease: i % 2 ? '2026-12-01' : '2027-02-01' }, TEAM3);
+    const d = mk({ name: 'v' + i, versionNumber: '1.' + i + '.0', status: i % 5 === 0 ? 'on_hold' : 'development', plannedRelease: i % 2 ? '2026-12-01' : '2027-02-01' }, TEAM3);
     d.id = 'ver_scale' + String(i).padStart(3, '0');
     entries.push(okEntry(d, 'f' + i + '.json'));
   }
@@ -528,7 +529,7 @@ test('50 versions: build, filter, sort, tasks and CSV run quickly and keep warni
   const { rows, docs, warnings } = D.buildDashboard(entries, ctx, NOW);
   assert.strictEqual(rows.length, 50);
   assert.strictEqual(warnings.length, 1);
-  assert.strictEqual(D.filterRows(rows, { status: 'testing' }, NOW).length, 10);
+  assert.strictEqual(D.filterRows(rows, { status: 'on_hold' }, NOW).length, 10);
   assert.strictEqual(D.filterRows(rows, { text: 'v1' }, NOW).length, 11);
   assert.strictEqual(D.sortRows(rows, 'versionNumber', 'desc')[0].versionNumber, '1.49.0');
   assert.strictEqual(D.myTasks(docs, DEV, NOW).length, 150);
@@ -578,4 +579,50 @@ test('buildDashboard gives every row the health under its own system rule; the b
   assert.strictEqual(D.inWeek(rows[1], NOW), true);
   assert.strictEqual(D.needsAttention(rows[0], NOW), false, 'needs attention follows the configured health');
   assert.strictEqual(D.needsAttention(rows[1], NOW), true);
+});
+
+test('status filter is the lifecycle: an old planning/development/testing/ready value saved in the filters reads as active; the stage filter matches the current stage title', () => {
+  ['planning', 'development', 'testing', 'ready'].forEach((old) => assert.strictEqual(D.parseFilters(JSON.stringify({ status: old })).status, 'active', old));
+  assert.strictEqual(D.parseFilters(JSON.stringify({ status: 'on_hold' })).status, 'on_hold');
+  const rows = [{ id: 'x', status: 'development', currentStage: { title: 'בדיקות' } }, { id: 'y', status: 'testing', currentStage: { title: 'פיתוח' } }, { id: 'z', status: 'on_hold', currentStage: null }];
+  assert.strictEqual(ids(D.filterRows(rows, { status: 'active' }, NOW)), 'xy', 'old values are active');
+  assert.strictEqual(ids(D.filterRows(rows, { stage: 'בדיקות' }, NOW)), 'x');
+  assert.strictEqual(ids(D.filterRows(rows, { stage: 'פיתוח', status: 'on_hold' }, NOW)), '');
+});
+
+// ---------- QA 39 / 40: lifecycle instead of a manual status, my-tasks scope ----------
+
+test('myTasks scope "current": only the current stage plus every overdue entry; "all" (the model default) keeps everything; staff entries stay', () => {
+  const d = mk({}, TEAM3);
+  assert.deepStrictEqual(taskIds(fieldTasks(D.myTasks([d], DEV, NOW))), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
+  assert.deepStrictEqual(taskIds(fieldTasks(D.myTasks([d], DEV, NOW, { scope: 'all' }))), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW, { scope: 'current' })), ['itm_task0001', 'itm_text0001'], 'the checklist is in the next stage');
+  setValue(d, 'itm_chk00001', { dueDate: '2026-12-19' });
+  assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW, { scope: 'current' })), ['itm_chk00001', 'itm_task0001', 'itm_text0001'], 'an overdue entry of a later stage is always shown');
+  const open = mk({}, ['dev:' + DEV.id]);
+  const staff = D.myTasks([open], { id: 'usr_mgr00001' }, NOW, { scope: 'current' });
+  assert.ok(Array.isArray(staff));
+});
+
+test('myTasks product filter keeps only versions of that system', () => {
+  const d = mk({}, TEAM3);
+  const other = D.myTasks([d], DEV, NOW, { product: 'prd_none' });
+  assert.deepStrictEqual(other, []);
+  assert.ok(D.myTasks([d], DEV, NOW, { product: d.meta.productId.value }).length > 0);
+});
+
+test('summarize: health "soon" risk ends once the last stage is done (not by a manual "ready" status)', () => {
+  const d = mk({ plannedRelease: '2026-12-22' }, TEAM3);
+  assert.strictEqual(summarize(d).health, 'risk');
+  d.stages.forEach((s) => s.items.forEach((i) => { i.def = E.applyChange(i.def, Object.assign({}, E.contentOf(i.def), { requirement: 'optional' }), DANA, T1, ''); }));
+  setMeta(d, 'status', 'ready');
+  assert.strictEqual(summarize(d).health, 'ok', 'ready alone has no effect once every stage is passed; old values are plain active');
+  const C = require('../js/model/compute.js');
+  ['planning', 'development', 'testing', 'ready', 'whatever'].forEach((v) => assert.strictEqual(C.lifecycleOf(v), 'active', v));
+  ['on_hold', 'released', 'cancelled'].forEach((v) => assert.strictEqual(C.lifecycleOf(v), v, v));
+});
+
+test('summarize: an old "ready" status no longer hides the soon risk while the last stage is open', () => {
+  const d = mk({ plannedRelease: '2026-12-22', status: 'ready' }, TEAM3);
+  assert.strictEqual(summarize(d).health, 'risk');
 });

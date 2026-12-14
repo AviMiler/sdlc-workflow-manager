@@ -97,23 +97,22 @@ test('version header: the detail inputs are disabled without version.meta.edit, 
   assert.ok(on(inputs(rowByLabel(yes.$('view'), 'שם'))[0]));
 });
 
-test('status select: disabled without status.set/release; "released" is offered only with version.release', async () => {
-  const sel = (app) => selects(rowByLabel(app.$('view'), 'סטטוס'))[0];
+const lifecycleItems = (app) => { click(H.btnNamed(app.$('view'), 'פעולות נוספות')); return findAll(app.$('view'), (n) => n.attrs.role === 'menuitem').map((n) => textOf(n).trim()).filter((t) => ['שחרור', 'השהיה', 'חידוש', 'ביטול גירסה'].indexOf(t) !== -1); };
+
+test('lifecycle actions in the "⋯" menu: none without status.set/release; "release" is offered only with version.release; hold and cancel need version.status.set', async () => {
   const none = await openA1([NEUTRAL]);
-  assert.ok(sel(none).disabled);
+  assert.deepStrictEqual(lifecycleItems(none), []);
   const set = await openA1([NEUTRAL, 'version.status.set']);
-  assert.ok(on(sel(set)));
-  assert.ok(optionsOf(sel(set)).indexOf('released') === -1 && optionsOf(sel(set)).indexOf('testing') !== -1);
+  assert.deepStrictEqual(lifecycleItems(set), ['השהיה', 'ביטול גירסה']);
   const rel = await openA1([NEUTRAL, 'version.release']);
-  assert.ok(on(sel(rel)));
-  assert.ok(optionsOf(sel(rel)).indexOf('released') !== -1);
-  assert.ok(optionsOf(sel(rel)).indexOf('testing') === -1, 'release alone does not allow other status changes');
+  assert.deepStrictEqual(lifecycleItems(rel), ['שחרור'], 'release alone does not allow other status changes');
+  assert.strictEqual(findAll(none.$('view'), (n) => n.tag === 'select' && findAll(n, (o) => o.tag === 'option' && o.value === 'testing').length > 0).length, 0, 'there is no manual status select any more');
 });
 
 test('release gate: without version.gate.override a warning gate is a blocking message; with it the confirmation is offered', async () => {
   const warn = (w) => { w.docs.a1.rules.releaseGate = 'warn'; };
   const blocked = await openA1([NEUTRAL, 'version.release'], { mutate: warn });
-  setSelect(selects(rowByLabel(blocked.$('view'), 'סטטוס'))[0], 'released');
+  H.pickMenu(blocked.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.ok(textOf(blocked.$('modal-root')).indexOf('לא ניתן לעבור') !== -1);
   assert.ok(textOf(blocked.$('modal-root')).indexOf('עקיפת שער') !== -1);
@@ -121,7 +120,7 @@ test('release gate: without version.gate.override a warning gate is a blocking m
   await flush();
   assert.strictEqual(blocked.VT.ui.router.hasUnsaved(), false, 'nothing was changed');
   const allowed = await openA1([NEUTRAL, 'version.release', 'version.gate.override'], { mutate: warn });
-  setSelect(selects(rowByLabel(allowed.$('view'), 'סטטוס'))[0], 'released');
+  H.pickMenu(allowed.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.ok(textOf(allowed.$('modal-root')).indexOf('שדות שלא הושלמו') !== -1);
   assert.ok(modalBtn(allowed, 'המשך בכל זאת'));

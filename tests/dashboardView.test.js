@@ -62,7 +62,7 @@ test('dashboard: the list shows the system as a group, the version name and numb
   await open(app, 'שחרורים');
   assert.strictEqual(trs(app).length, 1);
   const text = textOf(trs(app)[0]);
-  ['גבייה 4.2', 'גירסה 4.2.0', 'פיתוח', '20/12/2026'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
+  ['גבייה 4.2', 'גירסה 4.2.0', '20/12/2026'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
   assert.match(textOf(findAll(app.$('view'), (n) => n.className === 'vgroup-head')[0]), /גבייה/);
   const cells = findAll(trs(app)[0], (n) => n.tag === 'i' && /\bst-/.test(n.className));
   assert.ok(cells.length >= 3);
@@ -129,7 +129,7 @@ test('dashboard: free-text filter narrows the rows, is saved in localStorage, an
 test('dashboard: a status filter works and clicking a sortable header sorts both ways', async () => {
   const app = await boot();
   addVersion(app, { meta: { versionNumber: '1.0.0' } });
-  addVersion(app, { meta: { versionNumber: '2.0.0', status: 'testing' } });
+  addVersion(app, { meta: { versionNumber: '2.0.0', status: 'on_hold' } });
   await open(app, 'שחרורים');
   const order = () => trs(app).map((r) => (textOf(r).match(/\d\.0\.0/) || [])[0]);
   const th = () => findAll(app.$('view'), (n) => n.tag === 'button' && /\bvlist-sort\b/.test(n.className) && textOf(n).trim().indexOf('גירסה') === 0)[0];
@@ -137,7 +137,7 @@ test('dashboard: a status filter works and clicking a sortable header sorts both
   assert.deepStrictEqual(order(), ['1.0.0', '2.0.0']);
   click(th());
   assert.deepStrictEqual(order(), ['2.0.0', '1.0.0']);
-  setSelect(selects(labelStarting(app, 'סטטוס'))[0], 'testing');
+  setSelect(selects(labelStarting(app, 'סטטוס'))[0], 'on_hold');
   assert.deepStrictEqual(order(), ['2.0.0']);
 });
 
