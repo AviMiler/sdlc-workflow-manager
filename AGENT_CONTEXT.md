@@ -24,12 +24,12 @@ All SPEC §10 steps built, plus list fields, Layer A permissions, template stage
 - Layout: `.sheet-host` is the only scroller (`--sheet-h`); window scroll is not used; use `VT.dom.keepScroll` / `scrollHostToTop`. Not yet checked in real Chrome (short screens, <900px, print, notebook docking).
 
 ## Last Changes
+- 2026-12-14: QA report + owner decisions (`docs/QA_DECISIONS_2026-12-14.md`); fixed 1, 6, 7. Remaining decided items are listed there (17 next; 39 = drop manual status, needs SPEC change).
 - 2026-12-12: "מחברת צוות" pane (renamed, docked side pane, tabs "רשימות"/"מסכים", no counters, footer shows only the notebook's own pending items; "שמור" = whole-session save, "ביטול" drops notebook items only) + side-list scope: optional `owner` on a list (create-only, must equal the saving actor, immutable); personal lists hidden from others and out of print/CSV/my tasks. Linked screens stay shared and inside the pane (an interim plan to move them to a separate panel was reverted by the owner). Extra: list link cell one line, team/structure tab overflow (container queries), `.sheet-host` is a container. 1624 tests.
 - 2026-12-10: UI redesign built (rail shell + Ctrl+K palette, dashboard with timeline/health/views, one-stage version page, team tab, other screens); SPEC updated; 1574 tests.
 - 2026-12-08: dashboard free-text search covers list-field rows; `embed` follow-ups closed.
 - 2026-12-08: small UI gaps closed (outline highlight, iframes kept on redraw, permissions tab in hash, re-read banner).
 - 2026-12-08: dashboard alert "צוות פגום" (`teamDamaged`); owner marked team security follow-ups not needed.
-- 2026-12-08: interactive setup tour (`tour.js` + `setupTours.js`; `data-tour` anchors).
 
 ## Next Steps
 1. Owner to try the redesign in real Chrome on M: (branch not merged; shell, dashboard timeline, one-stage form, palette) and the new notebook pane (docked at >=1200px vs overlay, footer save/cancel, personal lists across two users).
