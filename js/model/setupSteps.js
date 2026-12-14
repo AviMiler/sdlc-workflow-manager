@@ -51,7 +51,7 @@
 
   /**
    * @param {SetupFacts} f
-   * @returns {{steps:SetupStep[], done:number, total:number, complete:boolean, currentId:string|null}} done/total count the required steps only; currentId = the first required step not done
+   * @returns {{steps:SetupStep[], done:number, total:number, optionalTotal:number, complete:boolean, currentId:string|null}} done/total count the required steps only, optionalTotal the optional ones; currentId = the first required step not done
    */
   function computeSteps(f) {
     const settings = f.settings || {};
@@ -92,7 +92,7 @@
     const required = steps.filter((s) => !s.optional);
     const done = required.filter((s) => s.done).length;
     const current = required.find((s) => !s.done);
-    return { steps, done, total: required.length, complete: done === required.length, currentId: current ? current.id : null };
+    return { steps, done, total: required.length, optionalTotal: steps.length - required.length, complete: done === required.length, currentId: current ? current.id : null };
   }
 
   const api = { computeSteps, templateReady, fieldCount, usersWithRoles };

@@ -78,7 +78,7 @@ test('dashboard on a fresh folder shows the setup guide: 1 of 6, the products st
   const card = setupCard(app);
   assert.ok(card, 'guide card shown');
   assert.match(textOf(card), /הקמת המערכת/);
-  assert.match(textOf(card), /1 מתוך 6/);
+  assert.match(textOf(card), /1 מתוך 6 חובה · 1 רשות/);
   const current = findAll(card, (n) => n.tag === 'li' && /is-current/.test(n.className))[0];
   assert.match(textOf(current), /הוספת מערכות/);
   assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'button' && /btn-primary/.test(n.className)).length, 1, 'the dashboard keeps a single primary action');
@@ -319,4 +319,25 @@ test('tour: a typing step ("typed") waits while the field is focused, and advanc
     assert.strictEqual(typed(e), false, 'empty after blur/Enter does not advance');
     void win;
   });
+});
+
+test('setup guide (QA 53): buttons only on the open step; done steps show "הושלם" + "פתיחה"; future steps have no button', async () => {
+  const app = await bootClean();
+  const card = setupCard(app);
+  const lis = findAll(card, (n) => n.tag === 'li' && /setup-step\b/.test(n.className));
+  const btns = (li) => findAll(li, (n) => n.tag === 'button').map((b) => textOf(b).trim());
+  assert.deepStrictEqual(btns(lis[0]), [], 'folder step: done, no action to open');
+  assert.match(textOf(lis[0]), /הושלם/);
+  assert.deepStrictEqual(btns(lis[1]), ['הדרכה צעד אחר צעד', 'להגדרות: מערכות'], 'open step');
+  lis.slice(2).forEach((li) => assert.deepStrictEqual(btns(li), [], 'future step has no button'));
+  assert.strictEqual(findAll(card, (n) => /setup-blocked/.test(n.className)).length, 0, 'no warning row');
+  assert.strictEqual(S.computeSteps(facts()).optionalTotal, 1);
+  // a done step with an action gets only the 'פתיחה' link
+  const s = SET.defaultSettings(ACTOR, NOW);
+  s.products.list = [{ id: 'prd_a1b2c3d4', name: 'גבייה' }];
+  const ctx = app.VT.ui.app.ctx;
+  const el = app.VT.ui.setupGuide.card(ctx, S.computeSteps(facts({ settings: s })));
+  const done = findAll(el, (n) => n.tag === 'li' && /setup-step\b/.test(n.className))[1];
+  assert.deepStrictEqual(btns(done), ['פתיחה']);
+  assert.match(textOf(done), /הושלם/);
 });
