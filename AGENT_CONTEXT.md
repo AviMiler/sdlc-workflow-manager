@@ -34,7 +34,7 @@ All SPEC §10 steps built, plus list fields, Layer A permissions, template stage
 ## Next Steps
 1. Owner to try the redesign in real Chrome on M: (branch not merged; shell, dashboard timeline, one-stage form, palette) and the new notebook pane (docked at >=1200px vs overlay, footer save/cancel, personal lists across two users).
 1a. Pending owner confirmation: the "הצג מוסתרות (N)" toggle keeps its count (the only counter left in the pane).
-2. Follow-up tests: palette empty state and Enter with no results; direct tests for `versionSaveBar`.
+2. Follow-up tests: direct tests for `versionSaveBar` (palette empty state / Enter with no results done, QA 45).
 3. Tour revealer: the case where the target is in a locked (non-revealable) stage/field.
 4. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 5. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.

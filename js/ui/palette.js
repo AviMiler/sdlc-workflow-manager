@@ -1,4 +1,4 @@
-// Quick-jump palette (Ctrl/Cmd+K or the rail's search button): a dialog in #modal-root listing the screens the user may open and every version; type to filter, arrows + Enter to go, Esc or a click outside to close.
+// Quick-jump palette (Ctrl/Cmd+K or the rail's search button): a dialog in #modal-root listing the screens the user may open, the systems (open the dashboard filtered to one) and every version; type to filter, arrows + Enter to go, Esc or a click outside to close.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -18,6 +18,9 @@
     out.push({ id: 'setup', label: 'מדריך הקמה' });
     return out;
   }
+
+  /** @param {Object} ctx @returns {{id:string,name:string}[]} the active systems, in settings order */
+  const systemsFor = (ctx) => (ctx.settings && ctx.settings.products ? VT.settings.activeProducts(ctx.settings) : []).map((p) => ({ id: p.id, name: p.name }));
 
   /** @param {Object} ctx @returns {Object[]} dashboard rows of the versions loaded so far (shared cache; empty before the first load) */
   function versionRows(ctx) {
@@ -45,7 +48,8 @@
     const app = ctx || bound;
     if (!app || isOpen()) return;
     const screens = screensFor(app);
-    let items = P.buildItems(screens, versionRows(app));
+    const systems = systemsFor(app);
+    let items = P.buildItems(screens, versionRows(app), systems);
     let shown = [];
     let selected = 0;
     const input = h('input', {
@@ -56,7 +60,16 @@
 
     const go = (item) => {
       close();
-      const done = item.kind === 'version' ? app.nav('version', { file: item.id }) : app.nav(item.id);
+      let done;
+      if (item.kind === 'version') done = app.nav('version', { file: item.id });
+      else if (item.kind === 'system') {
+        // same as the rail's system button: set the dashboard's saved product filter, then open the dashboard
+        const F = VT.ui.dashboardFilters;
+        const filters = F.loadFilters();
+        filters.product = item.id;
+        F.saveFilters(filters);
+        done = app.nav('dashboard');
+      } else done = app.nav(item.id);
       Promise.resolve(done).catch((e) => toast.reportError('מעבר', e));
     };
     function draw() {
@@ -84,7 +97,7 @@
     if (!VT.ui.dashboard.cachedEntries(app).length) {
       VT.ui.dashboard.loadEntries(app).then(() => {
         if (!isOpen() || open_.el !== scrim) return;
-        items = P.buildItems(screens, versionRows(app));
+        items = P.buildItems(screens, versionRows(app), systems);
         draw();
       }).catch(() => { /* the screens stay usable; a load error is reported by the screens that load versions */ });
     }
