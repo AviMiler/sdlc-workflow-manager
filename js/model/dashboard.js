@@ -425,7 +425,7 @@
 
   const api = {
     KPIS, VIEWS: W.VIEWS, needsAttention: W.needsAttention, inWeek: W.inWeek, narrative: W.narrative, groupBySystem: W.groupBySystem, viewCounts, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
-    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts
+    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts, SEARCH_KEYS
   };
   const VT = (root.VT = root.VT || {});
   VT.dashboard = api;

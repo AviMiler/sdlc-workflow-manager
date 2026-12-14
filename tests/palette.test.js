@@ -73,3 +73,26 @@ test('moveSelection on an empty list stays at 0, and a stale index is pulled bac
   assert.strictEqual(P.moveSelection(0, 1, 0), 0);
   assert.strictEqual(P.moveSelection(5, 0, 3), 2);
 });
+
+test('buildItems adds one system item per system between the screens and the versions (label = name, sub "מערכת")', () => {
+  const items = P.buildItems(SCREENS, ROWS, [{ id: 'prd_a', name: 'גבייה' }, { id: 'prd_b', name: 'חיוב' }]);
+  assert.deepStrictEqual(ids(items), ['dashboard', 'archive', 'prd_a', 'prd_b', 'late.json', 'early.json', 'undated.json']);
+  assert.deepStrictEqual(items.slice(2, 4).map((x) => [x.kind, x.label, x.sub]), [['system', 'גבייה', 'מערכת'], ['system', 'חיוב', 'מערכת']]);
+});
+
+test('match lists matching systems before versions; an empty query keeps screens, systems, then versions by date', () => {
+  const items = P.buildItems(SCREENS, ROWS, [{ id: 'prd_a', name: 'גבייה' }, { id: 'prd_b', name: 'חיוב' }]);
+  assert.deepStrictEqual(ids(P.match(items, 'גבייה')), ['prd_a', 'late.json', 'undated.json']);
+  assert.deepStrictEqual(ids(P.match(items, '')), ['dashboard', 'archive', 'prd_a', 'prd_b', 'early.json', 'late.json', 'undated.json']);
+});
+
+test('versions match exactly like the dashboard search: same keys, notes and list rows included', () => {
+  const D = require('../js/model/dashboard.js');
+  assert.deepStrictEqual(P.SEARCH_KEYS, D.SEARCH_KEYS);
+  const rows = ROWS.map((r, i) => Object.assign({}, r, { notes: i === 0 ? 'דחוף לרבעון' : '', listText: i === 1 ? 'בדיקת קצה\nשורה שנייה' : '' }));
+  const items = P.buildItems([], rows);
+  ['רבעון', 'קצה שנייה', 'payments 4.2', 'גבייה', 'חיוב 4.0', 'zzz', '  '].forEach((q) => {
+    const want = D.filterRows(rows, { text: q }).map((r) => r.file).sort();
+    assert.deepStrictEqual(ids(P.match(items, q)).sort(), want, 'query "' + q + '"');
+  });
+});

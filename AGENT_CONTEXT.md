@@ -24,6 +24,7 @@ All SPEC §10 steps built, plus list fields, Layer A permissions, template stage
 - Layout: `.sheet-host` is the only scroller (`--sheet-h`); window scroll is not used; use `VT.dom.keepScroll` / `scrollHostToTop`. Not yet checked in real Chrome (short screens, <900px, print, notebook docking).
 
 ## Last Changes
+- 2026-12-14: QA 45 (branch fix/qa-45-palette): Ctrl+K lists systems and matches like the dashboard search. 1686 tests.
 - 2026-12-14: QA report + owner decisions (`docs/QA_DECISIONS_2026-12-14.md`); merged fixes 1-2, 4, 6-32 (except 3, 5, 33), builder auto-apply, tour typing, 34/54/55 (buttons now 'שמירה'). Not yet done: 36, 38-53 (39 = drop manual status, needs SPEC change). 1680 tests.
 - 2026-12-12: "מחברת צוות" pane (renamed, docked side pane, tabs "רשימות"/"מסכים", no counters, footer shows only the notebook's own pending items; "שמור" = whole-session save, "ביטול" drops notebook items only) + side-list scope: optional `owner` on a list (create-only, must equal the saving actor, immutable); personal lists hidden from others and out of print/CSV/my tasks. Linked screens stay shared and inside the pane (an interim plan to move them to a separate panel was reverted by the owner). Extra: list link cell one line, team/structure tab overflow (container queries), `.sheet-host` is a container. 1624 tests.
 - 2026-12-10: UI redesign built (rail shell + Ctrl+K palette, dashboard with timeline/health/views, one-stage version page, team tab, other screens); SPEC updated; 1574 tests.
@@ -34,7 +35,7 @@ All SPEC §10 steps built, plus list fields, Layer A permissions, template stage
 ## Next Steps
 1. Owner to try the redesign in real Chrome on M: (branch not merged; shell, dashboard timeline, one-stage form, palette) and the new notebook pane (docked at >=1200px vs overlay, footer save/cancel, personal lists across two users).
 1a. Pending owner confirmation: the "הצג מוסתרות (N)" toggle keeps its count (the only counter left in the pane).
-2. Follow-up tests: palette empty state and Enter with no results; direct tests for `versionSaveBar`.
+2. Follow-up tests: direct tests for `versionSaveBar` (palette empty state / Enter with no results done, QA 45).
 3. Tour revealer: the case where the target is in a locked (non-revealable) stage/field.
 4. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 5. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
