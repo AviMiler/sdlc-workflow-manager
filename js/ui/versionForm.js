@@ -252,8 +252,9 @@
       const detailsWasOpen = !!view.details && view.details.isOpen();
       if (view.details) view.details.destroy();
       view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
+      if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
       });
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
@@ -269,6 +270,7 @@
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.problemBanner,
         stageDoneBanner(),
+        view.header.sticky,
         view.header.el,
         h('div', { class: 'vtabs no-print', role: 'tablist' }, TABS.map(tabBtn)),
         h('div', { class: 'vbody', hidden: view.tab !== 'form' }, view.stepper.el, view.formArea),
@@ -339,6 +341,7 @@
       view.closed = true;
       if (unregisterReveal) unregisterReveal();
       if (view.details) view.details.destroy();
+      if (view.header) view.header.destroy();
       if (view.drawer) view.drawer.destroy();
       root.VT.ui.embedFrame.closeAll();
       if (root.clearTimeout && view.timer) root.clearTimeout(view.timer);

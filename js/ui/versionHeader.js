@@ -19,11 +19,12 @@
    * @typedef {Object} VersionHeaderOptions
    * @property {Object} session @property {Object} ctx @property {boolean} readOnly @property {boolean} archived opened from the archive (the crumb goes back to it)
    * @property {Object} perm what the user may do (exportV, structure ...) @property {()=>void} onOpenDetails @property {()=>void} onPull @property {()=>void} onPrint @property {()=>void} onExport
+   * @property {{id:string,label:string}[]} [tabs] @property {string} [activeTab] @property {(id:string)=>void} [onTab] the tabs repeated in the compact sticky bar (QA 48)
    */
 
   /**
    * @param {VersionHeaderOptions} o
-   * @returns {{el:HTMLElement, update:()=>void, setDirty:(n:number)=>void, detailsBtn:HTMLElement}} update() refreshes title, health, progress and the key facts from session.working (unsaved edits included); setDirty(n) shows a dot on "עריכת פרטים" while n meta fields are unsaved
+   * @returns {{el:HTMLElement, sticky:HTMLElement, destroy:()=>void, update:()=>void, setDirty:(n:number)=>void, detailsBtn:HTMLElement}} sticky = the compact bar (name + version, status, stage + percent, release date, tabs, "⋯"; QA 48): shown only while the full header is scrolled off the screen, its content is built only then; update() refreshes title, health, progress and the key facts from session.working (unsaved edits included); setDirty(n) shows a dot on "עריכת פרטים" while n meta fields are unsaved
    */
   function create(o) {
     const { session, ctx } = o;
@@ -62,6 +63,45 @@
       menuLife = life;
       const items = menuItems();
       root.VT.dom.mount(menuSlot, items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
+      if (stuck) drawSticky();
+    }
+
+    // compact sticky bar (QA 48): a zero-height sticky wrapper (no layout shift) holding the bar; the bar's content exists only while the full header is out of view
+    const stickyBar = h('div', { class: 'vh-sbar no-print', hidden: true });
+    const sticky = h('div', { class: 'vh-sticky no-print' }, stickyBar);
+    let stuck = false;
+    function drawSticky() {
+      if (!stuck) { root.VT.dom.mount(stickyBar); stickyBar.hidden = true; return; }
+      const doc = session.working;
+      const now = ctx.now();
+      const st = CMP.versionState(doc, now);
+      const life = CMP.lifecycleOf(meta('status'));
+      const cur = CMP.stageForNow(doc);
+      const planned = meta('plannedRelease');
+      const validPlanned = /^\d{4}-\d{2}-\d{2}$/.test(planned || '');
+      const items = menuItems();
+      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, SET.riskRuleOf(ctx.settings, meta('productId')))] || root.VT.ui.dashboardList.HEALTH.ok;
+      const stageLine = (cur ? cur.title + ' ' + cur.index + '/' + cur.total : '—') + ' · ' + st.progress.percent + '%';
+      root.VT.dom.mount(stickyBar,
+        h('span', { class: 'vh-sbar-name' }, h('strong', null, meta('name') || ''), meta('versionNumber') ? h('span', { class: 'vtag ltr' }, 'v' + meta('versionNumber')) : null),
+        h('span', { class: 'hpill ' + hp.cls }, life === 'active' ? hp.label : O.statusLabel(life)),
+        h('span', { class: 'vh-sbar-stage' }, stageLine),
+        validPlanned ? h('span', { class: 'vh-sbar-date ltr-num' }, dmy(planned)) : null,
+        h('span', { class: 'topbar-spacer' }),
+        o.tabs ? h('span', { class: 'vh-sbar-tabs' }, o.tabs.map((t) => h('button', { type: 'button', class: 'vh-sbar-tab' + (t.id === o.activeTab ? ' is-active' : ''), 'aria-current': t.id === o.activeTab ? 'true' : null, onClick: () => o.onTab && o.onTab(t.id) }, t.label))) : null,
+        items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
+      stickyBar.hidden = false;
+    }
+    let observer = null;
+    if (root.IntersectionObserver) {
+      observer = new root.IntersectionObserver((entries) => {
+        const e = entries[entries.length - 1];
+        const r = e.boundingClientRect;
+        const next = !e.isIntersecting && r.height > 0 && r.top <= 0; // scrolled off through the top (a hidden or detached header has no height)
+        if (next === stuck) return;
+        stuck = next;
+        drawSticky();
+      });
     }
     const notebookBtn = o.onOpenNotebook ? h('button', { type: 'button', class: 'btn btn-icon vh-notebook-btn', title: 'מחברת צוות', 'aria-label': 'מחברת צוות', onClick: () => o.onOpenNotebook() }, C.icon('flow')) : null; // shown by css only under 1000px, where it replaces the edge tab
     const actions = h('div', { class: 'vh-actions no-print' }, o.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null, notebookBtn, detailsBtn,
@@ -116,10 +156,12 @@
         jira ? fact('Jira', jira) : null,
         tags.length ? fact('תגיות', h('span', { class: 'tag-list' }, tags.map((t) => C.chip(t, 'neutral')))) : null,
         notes ? fact('הערות', h('span', { class: 'vh-notes', title: notes }, notes.length > NOTES_MAX ? notes.slice(0, NOTES_MAX) + '…' : notes)) : null);
+      if (stuck) drawSticky();
     }
     update();
     const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, progressEl, h('span', { class: 'topbar-spacer' }), actions), facts);
-    return { el, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
+    if (observer) observer.observe(el);
+    return { el, sticky, destroy: () => { if (observer) observer.disconnect(); }, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
   }
 
   const VT = (root.VT = root.VT || {});

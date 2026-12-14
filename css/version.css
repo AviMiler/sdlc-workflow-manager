@@ -32,6 +32,18 @@
 .vh-drawer-foot { display: flex; gap: var(--sp-2); margin-top: auto; }
 
 /* ---------- tabs: טופס / צוות / מבנה ---------- */
+/* QA 48: compact sticky bar, shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page */
+.vh-sticky { position: sticky; top: 0; z-index: 40; height: 0; }
+.vh-sbar { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-3); background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: var(--shadow-xs); font-size: var(--fs-sm); }
+.vh-sbar[hidden] { display: none; }
+.vh-sbar-name { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.vh-sbar-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.vh-sbar-stage, .vh-sbar-date { color: var(--c-muted); white-space: nowrap; }
+.vh-sbar-tabs { display: inline-flex; gap: var(--sp-3); }
+.vh-sbar-tab { height: 32px; padding: 0 var(--sp-1); border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+.vh-sbar-tab.is-active { color: var(--c-text); font-weight: var(--fw-bold); box-shadow: inset 0 -2px 0 var(--c-text); }
+.vh-sbar-tab:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
+@media (max-width: 700px) { .vh-sbar-stage, .vh-sbar-date { display: none; } }
 .vtabs { display: flex; gap: var(--sp-5); margin-top: var(--sp-4); border-bottom: 1px solid var(--c-border); overflow-x: auto; }
 .tab-btn { position: relative; display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 42px; padding: 0; border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
 .tab-btn:hover { color: var(--c-text); }
