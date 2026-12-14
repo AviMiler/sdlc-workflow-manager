@@ -101,6 +101,23 @@
     return now ? now.id : null;
   }
 
+  /**
+   * The stage a save has just completed (QA 46): a shown stage that is "done" in `after` and was not in `before`. When several qualify, the one the user was on (`preferredId`) wins, else the first.
+   * @param {{stages?:Object[]}} before document before the save @param {{stages?:Object[]}} after document after the save @param {string|null} [preferredId] stage shown while saving
+   * @returns {{id:string, title:string, next:{id:string,title:string}|null, allDone:boolean}|null} next = the stage shown after it (null for the last one); allDone = every shown stage is done; null when no stage was completed
+   */
+  function completedStage(before, after, preferredId) {
+    const shown = (doc) => (doc.stages || []).filter(isShownStage);
+    const wasDone = {};
+    shown(before).forEach((s) => { wasDone[s.id] = CMP.stageState(s) === 'done'; });
+    const stages = shown(after);
+    const fresh = stages.filter((s) => CMP.stageState(s) === 'done' && wasDone[s.id] === false);
+    if (!fresh.length) return null;
+    const hit = fresh.find((s) => s.id === preferredId) || fresh[0];
+    const next = stages[stages.indexOf(hit) + 1];
+    return { id: hit.id, title: hit.def.title, next: next ? { id: next.id, title: next.def.title } : null, allDone: stages.every((s) => CMP.stageState(s) === 'done') };
+  }
+
   /** @param {string} path dirty path @returns {{kind:string, itemId?:string, stageId?:string, listId?:string}|null} parsed, null for an unparsable path */
   function parseOrNull(path) {
     try { return P.parsePath(path); } catch (e) { return null; }
@@ -246,7 +263,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, blockedReason, historySources, staleDirtyPaths, resolveStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, blockedReason, historySources, staleDirtyPaths, resolveStage, completedStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

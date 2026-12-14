@@ -948,6 +948,9 @@ tr.is-hidden { opacity: .55; }
 }
 .banner-readonly, .banner-warn { background: var(--bg-warn); border-color: var(--bd-warn); }
 .banner-readonly::before, .banner-warn::before { background: var(--c-warn-accent); -webkit-mask-image: var(--icon-warning); mask-image: var(--icon-warning); }
+.banner-success { background: var(--bg-ok); border-color: var(--bd-ok); display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.banner-success::before { background: var(--c-ok); }
+.banner-success .stage-done-text { flex: 1 1 auto; font-weight: var(--fw-medium); }
 .banner-error { background: var(--bg-error); border-color: var(--bd-error); }
 .banner-error::before { background: var(--c-danger); -webkit-mask-image: var(--icon-error); mask-image: var(--icon-error); }
 
