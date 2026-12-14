@@ -269,3 +269,57 @@ test('the team table lists the positions with their field counts; an unstaffed o
   assert.match(textOf(ofClass(staffed, 'team-fields')[0]), /^(שדה אחד|\d+ שדות)$/);
   assert.strictEqual(ofClass(app.$('view'), 'team-managers').length, 1);
 });
+
+// QA 18: the drawer's dimmed backdrop covers the floating "שמור", so the drawer has its own footer buttons
+// The fixture's meta was written by another user, so a save asks for an overwrite note first; the helper answers it.
+const diskName = (app) => app.mem.peek('versions/' + VFILE).meta.name.value;
+async function answerNote(app) {
+  await flush();
+  const area = findAll(app.$('modal-root'), (n) => n.tag === 'textarea')[0];
+  assert.ok(area, 'the overwrite-note dialog is open');
+  typeInto(area, 'עדכון');
+  click(modalBtn(app, 'שמור'));
+  await flush();
+}
+// the document listener is installed once per process (first booted app), so the handler is called directly on this app's document
+const keyS = (app) => app.VT.ui.shortcuts.onKeydown({ ctrlKey: true, key: 's', code: 'KeyS', preventDefault() {} }, app.doc, app.VT.ui.toast);
+const shownTargets = (app) => findAll(app.$('view'), (n) => n.attrs && n.attrs['data-shortcut'] === 'save' && (() => { for (let x = n; x; x = x.parentNode || x.parent) if (x.hidden) return false; return true; })());
+
+test('the details drawer footer has "שמור" and "סגירה", and the hint pointing at the outside button is gone', async () => {
+  const app = await openVersion();
+  const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
+  const foot = ofClass(wrap, 'vh-drawer-foot')[0];
+  assert.ok(byText(foot, 'button', 'שמור') && byText(foot, 'button', 'סגירה'));
+  assert.strictEqual(ofClass(wrap, 'vh-drawer-hint').length, 0);
+  assert.ok(textOf(wrap).indexOf('בתחתית המסך') === -1);
+  assert.strictEqual(byText(foot, 'button', 'שמור').disabled, true, 'nothing to save yet');
+});
+
+test('the drawer\'s "שמור" saves the pending edit through the same save as the floating bar', async () => {
+  const app = await openVersion();
+  const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
+  click(byText(app.$('view'), 'button', 'עריכת פרטים'));
+  typeInto(H.inputs(formRow(wrap, 'שם'))[0], 'שם מהמגירה');
+  const btn = byText(ofClass(wrap, 'vh-drawer-foot')[0], 'button', 'שמור');
+  assert.strictEqual(btn.disabled, false);
+  click(btn);
+  await answerNote(app);
+  assert.strictEqual(diskName(app), 'שם מהמגירה');
+  assert.strictEqual(byText(ofClass(app.$('view'), 'vh-drawer-foot')[0], 'button', 'שמור').disabled, true, 'saved: nothing pending');
+});
+
+test('Ctrl+S saves exactly once with the drawer closed and with it open (one visible data-shortcut button, none in the drawer)', async () => {
+  for (const withDrawer of [false, true]) {
+    const app = await openVersion();
+    const wrap = ofClass(app.$('view'), 'vh-drawer-wrap')[0];
+    if (withDrawer) click(byText(app.$('view'), 'button', 'עריכת פרטים'));
+    typeInto(H.inputs(formRow(wrap, 'שם'))[0], 'ctrl-s ' + withDrawer);
+    assert.strictEqual(shownTargets(app).length, 1, 'one visible Ctrl+S target');
+    assert.strictEqual(findAll(wrap, (n) => n.attrs && n.attrs['data-shortcut'] !== undefined).length, 0, 'none inside the drawer');
+    const before = app.mem.writeCount;
+    assert.strictEqual(keyS(app), 'saved');
+    await answerNote(app);
+    assert.strictEqual(diskName(app), 'ctrl-s ' + withDrawer);
+    assert.strictEqual(app.mem.writeCount - before, 1, 'one write');
+  }
+});
