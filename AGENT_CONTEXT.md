@@ -31,6 +31,8 @@ All SPEC §10 steps built, plus list fields, Layer A permissions, template stage
 - 2026-12-08: small UI gaps closed (outline highlight, iframes kept on redraw, permissions tab in hash, re-read banner).
 - 2026-12-08: dashboard alert "צוות פגום" (`teamDamaged`); owner marked team security follow-ups not needed.
 
+- 2026-12-14 (QA 50+36, branch `fix/qa-50-user-picker`): `VT.ui.userPicker` (one user, search by name/position, `.value` holds the id, options `{id,label,hint}`) replaces user selects; team tab row = `multiCombo` of free holders + "שבצו אותי" (refocused after each add). Tests find options via `H.openCombo` / `H.pickUser`. Not browser-tested.
+
 ## Next Steps
 1. Owner to try the redesign in real Chrome on M: (branch not merged; shell, dashboard timeline, one-stage form, palette) and the new notebook pane (docked at >=1200px vs overlay, footer save/cancel, personal lists across two users).
 1a. Pending owner confirmation: the "הצג מוסתרות (N)" toggle keeps its count (the only counter left in the pane).

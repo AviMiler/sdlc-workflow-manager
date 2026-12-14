@@ -281,6 +281,7 @@ test('switch user: the identity screen lists existing users with masked ids, pic
   click(byText(app.$('topbar'), 'button', 'החלף משתמש'));
   await flush();
   assert.strictEqual(app.store.has('vt.userId'), false);
+  H.openCombo(app.$('view'));
   assert.match(viewText(app), /ת״ז \*{6}782/);
   assert.strictEqual(viewText(app).indexOf('123456782'), -1);
   click(byText(app.$('view'), 'button', 'המשך'));

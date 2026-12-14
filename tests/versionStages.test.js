@@ -285,7 +285,8 @@ test('the team table lists the positions with their field counts; an unstaffed o
   const rows = ofClass(app.$('view'), 'team-row');
   assert.ok(rows.length > 1);
   const unstaffed = rows.find((r) => has(r, 'is-unstaffed'));
-  assert.ok(byText(unstaffed, 'button', '+ שיבוץ (חובה)'));
+  const combo = H.comboOf(unstaffed);
+  assert.ok(combo ? combo.attrs.placeholder === '+ שיבוץ (חובה)' : /אין משתמשים בתפקיד זה/.test(textOf(unstaffed)), 'the add combo, or a note when nobody holds the position');
   assert.match(textOf(ofClass(unstaffed, 'team-fields')[0]), /^לא משובץ · (שדה אחד נעול|\d+ שדות נעולים)$/);
   const staffed = rows.find((r) => !has(r, 'is-unstaffed') && ofClass(r, 'team-remove').length);
   assert.match(textOf(ofClass(staffed, 'team-fields')[0]), /^(שדה אחד|\d+ שדות)$/);
