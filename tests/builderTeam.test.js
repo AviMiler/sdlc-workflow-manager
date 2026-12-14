@@ -77,8 +77,10 @@ test('fixing the field in the inspector (positions) unblocks the save and writes
   assert.deepStrictEqual(toasts(app), []);
 });
 
-test('a new field needs performers: "הוספה" shows a Hebrew error until positions or "כל חברי הגירסה" are chosen', async () => {
-  const app = await openBuilder();
+const hideInstall = (doc) => { doc.stages.forEach((s) => { if (s.def.title === 'התקנה') s.items.forEach((i) => { i.def.hidden = true; }); }); };
+
+test('a new field needs performers: "הוספה" shows a Hebrew error until positions or "כל חברי הגירסה" are chosen (first field of a stage: nothing copied)', async () => {
+  const app = await openBuilder(hideInstall);
   click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
   await flush();
   pickType(app, 'טקסט');
@@ -124,7 +126,7 @@ test('approval: the kind seg ("אישור רגיל" / "אישור של כולם"
 });
 
 test('go/no-go cannot be given to "כל חברי הגירסה": the switch is disabled and positions are required', async () => {
-  const app = await openBuilder();
+  const app = await openBuilder(hideInstall);
   click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
   await flush();
   pickType(app, 'Go / No-Go');
@@ -183,4 +185,33 @@ test('stage inspector: no list of its own, only the read-only positions of its f
   assert.match(textOf(insp), /תפקידים בשלב/);
   assert.doesNotMatch(textOf(insp), /תפקידים אחראים/);
   assert.strictEqual(checkOf(insp, 'פיתוח'), undefined, 'no position checkboxes on a stage');
+});
+
+// QA 42: a new field starts with the performers of the previous visible value field of the same stage, with a blue note; still editable.
+test('a new field copies the previous field\'s performers with a note, and they can be changed', async () => {
+  const app = await openBuilder((doc) => { firstItemOf(doc, 'Smoke').access.performers = ['qa', 'dba']; });
+  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
+  await flush();
+  pickType(app, 'טקסט');
+  await flush();
+  let insp = inspector(app);
+  assert.match(textOf(insp), /הועתק מהשדה הקודם "Smoke"/);
+  assert.ok(checkOf(insp, 'QA').checked && checkOf(insp, 'DBA').checked);
+  setChecked(checkOf(insp, 'DBA'), false);
+  typeInto(inputs(rowByLabel(inspector(app), 'שם השדה'))[0], 'שדה חדש א');
+  click(btn(inspector(app), 'הוספה'));
+  await flush();
+  click(btn(savebar(app), 'שמירה'));
+  await flush();
+  assert.deepStrictEqual(diskItem(app, 'שדה חדש א').item.access.performers, ['qa']);
+  assert.ok(!('copiedFrom' in diskItem(app, 'שדה חדש א').item.def), 'the note marker is never saved');
+});
+
+test('a go/no-go after an "all" field copies nothing; a display-only new field copies nothing', async () => {
+  const app = await openBuilder((doc) => { firstItemOf(doc, 'Smoke').access.performers = 'all'; });
+  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
+  await flush();
+  pickType(app, 'Go / No-Go');
+  await flush();
+  assert.doesNotMatch(textOf(inspector(app)), /הועתק מהשדה הקודם/);
 });

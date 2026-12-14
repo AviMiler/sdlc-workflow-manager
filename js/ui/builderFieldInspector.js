@@ -24,11 +24,29 @@
   }
 
   /**
+   * QA 42: a new value field starts with the performers of the field before it in the same stage (the last visible value field with valid performers);
+   * the first field of a stage, or a display-only type, stays empty. `copiedFrom` (the source label) only drives the blue note and is never saved.
+   * An "all" source is not copied to a field counted per position (go/no-go, approval of all), which cannot take it.
+   * @param {Object} b builder @param {{stageId:string}} sel @param {FieldDraft} d @returns {FieldDraft} d
+   */
+  function withInheritedPerformers(b, sel, d) {
+    if (F.isDisplayOnly(d.type)) return d;
+    const stage = P.findStage(b.session.working, sel.stageId);
+    const prev = stage ? ST.itemsOf(stage).filter((i) => !i.def.hidden && !F.isDisplayOnly(i.def.type) && !TEAM.performersSpec(i).damaged).pop() : null;
+    if (!prev) return d;
+    const spec = TEAM.performersSpec(prev);
+    if (spec.mode === 'all' && slotted(d)) return d;
+    d.performers = spec.mode === 'all' ? 'all' : spec.positions.slice();
+    d.copiedFrom = prev.def.label || K.typeLabel(prev.def.type);
+    return d;
+  }
+
+  /**
    * @param {Object} b builder @param {{kind:'item', id:string}|{kind:'new-item', stageId:string, type:string}} sel
    * @returns {FieldDraft|null} the draft for the selection (null when the field no longer exists)
    */
   function makeDraft(b, sel) {
-    if (sel.kind === 'new-item') return blankDraft(sel.type);
+    if (sel.kind === 'new-item') return withInheritedPerformers(b, sel, blankDraft(sel.type));
     const f = P.findItem(b.session.working, sel.id);
     if (!f) return null;
     const def = E.contentOf(f.item.def);
@@ -90,6 +108,7 @@
           if (v === 'all' && d.performers === 'all') d.performers = null;
           draw();
         }, { label: 'סוג האישור' }), d.config.approvalMode === 'all' ? 'כל תפקיד של השדה חייב לאשר' : 'אישור של מבצע אחד מספיק') : null,
+        d.copiedFrom ? h('div', { class: 'banner banner-info b-performers-note', role: 'note' }, 'הועתק מהשדה הקודם "' + d.copiedFrom + '". אפשר לשנות.') : null,
         C.row('מי מבצע', h('div', null,
           C.switch('כל חברי הגירסה', d.performers === 'all', (on) => { d.performers = on ? 'all' : null; draw(); }, per),
           d.performers === 'all' ? null : TC.positionChecks(b.ctx, list, { onChange: setList })),
