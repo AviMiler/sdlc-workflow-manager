@@ -122,11 +122,12 @@
     };
 
     for (let round = 0; round < (opts.maxRounds || DEFAULT_MAX_ROUNDS); round++) {
+      const sent = JSON.parse(JSON.stringify(session.dirty)); // what this round sends; edits typed during the await are kept after accept
       const r = await opts.store.save(opts.path, {
         base: session.base, dirty: session.dirty, actor: opts.actor, resolutions, requireNoteOnOverride: opts.requireNoteOnOverride
       });
       if (r.status === 'saved') {
-        session.accept(r.doc);
+        session.accept(r.doc, sent);
         reportSaved(notify, r, viewerId);
         return { status: 'saved', doc: r.doc, applied: r.applied, dropped: r.dropped };
       }

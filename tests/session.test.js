@@ -244,3 +244,16 @@ test('an unsaved new screen survives rebase onto a newer document', () => {
   assert.strictEqual(P.getAt(s.working, 'screen:scr_bbbbbbbb').name, 'theirs');
   assert.deepStrictEqual(s.dirtyPaths(), [SCR]);
 });
+
+test('accept(saved, sent) keeps an edit made after the snapshot dirty on top of the saved doc', () => {
+  const s = open();
+  s.set('meta.status', { value: 'testing' }, '');
+  const sent = JSON.parse(JSON.stringify(s.dirty));
+  s.set('meta.notes', { value: 'late' }, '');
+  const saved = makeVersionDoc();
+  saved.meta.status = E.applyChange(saved.meta.status, { value: 'testing' }, YOSI, T2, '');
+  s.accept(saved, sent);
+  assert.deepStrictEqual(s.dirtyPaths(), ['meta.notes']);
+  assert.strictEqual(P.getAt(s.working, 'meta.notes').value, 'late');
+  assert.strictEqual(P.getAt(s.working, 'meta.status').value, 'testing');
+});

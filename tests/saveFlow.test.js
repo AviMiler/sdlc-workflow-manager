@@ -223,3 +223,43 @@ test('buildResolutions attaches the rev of the value the user saw, so a newer ch
     { [TEXT]: { choice: 'mine', rev: 4, note: 'x' }, [TASK]: { choice: 'theirs', rev: 2, note: undefined } }
   );
 });
+
+/** A store whose save pauses after the file is written, so a test can type "during the await". */
+function slowStore(store, onWritten) {
+  return { save: async (path, o) => { const r = await store.save(path, o); await onWritten(); return r; } };
+}
+
+test('an edit typed while the save is in flight stays in the session as dirty on top of the saved doc', async () => {
+  const env = setup();
+  env.mine.set(TASK, { value: 'sent' }, '');
+  const store = slowStore(env.store, async () => { env.mine.set(TEXT, { value: 'typed late' }, ''); });
+  const out = await env.run({ store });
+  assert.strictEqual(out.status, 'saved');
+  assert.deepStrictEqual(env.mine.dirtyPaths(), [TEXT]);
+  assert.strictEqual(P.getAt(env.mine.working, TEXT).value, 'typed late');
+  assert.strictEqual(P.getAt(env.mine.base, TASK).value, 'sent');
+  // the late edit saves cleanly afterwards (no self-conflict) and reaches the file
+  const again = await env.run();
+  assert.strictEqual(again.status, 'saved');
+  assert.strictEqual(P.getAt(env.fs.peek(PATH), TEXT).value, 'typed late');
+  assert.strictEqual(env.mine.isDirty(), false);
+});
+
+test('a second edit to a field that was being saved is kept over the saved value', async () => {
+  const env = setup();
+  env.mine.set(TASK, { value: 'first' }, '');
+  const store = slowStore(env.store, async () => { env.mine.set(TASK, { value: 'second' }, ''); });
+  await env.run({ store });
+  assert.deepStrictEqual(env.mine.dirtyPaths(), [TASK]);
+  assert.strictEqual(P.getAt(env.mine.working, TASK).value, 'second');
+  assert.strictEqual(P.getAt(env.mine.base, TASK).value, 'first');
+  await env.run();
+  assert.strictEqual(P.getAt(env.fs.peek(PATH), TASK).value, 'second');
+});
+
+test('with no edit during the save, accept still clears everything', async () => {
+  const env = setup();
+  env.mine.set(TASK, { value: 'x' }, '');
+  await env.run();
+  assert.strictEqual(env.mine.isDirty(), false);
+});
