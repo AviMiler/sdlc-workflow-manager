@@ -32,6 +32,18 @@
     VT.ui.topbar.setCounts(D.railCounts(built.rows, tasks));
   }
 
+  /**
+   * After a successful save of a version: puts the saved document into the cached entry and repaints the rail's numbers at once (QA 25), so "המשימות שלי" does not wait for a screen change.
+   * @param {Object} ctx @param {string} file version file name @param {Object} doc the saved document @returns {void}
+   */
+  function noteSaved(ctx, file, doc) {
+    if (memo.store !== ctx.store || !doc) return;
+    const entry = memo.entries.find((e) => e.file === file && e.state === 'ok');
+    if (!entry) return;
+    entry.doc = doc;
+    publishCounts(ctx);
+  }
+
   /** Loads the versions in the background and paints the rail's numbers; never reports an error (screens that show versions do). @param {Object} ctx @returns {Promise<void>} */
   async function refreshCounts(ctx) {
     try {
@@ -232,7 +244,7 @@
     };
   }
 
-  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts };
+  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);

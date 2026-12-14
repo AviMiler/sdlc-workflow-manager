@@ -151,7 +151,9 @@
 
     async function save() {
       view.busy = true;
-      try { await ctx.save(path, session); } finally { view.busy = false; }
+      let out = null;
+      try { out = await ctx.save(path, session); } finally { view.busy = false; }
+      if (out && out.status === 'saved') { try { root.VT.ui.dashboard.noteSaved(ctx, String(path).replace(/^versions\//, ''), out.doc); } catch (e) { /* the rail numbers are a convenience */ } }
       editor.refresh();
       draw();
     }

@@ -35,10 +35,10 @@
   }
 
   /**
-   * @param {Object[]} rows dashboard rows (only active ones with a valid planned date are drawn; the active undated ones are counted)
+   * @param {Object[]} rows dashboard rows (only active ones with a valid planned date are drawn; the active undated ones go to undatedMarks)
    * @param {Date|string|number} now
    * @param {{products?:{id:string,name:string}[], weeks?:number, back?:number}} [opts] products fixes the lane order (settings order); weeks/back size the window (default 7 weeks, a week back)
-   * @returns {{start:string, end:string, todayPct:number, ticks:{date:string, pct:number, isToday:boolean}[], lanes:Lane[], undated:number}}
+   * @returns {{start:string, end:string, todayPct:number, ticks:{date:string, pct:number, isToday:boolean}[], lanes:Lane[], undated:number, undatedMarks:Mark[]}} undatedMarks = the active versions without a valid date (the "ללא תאריך" row), by version number
    *   pct = share of the window in percent (0 = start, 100 = end); a version before the start / after the end goes to its lane's before / after list
    */
   function build(rows, now, opts) {
@@ -64,7 +64,8 @@
       lane.rows = lane.pills.reduce((m, p) => Math.max(m, p.rowIndex + 1), 1);
       return lane;
     });
-    return { start, end: C.addDays(start, span), todayPct: pct(today), ticks, lanes, undated: active.length - dated.length };
+    const undatedRows = active.filter((r) => !YMD_RE.test(r.plannedRelease || '')).sort((a, b) => String(a.versionNumber || '').localeCompare(String(b.versionNumber || ''), 'en', { numeric: true }));
+    return { start, end: C.addDays(start, span), todayPct: pct(today), ticks, lanes, undated: undatedRows.length, undatedMarks: undatedRows.map(markOf) };
   }
 
   const api = { MIN_GAP_PCT, MAX_ROWS, build };

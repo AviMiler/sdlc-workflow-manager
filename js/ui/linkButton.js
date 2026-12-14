@@ -64,7 +64,7 @@
     let snapshot = { url, label };
 
     // a read-only widget has no inputs or buttons of the edit pane at all (SPEC 5.10: a field the user may not edit is data)
-    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'URL או נתיב' }, o.urlProps || {})) : null;
+    const urlInput = canEdit ? C.text(url, (v) => { url = v; o.onUrl(v); paintDone(); paintPrint(); }, Object.assign({ class: 'ltr', placeholder: 'https://… / \\\\server\\share' }, o.urlProps || {})) : null;
     const labelInput = canEdit && o.withLabel
       ? C.text(label, (v) => { label = v; if (o.onLabel) o.onLabel(v); paintPrint(); }, Object.assign({ placeholder: 'תיאור (רשות)' }, o.labelProps || {}))
       : null;

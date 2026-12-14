@@ -96,7 +96,7 @@
     const hp = HEALTH[row.health] || HEALTH.ok;
     const note = noteOf(row, env.positionName);
     return h('div', { class: 'vrow' + ((row.alertList || []).length ? ' has-alert' : ''), role: 'link', tabindex: '0', dataset: { file: row.file }, onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
-      h('div', { class: 'vrow-name' }, h('b', null, row.name || row.versionNumber), h('span', { class: 'vrow-sub' }, 'גירסה ' + row.versionNumber + ' · ' + F.statusText(row.status))),
+      h('div', { class: 'vrow-name' }, h('b', { title: (row.name || row.versionNumber) + ' · ' + row.versionNumber }, row.name || row.versionNumber), h('span', { class: 'vrow-sub' }, 'גירסה ' + row.versionNumber + ' · ' + F.statusText(row.status))),
       h('div', { class: 'vrow-health' }, h('span', { class: 'hpill ' + hp.cls }, hp.label)),
       stageCell(row), dueCell(row, env.today), teamCell(row, env.userName),
       h('div', { class: 'vrow-note', title: note.title || null }, note.text, h('span', { class: 'vrow-alerts visually-hidden' }, alertBadges(row))));

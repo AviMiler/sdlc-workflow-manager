@@ -50,6 +50,8 @@ test('lanes follow the settings order, one per system with an active dated versi
 test('released, cancelled and undated versions are not drawn; undated active ones are counted', () => {
   const m = build([row({ status: 'released' }), row({ status: 'cancelled' }), row({ plannedRelease: '' }), row({ plannedRelease: 'x' }), row({ status: 'on_hold', plannedRelease: '2026-12-25' })]);
   assert.strictEqual(m.undated, 2);
+  assert.strictEqual(m.undatedMarks.length, 2);
+  assert.ok(m.undatedMarks.every((x) => x.date === undefined || x.date === '' || x.date === 'x'));
   assert.strictEqual(m.lanes.length, 1);
   assert.strictEqual(pillsOf(m).length, 1);
   assert.strictEqual(pillsOf(m)[0].health, 'ok');

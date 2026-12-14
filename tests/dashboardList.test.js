@@ -159,13 +159,29 @@ test('timeline: close dates stack on separate rows, a fifth pill folds into "+N"
   addVersion(app, { number: '3.0.0', meta: { plannedRelease: '' } });
   await open(app, 'שחרורים');
   const tl = findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
-  const pills = withClass(tl, 'tl-pill');
+  const pills = withClass(tl, 'tl-pill').filter((p) => !/tl-pill-flow/.test(p.className));
   assert.strictEqual(pills.length, 3);
   assert.deepStrictEqual(pills.map((p) => /--row:(\d)/.exec(p.attrs.style)[1]), ['0', '1', '2']);
   assert.strictEqual(textOf(first(tl, 'tl-pill-more')), '+2');
   assert.strictEqual(withClass(tl, 'is-before').length, 1);
-  assert.match(textOf(first(tl, 'tl-note')), /גירסה אחת בלי תאריך יעד/);
+  const und = first(tl, 'tl-undated');
+  assert.ok(und, 'the "ללא תאריך" row exists');
+  assert.strictEqual(withClass(und, 'tl-pill-flow').length, 1);
+  assert.match(textOf(und), /3\.0\.0/);
   assert.match(pills[0].attrs.style, /inset-inline-start:\d/);
+});
+
+test('timeline: the "ללא תאריך" row shows three chips and "+N" that expands the rest, and appears even when no version has a date', async () => {
+  const app = await boot();
+  ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'].forEach((n) => addVersion(app, { number: n, meta: { plannedRelease: '' } }));
+  await open(app, 'שחרורים');
+  const tl = () => findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
+  assert.strictEqual(withClass(tl(), 'tl-name').filter((n) => textOf(n) === 'ללא תאריך').length, 1);
+  assert.strictEqual(withClass(first(tl(), 'tl-undated'), 'tl-pill-flow').length, 3);
+  const more = first(tl(), 'tl-more');
+  assert.strictEqual(textOf(more), '+2');
+  click(more);
+  assert.strictEqual(withClass(first(tl(), 'tl-undated'), 'tl-pill-flow').length, 5);
 });
 
 test('timeline: a late version is drawn as a late pill and a version on hold as a hold pill; both open the version', async () => {

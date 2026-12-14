@@ -19,7 +19,7 @@
 
   /** @param {string} file file name @param {Object} doc @returns {string} "archive/<year of meta.status.at>/<file>" */
   function archivePathFor(file, doc) {
-    return 'archive/' + new Date(doc.meta.status.at).getUTCFullYear() + '/' + file;
+    return 'archive/' + new Date(doc.meta.status.at).getFullYear() + '/' + file;
   }
 
   /**
