@@ -70,9 +70,7 @@ test('add field: the palette searches the catalog, a picked type opens the inspe
   click(btn(insp, 'הוספה'));
   assert.match(errors(insp), /יש להזין שם לשדה/);
   typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'אישור NOC');
-  click(btn(inspector(app), 'הוספה'));
-  assert.match(errors(inspector(app)), /יש לבחור מי מבצע את השדה/, 'a value field needs performers');
-  setChecked(H.checkboxOf(inspector(app), 'QA'), true);
+  assert.match(textOf(inspector(app)), /הועתק מהשדה הקודם "Smoke"/, 'performers come from the previous field (QA 42)');
   click(btn(inspector(app), 'הוספה'));
   await flush();
   assert.deepStrictEqual(fieldLabels(stageCard(app, 'התקנה')), ['מועד התקנה', 'NOC עודכן', 'Smoke', 'אישור NOC']);
