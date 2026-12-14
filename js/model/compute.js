@@ -83,9 +83,11 @@
     return (stage.items || []).filter((i) => !i.def.hidden && !F.isDisplayOnly(i.def.type));
   }
 
-  /** @param {Object} doc @returns {Stage[]} non-hidden stages in stored order */
+  /** @param {Object} doc @returns {Stage[]} non-hidden stages sorted by def.order (stable: equal order keeps stored order, missing order sorts last; same rule as structure.js stagesOf, which cannot be required here: templates.js requires this file) */
   function visibleStages(doc) {
-    return (doc.stages || []).filter((s) => !isStageHidden(s));
+    const ord = (s) => (Number.isFinite(s.def.order) ? s.def.order : Infinity);
+    return (doc.stages || []).filter((s) => !isStageHidden(s)).map((x, i) => ({ x, i }))
+      .sort((a, b) => ord(a.x) - ord(b.x) || a.i - b.i).map((p) => p.x);
   }
 
   /**
