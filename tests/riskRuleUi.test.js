@@ -112,7 +112,7 @@ test('settings: editing the checkboxes and the days and saving writes riskRule o
   const a = rowFor(app, W.PRD_A);
   H.setChecked(boxes(a)[0], false);
   days(a).value = '21';
-  (days(a).listeners.change || []).forEach((fn) => fn({ target: days(a) }));
+  (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   await H.flush();
   H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמור')[0]);
   await H.flush();
@@ -126,12 +126,12 @@ test('settings: a days value outside 0-60 or not whole is refused and nothing be
   const a = rowFor(app, W.PRD_A);
   ['61', '-1', '2.5'].forEach((v) => {
     days(a).value = v;
-    (days(a).listeners.change || []).forEach((fn) => fn({ target: days(a) }));
+    (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   });
   await H.flush();
   assert.strictEqual(findAll(app.$('view'), (n) => cls(n, 'savebar') && !n.hidden).length, 0, 'no pending change');
   days(a).value = '0';
-  (days(a).listeners.change || []).forEach((fn) => fn({ target: days(a) }));
+  (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   await H.flush();
   assert.strictEqual(findAll(app.$('view'), (n) => cls(n, 'savebar') && !n.hidden).length, 1, '0 is allowed (today only)');
 });
@@ -156,7 +156,7 @@ test('settings: an invalid stored rule shows as the default (both checked, 7 day
   assert.deepStrictEqual(boxes(a).map((b) => !!b.checked), [true, true]);
   assert.strictEqual(days(a).value, '7');
   days(a).value = '9';
-  (days(a).listeners.change || []).forEach((fn) => fn({ target: days(a) }));
+  (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
   await H.flush();
   H.click(findAll(app.$('view'), (n) => n.tag === 'button' && textOf(n).trim() === 'שמור')[0]);
   await H.flush();
@@ -179,13 +179,17 @@ test('settings: renaming ANOTHER system while one has a corrupt stored rule stil
   assert.strictEqual('riskRule' in list.find((p) => p.id === W.PRD_A), false);
 });
 
-test('settings: a rejected days value goes back to the stored one in the field', async () => {
+test('settings: a rejected days value stays while typing (aria-invalid) and goes back to the stored one on blur', async () => {
   const app = await openSettings(BOSS, worldWith({ blocked: true, soon: true, soonDays: 14 }));
   const a = rowFor(app, W.PRD_A);
   ['61', '-1', '2.5', ''].forEach((v) => {
     days(a).value = v;
+    (days(a).listeners.input || []).forEach((fn) => fn({ target: days(a) }));
+    assert.strictEqual(days(a).value, v, 'typing is not overwritten: ' + JSON.stringify(v));
+    assert.strictEqual(days(a).attrs['aria-invalid'], 'true');
     (days(a).listeners.change || []).forEach((fn) => fn({ target: days(a) }));
     assert.strictEqual(days(a).value, '14', JSON.stringify(v));
+    assert.strictEqual(days(a).attrs['aria-invalid'], 'false');
   });
   assert.ok(textOf(card(app)).indexOf('0 ל-60') !== -1, 'the message is shown');
 });

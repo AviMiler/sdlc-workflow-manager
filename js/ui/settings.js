@@ -180,9 +180,10 @@
       const apply = (p, patch) => { error.hidden = true; applyResult(session, 'products', SET.setProductRiskRule(settings(), p.id, Object.assign({}, SET.riskRuleOf(settings(), p.id), patch)), RISK_ERRORS); };
       const rows = SET.activeProducts(settings()).map((p) => {
         const rule = SET.riskRuleOf(settings(), p.id);
-        const reject = () => { error.textContent = RISK_DAYS_MESSAGE; error.hidden = false; daysInput.value = String(rule.soonDays); daysInput.setAttribute('aria-invalid', 'false'); }; // the field goes back to the stored value
-        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); return; } guard('כלל סיכון', () => apply(p, { soonDays: n }))(); },
+        const reject = () => { error.textContent = RISK_DAYS_MESSAGE; error.hidden = false; }; // while typing: only the message; the field goes back to the stored value on blur (below)
+        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); daysInput.setAttribute('aria-invalid', 'true'); return; } guard('כלל סיכון', () => apply(p, { soonDays: n }))(); },
           { disabled: productsReadOnly, int: true, min: 0, max: 60, onInvalid: reject });
+        daysInput.addEventListener('change', () => { if (daysInput.getAttribute('aria-invalid') === 'true') { daysInput.value = String(SET.riskRuleOf(settings(), p.id).soonDays); daysInput.setAttribute('aria-invalid', 'false'); } });
         daysInput.style.width = '6rem';
         return h('tr', { dataset: { product: p.id } },
           h('td', { class: 'settings-name' }, sysDot(p), p.name),

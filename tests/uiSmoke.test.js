@@ -175,10 +175,10 @@ test('settings: add a product and change the archive days, save; an invalid valu
 
   const days = inputs(rowByLabel(view, 'ארכוב גירסאות released/cancelled אחרי (ימים)'))[0];
   days.value = '0';
-  fire(days, 'change');
+  fire(days, 'input');
   assert.match(viewText(app), /לפחות 1/);
   days.value = '45';
-  fire(days, 'change');
+  fire(days, 'input');
 
   click(byText(view, 'button', 'שמור'));
   await flush();

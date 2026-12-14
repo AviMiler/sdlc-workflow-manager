@@ -174,11 +174,35 @@ test('numberInput with a max: carries the max attribute and rejects a value abov
   const el = C.numberInput(480, (n) => got.push(n), { int: true, min: 200, max: 1200 });
   assert.strictEqual(el.attrs.max, '1200');
   el.value = '1300';
-  fire(el, 'change');
+  fire(el, 'input');
   assert.deepStrictEqual(got, []);
   assert.strictEqual(el.attrs['aria-invalid'], 'true');
   el.value = '1200';
-  fire(el, 'change');
+  fire(el, 'input');
   assert.deepStrictEqual(got, [1200]);
   assert.strictEqual(el.attrs['aria-invalid'], 'false');
+});
+
+test('numberInput reports on every keystroke (input), blank gives null, and a partial entry is invalid', async () => {
+  const { C } = await setup();
+  const got = [];
+  const bad = [];
+  const el = C.numberInput(null, (n) => got.push(n), { int: true, min: 0, onInvalid: (raw) => bad.push(raw) });
+  assert.ok(el.listeners.input && el.listeners.input.length === 1, 'listens to input');
+  assert.ok(!el.listeners.change, 'no change listener: nothing waits for blur');
+  el.value = '1'; fire(el, 'input');
+  el.value = '12'; fire(el, 'input');
+  assert.deepStrictEqual(got, [1, 12]);
+  el.value = '-3'; fire(el, 'input');
+  el.value = '2.5'; fire(el, 'input');
+  assert.deepStrictEqual(got, [1, 12]);
+  assert.deepStrictEqual(bad, ['-3', '2.5']);
+  assert.strictEqual(el.attrs['aria-invalid'], 'true');
+  el.value = ''; fire(el, 'input');
+  assert.deepStrictEqual(got, [1, 12, null]);
+  assert.strictEqual(el.attrs['aria-invalid'], 'false');
+  el.value = ''; el.validity = { badInput: true }; fire(el, 'input'); // typed "-" or "1e": the browser reports value ''
+  assert.deepStrictEqual(got, [1, 12, null]);
+  assert.strictEqual(el.attrs['aria-invalid'], 'true');
+  assert.deepStrictEqual(bad, ['-3', '2.5', '']);
 });
