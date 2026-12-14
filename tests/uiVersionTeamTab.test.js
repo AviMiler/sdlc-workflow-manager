@@ -92,7 +92,8 @@ test('the team card opens with a summary line and the unstaffed positions come f
   const used = TEAM.positionsOfDoc(w.docs.a1);
   const idx = TEAM.teamIndex(w.docs.a1);
   const empty = used.filter((p) => !TEAM.usersAt(idx, p).length);
-  assert.match(textOf(ofClass(app.$('view'), 'team-summary')[0]), new RegExp((used.length - empty.length) + ' מתוך ' + used.length + ' משובצים'));
+  assert.doesNotMatch(textOf(app.$('view')), /מתוך \d+ משובצים/, 'QA 47: no X-of-Y staffed counter');
+  assert.strictEqual(ofClass(app.$('view'), 'team-summary-warn').length, 1, 'QA 47: one unstaffed message');
   assert.match(textOf(ofClass(app.$('view'), 'team-summary-warn')[0]), new RegExp(empty.length + ' תפקידים לא משובצים'));
   const rows = findAll(app.$('view'), (n) => has(n, 'team-row') && !has(n, 'is-unused')).map((r) => r.dataset.position);
   assert.deepStrictEqual(rows.slice(0, empty.length).sort(), empty.slice().sort());

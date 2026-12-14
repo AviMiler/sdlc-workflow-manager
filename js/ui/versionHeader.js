@@ -32,7 +32,7 @@
     const vtag = h('span', { class: 'vtag ltr' });
     const pill = h('span', { class: 'hpill' });
     const ringSlot = h('span', { class: 'vh-ring' });
-    const progressText = h('span', { class: 'vh-progress-text' });
+    const progressEl = h('span', { class: 'vh-progress', role: 'img' }, ringSlot);
     const facts = h('dl', { class: 'vh-meta' });
     const crumbSlot = h('span', { class: 'vh-crumb' });
     const detailsBtn = h('button', { type: 'button', class: 'btn', dataset: { tour: 'version-details' }, onClick: () => o.onOpenDetails() }, o.readOnly ? 'פרטי הגירסה' : 'עריכת פרטים');
@@ -97,7 +97,9 @@
       pill.className = 'hpill ' + hp.cls;
       pill.textContent = hp.label;
       root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 40));
-      progressText.textContent = st.progress.total ? st.progress.done + '/' + st.progress.total + ' שדות הושלמו' : 'אין שדות חובה';
+      // QA 47: the header shows the percentage ring only; the exact count lives in its tooltip/accessible name
+      progressEl.title = st.progress.total ? st.progress.done + '/' + st.progress.total + ' שדות הושלמו' : 'אין שדות חובה';
+      progressEl.setAttribute('aria-label', progressEl.title);
       const planned = meta('plannedRelease');
       const validPlanned = /^\d{4}-\d{2}-\d{2}$/.test(planned || '');
       const active = CMP.isActiveStatus(meta('status'));
@@ -116,7 +118,7 @@
         notes ? fact('הערות', h('span', { class: 'vh-notes', title: notes }, notes.length > NOTES_MAX ? notes.slice(0, NOTES_MAX) + '…' : notes)) : null);
     }
     update();
-    const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, h('span', { class: 'vh-progress' }, ringSlot, progressText), h('span', { class: 'topbar-spacer' }), actions), facts);
+    const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, progressEl, h('span', { class: 'topbar-spacer' }), actions), facts);
     return { el, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
   }
 

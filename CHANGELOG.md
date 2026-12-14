@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA 47: one counter per level. Version header = progress ring only (the '0/42 שדות הושלמו' text moved to its tooltip/aria-label); stage panel = bar only (the 'N מתוך M' stays in the stage list); team tab = tab badge + 'לא משובץ' in the row + ONE message 'N תפקידים לא משובצים' (the 'X מתוך Y משובצים' line is gone). `versionHeader.js`, `stagePanel.js`, `versionTeamTab.js`. 1714 tests. Not browser-tested.
 - 2026-12-14: QA 53: setup guide counter '6 מתוך 6 חובה · 1 רשות'; action buttons only on the open step (done = 'הושלם' + 'פתיחה' link, future steps none); no warning row on closed steps. The tour typing bug was already fixed (`setupTours.typed`). Not browser-tested.
 - 2026-12-14: QA 51: team notebook has ONE add button '+ הוספת רשימה' (primary, centered in the empty state; first in the tools row once lists exist); the type picker lists text/tasks/links/risks first, then a 'מתקדם' heading and table/checklist/key-value/runbook. `sideListsPanel.js`; not browser-tested.
 - 2026-12-14: QA 45: Ctrl+K palette lists systems (Enter = dashboard filtered to it, same saved filter as the rail) and matches versions on the dashboard search text (`SEARCH_KEYS`: name, number, system, notes, list rows; test keeps both equal). Tests: system items, empty state, Enter with no results. 1686 tests.
