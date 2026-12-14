@@ -2,6 +2,7 @@
 
 - 2026-12-14: QA fix 17 (+35): template-builder inspector applies each valid edit to the session at once (no "החל"); "ביטול" restores the stage/field as opened; an invalid edit keeps the last valid value and shows the message. New fields/stages still use "הוספה".
 - 2026-12-14: QA fix 2: `visibleStages` (compute.js) sorts by `def.order` (stable, missing order last), so current stage, dashboard, CSV and release-gate follow a drag-reordered stage list.
+- 2026-12-14: QA 9/10: a number outside min/max/mustEqual or a text not matching its pattern is still saved, but now shows a Hebrew `form-error` line under the field (live; hidden when valid/empty). Rule in `fieldTypes.valueProblem`; tests in fieldRenderers.test.js.
 - 2026-12-14: QA fixes 1/6/7 (owner decisions in `docs/QA_DECISIONS_2026-12-14.md`): edits typed during a save stay dirty (`session.accept(saved, sent)`); read-only list tables wrap long text; number inputs report on every keystroke so Ctrl+S saves them.
 - 2026-12-14: QA report `docs/QA_FINDINGS_2026-12-14.md` (Chromium run on OPFS + code review): logic bugs, per-field-type UI check of all 25 types, layout/flow issues and UX suggestions. Findings only, nothing fixed. 1631 tests.
 - 2026-12-13: Configurable risk per system (SPEC §6, §5.7, criterion 42): optional `riskRule {blocked, soon, soonDays 0-60}` per product, default {true,true,7} = the old rule; edited in settings card 'כלל סיכון לפי מערכת' (products.manage); the authorizer rejects an invalid rule (forbidden-content). 'השבוע' view, KPI and timeline stay at 7 days.
