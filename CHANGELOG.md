@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-14: QA 51: team notebook has ONE add button '+ הוספת רשימה' (primary, centered in the empty state; first in the tools row once lists exist); the type picker lists text/tasks/links/risks first, then a 'מתקדם' heading and table/checklist/key-value/runbook. `sideListsPanel.js`; not browser-tested.
 - 2026-12-14: Setup tours: typing steps (name/id/number) advance only when the field has a value and the user left it (blur) or pressed Enter, not on the first character; `setupTours.typed`.
 - 2026-12-14: QA fixes 11-16: approval 'all' cards styled like go/no-go; test-results warnings + wider tiles; formatted dates in read-only/'יעד'; wide text field with tooltip; link Enter/Escape, 'לא לחיץ' note, tooltip; 'סיבה:' under blocked status; growing approval comment. Not browser-tested.
 - 2026-12-14: QA small fixes 4/22-27/29-31: archive year local, name tooltip, link placeholder, team heading outside form-grid, my-tasks counter after save, dirty row wording, save closes error toasts, guide text, no Jira field in default template, timeline 'ללא תאריך' row. 1650 tests.

@@ -281,6 +281,8 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 /* ---------- side lists tab (js/ui/sideListsPanel.js) ---------- */
 .sidelists-body { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1 1 auto; min-height: 0; padding: var(--sp-4); overflow-y: auto; }
 .sidelists-tools { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.sidelists-empty-action { display: flex; justify-content: center; margin-top: var(--sp-3); }
+.sidelists-types-advanced { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
 .sidelists-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
 .sidelists-form-actions { display: flex; gap: var(--sp-2); }
 .sidelists-list { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; }

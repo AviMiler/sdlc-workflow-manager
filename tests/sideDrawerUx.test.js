@@ -245,7 +245,7 @@ test('empty states explain and offer a primary "הוסף" button that opens the 
   click(handle(app));
   const sl = panelOf(app, 'sidelists-panel');
   assert.match(textOf(sl), /אין רשימות צד/);
-  const add = byText(sl, 'button', 'הוספה');
+  const add = byText(sl, 'button', '+ הוספת רשימה');
   assert.ok(add && cls(add, 'btn-primary'));
   click(add);
   assert.ok(ofClass(sl, 'sidelists-form').length === 1, 'the add form opened');
@@ -262,6 +262,7 @@ test('read-only users see the empty-state explanation but no "הוסף" button',
   assert.match(textOf(panelOf(app, 'sidelists-panel')), /אין רשימות צד/);
   assert.match(textOf(panelOf(app, 'screens-panel')), /אין מסכים מקושרים/);
   assert.strictEqual(byText(drawer(app), 'button', 'הוספה'), undefined);
+  assert.strictEqual(byText(drawer(app), 'button', '+ הוספת רשימה'), undefined);
 });
 
 test('a chosen screen opens inside the drawer with "חזרה לרשימה"; going back returns to the list and drops the frame; full screen and new window are prominent', async () => {
