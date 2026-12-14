@@ -42,7 +42,7 @@
   }
 
   /**
-   * Number input that only reports valid values: blank gives null, garbage marks the field invalid and reports nothing.
+   * Number input that only reports valid values, on every keystroke ('input', like text inputs): blank gives null, garbage or a partial entry ("-", "1e", out of int/min/max) marks the field aria-invalid and reports nothing (onInvalid is called with the raw text).
    * @param {number|null|undefined} value @param {(n:number|null)=>void} onChange @param {{int?:boolean, min?:number, max?:number, disabled?:boolean, onInvalid?:(raw:string)=>void}} [o]
    * @returns {HTMLInputElement}
    */
@@ -51,9 +51,10 @@
     return h('input', {
       type: 'number', step: opts.int ? '1' : 'any', min: opts.min === undefined ? null : String(opts.min), max: opts.max === undefined ? null : String(opts.max), disabled: !!opts.disabled,
       value: value === null || value === undefined ? '' : String(value),
-      onChange: (e) => {
+      onInput: (e) => {
         const n = FC.parseNumber(e.target.value);
-        const bad = n === undefined || (opts.int && n !== null && Math.floor(n) !== n) || (opts.min !== undefined && n !== null && n < opts.min) || (opts.max !== undefined && n !== null && n > opts.max);
+        const partial = !!(e.target.validity && e.target.validity.badInput); // "-" / "1e": the browser reports value '' though text is typed
+        const bad = partial || n === undefined || (opts.int && n !== null && Math.floor(n) !== n) || (opts.min !== undefined && n !== null && n < opts.min) || (opts.max !== undefined && n !== null && n > opts.max);
         e.target.setAttribute('aria-invalid', bad ? 'true' : 'false');
         if (!bad) onChange(n);
         else if (opts.onInvalid) opts.onInvalid(e.target.value);

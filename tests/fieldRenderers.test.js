@@ -140,7 +140,7 @@ test('testResults: four number inputs write their own key; the stacked bar and s
   assert.match(textOf(withClass(r.el, 'tr-summary')[0]), /80%/);
   const failed = inputsOf[1];
   failed.value = '0';
-  fire(failed, 'change');
+  fire(failed, 'input');
   assert.deepStrictEqual(r.calls, [['data', { failed: 0 }, undefined]]);
   assert.deepStrictEqual(Array.from(widths()), ['80%', '0%', '0%']);
 });
