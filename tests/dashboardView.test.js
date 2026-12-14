@@ -228,7 +228,9 @@ test('my tasks: open fields I am assigned to on the version team are grouped by 
   const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
   assert.ok(mine, 'the overdue QA field is highlighted');
   assert.match(textOf(mine), /לפי הצוות/, 'the reason is the team assignment');
-  click(byText(mine, 'button', 'פתיחה'));
+  const link = byText(mine, 'a', 'פתיחה');
+  assert.strictEqual(link.attrs.href, '#/version?file=' + encodeURIComponent(file) + '&stage=' + stageOf(doc, item), 'a real link (QA 43)');
+  click(link);
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: stageOf(doc, item) } }], 'opens the stage of the field');
 });
@@ -244,7 +246,7 @@ test('my tasks: a manager of a version with an unstaffed position gets a "לשב
   const staff = findAll(app.$('view'), (n) => /(^| )task-staff( |$)/.test(n.className));
   assert.strictEqual(staff.length, TEAM.positionsOfDoc(doc).length, 'one entry per unstaffed position');
   assert.ok(staff.some((r) => /לשבץ QA/.test(textOf(r)) && /נעול/.test(textOf(r))));
-  click(byText(staff.find((r) => /לשבץ QA/.test(textOf(r))), 'button', 'פתיחה'));
+  click(byText(staff.find((r) => /לשבץ QA/.test(textOf(r))), 'a', 'פתיחה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, tab: 'team' } }]);
 });
@@ -264,7 +266,7 @@ test('my tasks: the version card shows number and health; a side-list row opens 
   assert.ok(findAll(card, (n) => /(^| )hpill( |$)/.test(n.className)).length === 1, 'one health pill in the card head');
   const line = findAll(card, (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('לבדוק רישוי') !== -1)[0];
   assert.ok(line, 'the side-list row is listed');
-  click(byText(line, 'button', 'פתיחה'));
+  click(byText(line, 'a', 'פתיחה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
 });
@@ -283,7 +285,7 @@ test('archive: lists by year, searches, opens read-only with the path, and resto
   typeInto(inputs(labelStarting(app, 'חיפוש'))[0], 'אלפא');
   assert.strictEqual(rowsOf().length, 1);
 
-  click(byText(rowsOf()[0], 'button', 'פתיחה'));
+  click(byText(rowsOf()[0], 'a', 'פתיחה'));
   await flush();
   const archivedFile = Array.from(app.mem.files.keys()).find((k) => k.startsWith('archive/2026/') && !k.endsWith('bad.json'));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file: archivedFile, archived: true } }]);
@@ -404,7 +406,7 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   assert.match(text, /20\/11\/2026/);
   assert.match(String(lines[0].className), /has-alert/);
   assert.doesNotMatch(viewText(app), /כבר בוצע|של מישהו אחר/);
-  click(byText(lines[0], 'button', 'פתיחה'));
+  click(byText(lines[0], 'a', 'פתיחה'));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id } }], 'a list row opens the stage of its field');
 });
