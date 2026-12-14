@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText } = H;
+const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass } = H;
 const { makeVersionDoc, YOSI, T0 } = require('./helpers/fixtures.js');
 const SESSION = require('../js/core/session.js');
 const STORAGE = require('../js/core/storage.js');
@@ -116,7 +116,8 @@ test('version form: editing marks the row dirty, shows computed state, save writ
   const app = await boot2b();
   await openVersion(app);
   assert.match(viewText(app), /גבייה 4\.2 4\.2\.0/);
-  assert.match(viewText(app), /0\/5 שדות הושלמו/);
+  assert.doesNotMatch(viewText(app), /שדות הושלמו/, 'QA 47: header shows the ring only');
+  assert.strictEqual(ofClass(app.$('view'), 'vh-progress')[0].attrs['aria-label'], '0/5 שדות הושלמו');
   const row = () => rowOf(app, 'Branch');
   assert.match(textOf(row()), /טרם עודכן/);
   typeInto(textIn(row()), 'release/4.2');
@@ -207,7 +208,7 @@ test('"not relevant" needs allowNA, takes a reason and completes the field', asy
   typeInto(reason, 'לא בשימוש');
   await saveForm(app);
   assert.deepStrictEqual(app.mem.peek('versions/' + VFILE).stages[0].items[1].value.na, { reason: 'לא בשימוש' });
-  assert.match(viewText(app), /1\/5 שדות הושלמו/);
+  assert.strictEqual(ofClass(app.$('view'), 'vh-progress')[0].attrs['aria-label'], '1/5 שדות הושלמו');
 });
 
 test('history popup shows the current and previous contents of a field', async () => {
