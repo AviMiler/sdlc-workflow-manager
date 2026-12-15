@@ -1017,7 +1017,7 @@
             "dependsOn": [],
             "order": 20,
             "config": {
-              "role": "qa"
+              "role": "tester"
             },
             "hidden": false
           },
@@ -1030,7 +1030,9 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "performers": "all"
+            "performers": [
+              "qa_lead"
+            ]
           }
         },
         {
@@ -1092,7 +1094,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "customer"
             ]
           }
         },
@@ -1214,7 +1216,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1250,7 +1252,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1286,7 +1288,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1322,7 +1324,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "dba"
             ]
           }
         },
@@ -1383,7 +1385,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -1421,7 +1423,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -1462,7 +1464,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -1500,7 +1502,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "qa_lead"
             ]
           }
         }
@@ -1561,7 +1563,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1599,7 +1601,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -1640,7 +1642,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -1678,7 +1680,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "qa_lead"
             ]
           }
         }
@@ -1809,7 +1811,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1881,8 +1883,8 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa",
-              "noc"
+              "qa_lead",
+              "dev_lead"
             ]
           }
         }
@@ -1943,7 +1945,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -1979,7 +1981,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
@@ -2034,7 +2036,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "qa"
+              "tester"
             ]
           }
         },
@@ -2050,7 +2052,7 @@
             "note": "",
             "history": [],
             "type": "approval",
-            "label": "אישור NOC אחרי התקנה",
+            "label": "אישור אחרי התקנה",
             "help": "",
             "requirement": "block",
             "allowNA": false,
@@ -2072,7 +2074,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "dev_lead"
             ]
           }
         }
@@ -2135,7 +2137,7 @@
             "note": "",
             "history": [],
             "performers": [
-              "noc"
+              "devops"
             ]
           }
         },
