@@ -2060,11 +2060,11 @@
             "note": "",
             "history": [],
             "type": "task",
-            "label": "עדכון ראשי צוותים על העליה",
+            "label": "מיזוג ל־Develop",
             "help": "",
             "requirement": "block",
             "allowNA": false,
-            "dueOffsetDays": -7,
+            "dueOffsetDays": null,
             "dependsOn": [],
             "order": 50,
             "config": {},
@@ -2096,11 +2096,11 @@
             "note": "",
             "history": [],
             "type": "task",
-            "label": "טופס עליה",
+            "label": "Release דרך Develop להכנה לייצור",
             "help": "",
             "requirement": "block",
             "allowNA": false,
-            "dueOffsetDays": -5,
+            "dueOffsetDays": null,
             "dependsOn": [],
             "order": 60,
             "config": {},
@@ -2132,11 +2132,11 @@
             "note": "",
             "history": [],
             "type": "task",
-            "label": "עדכון DevOps על העליה",
+            "label": "עדכון ראשי צוותים על העליה",
             "help": "",
             "requirement": "block",
             "allowNA": false,
-            "dueOffsetDays": -5,
+            "dueOffsetDays": -7,
             "dependsOn": [],
             "order": 70,
             "config": {},
@@ -2168,11 +2168,11 @@
             "note": "",
             "history": [],
             "type": "task",
-            "label": "עדכון DB על העליה",
+            "label": "טופס עליה",
             "help": "",
             "requirement": "block",
             "allowNA": false,
-            "dueOffsetDays": -3,
+            "dueOffsetDays": -5,
             "dependsOn": [],
             "order": 80,
             "config": {},
@@ -2203,6 +2203,78 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
+            "type": "task",
+            "label": "עדכון DevOps על העליה",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": -5,
+            "dependsOn": [],
+            "order": 90,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_rk2xsxv6",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "עדכון DB על העליה",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": -3,
+            "dependsOn": [],
+            "order": 100,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_v8y53ls4",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
             "type": "datetime",
             "label": "חלון התקנה",
             "help": "",
@@ -2210,7 +2282,7 @@
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 90,
+            "order": 110,
             "config": {},
             "hidden": false
           },
@@ -2229,7 +2301,7 @@
           }
         },
         {
-          "id": "itm_rk2xsxv6",
+          "id": "itm_wiqrqh0k",
           "def": {
             "rev": 1,
             "by": {
@@ -2246,7 +2318,7 @@
             "allowNA": true,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 100,
+            "order": 120,
             "config": {},
             "hidden": false
           },
@@ -2263,7 +2335,7 @@
           }
         },
         {
-          "id": "itm_v8y53ls4",
+          "id": "itm_ctai1ple",
           "def": {
             "rev": 1,
             "by": {
@@ -2280,7 +2352,7 @@
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 110,
+            "order": 130,
             "config": {
               "rule": "all"
             },
@@ -2920,13 +2992,49 @@
             "note": "",
             "history": [],
             "type": "task",
+            "label": "מיזוג ל־Master",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 40,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_ii2gqxlc",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
             "label": "סגירת גירסה",
             "help": "",
             "requirement": "warn",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 40,
+            "order": 50,
             "config": {},
             "hidden": false
           },
