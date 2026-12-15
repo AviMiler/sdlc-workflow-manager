@@ -608,15 +608,61 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "task",
-            "label": "בדיקה מלאה בסביבת Dev",
+            "type": "list_table",
+            "label": "שינויי DB",
             "help": "",
-            "requirement": "block",
-            "allowNA": false,
+            "requirement": "warn",
+            "allowNA": true,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 40,
-            "config": {},
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false,
+              "columns": [
+                {
+                  "id": "col_dt5g0u5j",
+                  "label": "אובייקט / סקריפט",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_zt9u2uel",
+                  "label": "סוג שינוי",
+                  "kind": "select",
+                  "hidden": false,
+                  "options": [
+                    {
+                      "id": "opt_bri72ox4",
+                      "label": "מבנה (DDL)",
+                      "hidden": false
+                    },
+                    {
+                      "id": "opt_bp94cjps",
+                      "label": "נתונים (DML)",
+                      "hidden": false
+                    },
+                    {
+                      "id": "opt_3ei310sn",
+                      "label": "Procedure / Function",
+                      "hidden": false
+                    }
+                  ]
+                },
+                {
+                  "id": "col_qc09n0ls",
+                  "label": "תיאור",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_i37by4nq",
+                  "label": "קישור לסקריפט",
+                  "kind": "link",
+                  "hidden": false
+                }
+              ]
+            },
             "hidden": false
           },
           "access": {
@@ -644,15 +690,38 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "task",
-            "label": "Commit Release",
+            "type": "list_table",
+            "label": "שינוי פפירוס",
             "help": "",
-            "requirement": "block",
-            "allowNA": false,
+            "requirement": "warn",
+            "allowNA": true,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 50,
-            "config": {},
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false,
+              "columns": [
+                {
+                  "id": "col_waq5g6ni",
+                  "label": "פריט / מסמך",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_nzgv0baz",
+                  "label": "תיאור השינוי",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_2brq0u36",
+                  "label": "קישור",
+                  "kind": "link",
+                  "hidden": false
+                }
+              ]
+            },
             "hidden": false
           },
           "access": {
@@ -680,6 +749,176 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
+            "type": "list_table",
+            "label": "שינוי מיפוי מערכות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 60,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false,
+              "columns": [
+                {
+                  "id": "col_qv8mzs86",
+                  "label": "מערכת מקור",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_z2hn00uo",
+                  "label": "מערכת יעד",
+                  "kind": "text",
+                  "hidden": false
+                },
+                {
+                  "id": "col_ew7dupsx",
+                  "label": "תיאור השינוי",
+                  "kind": "text",
+                  "hidden": false
+                }
+              ]
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_nkt2zp22",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_tasks",
+            "label": "סימון הטאסקים",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 70,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_53sqwv73",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "בדיקה מלאה בסביבת Dev",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 80,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_bp9f4qyx",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "Commit Release",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 90,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_xu73473u",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
             "type": "text",
             "label": "מספר Build",
             "help": "",
@@ -687,7 +926,7 @@
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 60,
+            "order": 100,
             "config": {
               "placeholder": "",
               "pattern": ""
