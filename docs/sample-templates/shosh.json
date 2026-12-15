@@ -608,6 +608,78 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
+            "type": "task",
+            "label": "בדיקה מלאה בסביבת Dev",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 40,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_sid7k0p5",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "Commit Release",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 50,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_ge20mln7",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
             "type": "text",
             "label": "מספר Build",
             "help": "",
@@ -615,7 +687,7 @@
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 40,
+            "order": 60,
             "config": {
               "placeholder": "",
               "pattern": ""
