@@ -1542,14 +1542,39 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
+            "type": "heading",
+            "label": "1. העלאה להדרכות",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 10,
+            "config": {
+              "text": ""
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_eo40lh49",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
             "type": "task",
-            "label": "Build הועלה לסביבת הדרכות",
+            "label": "העלאת Release להדרכות",
             "help": "",
             "requirement": "block",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 10,
+            "order": 20,
             "config": {},
             "hidden": false
           },
@@ -1568,7 +1593,176 @@
           }
         },
         {
-          "id": "itm_eo40lh49",
+          "id": "itm_slutvjog",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת פפירוס להדרכות",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 30,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "devops"
+            ]
+          }
+        },
+        {
+          "id": "itm_y3y7l97o",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת מיפוי מערכות להדרכות",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 40,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "devops"
+            ]
+          }
+        },
+        {
+          "id": "itm_zd2877mi",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת DB להדרכות",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 50,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dba"
+            ]
+          }
+        },
+        {
+          "id": "itm_9qzxb8aq",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "heading",
+            "label": "2. בדיקות בהדרכות",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 60,
+            "config": {
+              "text": ""
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_d2tbhtp5",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "link",
+            "label": "תוכנית בדיקות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 70,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "tester"
+            ]
+          }
+        },
+        {
+          "id": "itm_wi92d4pf",
           "def": {
             "rev": 1,
             "by": {
@@ -1579,13 +1773,13 @@
             "note": "",
             "history": [],
             "type": "status",
-            "label": "בדיקות בסביבת הדרכות",
+            "label": "בדיקות רגרסיה",
             "help": "",
             "requirement": "block",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 20,
+            "order": 80,
             "config": {
               "requireNoteOnBlocked": true
             },
@@ -1606,7 +1800,7 @@
           }
         },
         {
-          "id": "itm_slutvjog",
+          "id": "itm_i1y0i1dq",
           "def": {
             "rev": 1,
             "by": {
@@ -1617,13 +1811,13 @@
             "note": "",
             "history": [],
             "type": "number",
-            "label": "תקלות פתוחות בסביבת הדרכות",
+            "label": "באגים קריטיים פתוחים",
             "help": "",
-            "requirement": "warn",
+            "requirement": "block",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 30,
+            "order": 90,
             "config": {
               "min": null,
               "max": null,
@@ -1647,7 +1841,7 @@
           }
         },
         {
-          "id": "itm_y3y7l97o",
+          "id": "itm_hs25l4y6",
           "def": {
             "rev": 1,
             "by": {
@@ -1658,13 +1852,13 @@
             "note": "",
             "history": [],
             "type": "approval",
-            "label": "אישור סביבת הדרכות",
+            "label": "אישור QA",
             "help": "",
-            "requirement": "warn",
-            "allowNA": true,
+            "requirement": "block",
+            "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 40,
+            "order": 100,
             "config": {
               "requireCommentOnReject": true
             },
