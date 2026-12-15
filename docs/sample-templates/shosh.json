@@ -983,29 +983,18 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "task",
-            "label": "Build הועלה לסביבת טסט",
+            "type": "heading",
+            "label": "1. בחירת בודק",
             "help": "",
-            "requirement": "block",
+            "requirement": "optional",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 10,
-            "config": {},
-            "hidden": false
-          },
-          "access": {
-            "rev": 1,
-            "by": {
-              "id": "system",
-              "name": "מערכת"
+            "config": {
+              "text": ""
             },
-            "at": "2026-12-15T09:00:00.000Z",
-            "note": "",
-            "history": [],
-            "performers": [
-              "noc"
-            ]
+            "hidden": false
           }
         },
         {
@@ -1019,15 +1008,17 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "link",
-            "label": "תוכנית בדיקות",
+            "type": "person",
+            "label": "בודק שנבחר",
             "help": "",
-            "requirement": "warn",
-            "allowNA": true,
+            "requirement": "block",
+            "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 20,
-            "config": {},
+            "config": {
+              "role": "qa"
+            },
             "hidden": false
           },
           "access": {
@@ -1039,9 +1030,7 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "performers": [
-              "qa"
-            ]
+            "performers": "all"
           }
         },
         {
@@ -1055,31 +1044,18 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "status",
-            "label": "בדיקות רגרסיה",
+            "type": "heading",
+            "label": "2. בדיקת לקוח",
             "help": "",
-            "requirement": "block",
+            "requirement": "optional",
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 30,
             "config": {
-              "requireNoteOnBlocked": true
+              "text": ""
             },
             "hidden": false
-          },
-          "access": {
-            "rev": 1,
-            "by": {
-              "id": "system",
-              "name": "מערכת"
-            },
-            "at": "2026-12-15T09:00:00.000Z",
-            "note": "",
-            "history": [],
-            "performers": [
-              "qa"
-            ]
           }
         },
         {
@@ -1093,19 +1069,16 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
-            "type": "number",
-            "label": "באגים קריטיים פתוחים",
+            "type": "status",
+            "label": "בדיקת לקוח",
             "help": "",
             "requirement": "block",
-            "allowNA": false,
+            "allowNA": true,
             "dueOffsetDays": null,
             "dependsOn": [],
             "order": 40,
             "config": {
-              "min": null,
-              "max": null,
-              "unit": "",
-              "mustEqual": 0
+              "requireNoteOnBlocked": true
             },
             "hidden": false
           },
@@ -1134,6 +1107,376 @@
             "at": "2026-12-15T09:00:00.000Z",
             "note": "",
             "history": [],
+            "type": "heading",
+            "label": "3. בדיקת UI בסיסית בסביבת Dev",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 50,
+            "config": {
+              "text": ""
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_8nrol6oj",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "בדיקת UI בסיסית עם הבודק בסביבת Dev",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 60,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_uof0ifwq",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "heading",
+            "label": "4. העלאה לטסט",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 70,
+            "config": {
+              "text": ""
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_gzcen24y",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת Release לטסט",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 80,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "noc"
+            ]
+          }
+        },
+        {
+          "id": "itm_n7guho34",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת פפירוס לטסט",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 90,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "noc"
+            ]
+          }
+        },
+        {
+          "id": "itm_z6s83x3m",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת מיפוי מערכות לטסט",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 100,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "noc"
+            ]
+          }
+        },
+        {
+          "id": "itm_xxihttwh",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "העלאת DB לטסט",
+            "help": "",
+            "requirement": "block",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 110,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "noc"
+            ]
+          }
+        },
+        {
+          "id": "itm_qjf0tb56",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "heading",
+            "label": "5. בדיקות בטסט",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 120,
+            "config": {
+              "text": ""
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_pmtt25bt",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "link",
+            "label": "תוכנית בדיקות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 130,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "qa"
+            ]
+          }
+        },
+        {
+          "id": "itm_gs21k710",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "status",
+            "label": "בדיקות רגרסיה",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 140,
+            "config": {
+              "requireNoteOnBlocked": true
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "qa"
+            ]
+          }
+        },
+        {
+          "id": "itm_4mtg4vlz",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "number",
+            "label": "באגים קריטיים פתוחים",
+            "help": "",
+            "requirement": "block",
+            "allowNA": false,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 150,
+            "config": {
+              "min": null,
+              "max": null,
+              "unit": "",
+              "mustEqual": 0
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "qa"
+            ]
+          }
+        },
+        {
+          "id": "itm_oqzjfp09",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
             "type": "approval",
             "label": "אישור QA",
             "help": "",
@@ -1141,7 +1484,7 @@
             "allowNA": false,
             "dueOffsetDays": null,
             "dependsOn": [],
-            "order": 50,
+            "order": 160,
             "config": {
               "requireCommentOnReject": true
             },
