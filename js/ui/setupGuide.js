@@ -48,7 +48,7 @@
     const stepEl = (s, i) => {
       const current = s.id === model.currentId;
       const open = current;
-      const blocked = s.done || !s.action ? '' : blockedReason(ctx, s);
+      const blocked = !open || !s.action ? '' : blockedReason(ctx, s);
       const cls = 'setup-step' + (s.done ? ' is-done' : '') + (current ? ' is-current' : '') + (s.optional ? ' is-optional' : '');
       return h('li', { class: cls, 'aria-current': current ? 'step' : null },
         h('span', { class: 'setup-num', 'aria-hidden': 'true' }, s.done ? C.icon('check') : String(i + 1)),
@@ -56,11 +56,12 @@
           h('div', { class: 'setup-step-head' }, C.icon(STEP_ICON[s.id] || 'info'), h('span', { class: 'setup-step-title' }, s.title),
             s.optional ? h('span', { class: 'badge' }, 'רשות') : null,
             s.done ? h('span', { class: 'setup-state setup-state-done' }, 'הושלם') : current ? h('span', { class: 'setup-state' }, 'השלב הבא') : null,
-            s.detail ? h('span', { class: 'setup-detail' }, s.detail) : null),
+            s.detail ? h('span', { class: 'setup-detail' }, s.detail) : null,
+            s.done && s.action ? h('button', { type: 'button', class: 'btn btn-ghost setup-open', onClick: () => runAction(ctx, s, o.onChange) }, 'פתיחה') : null),
           open ? h('p', { class: 'setup-text' }, s.text) : null,
           open && s.tips.length ? h('ul', { class: 'setup-tips' }, s.tips.map((t) => h('li', null, t))) : null,
-          s.action && (open || !s.done) ? h('div', { class: 'setup-actions' },
-            h('button', { type: 'button', class: 'btn ' + (current && o.primary !== false ? 'btn-primary' : current ? 'btn-secondary' : ''), disabled: !!blocked,
+          open && s.action ? h('div', { class: 'setup-actions' },
+            h('button', { type: 'button', class: 'btn ' + (o.primary !== false ? 'btn-primary' : 'btn-secondary'), disabled: !!blocked,
               onClick: () => Promise.resolve(VT.ui.setupTours.startPart(ctx, s.id)).catch((e) => toast.reportError('הדרכה', e)) }, C.icon('flow'), 'הדרכה צעד אחר צעד'),
             h('button', { type: 'button', class: 'btn btn-ghost', disabled: !!blocked, onClick: () => runAction(ctx, s, o.onChange) }, s.actionLabel),
             blocked ? h('span', { class: 'setup-blocked' }, blocked) : null) : null));
@@ -73,7 +74,7 @@
             ? 'כל שלבי ההקמה הושלמו. אפשר לחזור לכאן בכל עת מתפריט המשתמש.'
             : 'מתיקייה ריקה ועד הגירסה הראשונה. עברו על השלבים לפי הסדר; כל שלב מסומן כשהוא הושלם.')),
         h('div', { class: 'setup-progress' },
-          h('span', { class: 'setup-progress-text' }, model.done + ' מתוך ' + model.total),
+          h('span', { class: 'setup-progress-text' }, model.done + ' מתוך ' + model.total + ' חובה' + (model.optionalTotal ? ' · ' + model.optionalTotal + ' רשות' : '')),
           h('span', { class: 'setup-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(model.total), 'aria-valuenow': String(model.done), 'aria-label': 'התקדמות ההקמה' }, h('span', { style: { width: percent + '%' } })))),
       h('ol', { class: 'setup-steps' }, model.steps.map(stepEl)));
   }

@@ -69,7 +69,7 @@
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
-    ctx.trackSession(session);
+    ctx.trackSession(session, () => save());
     /** What the signed-in user may do in this version right now (membership can change when the file is refreshed). */
     const perm = () => {
       const scope = root.VT.ui.access.versionScope(session.working);
@@ -142,16 +142,26 @@
       view.stageId = id;
       view.panels.forEach((p) => p.setHidden(p.id !== id));
       view.stepper.update(id, VE.stageMarks(session, view.stale));
-      if (opt && opt.user) { view.routeStage = id; syncRoute(); }
+      if (opt && opt.user) { view.routeStage = id; syncRoute(); view.stageDone = null; if (view.stageDoneEl) view.stageDoneEl.hidden = true; } // picking a stage ends the QA-46 message
       if (opt && opt.scroll && typeof panel.el.scrollIntoView === 'function') panel.el.scrollIntoView({ block: 'nearest' });
       return true;
     }
 
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
 
+    /** A "⋯" lifecycle action (release through the gate, hold / resume / cancel): an edit of meta.status in the session, saved with the save bar like any other edit. */
+    async function changeLifecycle(to) {
+      if (to === 'cancelled' && !(await root.VT.ui.modal.confirm('ביטול גירסה', 'לבטל את הגירסה? אפשר להחזיר אותה לפעילות מתפריט הפעולות.', { okLabel: 'ביטול גירסה', cancelLabel: 'חזרה', danger: true }))) return;
+      if (await root.VT.ui.versionDetailsDrawer.requestStatus(session, to, perm())) updateAll();
+    }
+
     async function save() {
       view.busy = true;
-      try { await ctx.save(path, session); } finally { view.busy = false; }
+      let out = null;
+      const before = JSON.parse(JSON.stringify(session.base));
+      try { out = await ctx.save(path, session); } finally { view.busy = false; }
+      if (out && out.status === 'saved') view.stageDone = VE.completedStage(before, out.doc, view.stageId); // QA 46: a save that completes a stage says so (no automatic move); any other save clears the old message
+      if (out && out.status === 'saved') { try { root.VT.ui.dashboard.noteSaved(ctx, String(path).replace(/^versions\//, ''), out.doc); } catch (e) { /* the rail numbers are a convenience */ } }
       editor.refresh();
       draw();
     }
@@ -167,7 +177,18 @@
       root.VT.ui.download.downloadText(VE.csvFileName(product, doc.meta.versionNumber.value), csv);
     }
 
-    const setTab = (tab) => () => { view.tab = tab; if (tab === 'structure') editor.refresh(); syncRoute(); draw(); };
+    /** QA 46: the message after a save that completed a stage: "השלב X הושלם ✓" with a "המשך ל-Y" button (no automatic move); after the last stage "כל השלבים הושלמו". */
+    function stageDoneBanner() {
+      const d = view.stageDone;
+      if (!d) return null;
+      const text = d.allDone ? 'כל השלבים הושלמו ✓' : 'השלב "' + d.title + '" הושלם ✓';
+      const go = d.next && !d.allDone ? h('button', { type: 'button', class: 'btn btn-primary stage-done-next', onClick: () => showStage(d.next.id, { user: true, scroll: true }) }, 'המשך ל-' + d.next.title) : null;
+      view.stageDoneEl = h('div', { class: 'banner banner-success stage-done no-print', role: 'status' }, h('span', { class: 'stage-done-text' }, text), go,
+        h('button', { type: 'button', class: 'btn btn-ghost stage-done-close', 'aria-label': 'סגירה', onClick: () => { view.stageDone = null; view.stageDoneEl.hidden = true; } }, 'סגירה'));
+      return view.stageDoneEl;
+    }
+
+    const setTab = (tab) => () => { view.stageDone = null; view.tab = tab; if (tab === 'structure') editor.refresh(); syncRoute(); draw(); };
     /** Everyone sees the team tab; only a manager of this version (incl. a system owner, or scope.all) edits it. */
     const canManage = () => !ctx.access || ctx.access.canManageTeam(session.working);
     /** Enforced, and the user is neither on the version team nor one of its managers (nor may manage its team): a read-only line says so instead of a join request (design 3.2, criterion 17). */
@@ -230,9 +251,10 @@
       // the "עריכת פרטים" drawer is rebuilt with the view (its inputs follow session.working) and stays open if it was
       const detailsWasOpen = !!view.details && view.details.isOpen();
       if (view.details) view.details.destroy();
-      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onClose: () => view.header.detailsBtn.focus() });
+      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
+      if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, onOpenDetails: () => view.details.open(), onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
       });
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
@@ -247,6 +269,8 @@
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.problemBanner,
+        stageDoneBanner(),
+        view.header.sticky,
         view.header.el,
         h('div', { class: 'vtabs no-print', role: 'tablist' }, TABS.map(tabBtn)),
         h('div', { class: 'vbody', hidden: view.tab !== 'form' }, view.stepper.el, view.formArea),
@@ -317,6 +341,7 @@
       view.closed = true;
       if (unregisterReveal) unregisterReveal();
       if (view.details) view.details.destroy();
+      if (view.header) view.header.destroy();
       if (view.drawer) view.drawer.destroy();
       root.VT.ui.embedFrame.closeAll();
       if (root.clearTimeout && view.timer) root.clearTimeout(view.timer);

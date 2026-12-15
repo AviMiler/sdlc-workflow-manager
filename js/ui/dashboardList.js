@@ -88,15 +88,16 @@
   }
 
   /**
-   * One version row; click or Enter opens the version.
+   * One version row, a real link to the version (plain click or Enter opens it in place; Ctrl/middle click opens a new tab).
    * @param {Object} ctx @param {Object} row dashboard row @param {{today:string, userName:(id:string)=>string, positionName:(id:string)=>string}} env @returns {HTMLElement}
    */
   function rowEl(ctx, row, env) {
-    const open = () => Promise.resolve(ctx.nav('version', { file: row.file })).catch((e) => toast.reportError('פתיחת גירסה', e));
+    const params = { file: row.file };
+    const open = () => Promise.resolve(ctx.nav('version', params)).catch((e) => toast.reportError('פתיחת גירסה', e));
     const hp = HEALTH[row.health] || HEALTH.ok;
     const note = noteOf(row, env.positionName);
-    return h('div', { class: 'vrow' + ((row.alertList || []).length ? ' has-alert' : ''), role: 'link', tabindex: '0', dataset: { file: row.file }, onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
-      h('div', { class: 'vrow-name' }, h('b', null, row.name || row.versionNumber), h('span', { class: 'vrow-sub' }, 'גירסה ' + row.versionNumber + ' · ' + F.statusText(row.status))),
+    return h('a', Object.assign({ class: 'vrow' + ((row.alertList || []).length ? ' has-alert' : ''), dataset: { file: row.file } }, VT.ui.routeHash.linkProps('version', params, open)),
+      h('div', { class: 'vrow-name' }, h('b', { title: (row.name || row.versionNumber) + ' · ' + row.versionNumber }, row.name || row.versionNumber), h('span', { class: 'vrow-sub' }, 'גירסה ' + row.versionNumber + (CMP.lifecycleOf(row.status) === 'active' ? '' : ' · ' + F.statusText(row.status)))),
       h('div', { class: 'vrow-health' }, h('span', { class: 'hpill ' + hp.cls }, hp.label)),
       stageCell(row), dueCell(row, env.today), teamCell(row, env.userName),
       h('div', { class: 'vrow-note', title: note.title || null }, note.text, h('span', { class: 'vrow-alerts visually-hidden' }, alertBadges(row))));

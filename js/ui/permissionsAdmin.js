@@ -50,9 +50,9 @@
     env.settingsSession = settings.state === 'ok' ? S.createSession(settings.doc, { actor: ctx.user, now: ctx.now }) : null;
     env.perms = () => env.permsSession.working;
     env.users = () => env.usersSession.working;
-    ctx.trackSession(env.permsSession);
-    ctx.trackSession(env.usersSession);
-    if (env.settingsSession) ctx.trackSession(env.settingsSession);
+    ctx.trackSession(env.permsSession, () => savePerms());
+    ctx.trackSession(env.usersSession, () => saveUsers());
+    if (env.settingsSession) ctx.trackSession(env.settingsSession, () => saveSettings());
     let token = 0;
     let closed = false;
 

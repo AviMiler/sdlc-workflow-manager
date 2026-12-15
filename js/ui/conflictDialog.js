@@ -69,7 +69,7 @@
     return modal.open({
       title: 'נדרשת הערה לדריסת ערך של משתמש אחר',
       body: fields.map((f) => h('div', { class: 'form-row' }, h('label', null, F.pathLabel(info.session.working, f.path, info.viewer)), f.input)),
-      buttons: [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      buttons: [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' && fields.some((f) => !f.input.value.trim()) ? 'יש למלא הערה לכל ערך' : null),
       result: (v) => {
         if (v !== 'ok') return null;

@@ -145,7 +145,7 @@ VersionTracker/
     "plannedRelease": { "...": "...", "value": "2026-12-20" },
     "jiraLink":       { "...": "...", "value": "https://jira/…" },
     "notes":          { "...": "...", "value": "" },
-    "status":         { "...": "...", "value": "development" }
+    "status":         { "...": "...", "value": "planning" }   // lifecycle (SPEC 5.4): planning = active (old planning/development/testing/ready all read as active), on_hold, released, cancelled
   },
   "rules": { "rev": 1, "...": "...", "releaseGate": "warn", "requireNoteOnOverride": true },
   "linkedScreens": {

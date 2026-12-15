@@ -32,6 +32,18 @@
 .vh-drawer-foot { display: flex; gap: var(--sp-2); margin-top: auto; }
 
 /* ---------- tabs: טופס / צוות / מבנה ---------- */
+/* QA 48: compact sticky bar, shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page */
+.vh-sticky { position: sticky; top: 0; z-index: 40; height: 0; }
+.vh-sbar { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-3); background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: var(--shadow-xs); font-size: var(--fs-sm); }
+.vh-sbar[hidden] { display: none; }
+.vh-sbar-name { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.vh-sbar-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.vh-sbar-stage, .vh-sbar-date { color: var(--c-muted); white-space: nowrap; }
+.vh-sbar-tabs { display: inline-flex; gap: var(--sp-3); }
+.vh-sbar-tab { height: 32px; padding: 0 var(--sp-1); border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+.vh-sbar-tab.is-active { color: var(--c-text); font-weight: var(--fw-bold); box-shadow: inset 0 -2px 0 var(--c-text); }
+.vh-sbar-tab:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
+@media (max-width: 700px) { .vh-sbar-stage, .vh-sbar-date { display: none; } }
 .vtabs { display: flex; gap: var(--sp-5); margin-top: var(--sp-4); border-bottom: 1px solid var(--c-border); overflow-x: auto; }
 .tab-btn { position: relative; display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 42px; padding: 0; border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
 .tab-btn:hover { color: var(--c-text); }
@@ -135,6 +147,8 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
 .ro-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ro-lines { white-space: normal; }
 .ro-table { width: 100%; }
+/* long text in a read-only list field wraps inside its cell (table.data cells are nowrap for the dashboard grids); the page never gets sideways scroll from one long row */
+table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-wrap: anywhere; min-width: 0; height: auto; min-height: 48px; padding-block: var(--sp-2); vertical-align: top; }
 .ro-na { padding-top: var(--sp-2); }
 .field-planning-ro { font-size: var(--fs-sm); color: var(--c-muted); }
 .field-display { display: block; padding: var(--sp-2) 0; }
@@ -148,7 +162,15 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
   .vbody { grid-template-columns: minmax(0, 1fr); }
   .pipe { position: static; padding: var(--sp-3-5) 0 var(--sp-1); }
   .pipe-cap { display: none; }
-  .pipe-list { display: flex; gap: var(--sp-1-5); overflow-x: auto; padding-bottom: var(--sp-1); }
+  .pipe-list {
+    display: flex; gap: var(--sp-1-5); overflow-x: auto; padding-bottom: var(--sp-1);
+    /* QA 21: edge shadows show that the strip scrolls (they follow the scroll position) */
+    background:
+      linear-gradient(to right, var(--c-surface) 30%, transparent) 0 0 / 32px 100% local no-repeat,
+      linear-gradient(to left, var(--c-surface) 30%, transparent) 100% 0 / 32px 100% local no-repeat,
+      radial-gradient(farthest-side at 0 50%, var(--c-border-strong), transparent) 0 0 / 12px 100% scroll no-repeat,
+      radial-gradient(farthest-side at 100% 50%, var(--c-border-strong), transparent) 100% 0 / 12px 100% scroll no-repeat;
+  }
   .pipe-item { flex: none; }
   .pipe-item:not(:last-child)::after { display: none; }
   .pipe-step { min-height: 44px; border: 1px solid var(--c-border); white-space: nowrap; }
@@ -189,6 +211,12 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
 .sidedrawer-handle:hover { background: var(--c-hover); }
 .sidedrawer-handle.is-open { display: none; } /* open: the pane's own close button replaces it */
 .sidedrawer-handle .icon { transform: rotate(90deg); color: currentColor; }
+/* QA 21: the header's small notebook button is for narrow windows only; there it replaces the edge tab, which would cover page content */
+.vh-notebook-btn { display: none; }
+@media (max-width: 999px) {
+  .sidedrawer-handle { display: none; }
+  .vh-notebook-btn { display: inline-flex; }
+}
 .sidedrawer {
   position: fixed;
   top: var(--sheet-gap);
@@ -212,7 +240,7 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
   .sidedrawer { animation: none; }
   .sidedrawer-handle { transition: none; }
 }
-@media (max-width: 1199px) {
+@media (max-width: 1499px) {
   /* narrow windows (the same breakpoint as the sheet margin in shell.css): the pane is a card on top of the page (above the rail strip and the floating save bar), never squeezing the page */
   .sidedrawer { z-index: 75; max-width: 90vw; box-shadow: var(--shadow-lg); } /* above the floating save bar (70): the pane's own footer does the same job */
 }
@@ -265,6 +293,8 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
 /* ---------- side lists tab (js/ui/sideListsPanel.js) ---------- */
 .sidelists-body { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1 1 auto; min-height: 0; padding: var(--sp-4); overflow-y: auto; }
 .sidelists-tools { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.sidelists-empty-action { display: flex; justify-content: center; margin-top: var(--sp-3); }
+.sidelists-types-advanced { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
 .sidelists-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
 .sidelists-form-actions { display: flex; gap: var(--sp-2); }
 .sidelists-list { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; }
@@ -327,3 +357,8 @@ fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-in
 /* tags: chip lists (the picker is the multi-select combo, app.css .mc) */
 .tag-list { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-3); align-items: center; }
 .tag-list { gap: var(--sp-1); }
+
+/* team row add control (QA 36): the multi-select combo + "שבצו אותי" */
+.team-add-wrap { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 160px; }
+.team-add-wrap .mc { flex: 1 1 160px; }
+.team-add-wrap.is-need .mc-box { border-style: dashed; border-color: var(--c-warn-accent); background: var(--bg-warn); }

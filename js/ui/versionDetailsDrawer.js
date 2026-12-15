@@ -1,4 +1,4 @@
-// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field (name, number, system, tags, planned date, Jira, notes) and the status select through the release gate; edits go to the version session and the floating save bar saves them. Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
+// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -22,7 +22,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים חובה ולא הושלמו:'), h('ul', null, r.gate.blockers.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }
@@ -30,7 +30,7 @@
       await modal.open({
         title: 'לא ניתן לעבור לסטטוס "שוחרר"',
         body: [h('p', null, 'השדות הבאים לא הושלמו, ועקיפת שער השחרור דורשת הרשאה (עקיפת שער שחרור) שאין לך:'), h('ul', null, r.gate.warnings.map((e) => h('li', null, entryText(e))))],
-        buttons: [{ label: 'סגור', value: true }]
+        buttons: [{ label: 'סגירה', value: true }]
       });
       return false;
     }
@@ -40,7 +40,7 @@
   }
 
   /**
-   * @param {{session:Object, ctx:Object, readOnly:boolean, perm?:Object, open?:boolean, onChange:()=>void, onClose:()=>void}} o perm = what the user may do (meta, status, release, gateOverride); open = start open; onClose is called after it closed (give the focus back there)
+   * @param {{session:Object, ctx:Object, readOnly:boolean, perm?:Object, open?:boolean, onChange:()=>void, onSave:()=>void, onClose:()=>void}} o perm = what the user may do (meta, status, release, gateOverride); open = start open; onSave runs the page's save from the footer "שמור"; onClose is called after it closed (give the focus back there)
    * @returns {{el:HTMLElement, update:()=>void, open:()=>void, close:()=>void, focusFirst:()=>void, isOpen:()=>boolean, destroy:()=>void}} update() marks the edited rows and syncs the status select without rebuilding inputs
    */
   function create(o) {
@@ -54,17 +54,11 @@
     const field = (k, label, control) => { rows[k] = C.row(label, control); return rows[k]; };
     const perm = o.perm || { meta: true, status: true, release: true, gateOverride: true };
     const dis = { disabled: !!o.readOnly || !perm.meta };
-    // status: "released" needs version.release, every other status needs version.status.set; the current status is always listed
-    const statusOptions = O.STATUSES.filter((s) => s.id === meta('status') || (s.id === 'released' ? perm.release : perm.status));
-    const statusSel = C.select(statusOptions, meta('status'), (v) => {
-      requestStatus(session, v, perm).then(() => { statusSel.value = meta('status'); o.onChange(); }).catch((e) => toast.reportError('שינוי סטטוס', e));
-    }, { disabled: !!o.readOnly || statusOptions.length < 2 });
 
     const grid = h('div', { class: 'vh-fields form-grid' },
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
       field('productId', 'מערכת', C.select(O.productOptions(ctx, meta('productId')), meta('productId'), setMeta('productId'), dis)),
-      field('status', 'סטטוס', statusSel),
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),
@@ -74,10 +68,11 @@
     const onDocKey = (e) => { if (e.key === 'Escape' && !modalOpen()) close(); };
     const modalOpen = () => { const m = root.document.getElementById('modal-root'); return !!(m && m.children && m.children.length); };
     const closeBtn = h('button', { type: 'button', class: 'btn', onClick: () => close() }, 'סגירה');
+    // same save as the floating bar (the host's guarded save); no data-shortcut here, so Ctrl+S still finds exactly one button (the floating bar's)
+    const saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, 'שמירה');
     const aside = h('aside', { class: 'drawer vh-drawer', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'פרטי גירסה' },
       h('h2', { class: 'vh-drawer-title' }, 'פרטי גירסה'),
-      h('p', { class: 'muted vh-drawer-hint' }, 'השינויים נשמרים עם כפתור "שמור" בתחתית המסך.'),
-      grid, h('div', { class: 'vh-drawer-foot' }, closeBtn));
+      grid, h('div', { class: 'vh-drawer-foot' }, o.readOnly ? null : saveBtn, closeBtn));
     const el = h('div', { class: 'vh-drawer-wrap no-print', hidden: !opened }, h('div', { class: 'drawer-scrim', onClick: () => close() }), aside);
 
     function open() {
@@ -101,6 +96,7 @@
     if (opened) root.document.addEventListener('keydown', onDocKey);
 
     function update() {
+      saveBtn.disabled = root.VT.versionEdit.dirtyCount(session) === 0;
       Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty['meta.' + k] ? ' dirty' : ''); });
     }
     update();

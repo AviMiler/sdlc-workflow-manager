@@ -97,31 +97,30 @@ test('version header: the detail inputs are disabled without version.meta.edit, 
   assert.ok(on(inputs(rowByLabel(yes.$('view'), 'שם'))[0]));
 });
 
-test('status select: disabled without status.set/release; "released" is offered only with version.release', async () => {
-  const sel = (app) => selects(rowByLabel(app.$('view'), 'סטטוס'))[0];
+const lifecycleItems = (app) => { click(H.btnNamed(app.$('view'), 'פעולות נוספות')); return findAll(app.$('view'), (n) => n.attrs.role === 'menuitem').map((n) => textOf(n).trim()).filter((t) => ['שחרור', 'השהיה', 'חידוש', 'ביטול גירסה'].indexOf(t) !== -1); };
+
+test('lifecycle actions in the "⋯" menu: none without status.set/release; "release" is offered only with version.release; hold and cancel need version.status.set', async () => {
   const none = await openA1([NEUTRAL]);
-  assert.ok(sel(none).disabled);
+  assert.deepStrictEqual(lifecycleItems(none), []);
   const set = await openA1([NEUTRAL, 'version.status.set']);
-  assert.ok(on(sel(set)));
-  assert.ok(optionsOf(sel(set)).indexOf('released') === -1 && optionsOf(sel(set)).indexOf('testing') !== -1);
+  assert.deepStrictEqual(lifecycleItems(set), ['השהיה', 'ביטול גירסה']);
   const rel = await openA1([NEUTRAL, 'version.release']);
-  assert.ok(on(sel(rel)));
-  assert.ok(optionsOf(sel(rel)).indexOf('released') !== -1);
-  assert.ok(optionsOf(sel(rel)).indexOf('testing') === -1, 'release alone does not allow other status changes');
+  assert.deepStrictEqual(lifecycleItems(rel), ['שחרור'], 'release alone does not allow other status changes');
+  assert.strictEqual(findAll(none.$('view'), (n) => n.tag === 'select' && findAll(n, (o) => o.tag === 'option' && o.value === 'testing').length > 0).length, 0, 'there is no manual status select any more');
 });
 
 test('release gate: without version.gate.override a warning gate is a blocking message; with it the confirmation is offered', async () => {
   const warn = (w) => { w.docs.a1.rules.releaseGate = 'warn'; };
   const blocked = await openA1([NEUTRAL, 'version.release'], { mutate: warn });
-  setSelect(selects(rowByLabel(blocked.$('view'), 'סטטוס'))[0], 'released');
+  H.pickMenu(blocked.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.ok(textOf(blocked.$('modal-root')).indexOf('לא ניתן לעבור') !== -1);
   assert.ok(textOf(blocked.$('modal-root')).indexOf('עקיפת שער') !== -1);
-  click(modalBtn(blocked, 'סגור'));
+  click(modalBtn(blocked, 'סגירה'));
   await flush();
   assert.strictEqual(blocked.VT.ui.router.hasUnsaved(), false, 'nothing was changed');
   const allowed = await openA1([NEUTRAL, 'version.release', 'version.gate.override'], { mutate: warn });
-  setSelect(selects(rowByLabel(allowed.$('view'), 'סטטוס'))[0], 'released');
+  H.pickMenu(allowed.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.ok(textOf(allowed.$('modal-root')).indexOf('שדות שלא הושלמו') !== -1);
   assert.ok(modalBtn(allowed, 'המשך בכל זאת'));
@@ -271,12 +270,12 @@ test('settings: the systems card follows products.manage; the positions card and
   assert.strictEqual(addButtons(products, 'תפקידים').length, 0);
   const numbers = (app, title) => findAll(W.cardOf(app, title), (n) => n.tag === 'input' && n.attrs.type === 'number');
   assert.ok(numbers(products, 'פרמטרים').every((n) => n.disabled));
-  assert.ok(numbers(products, 'כלל סיכון לפי מערכת').length > 0 && numbers(products, 'כלל סיכון לפי מערכת').every((n) => !n.disabled), 'the risk rule follows products.manage');
+  assert.ok(numbers(products, 'מערכות').length > 0 && numbers(products, 'מערכות').every((n) => !n.disabled), 'the risk rule follows products.manage');
   const settings = await open(['settings.manage']);
   assert.strictEqual(addButtons(settings, 'מערכות').length, 0);
   assert.strictEqual(addButtons(settings, 'תפקידים').length, 1);
   assert.ok(numbers(settings, 'פרמטרים').every((n) => !n.disabled));
-  assert.ok(numbers(settings, 'כלל סיכון לפי מערכת').every((n) => n.disabled), 'settings.manage alone cannot edit the risk rule');
+  assert.ok(numbers(settings, 'מערכות').every((n) => n.disabled), 'settings.manage alone cannot edit the risk rule');
 });
 
 // ---- user menu ---------------------------------------------------------------------------------------------------------------
@@ -284,11 +283,11 @@ test('"my positions" is read-only under enforcement unless the user holds permis
   const openMenu = async (app) => { click(findAll(app.$('topbar'), (n) => n.tag === 'button' && /user-btn/.test(n.className))[0]); click(byText(app.$('topbar'), 'button', 'התפקידים שלי')); await flush(); };
   const plain = await as(BASE);
   await openMenu(plain);
-  assert.strictEqual(modalBtn(plain, 'שמור'), undefined);
+  assert.strictEqual(modalBtn(plain, 'שמירה'), undefined);
   assert.ok(findAll(plain.$('modal-root'), (n) => n.tag === 'input' && n.attrs.type === 'checkbox').every((n) => n.disabled));
   const admin = await as(BASE.concat(['permissions.manage']));
   await openMenu(admin);
-  assert.ok(modalBtn(admin, 'שמור'));
+  assert.ok(modalBtn(admin, 'שמירה'));
 });
 
 // ---- bypass ------------------------------------------------------------------------------------------------------------------
@@ -300,7 +299,7 @@ test('a stale or bypassed UI is still refused: a save by a user removed from the
   disk.team['dev:' + ONE].hidden = true; // another manager removed the user after the form was opened
   app.mem.put(file, JSON.stringify(disk));
   typeInto(inputs(editorOf(row))[0], 'main');
-  click(buttonText(app, 'שמור'));
+  click(buttonText(app, 'שמירה'));
   await flush();
   const text = app.errorToasts().join(' ');
   assert.ok(text.indexOf('אינך משובץ לתפקיד שמבצע את השדה') !== -1, text);
@@ -314,7 +313,7 @@ test('with enforcement on, what the form really sends (text, task tick, due date
   const tick = inputs(editorOf(fieldRow(app, 'Code Review הושלם')))[0];
   tick.checked = true;
   require('./helpers/fakeDom.js').fire(tick, 'change');
-  click(buttonText(app, 'שמור'));
+  click(buttonText(app, 'שמירה'));
   await flush();
   assert.deepStrictEqual(app.errorToasts(), []);
   const doc = app.mem.peek('versions/' + W.world().files.a1);

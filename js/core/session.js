@@ -142,10 +142,35 @@
     s.isDirty = () => Object.keys(s.dirty).length > 0;
     s.dirtyPaths = () => Object.keys(s.dirty);
 
-    s.accept = (saved) => {
+    /**
+     * Adopts a saved document and clears dirty. With `sent` (a deep copy of `s.dirty` taken when the save started), any edit made
+     * after that snapshot (new path, or changed content/note/deletion) is re-applied on top of the saved doc and stays dirty.
+     */
+    s.accept = (saved, sent) => {
+      const late = {};
+      if (sent) Object.keys(s.dirty).forEach((path) => { if (JSON.stringify(s.dirty[path]) !== JSON.stringify(sent[path])) late[path] = s.dirty[path]; });
       s.base = E.deepClone(saved);
       s.working = E.deepClone(saved);
       s.dirty = {};
+      const wholeFirst = (x) => (/^(stage|item):[a-z0-9_]+$/.test(x) ? 0 : /^sidelist:lst_[a-z0-9]{8}$/.test(x) ? 1 : 2);
+      Object.keys(late).sort((a, b) => wholeFirst(a) - wholeFirst(b)).forEach((path) => {
+        const entry = late[path];
+        const p = P.parsePath(path);
+        const exists = !!P.getAt(s.working, path);
+        if (entry.deleted) { if (exists) s.remove(path); return; }
+        if (p.whole && exists) { // the add was saved: carry the late edits as edits of its def/value
+          const c = entry.newContent;
+          if (c.def) s.set(path + '.def', E.contentOf(c.def), entry.note);
+          if (p.kind === 'item' && c.value) s.set(path + '.value', E.contentOf(c.value), entry.note);
+          return;
+        }
+        if (p.whole) {
+          if (p.kind === 'stage') s.addStage(E.deepClone(entry.newContent));
+          else s.addItem(entry.parent, E.deepClone(entry.newContent));
+          return;
+        }
+        s.set(path, entry.newContent, entry.note);
+      });
     };
 
     s.rebase = (fresh, dropPaths) => {

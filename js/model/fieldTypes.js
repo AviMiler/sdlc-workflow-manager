@@ -134,6 +134,21 @@
     return !!t && !t.displayOnly && !!t.complete(parts(item));
   }
 
+  /** @param {Item} item @returns {string} Hebrew reason a typed number/text value is kept but does not complete the field (range, mustEqual, pattern); '' when fine or empty. Same rules as the types' `complete`. */
+  function valueProblem(item) {
+    const p = parts(item);
+    const type = item.def.type;
+    if (type === 'text') return nonBlank(p.data.text) && !matchesPattern(p.cfg.pattern, p.data.text) ? 'הטקסט לא תואם לתבנית הנדרשת' : '';
+    if (type !== 'number' || !isNum(p.data.number)) return '';
+    const n = p.data.number;
+    const { min, max, mustEqual } = p.cfg;
+    if (isNum(mustEqual) && n !== mustEqual) return 'הערך חייב להיות ' + mustEqual;
+    if (isNum(min) && isNum(max) && (n < min || n > max)) return 'הערך מחוץ לטווח ' + min + '–' + max + ', ולכן השדה לא הושלם';
+    if (isNum(min) && n < min) return 'הערך קטן מהמינימום ' + min + ', ולכן השדה לא הושלם';
+    if (isNum(max) && n > max) return 'הערך גדול מהמקסימום ' + max + ', ולכן השדה לא הושלם';
+    return '';
+  }
+
   /** @param {Item} item @returns {boolean} rejected approval, blocked status, or any no_go vote */
   function isBlocked(item) {
     const t = TYPES[item.def.type];
@@ -176,7 +191,7 @@
   /** @param {Item} item @returns {{closed:number,total:number}|null} closed/total counted rows of a list field with row status; null otherwise */
   const rowProgress = (item) => (item && item.def && L.isList(item.def.type) ? L.rowProgress(item) : null);
 
-  const api = { REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, isBlocked, isFilled, csvValue, defaultConfig, validateDef, catalog };
+  const api = { REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, valueProblem, isBlocked, isFilled, csvValue, defaultConfig, validateDef, catalog };
   const VT = (root.VT = root.VT || {});
   VT.fieldTypes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

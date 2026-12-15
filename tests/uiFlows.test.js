@@ -26,7 +26,7 @@ test('conflict dialog shows who/what/why; choosing mine with a note saves over t
   typeInto(inputs(rowByLabel(app.$('view'), 'שם התבנית'))[0], 'שם מקומי');
   await otherRenames(app, p, 'שם של משה', 'שיניתי קודם');
 
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const text = textOf(app.$('modal-root'));
   ['התנגשות שמירה', 'הגדרות תבנית', 'משה אחר', 'שם של משה', 'שם מקומי', 'שיניתי קודם'].forEach((s) => assert.ok(text.indexOf(s) !== -1, s));
@@ -51,12 +51,12 @@ test('note prompt: lists each path, refuses empty notes, returns one note per pa
   const pending = app.VT.ui.conflictDialog.askNote(['meta.status', 'meta.notes'], info);
   assert.match(textOf(app.$('modal-root')), /פרט גירסה: סטטוס/);
   assert.match(textOf(app.$('modal-root')), /פרט גירסה: הערות/);
-  click(modalBtn(app, 'שמור'));
+  click(modalBtn(app, 'שמירה'));
   assert.match(textOf(app.$('modal-root')), /יש למלא הערה לכל ערך/);
   const areas = findAll(app.$('modal-root'), (n) => n.tag === 'textarea');
   typeInto(areas[0], 'סיבה א');
   typeInto(areas[1], 'סיבה ב');
-  click(modalBtn(app, 'שמור'));
+  click(modalBtn(app, 'שמירה'));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(await pending)), { 'meta.status': 'סיבה א', 'meta.notes': 'סיבה ב' });
 
   const cancelled = app.VT.ui.conflictDialog.askNote(['meta.status'], info);
@@ -71,14 +71,14 @@ test('conflict dialog: cancelling keeps my edit in the form; choosing theirs kee
   typeInto(inputs(rowByLabel(app.$('view'), 'שם התבנית'))[0], 'שם מקומי');
   await otherRenames(app, p, 'שם של משה');
 
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   click(modalBtn(app, 'ביטול (לא לשמור עכשיו)'));
   await flush();
   assert.strictEqual(app.mem.peek(p).def.name, 'שם של משה');
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), true);
 
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   radio(app, 'theirs').checked = true;
   click(modalBtn(app, 'המשך'));
@@ -95,7 +95,7 @@ test('conflict dialog: choosing edit reloads their value into the form without w
   typeInto(inputs(rowByLabel(app.$('view'), 'שם התבנית'))[0], 'שם מקומי');
   await otherRenames(app, p, 'שם של משה');
   const writes = app.mem.writeCount;
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   radio(app, 'edit').checked = true;
   click(modalBtn(app, 'המשך'));
@@ -115,7 +115,6 @@ test('field editing: change requirement of an existing field, add a select field
 
   click(H.fieldCard(app, firstItem.def.label));
   click(H.btnNamed(rowByLabel(H.inspectorOf(app), 'דרישה'), 'רשות'));
-  click(H.btnNamed(H.inspectorOf(app), 'החל'));
   await flush();
 
   click(H.btnNamed(H.stageCard(app, firstStage.def.title), '+ הוספת שדה'));
@@ -140,7 +139,7 @@ test('field editing: change requirement of an existing field, add a select field
 
   H.pickMenu(H.fieldCard(app, 'סביבה'), 'פעולות נוספות', 'הזז למעלה');
   await flush();
-  click(H.btnNamed(H.savebarOf(app), 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
 
   const st = app.mem.peek(p).stages.find((s) => s.id === firstStage.id);
@@ -163,7 +162,7 @@ test('hiding a field and restoring it from the "show hidden" view keeps the fiel
   const p = tplPathByName(app, 'חירום');
   const stage = app.mem.peek(p).stages.slice().sort((a, b) => a.def.order - b.def.order)[0];
   const item = stage.items.slice().sort((a, b) => a.def.order - b.def.order)[0];
-  const save = async () => { click(H.btnNamed(H.savebarOf(app), 'שמור')); await flush(); };
+  const save = async () => { click(H.btnNamed(H.savebarOf(app), 'שמירה')); await flush(); };
 
   click(H.btnNamed(H.fieldCard(app, item.def.label), 'הסתרה'));
   await flush();
@@ -236,7 +235,7 @@ test('a failing save shows an error toast and keeps the edit dirty', async () =>
   await openTemplate(app, 'שחרור רגיל');
   typeInto(inputs(rowByLabel(app.$('view'), 'שם התבנית'))[0], 'שם אחר');
   app.mem.hooks.failWrite = () => true;
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.errorToasts().length, 1);
   assert.match(app.errorToasts()[0], /simulated write failure/);
@@ -282,6 +281,7 @@ test('switch user: the identity screen lists existing users with masked ids, pic
   click(byText(app.$('topbar'), 'button', 'החלף משתמש'));
   await flush();
   assert.strictEqual(app.store.has('vt.userId'), false);
+  H.openCombo(app.$('view'));
   assert.match(viewText(app), /ת״ז \*{6}782/);
   assert.strictEqual(viewText(app).indexOf('123456782'), -1);
   click(byText(app.$('view'), 'button', 'המשך'));

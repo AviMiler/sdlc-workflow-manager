@@ -37,7 +37,6 @@
       def: { name: 'שחרור רגיל', description: 'תבנית לשחרור גירסה רגילה' },
       stages: [
         { title: 'תכנון ופתיחה', role: null, items: [
-          f('קישור Epic / Jira', 'link', 'warn'),
           f('תכולת הגירסה', 'textarea', 'warn'),
           f('מערכות מושפעות', 'multiselect', 'optional', { help: 'הוסיפו אפשרויות לפי הארגון.' }),
           f('אחראי פיתוח', 'person', 'warn', { cfg: { role: 'dev' } }),

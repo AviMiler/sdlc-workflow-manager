@@ -44,7 +44,7 @@ const dirtyRows = (app) => app.session.dirtyPaths().filter((p) => p.indexOf('.en
 const textInputs = (tr) => inputs(tr).filter((n) => n.attrs.type === 'text');
 const onDisk = (app) => app.mem.peek('versions/' + VFILE);
 const diskItem = (app) => onDisk(app).stages[0].items.find((i) => i.id === ITEM);
-const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור')); await flush(); };
+const save = async (app) => { click(byText(app.$('view'), 'button', 'שמירה')); await flush(); };
 const switchOf = (app) => findAll(widget(app), (n) => n.tag === 'input' && n.attrs.role === 'switch')[0];
 
 test('"+ הוספת שורה" adds one empty row: only the new row path is dirty, with order 10, and the field value keeps its rev', async () => {
@@ -139,8 +139,7 @@ test('a task row edits assignee, due date and status through its own controls', 
   const date = inputs(tr).find((n) => n.attrs.type === 'date');
   date.value = '2026-12-25';
   fire(date, 'change');
-  const userSel = selects(tr).find((s) => findAll(s, (n) => n.tag === 'option').some((o) => textOf(o).trim() === 'דנה כהן'));
-  setSelect(userSel, app.ctx.user.id);
+  H.pickUser(tr, app.ctx.user.id);
   assert.deepStrictEqual(plain(app.session.get(rowPath('row_aaaaaaaa')).data), { title: 'לעדכן DNS', assignee: app.ctx.user.id, dueDate: '2026-12-25', status: 'done' });
 });
 

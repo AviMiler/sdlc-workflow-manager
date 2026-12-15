@@ -47,7 +47,7 @@
       VE.historyRows(s.el).map((r) => h('div', { class: 'conflict' },
         h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
         h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
-    return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגור', value: true }], width: '700px' });
+    return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגירה', value: true }], width: '700px' });
   }
 
   let typeNames = null;
@@ -167,7 +167,7 @@
     const updated = h('span', { class: 'field-updated' });
     const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
-    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'שונה, לא נשמר');
+    const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'לא נשמר');
     const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
     const dueChip = h('span', { class: 'due-chip', hidden: true });
     const markSlot = h('span', { class: 'field-mark' });
@@ -199,6 +199,7 @@
       const dirty = VE.isItemDirty(session, itemId);
       const stale = !!o.isStale(itemId);
       dirtyNote.hidden = !dirty;
+      updated.hidden = dirty; // an unsaved edit must not wear the old "updated by" line (QA 26)
       staleNote.hidden = !stale;
       const overdue = CMP.isItemOverdue(item(), ctx.now());
       dueChip.hidden = !overdue;

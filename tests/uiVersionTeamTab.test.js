@@ -29,7 +29,7 @@ async function openTeam(userId, w, opts) {
 }
 const teamRow = (app, pos) => findAll(app.$('view'), (n) => has(n, 'team-row') && n.dataset.position === pos)[0];
 const disk = (app, w) => app.mem.peek('versions/' + w.files.a1);
-const save = async (app) => { click(byText(app.$('view'), 'button', 'שמור')); await flush(); };
+const save = async (app) => { click(byText(app.$('view'), 'button', 'שמירה')); await flush(); };
 
 test('the tab opens from params.tab and shows a row per position of the version with its users; a position nobody is assigned to says how many fields are locked', async () => {
   const w = world();
@@ -46,13 +46,9 @@ test('the tab opens from params.tab and shows a row per position of the version 
 test('a manager assigns a holder through "+" (only active holders of the position are offered); saving writes team:<position>:<user> {hidden:false} with the history of who and when', async () => {
   const w = world();
   const app = await openTeam(LEAD, w);
-  const add = findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הוספה לתפקיד QA')[0];
-  click(add);
-  await flush();
-  const options = findAll(selects(app.$('modal-root'))[0], (n) => n.tag === 'option').map((o) => o.value).filter(Boolean);
-  assert.deepStrictEqual(options.sort(), [QA1, 'usr_qa000002'].sort(), 'holders of qa only');
-  setSelect(selects(app.$('modal-root'))[0], QA1);
-  click(modalBtn(app, 'הוספה'));
+  const options = H.openCombo(teamRow(app, 'qa')).map(textOf);
+  assert.strictEqual(options.length, 2, 'holders of qa only: ' + options);
+  click(H.openCombo(teamRow(app, 'qa')).find((o) => /בודק/.test(textOf(o))));
   await flush();
   assert.match(textOf(teamRow(app, 'qa')), /בודק/);
   assert.strictEqual(textOf(teamRow(app, 'qa')).indexOf('לא משובץ'), -1, 'staffed now');
@@ -96,7 +92,8 @@ test('the team card opens with a summary line and the unstaffed positions come f
   const used = TEAM.positionsOfDoc(w.docs.a1);
   const idx = TEAM.teamIndex(w.docs.a1);
   const empty = used.filter((p) => !TEAM.usersAt(idx, p).length);
-  assert.match(textOf(ofClass(app.$('view'), 'team-summary')[0]), new RegExp((used.length - empty.length) + ' מתוך ' + used.length + ' משובצים'));
+  assert.doesNotMatch(textOf(app.$('view')), /מתוך \d+ משובצים/, 'QA 47: no X-of-Y staffed counter');
+  assert.strictEqual(ofClass(app.$('view'), 'team-summary-warn').length, 1, 'QA 47: one unstaffed message');
   assert.match(textOf(ofClass(app.$('view'), 'team-summary-warn')[0]), new RegExp(empty.length + ' תפקידים לא משובצים'));
   const rows = findAll(app.$('view'), (n) => has(n, 'team-row') && !has(n, 'is-unused')).map((r) => r.dataset.position);
   assert.deepStrictEqual(rows.slice(0, empty.length).sort(), empty.slice().sort());
@@ -121,7 +118,7 @@ test('managers: the section lists the owner of the system (read-only tag) and th
   assert.ok(textOf(app.$('view')).indexOf('אחראי מערכת') !== -1);
   click(byText(app.$('view'), 'button', 'הוספת מנהל'));
   await flush();
-  setSelect(selects(app.$('modal-root'))[0], QA1);
+  H.pickUser(app.$('modal-root'), QA1);
   click(modalBtn(app, 'הוספה'));
   await flush();
   await save(app);
@@ -181,10 +178,7 @@ test('a manager who assigns themself to a position unlocks its fields only after
   const editor = () => findAll(branch(), (n) => n.tag === 'fieldset' && n.className === 'field-editor')[0];
   assert.ok(!editor(), 'qa is unstaffed: locked for everyone, a manager included');
   assert.match(textOf(ofClass(branch(), 'field-waiting')[0]), /ממתין לשיבוץ: QA/);
-  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הוספה לתפקיד QA')[0]);
-  await flush();
-  setSelect(selects(app.$('modal-root'))[0], LEAD);
-  click(modalBtn(app, 'הוספה'));
+  click(byText(teamRow(app, 'qa'), 'button', 'שבצו אותי'));
   await flush();
   assert.ok(!editor(), 'still locked: the assignment is not saved yet');
   await save(app);
@@ -209,4 +203,32 @@ test('viewing stays open: a user outside the team still sees the version content
   const archived = await bootAs(NONE, { world: arch, hash: '#/version?file=' + encodeURIComponent('archive/2026/' + old.file) + '&archived=1' });
   assert.ok(textOf(archived.$('view')).indexOf('3.0.0') !== -1);
   assert.strictEqual(ofClass(archived.$('view'), 'team-not-member').length, 0, 'an archived version shows no team notice');
+});
+
+test('QA 36: the role row has a searchable multi-select; several holders can be added in a row (the combo is refocused), already-assigned ones are not offered, and nothing is auto-assigned', async () => {
+  const w = world();
+  const app = await openTeam(LEAD, w);
+  assert.strictEqual(textOf(teamRow(app, 'qa')).indexOf('בודק'), -1, 'no auto-assignment of a single holder');
+  const pick = (re) => click(H.openCombo(teamRow(app, 'qa')).find((o) => re.test(textOf(o))));
+  const first = H.openCombo(teamRow(app, 'qa')).map(textOf);
+  pick(new RegExp(first[0]));
+  await flush();
+  assert.strictEqual(app.doc.focused, H.comboOf(teamRow(app, 'qa')) || null, 'the redrawn combo has the focus, ready for the next pick');
+  assert.deepStrictEqual(H.openCombo(teamRow(app, 'qa')).map(textOf), first.slice(1), 'the assigned user is no longer offered');
+  pick(new RegExp(first[1]));
+  await flush();
+  assert.ok(first.every((name) => textOf(teamRow(app, 'qa')).indexOf(name) !== -1), 'both are on the position');
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  assert.strictEqual(Object.keys(disk(app, w).team).filter((k) => /^qa:/.test(k) && !disk(app, w).team[k].hidden).length, 2);
+});
+
+test('QA 36: "שבצו אותי" shows only for a holder of the position who is not on it', async () => {
+  const w = world({ extraUsers: { [LEAD]: { name: 'ראש צוות', positions: ['release_manager', 'qa'] } } });
+  const app = await openTeam(LEAD, w);
+  assert.ok(byText(teamRow(app, 'qa'), 'button', 'שבצו אותי'));
+  assert.strictEqual(findAll(teamRow(app, 'dev'), (n) => n.tag === 'button' && textOf(n) === 'שבצו אותי').length, 0, 'not a holder of dev');
+  click(byText(teamRow(app, 'qa'), 'button', 'שבצו אותי'));
+  await flush();
+  assert.strictEqual(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && textOf(n) === 'שבצו אותי').length, 0, 'already on it');
 });

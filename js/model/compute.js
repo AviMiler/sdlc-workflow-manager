@@ -36,6 +36,14 @@
     return status !== 'released' && status !== 'cancelled';
   }
 
+  /** The stored value that means "active" (SPEC 5.4: there is no manual planning/development/testing/ready status any more; those old values are all read as active). */
+  const ACTIVE_VALUE = 'planning';
+
+  /** @param {string} status stored meta.status value @returns {'active'|'on_hold'|'released'|'cancelled'} the lifecycle: any value but on_hold/released/cancelled (incl. the old planning/development/testing/ready and unknown ones) is active */
+  function lifecycleOf(status) {
+    return status === 'on_hold' || status === 'released' || status === 'cancelled' ? status : 'active';
+  }
+
   /** @param {Item} item @returns {boolean} true if the item has a not-relevant mark with a non-blank reason that its def allows; never for a decision counted per position (go/no-go, approval of kind "all"): one position cannot clear the others */
   function hasValidNA(item) {
     if (TEAM.isSlotted(item)) return false;
@@ -83,9 +91,11 @@
     return (stage.items || []).filter((i) => !i.def.hidden && !F.isDisplayOnly(i.def.type));
   }
 
-  /** @param {Object} doc @returns {Stage[]} non-hidden stages in stored order */
+  /** @param {Object} doc @returns {Stage[]} non-hidden stages sorted by def.order (stable: equal order keeps stored order, missing order sorts last; same rule as structure.js stagesOf, which cannot be required here: templates.js requires this file) */
   function visibleStages(doc) {
-    return (doc.stages || []).filter((s) => !isStageHidden(s));
+    const ord = (s) => (Number.isFinite(s.def.order) ? s.def.order : Infinity);
+    return (doc.stages || []).filter((s) => !isStageHidden(s)).map((x, i) => ({ x, i }))
+      .sort((a, b) => ord(a.x) - ord(b.x) || a.i - b.i).map((p) => p.x);
   }
 
   /**
@@ -165,10 +175,17 @@
     return { id: stages[i].id, title: stages[i].def.title, index: i + 1, total: stages.length, allDone: at === -1 };
   }
 
+  /** @param {{stages?:Stage[]}} doc @returns {boolean} the last visible stage is passed (done, or without a counted field; false without visible stages): the "release soon" risk rule is met once it is */
+  function lastStageDone(doc) {
+    const stages = visibleStages(doc);
+    const last = stages[stages.length - 1];
+    return !!last && (stageState(last) === 'done' || visibleValueItems(last).filter(isCounted).length === 0); // like stageForNow: a stage without a counted field is passed
+  }
+
   const HEALTH_SOON_DAYS = 7;
   const MAX_SOON_DAYS = 60;
   const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
-  /** The risk rule of a system that has none configured: a blocked field, or a release within 7 days while not "ready" (SPEC 5.7). */
+  /** The risk rule of a system that has none configured: a blocked field, or a release within 7 days while the last stage is not done (SPEC 5.7). */
   const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soon: true, soonDays: HEALTH_SOON_DAYS });
 
   /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}: no other keys, nothing missing */
@@ -184,8 +201,8 @@
 
   /**
    * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the system's rule
-   * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the status is not "ready"); else ok.
-   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number}} v
+   * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the last stage is not done); else ok.
+   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number, lastStageDone?:boolean}} v lastStageDone: the last visible stage is done (the "soon" risk does not apply then)
    * @param {Date|string|number} now
    * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule; undefined or invalid = DEFAULT_RISK_RULE
    * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
@@ -196,7 +213,7 @@
     if (v.pastDue || (v.overdueCount || 0) > 0) return 'late';
     const r = riskRuleOrDefault(rule);
     const today = todayStr(now);
-    const soon = r.soon && v.status !== 'ready' && YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, r.soonDays);
+    const soon = r.soon && v.lastStageDone !== true && YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, r.soonDays);
     return (r.blocked && (v.blockedCount || 0) > 0) || soon ? 'risk' : 'ok';
   }
 
@@ -204,12 +221,12 @@
   function healthOfDoc(doc, now, rule) {
     const st = versionState(doc, now);
     return versionHealth({
-      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length
+      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, lastStageDone: lastStageDone(doc)
     }, now, rule);
   }
 
   const api = {
-    todayStr, addDays, dayDiff, isActiveStatus, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
+    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
     visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
     DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault
   };

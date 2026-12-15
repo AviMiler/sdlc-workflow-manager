@@ -104,7 +104,7 @@ test('the settings screen edits the positions list of a schema-2 file (positions
   typeInto(nameInput, 'ארכיטקט');
   click(byText(card, 'button', '+ הוספה'));
   await flush();
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const disk = app.mem.peek('config/settings.json');
   assert.ok(disk.positions.list.some((r) => r.id === 'architect'));
@@ -123,8 +123,8 @@ test('settings saved after the permission was revoked (stale screen) are refused
   app.mem.put('config/permissions.json', JSON.stringify(perms));
   const days = findAll(W.cardOf(app, 'פרמטרים'), (n) => n.tag === 'input' && n.attrs.type === 'number')[0]; // the parameters card (the risk card has number inputs too)
   days.value = '9';
-  require('./helpers/fakeDom.js').fire(days, 'change');
-  click(byText(app.$('view'), 'button', 'שמור'));
+  require('./helpers/fakeDom.js').fire(days, 'input');
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.mem.peek('config/settings.json').archiveAfterDays, 30);
   assert.ok(app.errorToasts().join(' ').indexOf('ניהול תפקידים והגדרות') !== -1);

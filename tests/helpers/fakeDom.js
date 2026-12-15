@@ -17,6 +17,7 @@ function createFakeDocument() {
       click() { fire(n, 'click'); },
       contains(x) { for (let c = x; c; c = c.parent) if (c === n) return true; return false; },
       remove() { if (n.parent) n.parent.removeChild(n); },
+      replaceWith(x) { const p = n.parent; if (!p) return; if (x.parent) x.parent.removeChild(x); p.children.splice(p.children.indexOf(n), 1, x); x.parent = p; n.parent = null; },
       setAttribute(k, v) { n.attrs[k] = String(v); },
       getAttribute(k) { return Object.prototype.hasOwnProperty.call(n.attrs, k) ? n.attrs[k] : null; },
       removeAttribute(k) { delete n.attrs[k]; },
@@ -64,9 +65,19 @@ function textOf(n) {
   return (n.textContent ? String(n.textContent) : '') + n.children.map(textOf).join('');
 }
 
-/** Fires every listener of `type` on the node with a minimal event whose target is the node. */
+/**
+ * Fires every listener of `type` on the node with a minimal event whose target is the node. input/change bubble up through the ancestors like in a browser;
+ * a click bubbles only up to the enclosing builder inspector form (which listens to it for auto-apply), not further (cards and rows have their own click handlers that real code guards).
+ */
 function fire(n, type, extra) {
-  (n.listeners[type] || []).forEach((fn) => fn(Object.assign({ target: n, key: undefined, preventDefault() {} }, extra)));
+  const ev = Object.assign({ target: n, key: undefined, preventDefault() {}, stopPropagation() { ev.stopped = true; } }, extra);
+  const chain = [n];
+  if (type === 'input' || type === 'change') for (let c = n.parent; c; c = c.parent) chain.push(c);
+  else if (type === 'click') {
+    const up = [];
+    for (let c = n.parent; c; c = c.parent) { up.push(c); if (String(c.className || '').split(' ').indexOf('b-inspector-form') !== -1) { chain.push(...up); break; } }
+  }
+  for (let i = 0; i < chain.length && !ev.stopped; i++) (chain[i].listeners && chain[i].listeners[type] || []).slice().forEach((fn) => fn(ev));
 }
 
 /** @param {Object} root @param {string} tag @param {string} text @returns {Object|undefined} first element with the tag whose own text equals `text` */

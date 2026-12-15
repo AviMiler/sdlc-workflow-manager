@@ -121,7 +121,7 @@ test('the pane footer shows only the notebook\'s OWN pending items (side lists, 
   assert.strictEqual(ofClass(view(app), 'savebar').filter((n) => !cls(n, 'savebar-inline')).some((n) => !n.hidden), true);
   await addPaneList(app, 'רשימה');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), 'שינוי אחד לא שמור', 'counts the list only, not the name edit');
+  assert.strictEqual(footerText(app), 'שינוי אחד שלא נשמר', 'counts the list only, not the name edit');
   assert.strictEqual(app.session.dirtyPaths().length, 2);
 });
 
@@ -139,7 +139,7 @@ test('the footer stays visible on the "מסכים" tab and counts screens too; i
   H.typeInto(findAll(panelOf(app, 'screens-panel'), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם המסך')[0], 'קופה');
   H.typeInto(findAll(panelOf(app, 'screens-panel'), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'כתובת המסך')[0], 'https://pos.example');
   click(byText(panelOf(app, 'screens-panel'), 'button', 'שמירה'));
-  assert.strictEqual(footerText(app), '2 שינויים לא שמורים');
+  assert.strictEqual(footerText(app), '2 שינויים שלא נשמרו');
   const disk = app.mem.peek('versions/' + VFILE);
   disk.meta.notes.value = 'שונה על ידי אחר';
   disk.meta.notes.rev = 5;
@@ -148,7 +148,7 @@ test('the footer stays visible on the "מסכים" tab and counts screens too; i
   await flush();
   assert.strictEqual(app.session.base.meta.notes.value, 'שונה על ידי אחר', 'the form was redrawn from the new file');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), '2 שינויים לא שמורים', 'my pending notebook edits are still there');
+  assert.strictEqual(footerText(app), '2 שינויים שלא נשמרו', 'my pending notebook edits are still there');
 });
 
 test('footer "שמור" runs the page\'s session save (everything pending is written) and the footer hides afterwards', async () => {
@@ -156,7 +156,7 @@ test('footer "שמור" runs the page\'s session save (everything pending is wri
   click(handle(app));
   H.typeInto(nameBox(app), 'נשמר מהחלונית');
   await addPaneList(app, 'רשימה');
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   const saved = app.mem.peek('versions/' + VFILE);
   assert.strictEqual(saved.meta.name.value, 'נשמר מהחלונית');
@@ -184,14 +184,14 @@ test('footer save error path: a failed write keeps every edit pending, shows the
   click(handle(app));
   await addPaneList(app, 'רשימה');
   app.mem.hooks.failWrite = () => true;
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   assert.ok(app.errorToasts().length >= 1, 'the failure is shown, never silent');
   assert.strictEqual(footer(app).hidden, false);
-  assert.strictEqual(footerText(app), 'שינוי אחד לא שמור');
+  assert.strictEqual(footerText(app), 'שינוי אחד שלא נשמר');
   assert.strictEqual(app.session.dirtyPaths().length, 1);
   app.mem.hooks.failWrite = null;
-  click(byText(footer(app), 'button', 'שמור'));
+  click(byText(footer(app), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(footer(app).hidden, true, 'the retry saved it');
 });
@@ -245,14 +245,14 @@ test('empty states explain and offer a primary "הוסף" button that opens the 
   click(handle(app));
   const sl = panelOf(app, 'sidelists-panel');
   assert.match(textOf(sl), /אין רשימות צד/);
-  const add = byText(sl, 'button', 'הוסף');
+  const add = byText(sl, 'button', '+ הוספת רשימה');
   assert.ok(add && cls(add, 'btn-primary'));
   click(add);
   assert.ok(ofClass(sl, 'sidelists-form').length === 1, 'the add form opened');
   click(tab(app, 'מסכים'));
   const sc = panelOf(app, 'screens-panel');
   assert.match(textOf(sc), /אין מסכים מקושרים/);
-  click(byText(sc, 'button', 'הוסף'));
+  click(byText(sc, 'button', 'הוספה'));
   assert.ok(ofClass(sc, 'screens-form').length === 1);
 });
 
@@ -261,7 +261,8 @@ test('read-only users see the empty-state explanation but no "הוסף" button',
   click(handle(app));
   assert.match(textOf(panelOf(app, 'sidelists-panel')), /אין רשימות צד/);
   assert.match(textOf(panelOf(app, 'screens-panel')), /אין מסכים מקושרים/);
-  assert.strictEqual(byText(drawer(app), 'button', 'הוסף'), undefined);
+  assert.strictEqual(byText(drawer(app), 'button', 'הוספה'), undefined);
+  assert.strictEqual(byText(drawer(app), 'button', '+ הוספת רשימה'), undefined);
 });
 
 test('a chosen screen opens inside the drawer with "חזרה לרשימה"; going back returns to the list and drops the frame; full screen and new window are prominent', async () => {
@@ -279,7 +280,7 @@ test('a chosen screen opens inside the drawer with "חזרה לרשימה"; goin
   assert.strictEqual(findAll(sc, (n) => n.tag === 'iframe').length, 1);
   assert.ok(cls(byText(sc, 'button', 'מסך מלא'), 'btn-primary'), 'full screen is a primary button');
   const newWin = findAll(sc, (n) => cls(n, 'embed-open'))[0];
-  assert.ok(cls(newWin, 'btn') && /פתח בחלון חדש/.test(textOf(newWin)));
+  assert.ok(cls(newWin, 'btn') && /פתיחה בחלון חדש/.test(textOf(newWin)));
   click(byText(sc, 'button', 'חזרה לרשימה'));
   assert.strictEqual(listView.hidden, false);
   assert.strictEqual(viewerView.hidden, true);
@@ -301,15 +302,15 @@ test('row actions stay in the DOM and focusable (revealed by hover and focus-wit
   assert.doesNotMatch(css.slice(css.indexOf('.row-hover-actions,')), /^[^}]*display:\s*none/);
 });
 
-test('clampWidth keeps the width between the minimum and the smaller of the maximum and 40% of the window (90% under 1200px, where the pane overlays)', async () => {
+test('clampWidth keeps the width between the minimum and the smaller of the maximum and 40% of the window (90% under 1500px, where the pane overlays)', async () => {
   const SD = (await bootSignedIn()).VT.ui.sideDrawer; // the real module, with its exported limits
   assert.strictEqual(SD.clampWidth(10, 1600), SD.MIN_WIDTH);
   assert.strictEqual(SD.clampWidth(5000, 3000), SD.MAX_WIDTH);
   assert.strictEqual(SD.clampWidth(700, 2000), 700);
   assert.strictEqual(SD.clampWidth(700, 1600), 640, 'docked: 40% of the window, so the page keeps its room');
   assert.strictEqual(SD.clampWidth(900, 800), 720, '90% of a narrow window');
-  assert.strictEqual(SD.clampWidth(900, 1100), 900, 'between 900 and 1200 the pane overlays too: up to 90% of the window');
-  assert.strictEqual(SD.clampWidth(900, 1200), 480, 'from 1200 up it docks, so 40%');
+  assert.strictEqual(SD.clampWidth(900, 1100), 900, 'between 900 and 1500 the pane overlays too: up to 90% of the window');
+  assert.strictEqual(SD.clampWidth(900, 1500), 600, 'from 1500 up it docks, so 40%');
   assert.strictEqual(SD.clampWidth(NaN, 2400), SD.DEFAULT_WIDTH);
   assert.strictEqual(SD.clampWidth(500, 300), 270, 'a very narrow window wins over the minimum');
 });

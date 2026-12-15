@@ -17,6 +17,12 @@
    * @param {Object} item the list item (type + config) @param {import('./fieldRenderers.js').FieldEnv} env FieldEnv plus setRow / patchValue / discardRow / isSavedRow / now
    * @returns {HTMLElement}
    */
+  /** @param {{key:string, kind:string, main?:boolean}[]} cols @returns {?string} the key of the one wide column: the type's main column, else (list_table) the first text column; null when there is none (QA 37) */
+  function mainColumnKey(cols) {
+    const m = cols.find((c) => c.main) || cols.find((c) => c.kind === 'text');
+    return m ? m.key : null;
+  }
+
   function render(item, env) {
     const type = item.def.type;
     const cur = () => env.item();
@@ -117,7 +123,7 @@
         case 'number': return reg('number', C.numberInput(v, (n) => edit(id, col.key, n), { int: col.key === 'seq' }));
         case 'date': return reg('date', h('input', Object.assign({ type: 'date', value: v || '', onChange: (e) => edit(id, col.key, e.target.value || null) }, label)));
         case 'datetime': return reg('datetime', h('input', Object.assign({ type: 'datetime-local', value: v || '', onChange: (e) => edit(id, col.key, e.target.value || null) }, label)));
-        case 'person': return reg('person', C.select(O.userOptions(env.ctx, v), v || '', (x) => edit(id, col.key, x || null)));
+        case 'person': return reg('person', root.VT.ui.userPicker.create(O.userOptions(env.ctx, v), v || '', (x) => edit(id, col.key, x || null), { clearLabel: '— ללא —' }));
         case 'enum': return reg('enum', C.select(col.options, v || '', (x) => edit(id, col.key, x)));
         case 'select': {
           const offered = (col.options || []).filter((o) => !o.hidden || o.id === v);
@@ -154,7 +160,8 @@
       const act = row.hidden
         ? h('button', { type: 'button', class: 'btn btn-small btn-ghost', onClick: () => { commit(row.id, { hidden: false }); drawBody(); paintChrome(); } }, 'שחזור')
         : h('button', { type: 'button', class: 'btn btn-small btn-ghost', onClick: () => removeRow(row.id) }, 'הסרה');
-      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act));
+      const mainKey = mainColumnKey(cols);
+      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind + (c.key === mainKey ? ' lw-main' : '') }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act));
       trs[row.id] = tr;
       return tr;
     }
@@ -168,7 +175,8 @@
       Object.keys(trs).forEach((k) => delete trs[k]);
       Object.keys(controls).forEach((k) => delete controls[k]);
       const rows = L.rowsOf(entries(), type, { includeHidden: state.showHidden });
-      root.VT.dom.mount(head, h('tr', null, cols.map((c) => h('th', null, c.label)), h('th', { class: 'lw-actions' }, '')));
+      const mainKey = mainColumnKey(cols);
+      root.VT.dom.mount(head, h('tr', null, cols.map((c) => h('th', { class: c.key === mainKey ? 'lw-main' : null }, c.label)), h('th', { class: 'lw-actions' }, '')));
       root.VT.dom.mount(body, rows.map((r) => buildRow(r, cols)));
       empty.hidden = rows.length > 0;
     }
@@ -201,5 +209,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.listWidget = { render };
+  VT.ui.listWidget = { render, mainColumnKey };
 })(window);

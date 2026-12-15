@@ -90,7 +90,7 @@ test('registering with permissions initialized but enforcement off creates an ac
 test('the "who are you" list does not offer pre-provisioned users', async () => {
   const app = await bootFresh(world());
   const pick = cardByTitle(app, 'כבר רשומים? בחרו את עצמכם');
-  const options = findAll(pick, (n) => n.tag === 'option').map(textOf).join('|');
+  const options = H.openCombo(pick).map(textOf).join('|');
   assert.ok(options.indexOf('משתמש מערכת') !== -1);
   assert.ok(options.indexOf('מראש') === -1);
 });
@@ -137,7 +137,7 @@ test('editing my positions on a schema-2 file writes positions (no legacy roles 
   const done = app.VT.ui.app.ctx.editRoles();
   await flush();
   setChecked(checkboxOf(app.$('modal-root'), 'פיתוח'), true);
-  click(byText(app.$('modal-root'), 'button', 'שמור'));
+  click(byText(app.$('modal-root'), 'button', 'שמירה'));
   await done;
   await flush();
   const rec = usersOnDisk(app).usr_sys00001;

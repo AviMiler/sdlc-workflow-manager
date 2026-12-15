@@ -114,13 +114,13 @@
     const users = U.listUsers(usersDoc, { excludeStatus: ['provisioned'] });
     if (!users.length) return null;
     let picked = users[0].id;
-    const options = users.map((u) => ({ id: u.id, label: u.name + ' (ת״ז ' + u.maskedId + ')' }));
+    const options = users.map((u) => ({ id: u.id, label: u.name, hint: 'ת״ז ' + u.maskedId }));
     const go = () => {
       const user = I.currentUser(usersDoc, picked);
       if (user) onDone(user); else toast.show('error', 'המשתמש שנבחר אינו זמין');
     };
     return h('div', { class: 'card' }, h('h3', null, 'כבר רשומים? בחרו את עצמכם'),
-      C.row('משתמש', C.select(options, picked, (v) => { picked = v; })),
+      C.row('משתמש', root.VT.ui.userPicker.create(options, picked, (v) => { picked = v; }, { label: 'משתמש' })),
       h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: go }, 'המשך')));
   }
 
@@ -175,7 +175,7 @@
     const answer = await modal.open({
       title: 'התפקידים שלי',
       body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
-      buttons: locked ? [{ label: 'סגור', value: null }] : [{ label: 'שמור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      buttons: locked ? [{ label: 'סגירה', value: null }] : [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds, activeIds).map(I.errorText).join('\n') || null : null)
     });
     if (answer !== 'ok') return;

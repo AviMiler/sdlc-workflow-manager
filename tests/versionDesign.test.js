@@ -76,3 +76,41 @@ test('field row: "not relevant" is a switch that shows the reason box', async ()
   H.setChecked(sw, true);
   assert.strictEqual(reason.hidden, false);
 });
+
+// ---- QA 48: compact sticky header ----
+/** Opens a version with a fake IntersectionObserver so the test can say when the full header is off screen. */
+async function openWithObserver() {
+  const observers = [];
+  const app = await H.bootSignedIn();
+  app.win.setTimeout = () => 0;
+  app.win.IntersectionObserver = function (cb) { const o = { cb, targets: [], observe(t) { o.targets.push(t); }, disconnect() { o.targets = []; } }; observers.push(o); return o; };
+  app.mem.put('versions/' + VFILE, JSON.stringify(makeVersionDoc()));
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  await H.flush();
+  return { app, observers };
+}
+const sbar = (app) => findAll(app.$('view'), (n) => /\bvh-sbar\b/.test(n.className))[0];
+const scrollTo = (o, off) => o.cb([{ isIntersecting: !off, boundingClientRect: { top: off ? -300 : 0, height: 120 } }]);
+
+test('sticky header: hidden and empty while the full header is on screen, shown with name, stage %, date and tabs once it scrolls off', async () => {
+  const { app, observers } = await openWithObserver();
+  const live = observers.filter((o) => o.targets.length)[0];
+  assert.ok(live, 'the header is observed');
+  assert.ok(sbar(app).hidden, 'hidden at the top');
+  assert.strictEqual(sbar(app).children.length, 0, 'no content is built while hidden');
+  scrollTo(live, true);
+  assert.ok(!sbar(app).hidden);
+  const text = textOf(sbar(app));
+  assert.match(text, /%/, 'stage with percent');
+  const tabs = findAll(sbar(app), (n) => /\bvh-sbar-tab\b/.test(n.className));
+  assert.deepStrictEqual(tabs.map(textOf), ['טופס', 'צוות', 'מבנה']);
+  scrollTo(live, false);
+  assert.ok(sbar(app).hidden, 'hidden again at the top');
+});
+
+test('sticky header: a tab in the compact bar switches the page tab', async () => {
+  const { app, observers } = await openWithObserver();
+  scrollTo(observers.filter((o) => o.targets.length)[0], true);
+  H.click(findAll(sbar(app), (n) => /\bvh-sbar-tab\b/.test(n.className))[1]);
+  assert.match(app.win.location.hash, /tab=team/);
+});

@@ -109,7 +109,7 @@ test('the screen list holds only screens this user may open (plus setup guide), 
 test('empty query: screens first, then every version by planned release with its system as the sub line', async () => {
   const app = await boot(BOSS);
   ctrlK(app);
-  const versions = itemTexts(app).filter((t) => !/מסך$/.test(t));
+  const versions = itemTexts(app).filter((t) => !/(מסך|מערכת)$/.test(t));
   assert.deepStrictEqual(versions, ['שם 4.0.0 4.0.0גבייה', 'שם 4.1.0 4.1.0גבייה', 'שם 2.0.0 2.0.0חיוב']);
 });
 
@@ -117,7 +117,7 @@ test('typing filters by name, number and system; every word must match', async (
   const app = await boot(BOSS);
   ctrlK(app);
   H.typeInto(input(app), 'חיוב');
-  assert.deepStrictEqual(itemTexts(app), ['שם 2.0.0 2.0.0חיוב']);
+  assert.deepStrictEqual(itemTexts(app), ['חיובמערכת', 'שם 2.0.0 2.0.0חיוב']);
   H.typeInto(input(app), '4.1');
   assert.deepStrictEqual(itemTexts(app), ['שם 4.1.0 4.1.0גבייה']);
   H.typeInto(input(app), 'גבייה 2.0');
@@ -174,7 +174,7 @@ test('Escape and a click on the dimmed background close the palette without navi
 test('the palette lists versions when the screen shown never loaded them (start on another screen)', async () => {
   const app = await boot(BOSS, '#/archive');
   ctrlK(app);
-  assert.strictEqual(itemTexts(app).filter((t) => !/מסך$/.test(t)).length, 3);
+  assert.strictEqual(itemTexts(app).filter((t) => !/(מסך|מערכת)$/.test(t)).length, 3);
 });
 
 test('with an empty version cache the palette loads the versions itself and redraws', async () => {
@@ -182,8 +182,42 @@ test('with an empty version cache the palette loads the versions itself and redr
   const ctx = app.VT.ui.app.ctx;
   ctx.store = Object.assign({}, ctx.store); // a new store object = a new folder session: the shared cache starts empty
   ctrlK(app);
-  assert.strictEqual(itemTexts(app).filter((t) => !/מסך$/.test(t)).length, 0, 'nothing cached yet');
+  assert.strictEqual(itemTexts(app).filter((t) => !/(מסך|מערכת)$/.test(t)).length, 0, 'nothing cached yet');
   await H.flush();
-  assert.strictEqual(itemTexts(app).filter((t) => !/מסך$/.test(t)).length, 3);
+  assert.strictEqual(itemTexts(app).filter((t) => !/(מסך|מערכת)$/.test(t)).length, 3);
   assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('systems appear in the palette (settings order, after the screens) and typing a system name lists it before its versions', async () => {
+  const app = await boot(BOSS);
+  ctrlK(app);
+  const sys = itemTexts(app).filter((t) => /מערכת$/.test(t));
+  assert.ok(sys.indexOf('גבייהמערכת') !== -1 && sys.indexOf('חיובמערכת') !== -1, sys.join('|'));
+  H.typeInto(input(app), 'חיוב');
+  assert.deepStrictEqual(itemTexts(app), ['חיובמערכת', 'שם 2.0.0 2.0.0חיוב']);
+});
+
+test('Enter on a system opens the dashboard filtered to that system (same saved filter as the rail button)', async () => {
+  const app = await boot(BOSS, '#/archive');
+  ctrlK(app);
+  H.typeInto(input(app), 'חיוב');
+  fire(input(app), 'keydown', { key: 'Enter' });
+  await H.flush();
+  assert.strictEqual(app.win.location.hash, '#/dashboard');
+  assert.strictEqual(app.$('modal-root').children.length, 0);
+  const prod = app.VT.settings.activeProducts(app.VT.ui.app.ctx.settings).filter((p) => p.name === 'חיוב')[0];
+  assert.strictEqual(app.VT.ui.dashboardFilters.loadFilters().product, prod.id);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('no results: the empty state shows, and Enter does nothing (palette stays open, no navigation)', async () => {
+  const app = await boot(BOSS, '#/archive');
+  ctrlK(app);
+  H.typeInto(input(app), 'zzzzqq');
+  assert.deepStrictEqual(itemTexts(app), []);
+  assert.match(textOf(palette(app)), /לא נמצא/);
+  fire(input(app), 'keydown', { key: 'Enter' });
+  await H.flush();
+  assert.ok(palette(app), 'still open');
+  assert.strictEqual(app.win.location.hash, '#/archive');
 });

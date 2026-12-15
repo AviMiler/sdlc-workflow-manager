@@ -135,6 +135,32 @@ test('back with unsaved edits: declining the confirm restores the previous hash 
   assert.ok(!onVersionForm(app));
 });
 
+test('leave dialog with a saver offers "שמירה ומעבר": it saves, then leaves; a save that leaves edits keeps the user here (QA 38)', async () => {
+  const app = await signedInWithVersion();
+  await app.VT.ui.app.ctx.nav('version', { file: VFILE });
+  const here = app.win.location.hash;
+  const flag = { dirty: true };
+  let saves = 0;
+  let fixes = false;
+  app.VT.ui.router.trackSession({ isDirty: () => flag.dirty }, async () => { saves++; if (fixes) flag.dirty = false; });
+
+  await goHash(app, '#/templates');
+  assert.ok(modalOpen(app));
+  click(modalBtn(app, 'שמירה ומעבר'));
+  await flush();
+  assert.strictEqual(saves, 1);
+  assert.strictEqual(app.win.location.hash, here, 'save did not clear the edits: still here');
+  assert.ok(onVersionForm(app));
+
+  fixes = true;
+  await goHash(app, '#/templates');
+  click(modalBtn(app, 'שמירה ומעבר'));
+  await flush();
+  assert.strictEqual(saves, 2);
+  assert.strictEqual(app.win.location.hash, '#/templates');
+  assert.ok(!onVersionForm(app));
+});
+
 test('switchUser goes to the dashboard and records it', async () => {
   const app = await bootSignedIn();
   click(tab(app, 'תבניות'));
@@ -169,4 +195,15 @@ test('a restored archived version opens read-only under the archive tab and brea
   assert.ok(viewText(app2).indexOf('גירסה בארכיון') !== -1);
   assert.ok(require('./helpers/fakeDom.js').findAll(app2.$('view'), (n) => n.className === 'crumb-link' && textOf(n) === 'ארכיון').length === 1, 'the breadcrumb goes back to the archive');
   assert.ok(textOfTop(app2).indexOf('ארכיון') !== -1);
+});
+
+test('linkProps: href is the route hash; only a plain primary click is intercepted (QA 43)', () => {
+  const { linkProps } = require('../js/ui/router.js');
+  let opened = 0; let prevented = 0;
+  const p = linkProps('version', { file: 'a.json', archived: true }, () => { opened++; });
+  assert.strictEqual(p.href, '#/version?file=a.json&archived=1');
+  for (const extra of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { button: 2 }, { defaultPrevented: true }]) p.onClick(Object.assign({ preventDefault() { prevented++; } }, extra));
+  assert.deepStrictEqual([opened, prevented], [0, 0]);
+  p.onClick({ button: 0, preventDefault() { prevented++; } });
+  assert.deepStrictEqual([opened, prevented], [1, 1]);
 });

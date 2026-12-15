@@ -64,9 +64,9 @@
           : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה'),
         noteOf[pos]);
     });
-    const el = h('div', { class: 'card form-grid team-create' }, h('h3', null, 'צוות הגירסה'),
+    const el = h('div', { class: 'card team-create' }, h('h3', null, 'צוות הגירסה'),
       h('p', { class: 'muted' }, 'משבצים לכל תפקיד את מי שיבצע את שדותיו. אפשר להשאיר תפקיד ריק: שדותיו יהיו נעולים עד שישובץ מישהו.'),
-      rows.length ? rows : h('p', { class: 'muted' }, 'התבנית אינה מגדירה תפקידים.'));
+      h('div', { class: 'form-grid' }, rows.length ? rows : h('p', { class: 'muted' }, 'התבנית אינה מגדירה תפקידים.')));
     updateNotes();
     return el;
   }

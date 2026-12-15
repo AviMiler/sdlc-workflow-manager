@@ -13,7 +13,7 @@
     exists: 'קיימת כבר גירסה בשם זה ברשימה הפעילה, השחזור בוטל', missing: 'הקובץ כבר לא קיים בארכיון', corrupt: 'קובץ הארכיון פגום, לא ניתן לשחזר',
     unsupported: 'הקובץ נכתב בגירסה חדשה יותר של הכלי, לא ניתן לשחזר'
   };
-  const ACTIVE_STATUSES = F.STATUSES.filter((s) => s.id !== 'released' && s.id !== 'cancelled');
+  const ACTIVE_STATUSES = [{ id: VT.compute.ACTIVE_VALUE, label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }];
 
   /** @param {Object} doc @param {Object} ctx @returns {string} lower-cased text the search runs over */
   function searchText(doc, ctx) {
@@ -23,7 +23,7 @@
 
   /** Asks for the status a restored version should get. @returns {Promise<string|null>} status id, null when cancelled */
   function askStatus() {
-    const select = C.select(ACTIVE_STATUSES, 'development', () => {});
+    const select = C.select(ACTIVE_STATUSES, VT.compute.ACTIVE_VALUE, () => {});
     return VT.ui.modal.open({
       title: 'שחזור לפעילות', body: [h('p', null, 'הגירסה הייתה מועברת שוב לארכיון מיד בסטטוס הנוכחי. יש לבחור סטטוס חדש.'), C.row('סטטוס חדש', select)],
       buttons: [{ label: 'שחזור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }], result: (v) => (v === 'ok' ? select.value : null)
@@ -56,7 +56,8 @@
 
     function rowEl(e) {
       const m = (k) => e.doc.meta[k].value;
-      const open = () => Promise.resolve(ctx.nav('version', { file: e.path, archived: true })).catch((err) => toast.reportError('פתיחת גירסה', err));
+      const params = { file: e.path, archived: true };
+      const open = () => Promise.resolve(ctx.nav('version', params)).catch((err) => toast.reportError('פתיחת גירסה', err));
       const doRestore = async () => { try { if (await restore(ctx, e)) await load(); } catch (err) { toast.reportError('שחזור גירסה', err); } };
       const tags = VT.settings.tagNames(ctx.settings, e.doc.meta.tags && e.doc.meta.tags.value);
       const at = e.doc.meta.status.at;
@@ -68,7 +69,7 @@
           h('span', { class: 'vrow-sub' }, m('versionNumber') + ' · ' + VT.settings.productName(ctx.settings, m('productId')) + (tags.length ? ' · ' + tags.join(', ') : ''))),
         h('td', null, h('span', { class: 'hpill ' + (cancelled ? 'h-neutral' : 'h-ok') }, F.statusText(m('status')))),
         h('td', null, h('span', { class: 'vrow-due-rel' }, day), ago ? h('span', { class: 'vrow-due-date' }, ago) : null),
-        h('td', { class: 'archive-actions' }, h('button', { type: 'button', class: 'btn btn-small', onClick: open }, 'פתיחה'), ' ',
+        h('td', { class: 'archive-actions' }, h('a', Object.assign({ class: 'btn btn-small' }, VT.ui.routeHash.linkProps('version', params, open)), 'פתיחה'), ' ',
           ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-small', onClick: doRestore }, 'שחזר לפעילות')));
     }
 

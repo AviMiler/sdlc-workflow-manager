@@ -139,8 +139,8 @@
 .b-field:hover .b-handle, .b-field.is-selected .b-handle, .b-field:focus-within .b-handle { opacity: 1; }
 .b-field-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1-5); }
 .b-field-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-.b-field-label { font-weight: var(--fw-semibold); color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.b-field-type { font-size: var(--fs-xs); color: var(--c-muted); white-space: nowrap; }
+.b-field-label { flex: 0 1 auto; min-width: 4ch; font-weight: var(--fw-semibold); color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-field-type { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--c-muted); white-space: nowrap; } /* QA 37: when the card is narrow the type name shrinks first, the field name keeps its room */
 .b-field-help { font-size: var(--fs-sm); color: var(--c-muted); }
 .b-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
 

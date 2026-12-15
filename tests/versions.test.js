@@ -346,7 +346,7 @@ test('createVersionFromTemplate copies the performers of every field into fresh 
   const qa = label(v, 'אישור QA');
   assert.deepStrictEqual([qa.access.rev, qa.access.by, qa.access.performers], [1, DANA, ['qa']]);
   assert.deepStrictEqual(label(v, 'Code Review הושלם').access.performers, ['dev']);
-  assert.strictEqual(label(v, 'קישור Epic / Jira').access.performers, 'all');
+  assert.strictEqual(label(v, 'תכולת הגירסה').access.performers, 'all');
   assert.deepStrictEqual(label(v, 'החלטת Go/No-Go').access.performers, ['qa', 'dba', 'noc']);
   qa.access.performers.push('dev');
   assert.strictEqual(JSON.stringify(tpl), before, 'editing the version never touches the template');

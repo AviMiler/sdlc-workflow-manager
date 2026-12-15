@@ -14,13 +14,13 @@
   const MAX_WIDTH = 960;
   const VIEWPORT_SHARE = 0.9; // narrow windows: the pane overlays the page and never covers more than this share of the window
   const DOCKED_SHARE = 0.4; // wide windows: the pane sits beside the page and takes at most this share, so the page is never squeezed to nothing
-  const NARROW_BELOW = 1200; // under this window width (css/shell.css, version.css, app.css) the pane overlays instead of docking
+  const NARROW_BELOW = 1500; // under this window width (css/shell.css, version.css, app.css) the pane overlays instead of docking
   const KEY_STEP = 24;
   let lastTab = null; // the last active tab id, kept for the page session (in memory only)
 
   /**
    * @param {number} width wanted width in px @param {number} [viewport] window width in px (default 1280)
-   * @returns {number} the width kept between MIN_WIDTH and the smaller of MAX_WIDTH and 40% of the window (90% under 1200px, where the pane overlays); a narrow window wins over the minimum
+   * @returns {number} the width kept between MIN_WIDTH and the smaller of MAX_WIDTH and 40% of the window (90% under 1500px, where the pane overlays); a narrow window wins over the minimum
    */
   function clampWidth(width, viewport) {
     const vw = viewport > 0 ? viewport : 1280;

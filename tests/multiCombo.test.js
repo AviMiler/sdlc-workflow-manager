@@ -178,7 +178,7 @@ test('version details: the tags row is the combo; picking saves the same value s
   H.click(optionsOf(row).find((o) => textOf(o) === 'קריטי'));
   H.click(xBtn(row, 'tag_gone'));
   const savebars = ofClass(app.$('view'), 'savebar'); // the structure editor has its own, hidden; the form's is the last
-  H.click(byText(savebars[savebars.length - 1], 'button', 'שמור'));
+  H.click(byText(savebars[savebars.length - 1], 'button', 'שמירה'));
   await H.flush();
   assert.deepStrictEqual(app.mem.peek('versions/' + W.world().files.a1).meta.tags.value, ['tag_a', 'tag_c']);
   assert.deepStrictEqual(app.errorToasts(), []);

@@ -20,7 +20,6 @@
   function create(o) {
     const { stage, session } = o;
     const rows = ST.itemsOf(stage).filter((i) => !i.def.hidden).map((i) => root.VT.ui.fieldRow.create(Object.assign({ itemId: i.id }, o.rowOptions)));
-    const prog = h('span', { class: 'stage-prog' });
     const bar = h('i', { class: 'stage-bar', 'aria-hidden': 'true' }, h('b', null));
     const warn = h('div', { class: 'stage-warn field-note stage-note', role: 'status', hidden: true });
     const nav = (dir, target) => (target ? h('button', { type: 'button', class: 'link-btn stage-' + dir, onClick: () => o.onGo(target.id) }, dir === 'prev' ? '→ ' + target.title : target.title + ' ←') : h('span', null));
@@ -29,7 +28,7 @@
         h('div', { class: 'stage-headline' },
           h('div', { class: 'stage-kicker' }, 'שלב ', h('span', { class: 'stage-num' }, String(o.n)), ' מתוך ' + o.total),
           h('h2', { class: 'stage-title' }, stage.def.title)),
-        h('div', { class: 'stage-progress' }, prog, bar)),
+        h('div', { class: 'stage-progress' }, bar)),
       warn,
       rows.length ? h('ul', { class: 'stage-fields' }, rows.map((r) => h('li', { class: 'stage-field' }, r.el))) : h('p', { class: 'muted stage-empty' }, 'אין שדות בשלב'),
       h('div', { class: 'stage-pager no-print' }, nav('prev', o.prev), nav('next', o.next)));
@@ -39,7 +38,7 @@
     function update() {
       const cur = session.working.stages.find((s) => s.id === stage.id);
       const progress = CMP.stageProgress(cur);
-      prog.textContent = progress.total ? progress.done + ' מתוך ' + progress.total : '';
+      bar.title = progress.total ? progress.done + ' מתוך ' + progress.total : ''; // QA 47: bar only; the count stays in the stage list
       bar.hidden = !progress.total;
       bar.firstChild.style.width = (progress.total ? Math.round((progress.done / progress.total) * 100) : 0) + '%';
       const deps = R.stageDependencies(session.working, stage.id);

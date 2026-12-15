@@ -42,7 +42,7 @@ test('template defs carry name and rules warn + note-on-override', () => {
 test('regular template: 10 stages with the documented titles and field counts', () => {
   const d = byId('tpl_default_regular');
   assert.strictEqual(d.stages.length, 10);
-  assert.deepStrictEqual(d.stages.map((s) => s.items.length), [5, 6, 6, 4, 5, 4, 4, 4, 5, 4]);
+  assert.deepStrictEqual(d.stages.map((s) => s.items.length), [4, 6, 6, 4, 5, 4, 4, 4, 5, 4]);
   assert.strictEqual(stageTitles(d)[0], 'תכנון ופתיחה');
   assert.strictEqual(stageTitles(d)[4], 'DBA');
   assert.strictEqual(stageTitles(d)[9], 'אחרי שחרור');
@@ -184,7 +184,7 @@ test('every value field of every default template has valid performers; display-
 
 test('performers: a field with no role anywhere is for every version member; an explicit role wins over the stage role; approvals and go/no-go use their positions', () => {
   const d = byId('tpl_default_regular');
-  assert.strictEqual(find(d, 'קישור Epic / Jira').access.performers, 'all', 'the stage has no role');
+  assert.strictEqual(find(d, 'תכולת הגירסה').access.performers, 'all', 'the stage has no role');
   assert.strictEqual(find(d, 'NOC עודכן על השחרור').access.performers, 'all', 'role: null');
   assert.strictEqual(find(d, 'הערכת סיכון').access.performers, 'all', 'role: null in a stage with a role');
   assert.deepStrictEqual(find(d, 'בדיקות עומס / ביצועים').access.performers, ['qa'], 'a field role beats the stage role (security)');

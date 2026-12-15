@@ -51,7 +51,7 @@
 
   /**
    * @param {SetupFacts} f
-   * @returns {{steps:SetupStep[], done:number, total:number, complete:boolean, currentId:string|null}} done/total count the required steps only; currentId = the first required step not done
+   * @returns {{steps:SetupStep[], done:number, total:number, optionalTotal:number, complete:boolean, currentId:string|null}} done/total count the required steps only, optionalTotal the optional ones; currentId = the first required step not done
    */
   function computeSteps(f) {
     const settings = f.settings || {};
@@ -76,7 +76,7 @@
       { id: 'people', title: 'שיוך אנשים לתפקידים', done: holders > 0, optional: false, action: 'editRoles', actionLabel: 'התפקידים שלי',
         detail: holders ? countText(holders, 'משתמש אחד עם תפקיד', 'משתמשים עם תפקיד') : '',
         text: 'בצוות של גירסה אפשר לשבץ רק מי שמחזיק בתפקיד. כל אחד בוחר את התפקידים שלו, או שמנהל ההרשאות מגדיר אותם.',
-        tips: ['כל משתמש: תפריט המשתמש (למעלה) ← "התפקידים שלי".', 'מנהל הרשאות: מסך "הרשאות" ← "משתמשים".', 'משתמשים חדשים נרשמים בפתיחה הראשונה של הכלי.'] },
+        tips: ['כל משתמש: תפריט המשתמש (בתחתית סרגל הצד) ← "התפקידים שלי".', 'מנהל הרשאות: מסך "הרשאות" ← "משתמשים".', 'משתמשים חדשים נרשמים בפתיחה הראשונה של הכלי.'] },
       { id: 'template', title: 'בניית תבנית תהליך', done: ready.length > 0, optional: false, action: 'templates', actionLabel: 'לתבניות',
         detail: ready.length ? countText(ready.length, 'תבנית מוכנה', 'תבניות מוכנות') : templates.length ? 'יש תבנית, אבל בלי שדות או עם שדה ללא מבצע' : '',
         text: 'התבנית מגדירה את שלבי השחרור ואת השדות בכל שלב: משימות, אישורים, תאריכים ועוד. כל גירסה נפתחת מתבנית.',
@@ -92,7 +92,7 @@
     const required = steps.filter((s) => !s.optional);
     const done = required.filter((s) => s.done).length;
     const current = required.find((s) => !s.done);
-    return { steps, done, total: required.length, complete: done === required.length, currentId: current ? current.id : null };
+    return { steps, done, total: required.length, optionalTotal: steps.length - required.length, complete: done === required.length, currentId: current ? current.id : null };
   }
 
   const api = { computeSteps, templateReady, fieldCount, usersWithRoles };

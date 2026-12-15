@@ -18,6 +18,7 @@
     const edit = o.canManage && !o.readOnly;
     const doc = () => session.working;
     const refresh = () => { o.onChange(); draw(); };
+    const combos = {}; // position id -> its add-combo in the current draw (refocused after an add so several can be added in a row)
     const fail = (label) => (e) => VT.ui.toast.reportError(label, e);
 
     function assign(positionId, userId) {
@@ -48,9 +49,21 @@
       const unstaffed = used && !users.length;
       const fields = TEAM.fieldCount(doc(), positionId);
       const label = 'הוספה לתפקיד ' + TC.label(ctx, positionId);
-      const pick = () => { TC.userPicker(ctx, positionId, users).then((uid) => { if (uid) assign(positionId, uid); }).catch(fail('שיבוץ לצוות')); };
-      const add = edit && used ? (unstaffed ? h('button', { type: 'button', class: 'need team-add', 'aria-label': label, onClick: pick }, '+ שיבוץ (חובה)')
-        : h('button', { type: 'button', class: 'add team-add', 'aria-label': label, title: label, onClick: pick }, '+')) : null;
+      // QA 36: a searchable multi-select in the row (several holders in a row; the list stays open), plus "שבצו אותי" for a holder who is not on the position yet.
+      const free = TC.holders(ctx, positionId).filter((u) => users.indexOf(u.id) === -1);
+      const me = ctx.user && free.some((u) => u.id === ctx.user.id) ? ctx.user.id : null;
+      const addMany = (ids) => {
+        ids.forEach((uid) => session.set('team:' + TEAM.teamKey(positionId, uid), { hidden: false }));
+        o.onChange();
+        draw();
+        const input = combos[positionId] && combos[positionId].querySelector('input');
+        if (input) input.focus(); // keep adding: the redrawn combo is focused (and so opens) again
+      };
+      const combo = edit && used && free.length ? VT.ui.multiCombo.create(free, [], addMany, { label, placeholder: unstaffed ? '+ שיבוץ (חובה)' : '+ הוספה', emptyCatalogText: '' }) : null;
+      if (combo) combos[positionId] = combo; else delete combos[positionId];
+      const add = edit && used ? h('span', { class: 'team-add-wrap' + (unstaffed ? ' is-need' : '') }, combo,
+        me ? h('button', { type: 'button', class: 'btn btn-small team-me', onClick: () => assign(positionId, me) }, 'שבצו אותי') : null,
+        combo || me ? null : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה')) : null;
       const count = used ? (unstaffed ? 'לא משובץ · ' + (locked === 1 ? 'שדה אחד נעול' : locked + ' שדות נעולים') : fields === 1 ? 'שדה אחד' : fields + ' שדות') : '';
       return h('div', { class: 'team-row' + (unstaffed ? ' is-unstaffed' : '') + (used ? '' : ' is-unused'), dataset: { position: positionId } },
         h('div', { class: 'team-pos' }, h('strong', { class: 'team-pos-name' }, TC.label(ctx, positionId)),
@@ -73,8 +86,7 @@
       const head = h('div', { class: 'team-head', 'aria-hidden': 'true' }, h('span', null, 'תפקיד'), h('span', null, 'משובצים'), h('span', null, 'שדות'));
       return h('section', { class: 'team-roles' },
         h('div', { class: 'team-title-row' }, h('h2', null, 'תפקידים בגירסה'),
-          used.length ? h('span', { class: 'team-summary' }, h('span', { class: 'team-summary-text' }, (used.length - unstaffedCount) + ' מתוך ' + used.length + ' משובצים'),
-            unstaffedCount ? h('span', { class: 'chip chip-warn team-summary-warn' }, unstaffedCount + ' תפקידים לא משובצים') : null) : null),
+          unstaffedCount ? h('span', { class: 'team-summary' }, h('span', { class: 'chip chip-warn team-summary-warn' }, unstaffedCount + ' תפקידים לא משובצים')) : null),
         h('p', { class: 'muted' }, 'כל תפקיד שהשדות משתמשים בו. משתמש משובץ לתפקיד ממלא את שדות התפקיד. תפקיד בלי משובץ נועל את שדותיו לכולם.'),
         edit ? null : h('p', { class: 'muted team-readonly-hint' }, o.readOnly ? 'הגירסה לקריאה בלבד, לכן אי אפשר לערוך את הצוות.' : 'רק מנהלי הגירסה יכולים לערוך את הצוות.'),
         idx.damagedMap ? h('div', { class: 'banner banner-error team-damaged', role: 'alert' }, 'מפת הצוות בקובץ פגומה ולכן אין בגירסה משובצים. שיבוץ חדש יחליף אותה.') : null,

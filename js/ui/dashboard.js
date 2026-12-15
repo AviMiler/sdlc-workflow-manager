@@ -25,11 +25,40 @@
   /** @param {Object} ctx @returns {Object[]} entries of the last load for this folder (empty before the first load) */
   const cachedEntries = (ctx) => (memo.store === ctx.store ? memo.entries : []);
 
+  const TASK_PREFS_KEY = 'vt.myTasksPrefs';
+
+  /** @returns {{scope:'current'|'all', product:string}} the saved "my tasks" choice: current stage (default) or all open, and the system filter (localStorage; defaults when unavailable or garbage) */
+  function loadTaskPrefs() {
+    try {
+      const p = JSON.parse(root.localStorage.getItem(TASK_PREFS_KEY));
+      return { scope: p && p.scope === 'all' ? 'all' : 'current', product: p && typeof p.product === 'string' ? p.product : '' };
+    } catch (e) {
+      return { scope: 'current', product: '' };
+    }
+  }
+
+  /** @param {{scope:string, product:string}} prefs @returns {void} */
+  function saveTaskPrefs(prefs) {
+    try { root.localStorage.setItem(TASK_PREFS_KEY, JSON.stringify({ scope: prefs.scope === 'all' ? 'all' : 'current', product: prefs.product || '' })); } catch (e) { /* the choice is a convenience */ }
+  }
+
   /** Paints the side rail's numbers from the cached versions (no file reads). @param {Object} ctx @param {{rows:Object[], docs:Object[]}} [built] rows already built from the cache (saves a rebuild) @returns {void} */
   function publishCounts(ctx, built0) {
     const built = built0 || D.buildDashboard(visibleEntries(ctx, cachedEntries(ctx)), rowContext(ctx), ctx.now());
-    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings }) : [];
+    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings, scope: loadTaskPrefs().scope }) : [];
     VT.ui.topbar.setCounts(D.railCounts(built.rows, tasks));
+  }
+
+  /**
+   * After a successful save of a version: puts the saved document into the cached entry and repaints the rail's numbers at once (QA 25), so "המשימות שלי" does not wait for a screen change.
+   * @param {Object} ctx @param {string} file version file name @param {Object} doc the saved document @returns {void}
+   */
+  function noteSaved(ctx, file, doc) {
+    if (memo.store !== ctx.store || !doc) return;
+    const entry = memo.entries.find((e) => e.file === file && e.state === 'ok');
+    if (!entry) return;
+    entry.doc = doc;
+    publishCounts(ctx);
   }
 
   /** Loads the versions in the background and paints the rail's numbers; never reports an error (screens that show versions do). @param {Object} ctx @returns {Promise<void>} */
@@ -70,14 +99,17 @@
 
   /**
    * The subtitle: "N active versions. M need attention, and the next release is <due> (<number>)."
-   * @param {{active:number, attention:number, next:{versionNumber:string, plannedRelease:string}|null}} nar dashboard.narrative @param {string} today "YYYY-MM-DD" @returns {(Node|string)[]}
+   * @param {{active:number, attention:number, next:{versionNumber:string, plannedRelease:string}|null}} nar dashboard.narrative @param {string} today "YYYY-MM-DD"
+   * @param {()=>void} [onAttention] when given, "N need attention" is a link that calls it (the dashboard selects the 'דורש טיפול' view and scrolls to the list)
+   * @returns {(Node|string)[]}
    */
-  function subtitleParts(nar, today) {
+  function subtitleParts(nar, today, onAttention) {
     if (!nar.active) return ['אין גירסאות פעילות.'];
     const out = [(nar.active === 1 ? 'גירסה פעילה אחת. ' : nar.active + ' גירסאות פעילות. ')];
     const nextText = nar.next ? 'השחרור הבא ' + FMT.dueText(nar.next.plannedRelease, today) + ' (' + nar.next.versionNumber + ').' : '';
     if (nar.attention) {
-      out.push(h('b', { class: 'text-danger' }, nar.attention === 1 ? 'אחת דורשת טיפול' : nar.attention + ' דורשות טיפול'), nextText ? ', ו' + nextText : '.');
+      const text = nar.attention === 1 ? 'אחת דורשת טיפול' : nar.attention + ' דורשות טיפול';
+      out.push(onAttention ? h('button', { type: 'button', class: 'link-btn text-danger dash-attention-link', onClick: onAttention }, text) : h('b', { class: 'text-danger' }, text), nextText ? ', ו' + nextText : '.');
     } else if (nextText) out.push(nextText);
     return out;
   }
@@ -124,6 +156,12 @@
       drawResults();
     }
 
+    /** The subtitle link: switches to the 'דורש טיפול' view and scrolls the list into view. */
+    function showAttention() {
+      toolbar.setView('attention');
+      if (typeof listSlot.scrollIntoView === 'function') listSlot.scrollIntoView({ block: 'start' });
+    }
+
     function emptyEl() {
       if (built.rows.length) {
         return C.emptyState({ icon: 'search', title: 'אין גירסאות שמתאימות לסינון', text: 'נסו לשנות את הסינון או לנקות אותו.',
@@ -140,7 +178,7 @@
       const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
       visible = D.sortRows(D.filterRows(built.rows, filters, now), sort.key, sort.dir);
       toolbar.setCounts(D.viewCounts(built.rows, filters, now));
-      VT.dom.mount(subtitle, subtitleParts(D.narrative(built.rows, now), VT.compute.todayStr(now)));
+      VT.dom.mount(subtitle, subtitleParts(D.narrative(built.rows, now), VT.compute.todayStr(now), showAttention));
       timelineSlot.hidden = !hasRows;
       VT.dom.mount(warnSlot, warningEls(built.warnings));
       VT.dom.mount(timelineSlot, hasRows ? VT.ui.dashboardTimeline.createTimeline(ctx, VT.timeline.build(D.filterRows(built.rows, Object.assign({}, filters, { view: '', scope: '' }), now), now, { products })) : null);
@@ -232,7 +270,7 @@
     };
   }
 
-  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts };
+  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved, loadTaskPrefs, saveTaskPrefs };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);

@@ -85,14 +85,14 @@ test('print: the notebook (handle, pane and its inline save footer) is hidden an
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'tracker.html'), 'utf8').indexOf('css/print.css') > fs.readFileSync(path.join(__dirname, '..', 'tracker.html'), 'utf8').indexOf('css/shell.css'));
 });
 
-test('docking is a wide-window rule: the sheet margin-left that uses --sidedrawer-w comes before the narrow-screen margin shorthand (which wins under 1200px, so the pane overlays)', () => {
+test('docking is a wide-window rule: the sheet margin-left that uses --sidedrawer-w comes before the narrow-screen margin shorthand (which wins under 1500px, so the pane overlays)', () => {
   const shell = cssText('shell.css');
   const dock = shell.indexOf('--sidedrawer-w');
-  const overlay = shell.indexOf('@media (max-width: 1199px) { .sheet-host { margin-left: var(--sheet-gap); } }');
+  const overlay = shell.indexOf('@media (max-width: 1499px) { .sheet-host { margin-left: var(--sheet-gap); } }');
   const narrow = shell.indexOf('@media (max-width: 900px)');
   const narrowSheet = shell.indexOf('.sheet-host { margin:', narrow);
-  assert.ok(dock !== -1 && overlay > dock && narrowSheet > narrow, 'docking margin first, then the overlay reset (under 1200px) and the rail-strip reset (under 900px)');
-  assert.match(cssText('version.css'), /@media \(max-width: 1199px\)\s*\{[^}]*\.sidedrawer\s*\{[^}]*z-index:\s*75/, 'narrow: the pane overlays above the floating save bar (z-index 70)');
+  assert.ok(dock !== -1 && overlay > dock && narrowSheet > narrow, 'docking margin first, then the overlay reset (under 1500px) and the rail-strip reset (under 900px)');
+  assert.match(cssText('version.css'), /@media \(max-width: 1499px\)\s*\{[^}]*\.sidedrawer\s*\{[^}]*z-index:\s*75/, 'narrow: the pane overlays above the floating save bar (z-index 70)');
 });
 
 test('the inline save footer is in the flow and light (not the floating graphite pill), and the pane is a card aligned with the sheet gap', () => {
@@ -170,4 +170,13 @@ test('heights that used to follow the window now follow the sheet (--sheet-h); t
   assert.match(b, /\.builder\s*\{\s*height:\s*calc\(var\(--sheet-h\) - var\(--builder-chrome\)\)/);
   assert.match(cssText('permissions.css'), /\.perm-roles-list\s*\{[^}]*max-height:\s*calc\(var\(--sheet-h\)/);
   assert.match(b, /\.type-palette\s*\{[^}]*100vh/);
+});
+
+test('QA 6: read-only list tables wrap long text (scoped to .ro-table); the dashboard grid cells stay nowrap', () => {
+  const v = cssText('version.css');
+  const m = v.match(/table\.data\.ro-table th, table\.data\.ro-table td\s*\{([^}]*)\}/);
+  assert.ok(m, 'a rule scoped to the read-only list table');
+  assert.match(m[1], /white-space:\s*normal/);
+  assert.match(m[1], /overflow-wrap:\s*anywhere/);
+  assert.match(cssText('grid.css'), /table\.data th, table\.data td\s*\{[^}]*white-space:\s*nowrap/);
 });

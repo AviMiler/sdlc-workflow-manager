@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
+const { findAll, textOf, byText, fire } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const { bootSignedIn, flush, click, tab, viewText } = H;
 const DEF = require('../js/model/defaults.js');
@@ -104,12 +104,22 @@ test('list: rows are grouped by system in settings order with a count; each row 
   assert.deepStrictEqual(heads, ['גבייה1', 'חיוב2']);
   const row = rowOf(app, '1.0.0');
   assert.strictEqual(row.dataset.file, f1);
-  assert.strictEqual(row.attrs.role, 'link');
-  row.listeners.keydown[0]({ key: 'Enter' });
+  assert.strictEqual(row.tag, 'a');
+  assert.strictEqual(row.attrs.href, '#/version?file=' + encodeURIComponent(f1));
+  const calls = [];
+  const ev = (extra) => Object.assign({ preventDefault() { calls.push('prevented'); } }, extra);
+  fire(row, 'click', ev({ ctrlKey: true }));
+  fire(row, 'click', ev({ metaKey: true }));
+  fire(row, 'click', ev({ shiftKey: true }));
+  fire(row, 'click', ev({ button: 1 }));
+  await flush();
+  assert.deepStrictEqual([calls.length, app.navs.length], [0, 0], 'modified and middle clicks are left to the browser (new tab)');
+  fire(row, 'click', ev({ button: 0 }));
   await flush();
   click(row);
   await flush();
-  assert.deepStrictEqual(app.navs.map((n) => n.params.file), [f1, f1]);
+  assert.deepStrictEqual(app.navs.map((n) => n.params.file), [f1, f1], 'a plain click opens in place');
+  assert.strictEqual(calls.length, 1, 'only the explicit plain click was intercepted');
 });
 
 test('the rail\'s system filter shows as a chip "מערכת: X" in the toolbar that removes it again; the list and counts follow', async () => {
@@ -142,7 +152,7 @@ test('the "סינון נוסף" panel opens by itself when a filter other than t
   const app = await boot();
   addVersion(app, { number: '1.0.0' });
   await open(app, 'תבניות');
-  app.store.set('vt.dashboardFilters', JSON.stringify({ status: 'testing' }));
+  app.store.set('vt.dashboardFilters', JSON.stringify({ status: 'on_hold' }));
   await open(app, 'שחרורים');
   const panel = first(app.$('view'), 'dash-more');
   assert.strictEqual(panel.hidden, false);
@@ -159,13 +169,29 @@ test('timeline: close dates stack on separate rows, a fifth pill folds into "+N"
   addVersion(app, { number: '3.0.0', meta: { plannedRelease: '' } });
   await open(app, 'שחרורים');
   const tl = findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
-  const pills = withClass(tl, 'tl-pill');
+  const pills = withClass(tl, 'tl-pill').filter((p) => !/tl-pill-flow/.test(p.className));
   assert.strictEqual(pills.length, 3);
   assert.deepStrictEqual(pills.map((p) => /--row:(\d)/.exec(p.attrs.style)[1]), ['0', '1', '2']);
   assert.strictEqual(textOf(first(tl, 'tl-pill-more')), '+2');
   assert.strictEqual(withClass(tl, 'is-before').length, 1);
-  assert.match(textOf(first(tl, 'tl-note')), /גירסה אחת בלי תאריך יעד/);
+  const und = first(tl, 'tl-undated');
+  assert.ok(und, 'the "ללא תאריך" row exists');
+  assert.strictEqual(withClass(und, 'tl-pill-flow').length, 1);
+  assert.match(textOf(und), /3\.0\.0/);
   assert.match(pills[0].attrs.style, /inset-inline-start:\d/);
+});
+
+test('timeline: the "ללא תאריך" row shows three chips and "+N" that expands the rest, and appears even when no version has a date', async () => {
+  const app = await boot();
+  ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'].forEach((n) => addVersion(app, { number: n, meta: { plannedRelease: '' } }));
+  await open(app, 'שחרורים');
+  const tl = () => findAll(app.$('view'), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'ציר שחרורים')[0];
+  assert.strictEqual(withClass(tl(), 'tl-name').filter((n) => textOf(n) === 'ללא תאריך').length, 1);
+  assert.strictEqual(withClass(first(tl(), 'tl-undated'), 'tl-pill-flow').length, 3);
+  const more = first(tl(), 'tl-more');
+  assert.strictEqual(textOf(more), '+2');
+  click(more);
+  assert.strictEqual(withClass(first(tl(), 'tl-undated'), 'tl-pill-flow').length, 5);
 });
 
 test('timeline: a late version is drawn as a late pill and a version on hold as a hold pill; both open the version', async () => {

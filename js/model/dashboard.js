@@ -14,15 +14,15 @@
 
   const TEXT_LIMIT = 200;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const FILTER_KEYS = ['product', 'status', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope', 'view'];
+  const FILTER_KEYS = ['product', 'status', 'stage', 'tag', 'assignee', 'from', 'to', 'text', 'kpi', 'scope', 'view'];
   const SCOPES = ['mine', 'all'];
   /** KPI tiles (SPEC §5.7), in display order; each is also a value of the "kpi" filter. */
-  const KPIS = ['active', 'testing', 'blocked', 'overdue', 'soon'];
+  const KPIS = ['active', 'blocked', 'overdue', 'soon'];
   const DATE_KEYS = ['from', 'to'];
   const REQUIRED_META = ['name', 'versionNumber', 'productId', 'plannedRelease', 'status'];
 
   /**
-   * @typedef {{product:string, status:string, tag:string|string[], assignee:string (a user responsible in the version: a team member of a field's position, or the assignee of a list_tasks row), from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
+   * @typedef {{product:string, status:'active'|'on_hold'|'' (lifecycle; old planning/development/testing/ready read as active), stage:string (title of the version's current stage), tag:string|string[], assignee:string (a user responsible in the version: a team member of a field's position, or the assignee of a list_tasks row), from:string, to:string, text:string, kpi:string, scope:string, view:string}} Filters "" = no restriction; tag is "", one tag id or a list of ids (a row matches when it has any of them); from/to are "YYYY-MM-DD"; kpi is one of KPIS; view is one of VIEWS (all / mine / attention / week; "" = the UI picks) and replaces scope, which is only still read from old saved filters (scope "mine" with no view becomes view "mine", "all" becomes "all"; an explicit view drops the scope)
    * @typedef {{file:string, state:string, doc?:Object, error?:string}} Entry as returned by storage.loadDir
    * @typedef {{file:string, kind:'corrupt'|'newer'|'unreadable'|'invalid'|string, error:string}} Warning
    */
@@ -137,6 +137,7 @@
       const s = v.trim().slice(0, TEXT_LIMIT);
       if (DATE_KEYS.indexOf(k) !== -1 && !DATE_RE.test(s)) f[k] = '';
       else if (k === 'kpi' && KPIS.indexOf(s) === -1) f[k] = '';
+      else if (k === 'status') f[k] = s === 'on_hold' ? 'on_hold' : s === '' ? '' : 'active'; // SPEC 5.7: the status filter is active / on hold; an old saved planning/development/testing/ready means active
       else if (k === 'scope' && SCOPES.indexOf(s) === -1) f[k] = '';
       else if (k === 'view' && W.VIEWS.indexOf(s) === -1) f[k] = '';
       else f[k] = s;
@@ -181,7 +182,8 @@
       if (f.product && (r.productId !== undefined ? r.productId : r.productName) !== f.product) return false;
       if (f.scope === 'mine' && f.text === '' && r.isMine === false) return false;
       if (!W.matchesView(r, f.view, now, f.text)) return false;
-      if (f.status && r.status !== f.status) return false;
+      if (f.status && C.lifecycleOf(r.status) !== f.status) return false;
+      if (f.stage && !(r.currentStage && r.currentStage.title === f.stage)) return false;
       if (f.tag && !(Array.isArray(r.tagIds) && [].concat(f.tag).some((t) => r.tagIds.indexOf(t) !== -1))) return false;
       if (f.assignee && !(Array.isArray(r.assigneeIds) && r.assigneeIds.indexOf(f.assignee) !== -1)) return false;
       if (f.from || f.to) {
@@ -202,7 +204,7 @@
 
   /**
    * Whether a dashboard row belongs to a KPI tile. Only active versions (not released/cancelled) count for any tile.
-   * active: any active version; testing: status "testing"; blocked: a blocked field; overdue: an overdue field or a past planned date;
+   * active: any active version; blocked: a blocked field; overdue: an overdue field or a past planned date;
    * soon: planned release from today through today+7 (inclusive).
    * @param {{status:string, plannedRelease?:string, blockedItems?:Object[], overdueItems?:Object[], pastDue?:boolean}} row
    * @param {string} kpi one of KPIS (anything else matches nothing) @param {Date|string|number} now
@@ -213,7 +215,6 @@
     const count = (list) => (Array.isArray(list) ? list.length : 0);
     switch (kpi) {
       case 'active': return true;
-      case 'testing': return row.status === 'testing';
       case 'blocked': return count(row.blockedItems) > 0;
       case 'overdue': return count(row.overdueItems) > 0 || !!row.pastDue;
       case 'soon': return W.inWeek(row, now);
@@ -221,7 +222,7 @@
     }
   }
 
-  /** @param {Object[]} rows dashboard rows @param {Date|string|number} now @returns {{active:number, testing:number, blocked:number, overdue:number, soon:number}} */
+  /** @param {Object[]} rows dashboard rows @param {Date|string|number} now @returns {{active:number, blocked:number, overdue:number, soon:number}} */
   function kpiCounts(rows, now) {
     const out = {};
     KPIS.forEach((k) => { out[k] = (rows || []).filter((r) => matchesKpi(r, k, now)).length; });
@@ -336,7 +337,9 @@
    * An unstaffed field is nobody's task. In addition every open counted row of a list_tasks field assigned to me is its own entry (kind 'row', with rowId/rowTitle and the row's due date),
    * placed before the field's own entry; every open row of a visible side list_tasks assigned to me follows the field entries (kind 'row', sideList: true, stageName "רשימות צד", itemId = the list id, label = the list name); and a manager of the version (or owner of its system) gets one kind 'staff' entry per position nobody is assigned to, after the version's field entries.
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
-   * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null}} [opts] settings supply the system owners (for staff tasks)
+   * Scope (SPEC 5.7): opts.scope 'current' keeps only the entries of the version's current stage (compute.stageForNow) plus every overdue entry, whatever its stage; side-list rows and staff entries are always kept; 'all' (default here) keeps every open entry.
+   * opts.product keeps only versions of that system.
+   * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null, scope?:'current'|'all', product?:string}} [opts] settings supply the system owners (for staff tasks)
    * @returns {({kind:'field', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
    *   overdue:boolean, blocked:boolean, reason:'performer'|'slot'}
    *   |{kind:'row', versionId:string, versionName:string, stageId:string|null, stageName:string, itemId:string, label:string, dueDate:string|null,
@@ -346,20 +349,25 @@
   function myTasks(docs, user, now, opts) {
     if (!user || !nonBlank(user.id)) return [];
     const settings = opts && opts.settings ? opts.settings : null;
+    const currentOnly = !!opts && opts.scope === 'current';
+    const product = opts && opts.product ? opts.product : '';
     const out = [];
     (docs || []).forEach((doc) => {
       if (!isVersionDoc(doc) || !C.isActiveStatus(doc.meta.status.value)) return;
+      if (product && doc.meta.productId.value !== product) return;
+      const cur = currentOnly ? C.stageForNow(doc) : null;
+      const inScope = (stage, overdue) => !currentOnly || overdue || (!!cur && cur.id === stage.id);
       const idx = TEAM.teamIndex(doc);
       C.visibleStages(doc).forEach((stage) => C.visibleValueItems(stage).forEach((item) => {
         if (item.def.type === 'list_tasks' && !C.hasValidNA(item)) {
-          L.openTasksFor(item, user.id).forEach((t) => out.push({
+          L.openTasksFor(item, user.id).filter((t) => inScope(stage, !!t.dueDate && t.dueDate < C.todayStr(now))).forEach((t) => out.push({
             kind: 'row', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
             rowId: t.rowId, rowTitle: t.title, dueDate: t.dueDate, overdue: !!t.dueDate && t.dueDate < C.todayStr(now), blocked: false, assignee: user.id, reason: 'assignee'
           }));
         }
         if (C.isItemComplete(item)) return;
         const reason = teamReason(item, idx, user);
-        if (!reason) return;
+        if (!reason || !inScope(stage, C.isItemOverdue(item, now))) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
           dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), reason
@@ -425,7 +433,7 @@
 
   const api = {
     KPIS, VIEWS: W.VIEWS, needsAttention: W.needsAttention, inWeek: W.inWeek, narrative: W.narrative, groupBySystem: W.groupBySystem, viewCounts, isVersionDoc, splitEntries, buildDashboard, defaultFilters, serializeFilters, parseFilters, filterRows, sortRows, matchesKpi, kpiCounts,
-    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts
+    alerts, myTasks, dashboardCsvRows, archiveCandidates, railCounts, SEARCH_KEYS
   };
   const VT = (root.VT = root.VT || {});
   VT.dashboard = api;

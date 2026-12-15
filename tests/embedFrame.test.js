@@ -38,7 +38,7 @@ test('"open in a new window" is always offered for a web url, with noopener nore
   assert.strictEqual(open[0].attrs.target, '_blank');
   assert.strictEqual(open[0].attrs.rel, 'noopener noreferrer');
   assert.strictEqual(open[0].attrs.href, 'https://a.b/app');
-  assert.match(textOf(open[0]), /פתח בחלון חדש/);
+  assert.match(textOf(open[0]), /פתיחה בחלון חדש/);
 });
 
 test('a stored javascript: or file: url never gets an iframe, a link or a full-screen button', async () => {

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText } = H;
+const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass } = H;
 const { makeVersionDoc, YOSI, T0 } = require('./helpers/fixtures.js');
 const SESSION = require('../js/core/session.js');
 const STORAGE = require('../js/core/storage.js');
@@ -47,11 +47,11 @@ const textIn = (row) => inputs(row).find((n) => n.attrs.type === 'text');
 
 /** Clicks Save; when the note dialog appears (overriding another user's value needs a note, SPEC 5.5) fills it in and confirms. */
 async function saveForm(app) {
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמירה')); // the page's own bar (the details drawer has its own save button too)
   await flush();
   if (modalOpen(app)) {
     findAll(app.$('modal-root'), (n) => n.tag === 'textarea').forEach((t) => typeInto(t, 'עדכון'));
-    click(modalBtn(app, 'שמור'));
+    click(modalBtn(app, 'שמירה'));
     await flush();
   }
 }
@@ -116,7 +116,8 @@ test('version form: editing marks the row dirty, shows computed state, save writ
   const app = await boot2b();
   await openVersion(app);
   assert.match(viewText(app), /גבייה 4\.2 4\.2\.0/);
-  assert.match(viewText(app), /0\/5 שדות הושלמו/);
+  assert.doesNotMatch(viewText(app), /שדות הושלמו/, 'QA 47: header shows the ring only');
+  assert.strictEqual(ofClass(app.$('view'), 'vh-progress')[0].attrs['aria-label'], '0/5 שדות הושלמו');
   const row = () => rowOf(app, 'Branch');
   assert.match(textOf(row()), /טרם עודכן/);
   typeInto(textIn(row()), 'release/4.2');
@@ -176,23 +177,21 @@ test('dependencies: a warn dependency shows a warning, a block dependency locks 
 test('release gate: enforce blocks the move to released and lists the missing fields; warn asks for confirmation then saves', async () => {
   const app = await boot2b();
   await openVersion(app, (d) => { d.rules.releaseGate = 'enforce'; });
-  const status = () => selects(app.$('view')).find((s) => s.rawValue === 'development' || s.rawValue === 'released');
-  setSelect(status(), 'released');
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
-  click(modalBtn(app, 'סגור'));
+  click(modalBtn(app, 'סגירה'));
   await flush();
-  assert.strictEqual(status().value, 'development');
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), false);
 
   await app.ctx.nav('dashboard');
   await openVersion(app); // gate 'warn'
-  setSelect(status(), 'released');
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'שחרור');
   await flush();
   assert.match(textOf(app.$('modal-root')), /Code Review/);
   click(modalBtn(app, 'המשך בכל זאת'));
   await flush();
-  assert.strictEqual(status().value, 'released');
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), true, 'the status change is pending until saved');
   await saveForm(app);
   assert.strictEqual(app.mem.peek('versions/' + VFILE).meta.status.value, 'released');
 });
@@ -209,7 +208,7 @@ test('"not relevant" needs allowNA, takes a reason and completes the field', asy
   typeInto(reason, 'לא בשימוש');
   await saveForm(app);
   assert.deepStrictEqual(app.mem.peek('versions/' + VFILE).stages[0].items[1].value.na, { reason: 'לא בשימוש' });
-  assert.match(viewText(app), /1\/5 שדות הושלמו/);
+  assert.strictEqual(ofClass(app.$('view'), 'vh-progress')[0].attrs['aria-label'], '1/5 שדות הושלמו');
 });
 
 test('history popup shows the current and previous contents of a field', async () => {
@@ -247,11 +246,11 @@ test('structure tab: moving a filled field to another stage from its menu keeps 
   H.pickMenu(H.fieldCard(app, 'Branch'), 'פעולות נוספות', 'העברה לשלב "שחרור"');
   await flush();
   assert.strictEqual(H.fieldLabels(H.stageCard(app, 'שחרור')).pop(), 'Branch');
-  click(H.btnNamed(H.savebarOf(app), 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
   if (modalOpen(app)) {
     findAll(app.$('modal-root'), (n) => n.tag === 'textarea').forEach((t) => typeInto(t, 'העברה'));
-    click(modalBtn(app, 'שמור'));
+    click(modalBtn(app, 'שמירה'));
     await flush();
   }
   const disk = app.mem.peek('versions/' + VFILE);
@@ -299,7 +298,7 @@ test('pull from template: only the chosen stages/fields are added and saved; exi
   click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
   await flush();
   assert.match(textOf(app.$('modal-root')), /שלב חדש: שלב חדש/);
-  click(modalBtn(app, 'הוסף את הנבחרים'));
+  click(modalBtn(app, 'הוספת הנבחרים'));
   await flush();
   assert.match(viewText(app), /שדה חדש/);
   await saveForm(app);
@@ -327,7 +326,7 @@ test('pull from template: a chosen field without valid performers in the templat
   await openVersion(app, (d) => { d.origin.templateId = tpl.id; });
   click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
   await flush();
-  click(modalBtn(app, 'הוסף את הנבחרים'));
+  click(modalBtn(app, 'הוספת הנבחרים'));
   await flush();
   assert.match(viewText(app), /שדה תקין/);
   assert.doesNotMatch(viewText(app), /שדה בלי מבצעים/);
@@ -356,7 +355,7 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   const app = await boot2b();
   await openVersion(app, (d) => { d.schemaVersion = 99; });
   assert.match(viewText(app), /לקריאה בלבד/);
-  assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
+  assert.strictEqual(byText(app.$('view'), 'button', 'שמירה'), undefined);
   assert.strictEqual(findAll(rowOf(app, 'Branch'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0);
 
   app.mem.put('versions/bad.json', '{not json');
@@ -373,7 +372,7 @@ test('newer-schema versions open read-only; corrupt and missing files show a mes
   await app.ctx.nav('version', { file: 'archive/2026/ver_old.json', archived: true });
   await flush();
   assert.match(viewText(app), /גירסה בארכיון/);
-  assert.strictEqual(byText(app.$('view'), 'button', 'שמור'), undefined);
+  assert.strictEqual(byText(app.$('view'), 'button', 'שמירה'), undefined);
   assert.strictEqual(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'), undefined);
 });
 
@@ -390,5 +389,5 @@ test('an old embed item in a version file renders as an unknown type: a note, no
   assert.match(textOf(row), /סוג שדה לא מוכר: embed/);
   assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'iframe').length, 0);
   assert.strictEqual(byText(row, 'button', 'שנה כתובת'), undefined);
-  assert.ok(byText(app.$('view'), 'button', 'שמור'), 'the form is fully built');
+  assert.ok(byText(app.$('view'), 'button', 'שמירה'), 'the form is fully built');
 });

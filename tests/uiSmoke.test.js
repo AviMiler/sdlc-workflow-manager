@@ -91,7 +91,7 @@ test('template editing end to end: add stage and field in the builder, inline va
   click(tab(app, 'תבניות'));
   await flush();
   assert.match(viewText(app), /שחרור רגיל/);
-  click(byText(H.templateCard(app, 'שחרור רגיל'), 'button', 'פתח בבונה'));
+  click(byText(H.templateCard(app, 'שחרור רגיל'), 'button', 'פתיחה בבונה'));
   await flush();
   assert.match(viewText(app), /עריכת תבנית: שחרור רגיל/);
   const tplPath = Array.from(app.mem.files.keys()).find((k) => k.startsWith('templates/') && app.mem.peek(k).def.name === 'שחרור רגיל');
@@ -127,7 +127,7 @@ test('template editing end to end: add stage and field in the builder, inline va
   await flush();
   assert.ok(H.fieldCard(app, 'אישור QA'));
 
-  click(H.btnNamed(H.savebarOf(app), 'שמור'));
+  click(H.btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
   const saved = app.mem.peek(tplPath);
   assert.strictEqual(saved.rev, revBefore + 1);
@@ -175,12 +175,12 @@ test('settings: add a product and change the archive days, save; an invalid valu
 
   const days = inputs(rowByLabel(view, 'ארכוב גירסאות released/cancelled אחרי (ימים)'))[0];
   days.value = '0';
-  fire(days, 'change');
+  fire(days, 'input');
   assert.match(viewText(app), /לפחות 1/);
   days.value = '45';
-  fire(days, 'change');
+  fire(days, 'input');
 
-  click(byText(view, 'button', 'שמור'));
+  click(byText(view, 'button', 'שמירה'));
   await flush();
   const settings = app.mem.peek('config/settings.json');
   assert.deepStrictEqual(settings.products.list.map((p) => p.name), ['מערכת גבייה']);
@@ -191,7 +191,7 @@ test('settings: add a product and change the archive days, save; an invalid valu
   await flush();
   assert.match(textOf(app.$('modal-root')), /ת״ז \*{6}782/);
   setChecked(checkboxOf(app.$('modal-root'), 'DBA'), true);
-  click(modalBtn(app, 'שמור'));
+  click(modalBtn(app, 'שמירה'));
   await flush();
   const users = app.mem.peek('config/users.json').users;
   assert.deepStrictEqual(users[Object.keys(users)[0]].roles.sort(), ['dba', 'qa']);
@@ -215,8 +215,8 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
 
   click(byText(rowOf('qa'), 'button', 'מחיקה'));
   await flush();
-  assert.strictEqual(app.errorToasts().length, 1);
-  assert.match(app.errorToasts()[0], /הסתרה/);
+  assert.strictEqual(app.errorToasts().length, 0, 'QA 52: the error is a line in the card, not a toast');
+  assert.match(textOf(app.$('view')), /הסתרה/);
   assert.ok(rowOf('qa'), 'the role in use is still listed');
 
   typeInto(inputs(view).find((n) => n.attrs.placeholder === 'מזהה (למשל team_lead)'), 'legal');
@@ -229,10 +229,10 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   click(modalBtn(app, 'מחיקה'));
   await flush();
   assert.strictEqual(rowOf('legal'), undefined);
-  click(byText(app.$('view'), 'button', 'שמור'));
+  click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const ids = app.mem.peek('config/settings.json').roles.list.map((r) => r.id);
   assert.strictEqual(ids.includes('legal'), false);
   assert.strictEqual(ids.includes('qa'), true);
-  assert.strictEqual(app.errorToasts().length, 1);
+  assert.strictEqual(app.errorToasts().length, 0, 'a successful save closes the earlier error toast (QA 27)');
 });

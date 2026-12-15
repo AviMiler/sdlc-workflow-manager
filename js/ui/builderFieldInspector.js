@@ -1,4 +1,4 @@
-// Process builder field inspector (left panel): live preview of the draft, tabs כללי (incl. who performs the field and the approval kind) / הגדרות סוג / תלויות, inline validation and Apply/Cancel; also adds a new field from a picked type.
+// Process builder field inspector (left panel): live preview of the draft, tabs כללי (incl. who performs the field and the approval kind) / הגדרות סוג / תלויות, inline validation, auto-apply of edits to an existing field (Cancel reverts it) and the add button of a new one; also adds a new field from a picked type.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -24,11 +24,29 @@
   }
 
   /**
+   * QA 42: a new value field starts with the performers of the field before it in the same stage (the last visible value field with valid performers);
+   * the first field of a stage, or a display-only type, stays empty. `copiedFrom` (the source label) only drives the blue note and is never saved.
+   * An "all" source is not copied to a field counted per position (go/no-go, approval of all), which cannot take it.
+   * @param {Object} b builder @param {{stageId:string}} sel @param {FieldDraft} d @returns {FieldDraft} d
+   */
+  function withInheritedPerformers(b, sel, d) {
+    if (F.isDisplayOnly(d.type)) return d;
+    const stage = P.findStage(b.session.working, sel.stageId);
+    const prev = stage ? ST.itemsOf(stage).filter((i) => !i.def.hidden && !F.isDisplayOnly(i.def.type) && !TEAM.performersSpec(i).damaged).pop() : null;
+    if (!prev) return d;
+    const spec = TEAM.performersSpec(prev);
+    if (spec.mode === 'all' && slotted(d)) return d;
+    d.performers = spec.mode === 'all' ? 'all' : spec.positions.slice();
+    d.copiedFrom = prev.def.label || K.typeLabel(prev.def.type);
+    return d;
+  }
+
+  /**
    * @param {Object} b builder @param {{kind:'item', id:string}|{kind:'new-item', stageId:string, type:string}} sel
    * @returns {FieldDraft|null} the draft for the selection (null when the field no longer exists)
    */
   function makeDraft(b, sel) {
-    if (sel.kind === 'new-item') return blankDraft(sel.type);
+    if (sel.kind === 'new-item') return withInheritedPerformers(b, sel, blankDraft(sel.type));
     const f = P.findItem(b.session.working, sel.id);
     if (!f) return null;
     const def = E.contentOf(f.item.def);
@@ -90,6 +108,7 @@
           if (v === 'all' && d.performers === 'all') d.performers = null;
           draw();
         }, { label: 'סוג האישור' }), d.config.approvalMode === 'all' ? 'כל תפקיד של השדה חייב לאשר' : 'אישור של מבצע אחד מספיק') : null,
+        d.copiedFrom ? h('div', { class: 'banner banner-info b-performers-note', role: 'note' }, 'הועתק מהשדה הקודם "' + d.copiedFrom + '". אפשר לשנות.') : null,
         C.row('מי מבצע', h('div', null,
           C.switch('כל חברי הגירסה', d.performers === 'all', (on) => { d.performers = on ? 'all' : null; draw(); }, per),
           d.performers === 'all' ? null : TC.positionChecks(b.ctx, list, { onChange: setList })),
@@ -102,7 +121,20 @@
   }
 
   /**
-   * The inspector for the selected (or new) field. Edits stay in b.state.draft until Apply.
+   * Writes a (valid) draft of an EXISTING field into the session: its def, and its performers when they differ.
+   * @param {Object} b builder @param {{kind:'item', id:string}} sel @param {FieldDraft} d
+   */
+  function applyExisting(b, sel, d) {
+    ST.patchDef(b.session, 'item', sel.id, toProps(d));
+    const item = P.findItem(b.session.working, sel.id).item;
+    if (!F.isDisplayOnly(d.type) && d.performers) {
+      const next = draftAccess(d);
+      if (TEAM.performersSpec(item).damaged || !E.contentEquals(next, E.contentOf(item.access))) b.session.set('item:' + sel.id + '.access', next);
+    }
+  }
+
+  /**
+   * The inspector for the selected (or new) field. A new field stays in b.state.draft until "הוספה"; an existing one is applied to the session on every valid edit.
    * @param {Object} b builder (see structureEditor.js) @returns {HTMLElement}
    */
   function render(b) {
@@ -113,7 +145,7 @@
     const roles = root.VT.settings.positionsOf(b.ctx.settings).list;
     const stage = P.findStage(b.session.working, adding ? sel.stageId : P.findItem(b.session.working, sel.id).stage.id);
 
-    const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השדה עודכן בינתיים על ידי אחר — בדקו לפני החלה. ',
+    const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השדה עודכן בינתיים על ידי אחר — בדקו לפני המשך עריכה. ',
       h('button', { type: 'button', class: 'btn btn-small', onClick: () => b.reload() }, 'טען מחדש')) : null;
     const previewHost = h('div', { class: 'b-inspector-preview-body' });
     const drawPreview = () => root.VT.dom.mount(previewHost, PV.fieldPreview(d, b.ctx));
@@ -152,34 +184,39 @@
       }
     }, t.label));
 
-    function apply() {
-      const errs = ST.validateItemDef(d).concat(performersErrors(d));
+    const problems = () => ST.validateItemDef(d).concat(performersErrors(d));
+    /** "הוספה" (new field only): validates, adds the field, selects it. */
+    function add() {
+      const errs = problems();
       showErrors(errs);
       if (errs.length) return;
-      if (adding) {
-        const props = toProps(d);
-        if (!F.isDisplayOnly(d.type)) props.access = draftAccess(d);
-        const id = ST.addField(b.session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
-        b.commit({ kind: 'item', id });
-      } else {
-        ST.patchDef(b.session, 'item', sel.id, toProps(d));
-        const item = P.findItem(b.session.working, sel.id).item;
-        if (!F.isDisplayOnly(d.type)) {
-          const next = draftAccess(d);
-          if (TEAM.performersSpec(item).damaged || !E.contentEquals(next, E.contentOf(item.access))) b.session.set('item:' + sel.id + '.access', next);
-        }
-        b.commit(sel);
-      }
+      const props = toProps(d);
+      if (!F.isDisplayOnly(d.type)) props.access = draftAccess(d);
+      const id = ST.addField(b.session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
+      b.commit({ kind: 'item', id });
+    }
+    /** Existing field: every valid edit goes into the session at once; an invalid one keeps the last valid value and shows the message. */
+    let applied = JSON.stringify(d);
+    function autoApply() {
+      const errs = problems();
+      showErrors(errs);
+      if (errs.length) { b.state.pending = true; return; }
+      const now = JSON.stringify(d);
+      if (now === applied && !b.state.pending) return;
+      try { applyExisting(b, sel, d); } catch (e) { showErrors([e.message || String(e)]); b.state.pending = true; return; }
+      applied = now;
+      b.applied();
     }
 
     const form = h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
       h('div', { class: 'b-tabs', role: 'tablist', 'aria-label': 'הגדרות השדה' }, tabBtns), panels);
     // live preview and validation follow every edit (input/change events bubble up from the controls)
-    const onEdit = () => { drawPreview(); if (!errorBox.hidden) showErrors(ST.validateItemDef(d).concat(performersErrors(d))); };
+    const onEdit = () => { drawPreview(); if (adding) { if (!errorBox.hidden) showErrors(problems()); } else if (!b.readOnly) autoApply(); };
     form.addEventListener('input', onEdit);
     form.addEventListener('change', onEdit);
     form.addEventListener('click', onEdit);
 
+    if (adding && !b.readOnly) { root.VT.ui.modal.enterSubmits(form, add); setTimeout(() => root.VT.ui.modal.focusFirst(form), 0); }
     return h('div', { class: 'b-inspector-inner' },
       h('div', { class: 'b-inspector-head' },
         K.typeTile(d.type, 'lg'),
@@ -192,12 +229,12 @@
       form,
       errorBox,
       b.readOnly ? null : h('div', { class: 'b-inspector-foot' },
-        h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'field-apply', onClick: apply }, adding ? 'הוספה' : 'החל'),
-        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.cancel() }, 'ביטול'),
-        adding ? null : h('span', { class: 'muted b-inspector-hint' }, 'סוג השדה אינו ניתן לשינוי. להחלפה: הסתירו והוסיפו שדה חדש.')));
+        adding ? h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'field-apply', onClick: add }, 'הוספה') : null,
+        h('button', { type: 'button', class: adding ? 'btn btn-ghost' : 'btn', onClick: () => (adding ? b.cancel() : b.revert()) }, 'ביטול'),
+        adding ? null : h('span', { class: 'muted b-inspector-hint' }, 'השינויים נשמרים בסשן מיד. "ביטול" מחזיר את השדה למצבו בפתיחה. סוג השדה אינו ניתן לשינוי: להחלפה, הסתירו והוסיפו שדה חדש.')));
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.builderFieldInspector = { makeDraft, render, performersErrors };
+  VT.ui.builderFieldInspector = { makeDraft, render, performersErrors, applyExisting };
 })(window);
