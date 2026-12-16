@@ -11,7 +11,7 @@ Version Tracker: single-HTML dashboard + dynamic version forms on shared drive M
 | `docs/PERMISSIONS_DESIGN.md` | Permissions design (built 2026-12-01): positions vs roles vs the object catalog (20 in Layer A, 16 now), enforcement switch, data and build order, rationale; body is historical where later layers override it (inheritance, view gating, join requests, `version.fill`). SPEC §5.2א/§5.2ב and DATA_MODEL §10 win on conflict. |
 | `docs/VERSION_ACCESS_DESIGN.md` | Historical Layer B design (2026-12-02): responsible/approvers lists, restrict, suggestions, members. Replaced by VERSION_TEAM_DESIGN; still valid: open viewing, system owners, only owners open versions, no release manager. |
 | `docs/VERSION_TEAM_DESIGN.md` | Layer B as built (2026-12-04): field -> positions (`performers`), version `team` = position -> users, approval "any"/"all" per position, go/no-go per position, unstaffed positions lock fields for everyone, no join requests, no migration (schemaVersion 3), catalog 16 (no `version.fill`). Wins over VERSION_ACCESS_DESIGN. |
-| `docs/FEATURES_DRAFT.md` | Feature drafts A/B/C; A and C built; B's permissions part is superseded by PERMISSIONS_DESIGN. |
+| `docs/FEATURES_DRAFT.md` | Feature drafts A/B/C/D; A and C built; B's permissions part is superseded by PERMISSIONS_DESIGN; D (version info/plan/TFS tasks layer in the side pane) is an unapproved draft with open questions. |
 | `probe/probe.html` | Phase 0 probe page (Chrome): folder pick, read-perf test, writer/verify modes, report, cleanup. |
 | `probe/probe.js` | Probe UI and File System Access logic. Writes only under `<chosen>/_probe/`. |
 | `probe/probe-lib.js` | Probe pure helpers (no DOM/FS API). |

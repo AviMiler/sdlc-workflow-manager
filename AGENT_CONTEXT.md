@@ -6,6 +6,9 @@ Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 us
 ## Current State
 All SPEC §10 steps built, plus list fields, Layer A permissions, template stage/field delete, the version-team model (SPEC §5.2ב, docs/VERSION_TEAM_DESIGN.md), the 2026-12-07 spec batch and the setup guide/tour. The 2026-12-10 UI redesign (owner-approved: side rail shell, Ctrl+K palette, new dashboard, one-stage version page; SPEC §5.7, §5.10, §5.12, criteria 36-41) is built on branch `claude/peaceful-rubin-rc3orn` (6 commits, not merged). On top of it (2026-12-12, uncommitted in the working tree): the team notebook "מחברת צוות" (side pane with in-pane save footer, docked beside the page at >=1200px) and side-list share scope (`owner`). `node tests/run.js`: 1631 pass. Verify: Go. Last real-Chrome run on M: (2026-12-08) predates the redesign and the notebook.
 
+## Pending Idea (not approved, do not build)
+FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks and free lists inside the side pane (the notebook), plus an own task-management layer over TFS. Waiting on the owner's answers to its open questions (TFS access method is the big one: static file, no server, Chrome only).
+
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
 - There is no built-in details group (removed 2026-12-12); templates define meta-like fields as ordinary fields. Field assignee is gone too: the responsible person is derived from `performers` -> team (read-only); `list_tasks` rows keep their own assignee column.
