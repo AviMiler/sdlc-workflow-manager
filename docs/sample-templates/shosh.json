@@ -1329,6 +1329,42 @@
           }
         },
         {
+          "id": "itm_vdtst001",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "link",
+            "label": "וידאו תיעוד בתוכן הפרוצדורות שהשתנו",
+            "help": "קישור להקלטת וידאו שמתעדת את תוכן הפרוצדורות שהשתנו בגירסה",
+            "requirement": "warn",
+            "allowNA": true,
+            "dueOffsetDays": null,
+            "dependsOn": [],
+            "order": 115,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "system",
+              "name": "מערכת"
+            },
+            "at": "2026-12-15T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
           "id": "itm_qjf0tb56",
           "def": {
             "rev": 1,
