@@ -42,6 +42,7 @@
     });
     const box = h('div', { class: 'mc-box', onClick: () => { input.focus(); setOpen(true); } }, chipSlot, input);
     const wrap = h('div', { class: 'mc' }, box, list);
+    const float = root.VT.ui.floatingList.attach(wrap, list);
 
     const matches = () => {
       const q = fold(query.trim());
@@ -84,6 +85,7 @@
           onClick: () => toggle(x.id)
         }, x.label))
         : h('div', { class: 'mc-empty' }, 'אין תוצאות'));
+      if (open) float.place();
       if (open && found.length) input.setAttribute('aria-activedescendant', uid + '-o' + active);
       else input.removeAttribute('aria-activedescendant');
     }
@@ -99,7 +101,9 @@
         root.document.addEventListener('mousedown', onDoc);
         active = 0;
         renderList();
+        float.start();
       } else {
+        float.stop();
         root.document.removeEventListener('mousedown', onDoc);
         input.removeAttribute('aria-activedescendant');
       }

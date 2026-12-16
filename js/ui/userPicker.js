@@ -31,6 +31,7 @@
     });
     const wrap = h('div', { class: 'mc up' }, input, list);
     wrap.value = current;
+    const float = root.VT.ui.floatingList.attach(wrap, list);
 
     /** @returns {{id:string,label:string,hint?:string}[]} the rows shown now: the clear entry (when allowed and not searching) then the users matching the query */
     function rows() {
@@ -50,6 +51,7 @@
           onClick: () => choose(x.id)
         }, h('span', { class: 'up-name' }, x.label), x.hint ? h('span', { class: 'muted up-hint' }, x.hint) : null))
         : h('div', { class: 'mc-empty' }, 'אין תוצאות'));
+      if (open) float.place();
       if (open && shown.length) input.setAttribute('aria-activedescendant', uid + '-o' + active);
       else input.removeAttribute('aria-activedescendant');
     }
@@ -66,7 +68,9 @@
         const at = rows().findIndex((x) => x.id === current && !x.clear);
         active = at < 0 ? 0 : at;
         renderList();
+        float.start();
       } else {
+        float.stop();
         root.document.removeEventListener('mousedown', onDoc);
         input.removeAttribute('aria-activedescendant');
         input.value = labelOf(current); // an unfinished search is dropped

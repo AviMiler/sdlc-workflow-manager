@@ -601,11 +601,13 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .mc:focus-within .mc-box { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-focus-halo); }
 .mc-chips { display: contents; }
 .mc-chip { gap: var(--sp-1); padding-inline-end: var(--sp-0-5); }
-.mc-chip-x { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+.mc-chip-x { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: inherit; font: inherit; font-size: 0; line-height: 0; cursor: pointer; } /* x drawn with bars: the text glyph sits low in its font box */
+.mc-chip-x::before, .mc-chip-x::after { content: ""; position: absolute; top: 50%; left: 50%; width: 9px; height: 1.5px; margin: -.75px 0 0 -4.5px; border-radius: var(--radius-sm); background: currentColor; transform: rotate(45deg); }
+.mc-chip-x::after { transform: rotate(-45deg); }
 .mc-chip-x:hover { background: var(--c-primary-tint-2); }
 .mc-chip-x:focus-visible { outline: none; box-shadow: var(--ring); }
 .mc-box input[type=text].mc-input { flex: 1 1 80px; min-width: 60px; height: 28px; padding: 0 var(--sp-1); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.mc-list { position: absolute; inset-inline: 0; top: 100%; z-index: 30; margin-top: var(--sp-1); max-height: 240px; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow-lg); }
+.mc-list { position: fixed; z-index: 300; max-height: 240px; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow-lg); }
 .mc-list[hidden] { display: none; }
 .mc-option { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1-5) var(--sp-2-5); border-radius: var(--radius-sm); cursor: pointer; }
 .mc-option.is-active, .mc-option:hover { background: var(--c-hover); }
