@@ -70,8 +70,8 @@
           used ? null : h('span', { class: 'badge team-unused' }, 'לא בשימוש')),
         h('div', { class: 'team-users', role: 'group' },
           users.map((u) => userChip(positionId, u)),
-          !users.length && !add ? h('span', { class: 'team-none muted' }, '—') : null,
-          add),
+          !users.length && !add ? h('span', { class: 'team-none muted' }, '—') : null),
+        h('div', { class: 'team-add-slot' }, add), // own grid column: the add control keeps one edge in every row
         h('span', { class: 'team-fields' + (unstaffed ? ' is-locked' : '') }, count));
     }
 
@@ -83,7 +83,7 @@
       const isEmpty = (p) => !TEAM.usersAt(idx, p).length;
       const ordered = used.filter(isEmpty).concat(used.filter((p) => !isEmpty(p)));
       const unstaffedCount = used.filter(isEmpty).length;
-      const head = h('div', { class: 'team-head', 'aria-hidden': 'true' }, h('span', null, 'תפקיד'), h('span', null, 'משובצים'), h('span', null, 'שדות'));
+      const head = h('div', { class: 'team-head', 'aria-hidden': 'true' }, h('span', null, 'תפקיד'), h('span', null, 'משובצים'), h('span', null, ''), h('span', null, 'שדות'));
       return h('section', { class: 'team-roles' },
         h('div', { class: 'team-title-row' }, h('h2', null, 'תפקידים בגירסה'),
           unstaffedCount ? h('span', { class: 'team-summary' }, h('span', { class: 'chip chip-warn team-summary-warn' }, unstaffedCount + ' תפקידים לא משובצים')) : null),

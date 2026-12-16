@@ -312,11 +312,15 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-title-row h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -.2px; }
 .team-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-md); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 .team-roles > p.muted { margin: var(--sp-1) 0 var(--sp-4); max-width: 68ch; }
-.team-table { border: 1px solid var(--c-border); border-radius: var(--radius-lg); overflow: hidden; }
-.team-head, .team-row { display: grid; grid-template-columns: minmax(var(--sp-12), 170px) minmax(0, 1fr) minmax(var(--sp-12), 160px); align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
-.team-head { min-height: 38px; background: var(--c-table-head); font-size: var(--fs-xs); color: var(--c-faint); font-weight: var(--fw-medium); }
+.team-table { border: 1px solid var(--c-border); border-radius: var(--radius-lg); } /* no overflow:hidden: it clipped the open .mc-list dropdown; corners are rounded on the head / last row below */
+.team-head, .team-row { display: grid; grid-template-columns: minmax(var(--sp-12), 170px) minmax(0, 1fr) var(--team-add-w, 250px) minmax(var(--sp-12), 160px); align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+.team-head { border-radius: var(--radius-lg) var(--radius-lg) 0 0; min-height: 38px; background: var(--c-table-head); font-size: var(--fs-xs); color: var(--c-faint); font-weight: var(--fw-medium); }
 .team-row { min-height: 58px; border-top: 1px solid var(--c-border-subtle); }
 .team-head + .team-row { border-top: 0; }
+.team-row:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.team-row:focus-within { position: relative; z-index: 2; } /* the open dropdown overlays the rows below */
+.team-add-slot { min-width: 0; }
+.team-add-slot .team-add-wrap { display: flex; min-width: 0; }
 .team-row.is-unused { color: var(--c-muted); background: var(--c-surface-2); }
 .team-pos { display: flex; align-items: center; gap: var(--sp-2); }
 .team-pos-name { font-family: var(--font); font-weight: var(--fw-bold); letter-spacing: 0; }
@@ -348,10 +352,12 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 @media (max-width: 760px) {
   .team-head { display: none; }
   .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .team-add-slot:empty { display: none; }
 }
 @container (max-width: 640px) {
   .team-head { display: none; }
   .team-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .team-add-slot:empty { display: none; }
 }
 
 /* tags: chip lists (the picker is the multi-select combo, app.css .mc) */
