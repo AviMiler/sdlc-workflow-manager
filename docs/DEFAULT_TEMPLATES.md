@@ -110,3 +110,7 @@
 | 1. אירוע ותיקון | קישור לאירוע (link, B) · מה תוקן (textarea, B) · מי אישר טלפונית (person, B) |
 | 2. התקנה | מועד התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, W) |
 | 3. בדיעבד (תוך 48 שעות) | בקשת שינוי רטרואקטיבית (link, W, dueOffsetDays +2) · אישור CAB בדיעבד (approval cab, W) · Release Notes (link, W) · תחקיר (textarea, O) |
+
+## תבנית לדוגמה: שוש
+
+קובץ מוכן: [`docs/sample-templates/shosh.json`](sample-templates/shosh.json) (schemaVersion 3, עבר `validateShape`). **אינה מותקנת אוטומטית**; להתקנה ידנית מעתיקים את הקובץ ל־`templates/` בתיקייה המשותפת. 8 שלבים, כל אחד תלוי בקודם במצב `warn`: פתיחת גירסה, הכנה לפיתוח, פיתוח, עליה לטסט, הדרכות (סביבת בדיקות נוספת), לפני עליה, יום עליה, אחרי עליה. התפקידים (`dev`, `tester`, `dba`, `devops`, `customer`, `dev_lead`, `qa_lead`) הם שמות תפקידים לדוגמה ויש להתאים אותם לארגון.
