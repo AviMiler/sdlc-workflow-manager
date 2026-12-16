@@ -7,3 +7,5 @@ config/
 versions/
 archive/
 templates/
+
+graphify-out/
