@@ -78,3 +78,67 @@ test('countOf narrows what the bar counts and shows for (the notebook footer ign
   await flush();
   assert.match(textOf(app.$('modal-root')), /שאלה מותאמת/);
 });
+
+test('the save button is disabled and the bar hidden with nothing pending, and enabled again once an edit appears', async () => {
+  const { bar, session } = await build(false, 0);
+  bar.update(true);
+  assert.strictEqual(bar.saveBtn.disabled, true);
+  assert.strictEqual(bar.el.hidden, true);
+  assert.strictEqual(textOf(findAll(bar.el, (n) => cls(n, 'savebar-text'))[0]), '0 שינויים שלא נשמרו');
+  Object.assign(session.dirty, sessionWith(1).dirty);
+  bar.update(true);
+  assert.strictEqual(bar.saveBtn.disabled, false);
+  assert.strictEqual(bar.el.hidden, false);
+  delete session.dirty['meta.field0'];
+  bar.update(true);
+  assert.strictEqual(bar.saveBtn.disabled, true, 'after a discard / a successful save the bar empties again');
+  assert.strictEqual(bar.el.hidden, true);
+});
+
+test('Ctrl+S routes to the floating bar\'s save button once (the host save runs once); hidden, empty, or an open dialog means no save', async () => {
+  const { app, bar, calls, session } = await build(false, 2);
+  app.$('view').appendChild(bar.el);
+  const SC = app.VT.ui.shortcuts;
+  const ev = { ctrlKey: true, key: 's', code: 'KeyS', preventDefault() {} };
+  const toast = { show() {} };
+  bar.update(false);
+  assert.strictEqual(SC.onKeydown(ev, app.doc, toast), 'nothing', 'hidden by the host (read-only): no save target');
+  assert.strictEqual(calls.save, 0);
+  bar.update(true);
+  assert.strictEqual(SC.onKeydown(ev, app.doc, toast), 'saved');
+  assert.strictEqual(calls.save, 1);
+  for (const k of Object.keys(session.dirty)) delete session.dirty[k];
+  bar.update(true);
+  assert.strictEqual(SC.onKeydown(ev, app.doc, toast), 'nothing', 'nothing pending: hidden and disabled');
+  assert.strictEqual(calls.save, 1);
+  Object.assign(session.dirty, sessionWith(1).dirty);
+  bar.update(true);
+  click(byText(bar.el, 'button', 'ביטול'));
+  await flush();
+  assert.strictEqual(SC.onKeydown(ev, app.doc, toast), 'modal', 'the discard confirmation is open: its own buttons decide');
+  assert.strictEqual(calls.save, 1);
+});
+
+test('an inline bar is never found by Ctrl+S, even when shown with pending edits', async () => {
+  const { app, bar, calls } = await build(true, 1);
+  app.$('view').appendChild(bar.el);
+  bar.update(true);
+  assert.strictEqual(app.VT.ui.shortcuts.saveButton(app.doc), null);
+  assert.strictEqual(app.VT.ui.shortcuts.onKeydown({ ctrlKey: true, key: 's', code: 'KeyS', preventDefault() {} }, app.doc, { show() {} }), 'nothing');
+  assert.strictEqual(calls.save, 0);
+});
+
+test('"ביטול" does not run the host save, and "שמירה" does not open the confirmation or discard', async () => {
+  const { app, bar, calls } = await build(false, 1);
+  bar.update(true);
+  click(bar.saveBtn);
+  await flush();
+  assert.strictEqual(modalOpen(app), false);
+  assert.strictEqual(calls.discard, 0);
+  click(byText(bar.el, 'button', 'ביטול'));
+  await flush();
+  click(modalBtn(app, 'ביטול השינויים'));
+  await flush();
+  assert.strictEqual(calls.save, 1, 'only the one explicit save');
+  assert.strictEqual(calls.discard, 1);
+});
