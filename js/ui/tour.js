@@ -24,7 +24,7 @@
    * @property {'success'} [tone] the finishing bubble of a part
    */
 
-  const state = { steps: null, index: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {}, revealer: null };
+  const state = { steps: null, index: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {}, revealer: null, lock: null, lastLock: null };
 
   /** @returns {Object} the #tour-root element (created under <body> when the page lacks it) */
   function rootEl() {
@@ -56,7 +56,7 @@
 
   /**
    * Lets a screen that hides parts of itself (the version page: one stage at a time, tabs, a drawer) make a hidden target visible.
-   * @param {((node:Object)=>boolean)|null} fn called with the first hidden match under #view; returns true when it changed something so the search is repeated
+   * @param {((node:Object)=>(boolean|{locked:{title:string,text:string}}))|null} fn called with the first hidden match under #view; returns true when it changed something so the search is repeated, or `{locked}` when the target sits in a locked stage / field that cannot be shown (the tour then explains it in a bubble with a skip button)
    * @returns {()=>void} removes the hook again (only if it is still this one)
    */
   function setRevealer(fn) {
@@ -77,11 +77,14 @@
       }
       return null;
     };
+    if (state.lock && state.lock.target === target) state.lock = null;
     const hit = scan();
     if (hit || !state.revealer) return hit;
     const view = doc.getElementById('view');
     const hidden = view ? findAll(view, (n) => matches(target, n) && !n.disabled)[0] : null;
-    return hidden && state.revealer(hidden) ? scan() : null;
+    const res = hidden ? state.revealer(hidden) : false;
+    if (res && typeof res === 'object' && res.locked) { state.lock = { target, title: res.locked.title, text: res.locked.text }; return null; }
+    return res ? scan() : null;
   }
 
   const modalOpen = () => { const m = root.document.getElementById('modal-root'); return !!(m && m.children && m.children.length); };
@@ -135,18 +138,27 @@
         waiting ? btn('דלג', 'btn-ghost', () => go(state.index + 1)) : null));
   }
 
+  /** @param {TourStep} s the step whose target is locked @param {{title:string,text:string}} lock @returns {TourStep} an explanation bubble for it: why it is locked and a button to the next step (the tour is never left stuck) */
+  function lockedStep(s, lock) {
+    const last = state.index >= state.steps.length - 1;
+    return { title: lock.title, text: lock.text, actions: [{ label: last ? 'סיום ההדרכה' : 'דלג לצעד הבא', primary: true, run: () => go(state.index + 1) }] };
+  }
+
   /** Redraws spotlight + bubble for the current step (target found again each time: screens re-render). */
   function draw() {
     const host = rootEl();
     if (!host || !isActive()) return;
     const s = step();
     const el = findTarget(s.target);
+    const lock = !el && state.lock && state.lock.target === s.target ? state.lock : null;
+    const lockKey = lock ? lock.text : null;
     host.hidden = modalOpen();
-    if (el !== state.lastTarget || !host.children.length) {
+    if (el !== state.lastTarget || lockKey !== state.lastLock || !host.children.length) {
       state.lastTarget = el;
+      state.lastLock = lockKey;
       const spot = h('div', { class: 'tour-spot', 'aria-hidden': 'true', hidden: !el });
       const dim = h('div', { class: 'tour-dim', 'aria-hidden': 'true', hidden: !!el });
-      const pop = bubble(s, el);
+      const pop = bubble(lock ? lockedStep(s, lock) : s, el);
       VT.dom.mount(host, dim, spot, pop);
       if (el && !state.scrolled && typeof el.scrollIntoView === 'function') { state.scrolled = true; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
       if (el && typeof el.focus === 'function' && /^(input|textarea|select)$/i.test(el.tagName || el.tag || '') && root.document.activeElement !== el) el.focus();
@@ -178,6 +190,8 @@
     if (i >= state.steps.length) { stop('finished'); return; }
     state.index = Math.max(0, i);
     state.lastTarget = undefined;
+    state.lastLock = null;
+    state.lock = null;
     state.scrolled = false;
     VT.dom.clear(rootEl());
     await enter();
@@ -201,7 +215,7 @@
    */
   async function start(ctx, steps, opts) {
     if (isActive()) stop('replaced');
-    Object.assign(state, { steps, index: 0, ctx, busy: false, onEnd: (opts && opts.onEnd) || null, lastTarget: undefined, scrolled: false, opts: opts || {} });
+    Object.assign(state, { lock: null, lastLock: null, steps, index: 0, ctx, busy: false, onEnd: (opts && opts.onEnd) || null, lastTarget: undefined, scrolled: false, opts: opts || {} });
     const doc = root.document;
     if (doc.addEventListener) doc.addEventListener('keydown', onKey);
     if (root.addEventListener) { root.addEventListener('resize', onLayout); root.addEventListener('scroll', onLayout, true); }
@@ -217,7 +231,7 @@
     const doc = root.document;
     if (doc.removeEventListener) doc.removeEventListener('keydown', onKey);
     if (root.removeEventListener) { root.removeEventListener('resize', onLayout); root.removeEventListener('scroll', onLayout, true); }
-    Object.assign(state, { steps: null, index: 0, timer: null, onEnd: null, lastTarget: null });
+    Object.assign(state, { steps: null, index: 0, timer: null, onEnd: null, lastTarget: null, lock: null, lastLock: null });
     const host = rootEl();
     if (host) VT.dom.clear(host);
     if (onEnd && how !== 'replaced') onEnd(how);
