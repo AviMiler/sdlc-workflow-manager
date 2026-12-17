@@ -5,6 +5,7 @@ const { test } = require('./helpers/harness.js');
 const { findAll, textOf } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const E = require('../js/core/elements.js');
+const C = require('../js/model/compute.js');
 const { makeVersionDoc, DANA, T0 } = require('./helpers/fixtures.js');
 
 const VFILE = 'ver_design.json';
@@ -59,11 +60,14 @@ test('pipeline: clicking a step shows that stage and hides the others without a 
 });
 
 test('header: a progress ring shows the version progress and the key facts name the planned date and how far it is', async () => {
-  const app = await openVersion();
+  // The planned date is relative to today (the app reads the real clock), so the test does not depend on the day it runs.
+  const planned = C.addDays(C.todayStr(new Date()), 10);
+  const plannedDmy = planned.slice(8) + '/' + planned.slice(5, 7) + '/' + planned.slice(0, 4);
+  const app = await openVersion((doc) => { doc.meta.plannedRelease = E.newElement({ value: planned }, DANA, T0); });
   const ring = findAll(app.$('view'), (n) => n.attrs.role === 'progressbar')[0];
   assert.strictEqual(ring.attrs['aria-valuenow'], '0');
   const meta = findAll(app.$('view'), (n) => n.className === 'vh-meta')[0];
-  assert.match(textOf(meta), /20\/12\/2026/);
+  assert.match(textOf(meta), new RegExp(plannedDmy));
   assert.match(textOf(meta), /בעוד \d+ (ימים|שבועות)|מחר|היום|איחור/);
 });
 
