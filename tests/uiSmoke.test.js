@@ -25,7 +25,7 @@ test('a corrupt settings.json stops start-up with a visible message and is never
   assert.strictEqual(app.$('topbar').children.length, 0);
 });
 
-test('first run creates config and default templates, registers the user, and shows the six tabs with placeholder views', async () => {
+test('first run creates config and default templates, registers the user, and shows the seven tabs with placeholder views', async () => {
   const app = await boot();
   assert.deepStrictEqual(Array.from(app.mem.files.keys()).filter((k) => k.startsWith('templates/')).length, 3);
   assert.ok(app.mem.files.has('config/settings.json') && app.mem.files.has('config/users.json'));
@@ -45,7 +45,7 @@ test('first run creates config and default templates, registers the user, and sh
   assert.strictEqual(app.store.get('vt.userId'), id);
   assert.deepStrictEqual(app.errorToasts(), []);
   const tabs = findAll(app.$('topbar'), (n) => n.tag === 'button' && /\btab\b/.test(n.className));
-  assert.deepStrictEqual(tabs.map(textOf), ['שחרורים', 'המשימות שלי', 'תבניות', 'ארכיון', 'הגדרות', 'הרשאות'], 'the permissions tab is offered while permissions are not set up (that is where they are initialized)');
+  assert.deepStrictEqual(tabs.map(textOf), ['שחרורים', 'המשימות שלי', 'תבניות', 'ספריית רכיבים', 'ארכיון', 'הגדרות', 'הרשאות'], 'the permissions tab is offered while permissions are not set up (that is where they are initialized)');
   assert.match(viewText(app), /שחרורים/);
   assert.strictEqual(app.VT.ui.router.getView('dashboard') !== null, true);
 });

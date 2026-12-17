@@ -1,4 +1,4 @@
-// Template/structure builders shared by templates and versions: new template/stage/field (a field carries its performers), clone (with the risk rule), listing, active-version counts per template, reorder patches, and the template's risk rule (riskRuleOf, riskRuleIndex: SPEC §6, read live by versions through origin.templateId).
+// Template/structure builders shared by templates and versions: new template/stage/field (a field carries its performers), clone (with the risk rule and the component list), listing, active-version counts per template, reorder patches, and the template's risk rule (riskRuleOf, riskRuleIndex: SPEC §6, read live by versions through origin.templateId).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -7,6 +7,7 @@
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
   const R = isNode ? require('./rules.js') : root.VT.rules;
   const C = isNode ? require('./compute.js') : root.VT.compute;
+  const VC = isNode ? require('./versionComponents.js') : root.VT.versionComponents;
 
   /**
    * @typedef {{id:string, def:Object, items:Object[], origin?:Object}} Stage
@@ -76,7 +77,7 @@
   }
 
   /**
-   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements (rules and a valid risk rule included), name + " (עותק)".
+   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements (rules, a valid risk rule and the visible components included), name + " (עותק)".
    * @param {Object} src @param {Actor} actor @param {string} now @param {() => number} [rng]
    * @returns {Object}
    */
@@ -90,6 +91,8 @@
     const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
     if (src.riskRule && C.isRiskRule(E.contentOf(src.riskRule))) copy.riskRule = E.newElement(E.contentOf(src.riskRule), actor, now); // an invalid rule reads as the default anyway: it is not carried on
+    const components = VC.copyList(src, actor, now); // the visible components, same order (removed ones are not carried on)
+    if (Object.keys(components).length) copy.components = components;
     const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});
     copy.stages = src.stages.map((s) => ({
       id: map[s.id],

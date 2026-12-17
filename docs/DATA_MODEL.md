@@ -10,11 +10,13 @@ VersionTracker/
   templates/<templateId>.json    ← תבנית לכל קובץ
   versions/<versionFile>.json    ← גירסה פעילה לכל קובץ
   archive/<YYYY>/<versionFile>.json
+  components/<cmpId>.json        ← רכיב בספריית הרכיבים (§12, SPEC §5.13)
+  components/environments.json   ← רשימת הסביבות של כל המערכת (§12)
 ```
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
   לפני יצירה בודקים שאין גירסה עם אותה מערכת ומספר, ואם יש מציגים אזהרה.
-- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36). לא משתנים ולא ממוחזרים אף פעם.
-- כל קובץ מתחיל ב־`"schemaVersion"`: 3 לקבצי גירסה, ארכיון ותבניות (צוות הגירסה, §11); 2 ל־`settings.json` ול־`users.json` אחרי "אתחול" ההרשאות (§10.2); 1 לשאר (`permissions.json`). אין מעבר מסכמות ישנות ואין מצב "ישן"; קובץ בסכמה חדשה מהקוד (גירסה ותבנית v4 ומעלה) נפתח לקריאה בלבד.
+- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36; לספריית הרכיבים: `cmp_` רכיב, `sec_` חלק, `sts_` סטטוס, `env_` סביבה, `rec_` רשומה). לא משתנים ולא ממוחזרים אף פעם.
+- כל קובץ מתחיל ב־`"schemaVersion"`: 3 לקבצי גירסה, ארכיון ותבניות (צוות הגירסה, §11); 2 ל־`settings.json` ול־`users.json` אחרי "אתחול" ההרשאות (§10.2); 1 לשאר (`permissions.json`, קבצי `components/`). אין מעבר מסכמות ישנות ואין מצב "ישן"; קובץ בסכמה חדשה מהקוד (גירסה ותבנית v4 ומעלה) נפתח לקריאה בלבד.
 
 ## 2. האלמנט: יחידת העריכה והקונפליקט
 כל דבר שניתן לערוך הוא אלמנט עם מטא־דאטה זהה:
@@ -130,6 +132,7 @@ VersionTracker/
 ```
 - `rev` ברמת הקובץ עולה בכל שמירה של התבנית. גירסה שומרת את ה־`rev` של התבנית ממנו נוצרה.
 - בתבנית אין `value`.
+- `components` (אופציונלי, נבנה 2026-12-17; SPEC §5.13): מפה `cmp_id → אלמנט {order, hidden}`, הרכיבים שהתבנית מצרפת לגירסה חדשה (סדר = סדר הטאבים). נתיב `dirty`: `component:<cmpId>`; `template.edit`. הסרה = `hidden: true`. שכפול תבנית מעתיק את הרשומות הגלויות כאלמנטים חדשים.
 - `riskRule` (אופציונלי, נבנה 2026-12-17; **הקובץ נשאר `schemaVersion` 3**, אין העלאה): כלל "בסיכון" של התבנית (SPEC §6), אלמנט ברמת הקובץ עם `rev`/`history` משלו, נתיב `dirty` `riskRule`. **לא** בתוך `rules`, כי `rules` מועתק לגירסה. תוכן: בדיוק שני מפתחות: `blocked` (בוליאני: שדה חסום מסמן סיכון) ו־`soonRules` (מערך של עד 10 כללים `{stage, days}`; `stage` = `'last'` (השלב הגלוי האחרון של הגירסה, דינמי) או מזהה שלב של התבנית, כלל אחד לכל שלב, כפילות אינה תקינה; `days` שלם 0-60, 0 = יום השחרור בלבד). כלל מתקיים כשהשחרור המתוכנן הוא מהיום עד היום+`days` והשלב לא הושלם; כלל כלשהו מספיק (SPEC §6). שלב מתאים בגירסה: `origin.templateStageId` (ובהיעדרו אותו מזהה); שלב חסר או מוסתר בגירסה = הכלל מתעלמים ממנו לגירסה זו. מערך ריק = קריטריון "שחרור קרוב" כבוי. חסר = ברירת המחדל `{blocked:true, soonRules:[{stage:'last', days:7}]}`. כלל לא תקין (מפתח חסר או נוסף, ערך שאינו בוליאני, יותר מ־10 כללים, שלב כפול, `days` שאינו שלם בטווח) נקרא כברירת המחדל **כולה**, לא כשילוב; הקובץ אינו נחשב פגום בגללו. **הצורה הקודמת `{blocked, soon, soonDays}` (2026-12-17 בבוקר) אינה מוגרת ואינה נקראת: היא לא תקינה, ולכן נקראת כברירת המחדל כולה.** כתיבה דורשת `template.edit`; המאשר דוחה תוכן לא תקין (`forbidden-content`), גם בקובץ תבנית חדש. קריאה: `templates.riskRuleOf(templateDoc)` (תבנית מוסתרת = ברירת המחדל). **הגירסה אינה מקבלת עותק:** היא קוראת את הכלל חי דרך `origin.templateId` (§6), ובקובץ גירסה הנתיב `riskRule` אינו קיים. שכפול תבנית (`cloneTemplate`) מעתיק כלל תקין כאלמנט חדש.
 
 ## 6. `versions/<file>.json`
@@ -197,6 +200,13 @@ VersionTracker/
   - **אכיפה:** דרגה `member-or-manager` (משובץ לא מוסתר ב־`team` השמור, או דרגת manager). `owner` מותר ביצירה רק אם הוא מזהה המשתמש השומר (ריק או לא מחרוזת נדחים), ובעריכה נדחה כל שינוי, הוספה או הסרה שלו. כל חבר עדיין רשאי לערוך רשימה אישית של אחר. נדחים: סוג לא חוקי או שינוי סוג, שם ריק, מפתחות meta או `entries` בתוכן הרשימה, הסרת עמודה שמורה או שינוי `kind`, מפתחות שמורים, כל נתיב `sidelist:` בתבנית; `createVersion` דורש `sideLists` חסר או ריק.
   - **פגום:** רשומה פגומה מדולגת ולא נדרסת ("N רשימות צד פגומות דולגו"). לא נכנסות לאף חישוב מצב (SPEC §6), מלבד שורת `list_tasks` פתוחה ב"המשימות שלי". אין שינוי ב־`schemaVersion`.
   - **`embed` בוטל (2026-12-07):** אין סוג כזה. מסך מקושר רק ב־`linkedScreens`.
+- **רכיבים (`components`, `componentData`, `componentSnapshot`; נבנה 2026-12-17, SPEC §5.13; אין שינוי ב־`schemaVersion`):**
+  - `components`: מפה `cmp_id → אלמנט {order, hidden}`, הרשימה של הגירסה עצמה. גירסה חדשה מקבלת עותק של הרשומות הגלויות של התבנית (אותו `order`, `hidden: false`, אלמנטים חדשים של היוצר; בלי רכיבים אין מפתח). הסרה = `hidden: true` והנתונים נשמרים. נתיב: `component:<cmpId>`.
+  - `componentData.<cmpId>.records.<recId>`: רשומה של תוכנית עלייה, אלמנט עם בדיוק `{sectionId: sec_, cells: {col_ → ערך}, responsible: usr_|null, status: {env_ → sts_}, order: number, hidden: boolean}`. `sectionId` לא משתנה אחרי השמירה. נתיב: `cmp:<cmpId>.rec:<recId>`; הרשומה הראשונה יוצרת את המיכלים. סידור כותב רק את `order` של הרשומה שהוזזה (באמצע בין השכנות).
+  - **אכיפה:** שני הנתיבים בדרגת `member-or-manager` (כמו רשימות צד, על הצוות השמור). רשומה דורשת שהרכיב ברשימת הגירסה (שמור, או נוסף באותה שמירה). **נעילה:** כשהסטטוס השמור `released` או `cancelled`, כל נתיב `component:` / `cmp:` נדחה (`reason: 'locked-version'`), גם כשהאכיפה כבויה או בלי `permissions.json` (בדיקה ב־`authorize.check` לפני היציאה המוקדמת).
+  - **גירסה חדשה:** `components` חייב להיות שווה בדיוק לרשומות הגלויות של התבנית; `componentData` חסר או ריק; בלי `componentSnapshot`.
+  - `componentSnapshot` (רק בעותק ארכיון, §9): `{at, environments: [...], components: {cmp_id → הגדרה}}`.
+  - **פגום:** רשומה שאינה אובייקט, מפתח לא חוקי או `sectionId` לא חוקי מדולגת ולא נדרסת.
 - **העברת שדה בין שלבים:** `item.def.stageId` הוא השלב האב הקובע של השדה, והוא חלק מאלמנט `item:<id>.def` (עריכה רגילה: `rev`, `history`, התנגשות). בעת מיזוג, אם `def.stageId` שונה מהשלב שמכיל את השדה ב־`fresh`, השדה (כולל `value`) מועבר פיזית לשלב היעד. `paths.setAt` לנתיב `itemDef` מבצע זאת. שדות קיימים בלי `stageId` נחשבים שייכים לשלב שמכיל אותם. העברה לא משפיעה על `origin` או על `dependsOn`.
 - **הוסרה קבוצת "פרטי גירסה" (2026-12-12):** אין יותר `def.kind` על שלב ואין מזהה קבוע `stg_vdetails`. כל שלב הוא שלב רגיל (id אקראי `stg_` + 8 תווים), נספר בהתקדמות ובשלב הנוכחי, ו־`cloneTemplate` נותן לכל שלב מזהה חדש. אין מיגרציה: קובץ ישן עם שלב כזה יוצג כשלב רגיל. אין שינוי ב־`schemaVersion`.
 - **שכפול:** שדה/שלב משוכפל הוא אלמנט חדש (`rev: 1`, מזהים חדשים, בלי `origin`); `value` לא מועתק.
@@ -205,7 +215,7 @@ VersionTracker/
 
 ## 7. אלגוריתם שמירה
 **מצב בזיכרון:** `base`, התוכן כפי שנטען; `dirty`, מפה של `path → { baseRev, newContent }`.
-נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`; הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
+נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`, `component:<cmpId>`, `cmp:<cmpId>.rec:<recId>` (גירסה), `def`, `section:<secId>`, `statuses` (קובץ רכיב), `env:<envId>` (קובץ הסביבות); הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
 
 1. **קריאה טרייה** של הקובץ מהדיסק → `fresh`.
 2. לכל אלמנט ב־`dirty`:
@@ -234,6 +244,7 @@ VersionTracker/
 2. כותבים עותק ל־`archive/<YYYY>/<file>` (אם קיים עם אותו תוכן, ממשיכים).
 3. מאמתים קריאה, קוראים שוב את המקור (אם השתנה מאז ההעתקה: תוצאה `changed`, לא מוחקים), ואז `removeEntry` מ־`versions/`. `NotFoundError` = מישהו אחר כבר העביר, מתעלמים.
 4. שחזור: הפעולה ההפוכה. אם הסטטוס היה מחזיר את הגירסה מיד לארכיון, נדרש סטטוס חדש.
+5. **תמונת מצב של רכיבים (2026-12-17):** בכתיבת העותק (שלב 2) נוסף לו `componentSnapshot` (הגדרות הרכיבים הגלויים ברשימת הגירסה והסביבות, מהספרייה שנקראה בטעינת הדשבורד; בלי רכיבים או בלי קריאה מוצלחת של הספרייה: אין). כל השוואות המעבר (העותק מול המקור, ההיתרים במאשר) מתעלמות ממנו, ובשחזור הוא לא נכתב לקובץ הפעיל.
 
 ## 10. הרשאות (נבנה; SPEC §5.2א, docs/PERMISSIONS_DESIGN.md)
 כל הפריטים כאן אלמנטים עם `rev`/`history` (§2) ונשמרים באלגוריתם §7. **מערכת** = מה שנקרא עד כה "מוצר"; המזהים (`prd_`, `productId`) נשארים.
@@ -262,7 +273,7 @@ VersionTracker/
 - `memberships`: שיוך משתמשים למערכת (`members.manage`), מפתח `<productId>:<userId>`, אלמנט לכל חברות (הוספות מקבילות לא מתנגשות). הסרה = `hidden: true`. נתיב `dirty`: `membership:<key>`. אינו מקנה דבר בגירסאות.
 - **אין `requests`:** בקשות הצטרפות (לגירסה ולמערכת) נמחקו ב־2026-12-04; מפתח `requests` שנשאר בקובץ ישן אינו נקרא.
 - **מחזיק פעיל של `permissions.manage`:** משתמש `active` שאחד מרולי תפקידיו או `directRoles` שלו מכיל אותו. אי אפשר להפעיל `enforcement` בלעדיו, ואי אפשר להסיר אותו מהאחרון.
-- **אתחול ומנהל ראשון:** אין "הגדרות התקנה". הטאב "הרשאות" גלוי כל עוד `permissions.json` חסר; "אתחול" יוצר אותו עם ה־seed (`role_admin`: הכול; `role_lead`: כל `version.*` ו־`template.*` ו־`members.manage`; `role_contributor` ו־`role_viewer`: `template.view`; הקטלוג 16 אובייקטים) ומעביר את settings ו־users ל־v2. המאתחל מעניק לעצמו `role_admin` (כש־`enforcement` כבוי הכול מותר) ואז מפעיל `enforcement`.
+- **אתחול ומנהל ראשון:** אין "הגדרות התקנה". הטאב "הרשאות" גלוי כל עוד `permissions.json` חסר; "אתחול" יוצר אותו עם ה־seed (`role_admin`: הכול; `role_lead`: כל `version.*` ו־`template.*` ו־`members.manage`; `role_contributor` ו־`role_viewer`: `template.view`; הקטלוג 17 אובייקטים מאז 2026-12-17; `components.manage` ניתן אוטומטית עם `permissions.manage`) ומעביר את settings ו־users ל־v2. המאתחל מעניק לעצמו `role_admin` (כש־`enforcement` כבוי הכול מותר) ואז מפעיל `enforcement`.
 
 ### 10.2 שינויים בקבצים קיימים
 - **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7). ב־v2 נשמרת מראה קפואה של `roles` הישן. `status` חסר = `active`; `status` לא מוכר = `pending` (נכשל סגור). הסכמה לפי קובץ (settings ו־users ב־2, השאר ב־1); `storage.migrate` הוא קריאה-כתיבה של קובץ שלם, לשימוש "אתחול" בלבד.
@@ -286,3 +297,18 @@ VersionTracker/
 - **יצירת גירסה (אכיפה בשמירה):** `schemaVersion: 3`; `origin.createdBy` = המבצע; `managers` בדיוק היוצר; `team` רק משובצים תקפים (מחזיקי התפקיד, תפקיד של הגירסה); המבנה תואם לתבנית: שלבים ושדות, **והגדרות השלבים והשדות (`def`) זהות לתבנית**, ו־`item.access` זהה; ערכים ריקים; סטטוס `planning`; התבנית קיימת וגלויה. (ידוע: `rules`, `linkedScreens` ו־`meta` לא מושווים לתבנית.)
 - **משיכה משדה ושכפול:** שדה שנמשך מהתבנית או משוכפל מקבל את `performers` שלו; `performers` פגום מדולג.
 - **הוסרו:** `members` (ו־`via`), `requests`, `stage:<id>.access`, `responsible`, `approvers`, `restrict`, `suggested`, `meta.releaseManager`, והאובייקטים `version.view` / `version.export` / `version.create` / `version.fill`.
+
+## 12. ספריית רכיבים (נבנה 2026-12-17; SPEC §5.13)
+- **`components/<cmpId>.json`** (`schemaVersion` 1, `id` = שם הקובץ):
+  ```json
+  { "schemaVersion": 1, "id": "cmp_xxxxxxxx", "rev": 1,
+    "def": { "rev": 1, "by": {}, "at": "", "history": [], "kind": "plan", "name": "תוכנית עלייה", "description": "", "hidden": false },
+    "sections": { "sec_xxxxxxxx": { "rev": 1, "by": {}, "at": "", "history": [], "label": "הכנות", "order": 10, "hidden": false,
+                                    "columns": [ { "id": "col_xxxxxxxx", "label": "פעולה", "kind": "text" } ] } },
+    "statuses": { "rev": 1, "by": {}, "at": "", "history": [], "list": [ { "id": "sts_xxxxxxxx", "label": "לא בוצע", "done": false, "hidden": false },
+                                          { "id": "sts_yyyyyyyy", "label": "בוצע", "done": true, "hidden": false } ] } }
+  ```
+  - נתיבים: `def` (שם, תיאור, הסתרה; `kind` לא משתנה), `section:<secId>` (עמודות לפי כללי `list_table`: עמודה שמורה לא נמחקת ו־`kind` שלה לא משתנה), `statuses` (מזהים ייחודיים, סטטוס שמור לא נמחק, לפחות אחד גלוי; הראשון הגלוי = ברירת המחדל).
+  - `kind` מוכר בקוד בלבד (`componentKinds.js`; היום `plan`). קובץ פגום, מ־`schemaVersion` חדש יותר, עם `id` שלא תואם לשם או מסוג לא מוכר: מוצג כהודעה, לא נדרס, וטאב הרכיב בגירסאות מציג "הגדרת הרכיב אינה זמינה".
+- **`components/environments.json`** (`schemaVersion` 1): `{ "environments": { "env_xxxxxxxx": אלמנט {label, order, hidden} } }`; נתיב `env:<envId>`. נוצר בהוספת הסביבה הראשונה.
+- **הרשאה:** יצירה ושמירה של שני סוגי הקבצים דורשות `components.manage` (G).

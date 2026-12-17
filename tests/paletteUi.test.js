@@ -95,7 +95,7 @@ test('the palette does not open before anyone is signed in', async () => {
 test('the screen list holds only screens this user may open (plus setup guide), and the new-version screen only for system owners', async () => {
   const none = await boot(NONE);
   ctrlK(none);
-  assert.deepStrictEqual(itemTexts(none).filter((t) => /מסך$/.test(t)), ['שחרוריםמסך', 'המשימות שלימסך', 'תבניותמסך', 'ארכיוןמסך', 'מדריך הקמהמסך']);
+  assert.deepStrictEqual(itemTexts(none).filter((t) => /מסך$/.test(t)), ['שחרוריםמסך', 'המשימות שלימסך', 'תבניותמסך', 'ספריית רכיביםמסך', 'ארכיוןמסך', 'מדריך הקמהמסך']);
   const lead = await boot(LEAD);
   ctrlK(lead);
   assert.ok(itemTexts(lead).indexOf('גירסה חדשהמסך') !== -1, 'owner sees "גירסה חדשה"');

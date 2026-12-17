@@ -174,13 +174,13 @@
   }
 
   /** @param {string} path @returns {boolean} the path belongs to the team notebook (a side list or its row, or a linked screen) */
-  const isNotebookPath = (path) => path.indexOf('sidelist:') === 0 || path.indexOf('screen:') === 0;
+  const isNotebookPath = (path) => path.indexOf('sidelist:') === 0 || path.indexOf('screen:') === 0 || path.indexOf('component:') === 0 || path.indexOf('cmp:') === 0;
 
-  /** @param {{dirty:Object}} session @returns {string[]} the pending paths of the team notebook only: side lists and their rows, linked screens */
+  /** @param {{dirty:Object}} session @returns {string[]} the pending paths of the team notebook only: side lists and their rows, linked screens, the component list and component records */
   const notebookDirtyPaths = (session) => Object.keys(session.dirty).filter(isNotebookPath);
 
   /**
-   * "N unsaved changes" of the team notebook alone: a side list with its rows counts once, each screen once; form, team and structure edits are not counted.
+   * "N unsaved changes" of the team notebook alone: a side list with its rows counts once, each screen, component list entry and component record once; form, team and structure edits are not counted.
    * @param {{dirty:Object}} session @returns {number}
    */
   function notebookDirtyCount(session) {
@@ -214,6 +214,11 @@
   function isSideListDirty(session, listId) {
     const own = 'sidelist:' + listId;
     return Object.keys(session.dirty).some((p) => p === own || p.indexOf(own + '.') === 0);
+  }
+
+  /** @param {{dirty:Object}} session @param {string} cmpId @returns {boolean} the component's list entry or one of its records is pending (the notebook tab mark) */
+  function isComponentDirty(session, cmpId) {
+    return Object.keys(session.dirty).some((p) => p === 'component:' + cmpId || p.indexOf('cmp:' + cmpId + '.') === 0);
   }
 
   /** @param {{dirty:Object}} session @param {string} itemId @returns {boolean} true if the field's value, entries, definition or whole add is pending */
@@ -263,7 +268,7 @@
     return clean(productName) + '_' + clean(versionNumber) + '.csv';
   }
 
-  const api = { mergeData, updateInfo, historyRows, blockedReason, historySources, staleDirtyPaths, resolveStage, completedStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
+  const api = { mergeData, updateInfo, historyRows, blockedReason, historySources, staleDirtyPaths, resolveStage, completedStage, stageMarks, dirtyCount, notebookDirtyPaths, notebookDirtyCount, fieldMark, isItemDirty, isScreenDirty, isSideListDirty, isComponentDirty, validateNewVersion, decisionError, dependencyText, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.versionEdit = api;
   if (isNode) module.exports = api;

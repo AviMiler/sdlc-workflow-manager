@@ -1,4 +1,4 @@
-// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, perform, slot, member-or-manager) a dirty map or a whole-file operation needs, which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
+// Permissions requirement mapping (pure): which catalog objects and access tiers (manager, owner, holders, perform, slot, member-or-manager) a dirty map or a whole-file operation needs (component library files and paths through permissionsRequiredComponents.js), which writes are exempt (bootstrap, self-service, archive moves), and evaluate().
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -13,6 +13,7 @@
   const ACC = isNode ? require('./permissionsRequiredAccess.js') : root.VT.permissionsRequiredAccess;
   const SLR = isNode ? require('./permissionsRequiredSideLists.js') : root.VT.permissionsRequiredSideLists;
   const MG = isNode ? require('./managerGrants.js') : root.VT.managerGrants;
+  const PRC = isNode ? require('./permissionsRequiredComponents.js') : root.VT.permissionsRequiredComponents;
   const { legacyKeyViolation, modeOfDef, itemNode, effectivePerformers, comboViolation, performersRequirement, addAccessOk, managerRequirement, teamRequirement, createVersion } = ACC;
 
   /**
@@ -35,8 +36,10 @@
   const isEmptyList = (v) => v === undefined || (Array.isArray(v) && v.length === 0);
   const newResult = () => ({ requirements: [], exempt: [], invalid: [] });
 
-  /** @param {string} path @returns {'version'|'archivedVersion'|'template'|'settings'|'users'|'permissions'|'unknown'} what kind of tool file a path is (exact shapes only) */
+  /** @param {string} path @returns {'version'|'archivedVersion'|'template'|'settings'|'users'|'permissions'|'component'|'environments'|'unknown'} what kind of tool file a path is (exact shapes only) */
   function fileKind(path) {
+    const lib = PRC.libraryFileKind(path);
+    if (lib) return lib;
     if (/^versions\/[^/]+\.json$/.test(path)) return 'version';
     if (/^archive\/\d{4}\/[^/]+\.json$/.test(path)) return 'archivedVersion';
     if (/^templates\/[^/]+\.json$/.test(path)) return 'template';
@@ -195,6 +198,7 @@
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
       case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, ctx.actor); return; // the member-or-manager tier, no catalog object
+      case 'component': case 'cmpRecord': PRC.versionRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the component list and plan records: the same tier as side lists
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });
@@ -213,6 +217,7 @@
     const edit = () => res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
     if (p.kind === 'stageAccess') res.invalid.push({ path, reason: 'forbidden-content' });
     else if (p.kind === 'itemAccess') performersRequirement(res, path, p, entry, fresh, dirty, null, 'template');
+    else if (p.kind === 'component') PRC.templateRequirement(res, path, p, entry); // the template's component list (template.edit)
     else if (p.kind === 'riskRule') { // the template's risk rule (SPEC §6): exactly {blocked:boolean, soonRules:[{stage,days 0-60}]} (max 10, one per stage), under template.edit
       if (!C.isRiskRule(entry.newContent)) res.invalid.push({ path, reason: 'forbidden-content' });
       else edit();
@@ -300,6 +305,7 @@
       else if (kind === 'settings') settingsPath(res, path, p, entry);
       else if (kind === 'users') userPath(res, path, p, entry, fresh, ctx);
       else if (kind === 'permissions') permissionsPath(res, path, p, entry, fresh, ctx);
+      else if (kind === 'component' || kind === 'environments') PRC.libraryRequirement(res, path, p, entry, fresh, kind);
       else res.invalid.push({ path, reason: 'unknown-path' });
     });
     return res;
@@ -311,6 +317,7 @@
   function createTemplate(res, file, doc) {
     const rule = isPlain(doc) && has(doc, 'riskRule') ? doc.riskRule : undefined;
     if (rule !== undefined && !(isPlain(rule) && C.isRiskRule(E.contentOf(rule)))) { res.invalid.push({ path: file, reason: 'forbidden-content' }); return; }
+    if (!PRC.templateDocOk(doc)) { res.invalid.push({ path: file, reason: 'forbidden-content' }); return; }
     res.requirements.push({ path: file, anyOf: [alt('template.create', null)] });
   }
 
@@ -333,11 +340,13 @@
     if (op === 'create') {
       if (kind === 'version') { if (facts.archiveNameTaken === true) res.invalid.push({ path: file, reason: 'forbidden-document' }); else createVersion(res, file, doc, ctx.actor, facts); }
       else if (kind === 'template') createTemplate(res, file, doc);
+      else if (kind === 'component' || kind === 'environments') PRC.createRequirement(res, file, doc);
       else if (kind === 'settings' || kind === 'users' || kind === 'permissions') res.requirements.push({ path: file, anyOf: [alt('permissions.manage', null)] }); // only reached while permissions are enforced
       else bad();
     } else if (op === 'write') {
       const finished = !!doc.meta && !!doc.meta.status && ['released', 'cancelled'].indexOf(doc.meta.status.value) !== -1;
-      if (kind === 'archivedVersion' && finished && facts.liveCopyEqual === true) res.exempt.push({ path: file, reason: 'archive-move' });
+      const snapOk = !has(doc, 'componentSnapshot') || PRC.snapshotOk(doc.componentSnapshot); // the archive copy may carry the library snapshot (it is not compared), never a malformed one
+      if (kind === 'archivedVersion' && finished && facts.liveCopyEqual === true && snapOk) res.exempt.push({ path: file, reason: 'archive-move' });
       else if (kind === 'version' && facts.archiveCopySameId === true && facts.archiveContentMatches === true && facts.liveExists === false) {
         const scope = facts.archiveScope || PERM.scopeOfVersion(doc);
         res.requirements.push({ path: file, anyOf: [alt('version.archive', scope)] });

@@ -41,10 +41,10 @@ test('ensureConfig reports a failed write as an error entry instead of throwing 
   assert.match(r.errors[0], /users\.json/);
 });
 
-test('ensureFolders creates config, templates, versions and archive when the fs can mkdir, and is a no-op otherwise', async () => {
+test('ensureFolders creates config, templates, versions, archive and components when the fs can mkdir, and is a no-op otherwise', async () => {
   const made = [];
   await C.ensureFolders({ mkdir: async (p) => { made.push(p); } });
-  assert.deepStrictEqual(made, ['config', 'templates', 'versions', 'archive']);
+  assert.deepStrictEqual(made, ['config', 'templates', 'versions', 'archive', 'components']);
   await C.ensureFolders(createFakeFs());
 });
 

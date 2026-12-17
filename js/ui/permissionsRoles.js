@@ -1,4 +1,4 @@
-// Permissions screen, "רולים" tab: a searchable role list (add, select) beside the selected role's detail (rename, hide, guarded delete, catalog objects by group with select/clear all).
+// Permissions screen, "רולים" tab: a searchable role list (add, select) beside the selected role's detail (rename, hide, guarded delete, catalog objects by group with select/clear all; an object a role holds automatically with another is shown ticked and locked).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -75,20 +75,23 @@
     };
     const current = () => (env.perms().roles.list.find((r) => r.id === role.id).objects || []).slice();
     const setObjects = (next) => { apply(env, ADM.setRoleObjects(env.perms(), role.id, next)); env.redraw(); };
-    const chosen = (role.objects || []).filter((o) => PERM.CATALOG_BY_ID[o]).length;
+    const held = PERM.withImplied(role.objects || []); // the objects granted automatically count and show as held (מ19)
+    const chosen = held.filter((o) => PERM.CATALOG_BY_ID[o]).length;
     const groups = PERM.GROUPS.map((g) => {
       const inGroup = PERM.CATALOG.filter((o) => o.group === g);
       const ids = inGroup.map((o) => o.id);
-      const k = ids.filter((id) => (role.objects || []).indexOf(id) !== -1).length;
+      const k = ids.filter((id) => held.indexOf(id) !== -1).length;
       const all = k === ids.length;
       const bulk = () => setObjects(all ? current().filter((o) => ids.indexOf(o) === -1) : current().concat(ids.filter((o) => current().indexOf(o) === -1)));
       return h('div', { class: 'obj-group' },
         h('div', { class: 'obj-group-head' }, h('h4', null, g), h('span', { class: 'obj-group-count' }, k + '/' + ids.length),
           K.focusKey(env, 'bulk:' + g, h('button', { type: 'button', class: 'link-btn', onClick: bulk }, all ? 'ניקוי הכול' : 'בחירת הכול'))),
         inGroup.map((o) => {
-          const box = C.checkbox(o.label, (role.objects || []).indexOf(o.id) !== -1, (on) => setObjects(on ? current().concat([o.id]) : current().filter((x) => x !== o.id)));
+          const by = PERM.impliedBy(o.id, role.objects || []);
+          const box = C.checkbox(o.label, held.indexOf(o.id) !== -1, (on) => setObjects(on ? current().concat([o.id]) : current().filter((x) => x !== o.id)), !!by);
           K.focusKey(env, 'obj:' + o.id, box.children[0]);
-          return h('div', { class: 'obj-row' }, box, h('div', { class: 'muted obj-desc' }, o.description), K.scopeTag(o.scope));
+          const note = by ? h('div', { class: 'obj-implied' }, 'ניתן אוטומטית עם ' + PERM.CATALOG_BY_ID[by].label) : null;
+          return h('div', { class: 'obj-row' + (by ? ' is-implied' : '') }, box, h('div', { class: 'muted obj-desc' }, o.description, note), K.scopeTag(o.scope));
         }));
     });
     return h('div', { class: 'card perm-role-detail' },

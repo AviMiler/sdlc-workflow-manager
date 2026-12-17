@@ -1,4 +1,4 @@
-// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header, tabs (form / team / structure), the stage pipeline with ONE stage at a time (all stages stay in the DOM, the others hidden), the details drawer and the floating save bar; saves, auto-refreshes, prints and exports CSV.
+// View 'version' (SPEC 5.4-5.6, 5.9, 5.10): loads one version file, shows header, tabs (form / team / structure), the stage pipeline with ONE stage at a time (all stages stay in the DOM, the others hidden), the details drawer, the team notebook (its component tabs from the library, the side lists, the screens) and the floating save bar; saves, auto-refreshes, prints and exports CSV.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -60,7 +60,8 @@
     const routeParams = params || {};
     const path = pathFor(routeParams.file);
     const RR = root.VT.ui.templateRiskRules;
-    const [r] = await Promise.all([ctx.store.readJson(path), RR.load(ctx)]); // the header's health uses the rule of the version's template (read live, never failing the page)
+    const CLU = root.VT.ui.componentLibrary;
+    const [r] = await Promise.all([ctx.store.readJson(path), RR.load(ctx), CLU.load(ctx)]); // the header's health uses the rule of the version's template; the notebook's component tabs use the library (both read live, never failing the page)
     const archived = !!routeParams.archived;
     if (r.state !== 'ok' && r.state !== 'newer') {
       const why = r.state === 'missing' ? 'הגירסה לא נמצאה (ייתכן שהועברה לארכיון או נמחקה)' : 'הקובץ פגום או לא קריא ולא נדרס';
@@ -84,7 +85,7 @@
     // stageId = the stage shown; routeStage = the one written to the hash (only a stage the user picked, or one the link named: the hash of an untouched page stays as it was)
     const requestedStage = typeof routeParams.stage === 'string' ? routeParams.stage : null;
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, panels: [], saveBar: null, stageId: requestedStage, routeStage: null, teamBadge: null, teamBtn: null,
-      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false, scope: 'all' }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, drawerFooter: null, details: null, readProblem: null,
+      screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false, scope: 'all' }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, drawerFooter: null, details: null, readProblem: null, components: root.VT.ui.notebookComponents.newState(),
       problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
     if (TABS.indexOf(routeParams.tab) !== -1) view.tab = routeParams.tab;
     const editor = root.VT.ui.StructureEditor.create({
@@ -219,7 +220,15 @@
       const sideListsEditable = !archived && (!ctx.access || ctx.access.canUseSideLists(session.base));
       const notice = notOnTeam() ? 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine() : null;
       // the drawer (with its linked-screen iframes) is kept across redraws while what its panels were built with is unchanged: moving or re-creating an iframe reloads it and loses where the user navigated
-      const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens, ctx.user ? ctx.user.id : null]); // the user: personal side lists are shown per viewer
+      // the component tabs (SPEC 5.13): an archived version shows the library as it was archived (its snapshot), anything else the live library
+      const lib = archived ? root.VT.componentLibrary.withSnapshot(session.working.componentSnapshot, CLU.get(ctx)) : CLU.get(ctx);
+      const nb = root.VT.ui.notebookComponents.build({
+        session, ctx, lib, templateIds: CLU.templateIds(ctx, session.working.origin ? session.working.origin.templateId : ''), readOnly, archived,
+        memberOk: !ctx.access || ctx.access.canUseSideLists(session.base), state: view.components, drawerState: view.drawerState, drawer: () => view.drawer,
+        onChange: () => updateAll(), redraw: () => draw(), versionName: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
+        isStale: (path) => view.stale.indexOf(path) !== -1
+      });
+      const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens, ctx.user ? ctx.user.id : null, nb.key]); // the user: personal side lists are shown per viewer
       const keepDrawer = !!view.drawer && view.drawerKey === drawerKey;
       if (!keepDrawer) {
         view.drawerKey = drawerKey;
@@ -235,17 +244,20 @@
         // the footer shows only while the notebook's OWN items (side lists, rows, linked screens) are pending and counts only those; the page keeps one primary save, the floating bar.
         // Its "שמור" is the same session save (the whole pending set is written, like the floating bar); its "ביטול" drops only the notebook's pending items, never the form's.
         view.drawerFooter = readOnly ? null : root.VT.ui.versionSaveBar.create({
-          session, inline: true, countOf: VE.notebookDirtyCount, discardText: 'לבטל את השינויים שלא נשמרו במחברת (רשימות ומסכים)? שינויים אחרים בטופס יישארו. הפעולה אינה הפיכה.',
+          session, inline: true, countOf: VE.notebookDirtyCount, discardText: 'לבטל את השינויים שלא נשמרו במחברת (רכיבים, רשימות ומסכים)? שינויים אחרים בטופס יישארו. הפעולה אינה הפיכה.',
           onSave: guard('שמירה', save), onDiscard: () => { VE.notebookDirtyPaths(session).forEach((p) => { if (session.dirty[p]) session.discard(p); }); draw(); }
         });
+        const built = nb.make();
         view.drawer = root.VT.ui.sideDrawer.create({
           state: view.drawerState,
           title: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
           footer: view.drawerFooter,
-          tabs: [
+          tabsEnd: built.tabsEnd,
+          top: built.top,
+          tabs: built.tabs.concat([ // a tab per component of the version first (the first one opens by default), then the side lists and the screens
             { id: 'sidelists', label: 'רשימות', panel: view.sideListsPanel },
             { id: 'screens', label: 'מסכים', panel: view.screensPanel }
-          ]
+          ])
         });
       }
       // the "עריכת פרטים" drawer is rebuilt with the view (its inputs follow session.working) and stays open if it was

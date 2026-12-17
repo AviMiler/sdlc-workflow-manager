@@ -209,7 +209,7 @@ test('builder: the process settings show a separate "כלל סיכון" card nex
   const app = await openBuilder(BOSS);
   const inspector = H.inspectorOf(app);
   const cards = findAll(inspector, (n) => n.tag === 'div' && cls(n, 'card')).map((c) => textOf(findAll(c, (x) => x.tag === 'h3')[0] || c).trim());
-  assert.deepStrictEqual(cards.slice(-2), ['כללי אכיפה', 'כלל סיכון'], 'right after the release gate card');
+  assert.deepStrictEqual(cards.slice(-3), ['כללי אכיפה', 'כלל סיכון', 'רכיבים'], 'right after the release gate card, before the components card');
   const card = riskCard(app);
   assert.deepStrictEqual(boxes(card).map((b) => !!b.checked), [true]);
   assert.strictEqual(rowsOf(card).length, 1);

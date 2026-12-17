@@ -1,4 +1,4 @@
-// Authorizer (IO side of permissions): the check/finalize hooks storage calls before writing, reading config/permissions.json and config/users.json fresh each time; loadPermissions and initialize.
+// Authorizer (IO side of permissions): the check/finalize hooks storage calls before writing, reading config/permissions.json and config/users.json fresh each time (and the released/cancelled lock of the component paths, applied even with enforcement off); loadPermissions and initialize.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -8,6 +8,9 @@
   const RQ = isNode ? require('./permissionsRequired.js') : root.VT.permissionsRequired;
   const ARC = isNode ? require('./archive.js') : root.VT.archive;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
+  const PRC = isNode ? require('./permissionsRequiredComponents.js') : root.VT.permissionsRequiredComponents;
+  const VC = isNode ? require('./versionComponents.js') : root.VT.versionComponents;
+  const CL = isNode ? require('./componentLibrary.js') : root.VT.componentLibrary;
 
   const PERMS_PATH = 'config/permissions.json';
   const USERS_PATH = 'config/users.json';
@@ -61,9 +64,12 @@
     }
   }
 
-  /** @returns {boolean} the two version documents are identical except for meta.status (the only thing a restore may change) */
+  /** @returns {boolean} the two version documents are identical, an archive copy's component snapshot aside (it is added at archiving and dropped at restore) */
+  const sameVersion = (a, b) => E.contentEquals(CL.withoutSnapshot(a), CL.withoutSnapshot(b));
+
+  /** @returns {boolean} the two version documents are identical except for meta.status (the only thing a restore may change) and the archive copy's component snapshot */
   function equalExceptStatus(archived, doc) {
-    const strip = (d) => { const c = E.deepClone(d); if (c && c.meta) delete c.meta.status; return c; };
+    const strip = (d) => { const c = E.deepClone(CL.withoutSnapshot(d)); if (c && c.meta) delete c.meta.status; return c; };
     return E.contentEquals(strip(archived), strip(doc));
   }
 
@@ -75,11 +81,11 @@
 
   /**
    * @param {Object} tpl a (read) template document
-   * @returns {{stages:Object, items:Object, stageDefs:Object, itemDefs:Object}} stages: id -> true; items: id -> {performers} (the template's performers as "all" or a position list), null for a display-only field,
+   * @returns {{stages:Object, items:Object, stageDefs:Object, itemDefs:Object, components:Object}} components: the content of its visible component list entries (a new version carries exactly them); stages: id -> true; items: id -> {performers} (the template's performers as "all" or a position list), null for a display-only field,
    *   {damaged:true} for a field whose performers are unreadable (a version cannot be created from it); stageDefs / itemDefs: id -> the content of the template's def (a new version must carry exactly it)
    */
   function templatePerformers(tpl) {
-    const out = { stages: {}, items: {}, stageDefs: {}, itemDefs: {} };
+    const out = { stages: {}, items: {}, stageDefs: {}, itemDefs: {}, components: VC.visibleContent(tpl) };
     const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     (Array.isArray(tpl.stages) ? tpl.stages : []).filter(plain).forEach((s) => {
       out.stages[s.id] = true;
@@ -101,7 +107,7 @@
     try {
       if (op === 'remove' && kind === 'version' && doc && doc.meta && doc.meta.status) {
         const copy = await io.readJson(ARC.archivePathFor(file, doc));
-        facts.archiveCopyEqual = copy.state === 'ok' && E.contentEquals(copy.doc, doc);
+        facts.archiveCopyEqual = copy.state === 'ok' && sameVersion(copy.doc, doc);
       } else if (op === 'remove' && kind === 'archivedVersion') {
         const live = await io.readJson('versions/' + file);
         facts.liveCopyMatchesArchive = live.state === 'ok' && !!doc && equalExceptStatus(doc, live.doc);
@@ -123,7 +129,7 @@
         facts.archiveNameTaken = taken;
       } else if (op === 'write' && kind === 'archivedVersion') {
         const live = await io.readJson('versions/' + file);
-        facts.liveCopyEqual = live.state === 'ok' && E.contentEquals(live.doc, doc);
+        facts.liveCopyEqual = live.state === 'ok' && sameVersion(live.doc, doc);
       } else if (op === 'write' && kind === 'version') {
         facts.archiveCopySameId = false;
         facts.archiveContentMatches = false;
@@ -149,6 +155,12 @@
   function createAuthorizer() {
     async function check(req) {
       const io = req.io;
+      // מ12: a released or cancelled version keeps its components read-only for everyone, also with enforcement off or no permissions file (like the approvals, which are always checked)
+      const locked = req.op === 'save' && RQ.fileKind(req.path) === 'version' ? PRC.lockedPaths(req.dirty, req.fresh) : [];
+      if (locked.length) {
+        const denied = locked.map((path) => ({ path, objects: [], reason: 'locked-version' }));
+        return { ok: false, reason: 'locked-version', denied, error: 'Refused: the version is released or cancelled, its components are read-only (' + locked.join(', ') + ')' };
+      }
       const perms = req.op === 'save' && req.path === PERMS_PATH ? shapeChecked(req.fresh) : await readPermissions(io);
       const mode = PERM.enforcementOf(perms.doc, perms.state);
       if (mode === 'off') return OK;

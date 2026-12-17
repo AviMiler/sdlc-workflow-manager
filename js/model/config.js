@@ -1,4 +1,4 @@
-// Config bootstrap (config/settings.json, config/users.json): create-if-absent on first run, folder creation, classified loading with fatal/read-only verdicts.
+// Config bootstrap (config/settings.json, config/users.json): create-if-absent on first run, folder creation (incl. components/), classified loading with fatal/read-only verdicts.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -6,7 +6,7 @@
   const D = isNode ? require('./defaults.js') : root.VT.defaults;
   const SCH = isNode ? require('../core/schema.js') : root.VT.schema;
 
-  const FOLDERS = ['config', 'templates', 'versions', 'archive'];
+  const FOLDERS = ['config', 'templates', 'versions', 'archive', 'components'];
   const FILES = { settings: 'config/settings.json', users: 'config/users.json' };
 
   /**

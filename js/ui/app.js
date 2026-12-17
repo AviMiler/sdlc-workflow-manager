@@ -144,6 +144,9 @@
       const ok = /\.json$/.test(file) && file.indexOf('..') === -1 && file.indexOf('\\') === -1 && (file.indexOf('/') === -1 || file.indexOf('archive/') === 0);
       if (p.file === undefined || !ok || (file.indexOf('archive/') === 0) !== (p.archived === true)) return 'כתובת הגירסה אינה תקינה';
       path = VT.ui.versionForm.pathFor(file);
+    } else if (route.name === 'component') {
+      if (!/^cmp_[a-z0-9]{8}$/.test(String(p.id))) return 'כתובת הרכיב אינה תקינה';
+      path = VT.componentLibrary.pathOf(p.id);
     } else if (route.name === 'templates' && p.templateId !== undefined) {
       if (!/^[\w-]+$/.test(String(p.templateId))) return 'כתובת התבנית אינה תקינה';
       path = 'templates/' + p.templateId + '.json';

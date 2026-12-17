@@ -125,7 +125,14 @@
     name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', tags: 'תגיות', plannedRelease: 'תאריך שחרור מתוכנן',
     releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
   };
-  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון', versionManagerGrants: 'הרשאות מנהל גירסה' };
+  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון', versionManagerGrants: 'הרשאות מנהל גירסה', statuses: 'סטטוסים של הרכיב' };
+
+  /** @param {string} id a cmp_ id @returns {string} "רכיב "<name>"" from the library the page last loaded (js/ui/componentLibrary.js, read at call time), else "רכיב" */
+  function componentText(id) {
+    const lib = root.VT && root.VT.ui && root.VT.ui.componentLibrary;
+    const name = lib ? lib.nameOf(id) : '';
+    return name ? 'רכיב "' + name + '"' : 'רכיב';
+  }
 
   function itemPathLabel(doc, p, path) {
     const f = P.findItem(doc, p.itemId);
@@ -152,7 +159,11 @@
     if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
     if (p.kind === 'rules') return 'כללי אכיפה';
     if (p.kind === 'riskRule') return 'כלל סיכון';
-    if (p.kind === 'templateDef') return 'הגדרות תבנית';
+    if (p.kind === 'templateDef') return doc && /^cmp_/.test(String(doc.id || '')) ? 'הגדרות רכיב' : 'הגדרות תבנית';
+    if (p.kind === 'component') return componentText(p.key) + (doc && doc.stages ? ' ברשימת הרכיבים' : '');
+    if (p.kind === 'cmpRecord') return componentText(p.componentId) + ': רשומה';
+    if (p.kind === 'section') { const s = doc && doc.sections && doc.sections[p.key]; return 'חלק: ' + ((s && s.label) || p.key); }
+    if (p.kind === 'env') { const e = doc && doc.environments && doc.environments[p.key]; return 'סביבה: ' + ((e && e.label) || p.key); }
     if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];
     if (p.kind === 'team') return 'שיבוץ בצוות: ' + p.key.replace(':', ' / ');

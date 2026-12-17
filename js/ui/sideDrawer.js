@@ -1,4 +1,4 @@
-// The version form's team notebook ("מחברת צוות"): a small fixed handle on the left screen edge (icon, vertical title, active state) that opens an animated, drag-resizable side pane DOCKED beside the page (the page is narrowed by the pane width through --sidedrawer-w on the root; header with the version name and a close button, tabs "רשימות" / "מסכים", a save footer). No counters anywhere. Presentation only: the tabs' content and their rules live in their own panels.
+// The version form's team notebook ("מחברת צוות"): a small fixed handle on the left screen edge (icon, vertical title, active state) that opens an animated, drag-resizable side pane DOCKED beside the page (the page is narrowed by the pane width through --sidedrawer-w on the root; header with the version name and a close button, a horizontally scrolling tab row (a tab per component of the version, "רשימות", "מסכים"; arrow keys move between tabs) with a slot after it (the "+" of the components), a line above the content (the component suggestion), a save footer, and a full-screen mode a panel can ask for (Esc leaves it first). No counters anywhere. Presentation only: the tabs' content and their rules live in their own panels.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -49,9 +49,9 @@
    */
 
   /**
-   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string}, title?:()=>string, footer?:{el:HTMLElement, update:(visible:boolean)=>void}|null}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version; title = the version name shown in the drawer header; footer = the inline save bar shown under the tabs' content (the host updates it)
-   * @returns {{el:HTMLElement, handle:HTMLElement, drawer:HTMLElement, update:()=>void, toggle:()=>boolean, setOpen:(open:boolean)=>void, select:(id:string)=>void, setWidth:(px:number)=>number, getWidth:()=>number, destroy:()=>void}}
-   * update() refreshes the active tab, the version name, the open state and the tabs' content; Esc closes an open drawer (unless a full-screen screen frame is active).
+   * @param {{tabs:DrawerTab[], state:{open:boolean, tab?:string, fullScreen?:boolean}, title?:()=>string, footer?:{el:HTMLElement, update:(visible:boolean)=>void}|null, tabsEnd?:HTMLElement|null, top?:{el:HTMLElement, update:()=>void}|null}} o state lives in the version form's view, so it survives the form being rebuilt; the active tab also survives opening another version (the first tab when the remembered one is not here); title = the version name shown in the drawer header; footer = the inline save bar shown under the tabs' content (the host updates it); tabsEnd = shown right after the tab row; top = a line above the tabs' content
+   * @returns {{el:HTMLElement, handle:HTMLElement, drawer:HTMLElement, update:()=>void, toggle:()=>boolean, setOpen:(open:boolean)=>void, select:(id:string)=>void, setWidth:(px:number)=>number, getWidth:()=>number, setFullScreen:(on:boolean)=>void, isFullScreen:()=>boolean, destroy:()=>void}}
+   * update() refreshes the active tab, the version name, the open state and the tabs' content; Esc leaves the full screen first, then closes an open drawer (unless a full-screen screen frame is active).
    */
   function create(o) {
     const { tabs, state } = o;
@@ -63,7 +63,7 @@
 
     const handle = h('button', { type: 'button', class: 'btn sidedrawer-handle no-print', 'aria-controls': DRAWER_ID, 'aria-expanded': 'false', onClick: () => setOpen(!state.open) },
       C.icon('flow'), h('span', { class: 'sidedrawer-handle-title' }, TITLE));
-    const tabBtns = tabs.map((t) => h('button', { type: 'button', role: 'tab', id: tabId(t), 'aria-controls': panelId(t), class: 'seg-btn sidedrawer-tab', onClick: () => select(t.id) }));
+    const tabBtns = tabs.map((t, i) => h('button', { type: 'button', role: 'tab', id: tabId(t), 'aria-controls': panelId(t), class: 'seg-btn sidedrawer-tab', onClick: () => select(t.id, true), onKeydown: (e) => onTabKey(e, i) }));
     const closeBtn = h('button', { type: 'button', class: 'btn btn-command sidedrawer-close', 'aria-label': 'סגירת הפאנל', onClick: () => setOpen(false, true) }, C.icon('x'), 'סגירה');
     const titleEl = h('h3', { class: 'sidedrawer-title' });
     const panels = tabs.map((t) => h('div', { class: 'sidedrawer-panel', role: 'tabpanel', id: panelId(t), 'aria-labelledby': tabId(t) }, t.panel.el));
@@ -72,7 +72,8 @@
     const drawer = h('aside', { class: 'sidedrawer no-print', id: DRAWER_ID, 'aria-label': TITLE },
       h('div', { class: 'sidedrawer-head' },
         h('div', { class: 'sidedrawer-head-row' }, h('div', { class: 'sidedrawer-heading' }, h('span', { class: 'sidedrawer-kicker' }, TITLE), titleEl), closeBtn),
-        h('div', { class: 'seg sidedrawer-tabs', role: 'tablist', 'aria-label': 'תוכן הפאנל' }, tabBtns)),
+        h('div', { class: 'sidedrawer-tabrow' }, h('div', { class: 'seg sidedrawer-tabs', role: 'tablist', 'aria-label': 'תוכן הפאנל' }, tabBtns), o.tabsEnd || null)),
+      o.top ? o.top.el : null,
       h('div', { class: 'sidedrawer-body' }, panels),
       o.footer ? o.footer.el : null,
       grip);
@@ -81,6 +82,7 @@
     function onKey(e) {
       if (!e || e.key !== 'Escape' || !state.open) return;
       if (root.VT.ui.embedFrame && root.VT.ui.embedFrame.isActive()) return; // Esc leaves the full-screen frame first
+      if (state.fullScreen) { setFullScreen(false); return; } // then the full-screen panel
       setOpen(false, true);
     }
     root.document.addEventListener('keydown', onKey);
@@ -120,11 +122,32 @@
       if (refocus && !state.open && handle.focus) handle.focus();
     }
 
-    function select(id) {
-      if (!tabs.some((t) => t.id === id)) return;
+    /** @param {string} id @param {boolean} [focus] move the focus to the tab (keyboard / click) and scroll it into view */
+    function select(id, focus) {
+      const i = tabs.findIndex((t) => t.id === id);
+      if (i === -1) return;
       state.tab = id;
       lastTab = id;
       paint();
+      const b = tabBtns[i];
+      if (typeof b.scrollIntoView === 'function') b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the tab row scrolls: the chosen tab is always in view
+      if (focus && b.focus) b.focus();
+    }
+
+    /** Tab row keys (roving focus): the app is RTL, so ArrowLeft goes to the next tab; Home / End to the first / last. */
+    function onTabKey(e, i) {
+      const n = tabs.length;
+      const to = { ArrowLeft: (i + 1) % n, ArrowRight: (i - 1 + n) % n, Home: 0, End: n - 1 }[e && e.key];
+      if (to === undefined) return;
+      if (e.preventDefault) e.preventDefault();
+      select(tabs[to].id, true);
+    }
+
+    /** @param {boolean} on the pane covers the whole window (a panel's "מסך מלא"); the tab row and the resize grip are hidden meanwhile */
+    function setFullScreen(on) {
+      state.fullScreen = !!on && state.open;
+      paint();
+      tabs.forEach((t) => t.panel.update());
     }
 
     /** Docks the page: the root's --sidedrawer-w is the open pane's width, removed while it is closed (css/shell.css narrows the sheet by it). */
@@ -142,10 +165,13 @@
       handle.style.left = state.open ? width + 'px' : '';
       titleEl.textContent = o.title ? o.title() : '';
       drawer.hidden = !state.open;
+      if (!state.open) state.fullScreen = false;
+      drawer.className = 'sidedrawer no-print' + (state.fullScreen ? ' is-fullscreen' : '');
       dock();
       tabs.forEach((t, i) => {
         const active = t.id === state.tab;
         tabBtns[i].textContent = t.label;
+        tabBtns[i].tabIndex = active ? 0 : -1;
         tabBtns[i].setAttribute('aria-selected', active ? 'true' : 'false');
         tabBtns[i].className = 'seg-btn sidedrawer-tab' + (active ? ' is-active' : '');
         panels[i].hidden = !active;
@@ -154,6 +180,7 @@
 
     function update() {
       tabs.forEach((t) => t.panel.update());
+      if (o.top) o.top.update();
       paint();
     }
 
@@ -168,7 +195,7 @@
       root.document.removeEventListener('keydown', onKey);
       if (root.removeEventListener) root.removeEventListener('resize', onResize);
     }
-    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, setWidth: (px) => setWidth(px, true), getWidth: () => width, destroy };
+    return { el, handle, drawer, update, toggle: () => { setOpen(!state.open); return state.open; }, setOpen, select, setWidth: (px) => setWidth(px, true), getWidth: () => width, setFullScreen, isFullScreen: () => !!state.fullScreen, destroy };
   }
 
   const VT = (root.VT = root.VT || {});

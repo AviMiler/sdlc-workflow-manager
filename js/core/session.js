@@ -98,6 +98,7 @@
         const slot = P.mapSlot(path);
         const accessHolder = p.kind === 'stageAccess' ? P.getAt(s.working, 'stage:' + p.stageId) : p.kind === 'itemAccess' ? P.getAt(s.working, 'item:' + p.itemId) : null;
         if (holder && holder.entries) delete holder.entries[p.key];
+        else if (p.kind === 'cmpRecord') { const records = P.recordsOf(s.working, p.componentId, false); if (records) delete records[p.recordId]; }
         else if (accessHolder) delete accessHolder.access;
         else if (slot && s.working[slot.map]) delete s.working[slot.map][slot.key];
         // a never-saved side list takes the rows added to it in this session along

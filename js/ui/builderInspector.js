@@ -1,4 +1,4 @@
-// Process builder inspector (left, sticky): shows the field inspector, the stage inspector (title, description, the read-only positions of its fields, stage dependencies; add or edit), or with nothing selected the process settings (host extras, enforcement rules, and in a template the separate risk rule card) and summary stats.
+// Process builder inspector (left, sticky): shows the field inspector, the stage inspector (title, description, the read-only positions of its fields, stage dependencies; add or edit), or with nothing selected the process settings (host extras, enforcement rules, and in a template the separate risk rule card and the "רכיבים" card) and summary stats.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -135,7 +135,9 @@
       b.processExtras ? h('section', { class: 'b-inspector-section' }, b.processExtras(b.notify)) : null,
       h('section', { class: 'b-inspector-section' }, root.VT.ui.rulesEditor.render({ session: b.session, readOnly: b.rulesReadOnly, onChange: b.notify })),
       // the risk rule lives on the template only (read live by its versions, never copied): no such card in a version's structure tab
-      b.kind === 'template' ? h('section', { class: 'b-inspector-section' }, root.VT.ui.riskRuleEditor.render({ session: b.session, readOnly: b.readOnly, onChange: b.notify })) : null);
+      b.kind === 'template' ? h('section', { class: 'b-inspector-section' }, root.VT.ui.riskRuleEditor.render({ session: b.session, readOnly: b.readOnly, onChange: b.notify })) : null,
+      // the template's components (SPEC 5.13): copied to a new version's own list at creation, so a version's structure tab has no such card
+      b.kind === 'template' ? h('section', { class: 'b-inspector-section' }, root.VT.ui.templateComponentsCard.render({ session: b.session, ctx: b.ctx, readOnly: b.readOnly, onChange: b.notify })) : null);
   }
 
   /**

@@ -1,4 +1,4 @@
-// Layer B requirement helpers (pure): the performers, team, manager and whole-add checks of a version or template file save, and the checks on a new version document; used by permissionsRequired.js.
+// Layer B requirement helpers (pure): the performers, team, manager and whole-add checks of a version or template file save, and the checks on a new version document (incl. its component list: a copy of the template's); used by permissionsRequired.js.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -6,6 +6,7 @@
   const P = isNode ? require('../core/paths.js') : root.VT.paths;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const SLR = isNode ? require('./permissionsRequiredSideLists.js') : root.VT.permissionsRequiredSideLists;
+  const PRC = isNode ? require('./permissionsRequiredComponents.js') : root.VT.permissionsRequiredComponents;
 
   const DECISION_TYPES = ['approval', 'gonogo'];
   const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
@@ -152,6 +153,7 @@
     if (facts.templateExists !== true) return res.invalid.push({ path: file, reason: 'forbidden-document', cause: 'template-missing' });
     if (!actor || doc.schemaVersion !== 3 || by !== actor.id || !doc.meta || !doc.meta.productId || has(doc, 'members')) return bad();
     if (!SLR.startsEmpty(doc)) return bad(); // a new version starts without side lists
+    if (!PRC.newVersionOk(doc, facts.templatePerformers && facts.templatePerformers.components)) return bad(); // the component list is a copy of the template's, with no data
     if (!isPlain(facts.templatePerformers) || !isPlain(facts.templatePerformers.stages) || !isPlain(facts.templatePerformers.items)) return bad();
     const exact = (el, want) => isPlain(el) && E.contentEquals(E.contentOf(el), want);
     if (Object.keys(managers).length !== 1 || !has(managers, actor.id) || !exact(managers[actor.id], { hidden: false })) return bad();

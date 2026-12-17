@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, archive, settings, permissions) with live counts, the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts, the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -8,6 +8,7 @@
     { id: 'dashboard', label: 'שחרורים' },
     { id: 'myTasks', label: 'המשימות שלי' },
     { id: 'templates', label: 'תבניות' },
+    { id: 'components', label: 'ספריית רכיבים' },
     { id: 'archive', label: 'ארכיון' },
     { id: 'settings', label: 'הגדרות' },
     { id: 'permissions', label: 'הרשאות' }

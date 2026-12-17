@@ -294,8 +294,8 @@ test('criterion 11: the version manager, the system owner and scope.all change t
 
 // ---------- 12, 13 ----------
 
-test('criterion 12: there is no "version.fill" object (16 in the catalog); filling follows only the assignment, whatever roles a user holds', async () => {
-  assert.strictEqual(PERM.OBJECT_IDS.length, 16);
+test('criterion 12: there is no "version.fill" object (17 in the catalog); filling follows only the assignment, whatever roles a user holds', async () => {
+  assert.strictEqual(PERM.OBJECT_IDS.length, 17);
   assert.strictEqual(PERM.OBJECT_IDS.indexOf('version.fill'), -1);
   const w = await world({ team: ['dev:' + D1.id] });
   const root = PERM.OBJECT_IDS.slice();

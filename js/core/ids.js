@@ -1,8 +1,8 @@
-// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, lst_ for side lists, rol_, req_) and the 4-char file-name suffix.
+// Prefixed random identifiers (stg_, itm_, tpl_, ver_, usr_, prd_, opt_, ent_, row_, col_, scr_, lst_ for side lists, rol_, req_, tag_, and the component library's cmp_ / sec_ / sts_ / env_ / rec_) and the 4-char file-name suffix.
 (function (root) {
   'use strict';
 
-  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'lst', 'rol', 'req', 'tag'];
+  const PREFIXES = ['stg', 'itm', 'tpl', 'ver', 'usr', 'prd', 'opt', 'ent', 'row', 'col', 'scr', 'lst', 'rol', 'req', 'tag', 'cmp', 'sec', 'sts', 'env', 'rec'];
   const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
   /** @param {number} n @param {() => number} rng @returns {string} n random base36 chars */

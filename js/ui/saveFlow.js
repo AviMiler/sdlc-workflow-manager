@@ -32,6 +32,7 @@
     if (denied.some((d) => d.cause === 'settings-unreadable')) return 'לא ניתן לקרוא את קובץ ההגדרות, ולכן לא ניתן לאמת מי אחראי המערכת.' + KEPT;
     if (denied.some((d) => d.cause === 'template-missing')) return 'התבנית לא נמצאה או מוסתרת, ולכן לא ניתן לפתוח גירסה ממנה.' + KEPT;
     if (result.reason === 'unknown-path') return 'הפעולה אינה מותרת.' + KEPT;
+    if (result.reason === 'locked-version') return 'הגירסה שוחררה או בוטלה, ולכן הרכיבים שלה (כמו תוכנית העלייה) נעולים לעריכה.' + KEPT;
     if (denied.some((d) => d.reason === 'not-listed')) return 'אינך משובץ לתפקיד שמבצע את השדה, או שהתפקיד לא משובץ.' + KEPT;
     if (denied.some((d) => d.reason === 'not-version-position')) return 'התפקיד אינו בשימוש בגירסה הזו: יש להוסיף אותו לשדה לפני שמשבצים אליו.' + KEPT;
     if (denied.some((d) => (d.objects || []).indexOf('@holders') !== -1)) return 'המשתמש שנבחר אינו מחזיק בתפקיד או שאינו פעיל.' + KEPT;

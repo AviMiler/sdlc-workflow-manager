@@ -1,4 +1,4 @@
-// Permissions core (SPEC 5.2א, pure): the 16-object catalog, seed roles, effective objects of a user, can() (incl. the version-manager grants), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
+// Permissions core (SPEC 5.2א, pure): the 17-object catalog (components.manage comes with permissions.manage), seed roles, effective objects of a user, can() (incl. the version-manager grants), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -27,11 +27,14 @@
     { id: 'template.edit', group: GROUPS[2], label: 'עריכת תבניות', description: 'עריכה, הסתרה ושחזור של תבנית', scope: 'G' },
     { id: 'products.manage', group: GROUPS[3], label: 'ניהול מערכות ותגיות', description: 'הוספה, שינוי שם והסתרה של מערכת; קביעת כלל הסיכון של מערכת; הוספה, שינוי שם ומחיקה של תגית', scope: 'G' },
     { id: 'settings.manage', group: GROUPS[3], label: 'ניהול תפקידים והגדרות', description: 'תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים', scope: 'G' },
+    { id: 'components.manage', group: GROUPS[3], label: 'ניהול ספריית רכיבים', description: 'יצירה, עריכה והסתרה של רכיבים בספרייה, וניהול רשימת הסביבות', scope: 'G' },
     { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים ואכיפה', scope: 'G' },
     { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת', scope: 'PV' },
     { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)', scope: 'G' }
   ];
   const OBJECT_IDS = CATALOG.map((o) => o.id);
+  /** Objects a role holds automatically with another (owner decision מ19): object -> the object that grants it. Shown ticked and locked in the roles screen. */
+  const IMPLIED = { 'components.manage': 'permissions.manage' };
   const CATALOG_BY_ID = {};
   CATALOG.forEach((o) => { CATALOG_BY_ID[o.id] = o; });
 
@@ -94,10 +97,20 @@
     if (Array.isArray(user.directRoles)) user.directRoles.forEach((id) => roleIds.push(id));
     const held = {};
     roleIds.forEach((id) => {
-      if (has(live, id) && Array.isArray(live[id].objects)) live[id].objects.forEach((o) => { held[o] = true; });
+      if (has(live, id) && Array.isArray(live[id].objects)) withImplied(live[id].objects).forEach((o) => { held[o] = true; });
     });
     return OBJECT_IDS.filter((o) => held[o] === true);
   }
+
+  /** @param {string[]} objects a role's stored objects @returns {string[]} the same plus the objects they grant automatically (IMPLIED) */
+  function withImplied(objects) {
+    const out = objects.slice();
+    Object.keys(IMPLIED).forEach((o) => { if (out.indexOf(o) === -1 && objects.indexOf(IMPLIED[o]) !== -1) out.push(o); });
+    return out;
+  }
+
+  /** @param {string} objectId @param {string[]} objects a role's stored objects @returns {string|null} the object that grants it automatically to this role, null when it is not implied here */
+  const impliedBy = (objectId, objects) => (has(IMPLIED, objectId) && (objects || []).indexOf(IMPLIED[objectId]) !== -1 ? IMPLIED[objectId] : null);
 
   /** @param {Object|null} perms @param {string} productId @param {string} userId @returns {boolean} a visible (not hidden) membership element for that system and user */
   function isProductMember(perms, productId, userId) {
@@ -232,7 +245,7 @@
   }
 
   const api = {
-    GROUPS, CATALOG, OBJECT_IDS, CATALOG_BY_ID, SEED_ROLES, seedPermissions, enforcementOf, userRecord, effectiveObjects, isProductMember,
+    GROUPS, CATALOG, OBJECT_IDS, CATALOG_BY_ID, IMPLIED, withImplied, impliedBy, SEED_ROLES, seedPermissions, enforcementOf, userRecord, effectiveObjects, isProductMember,
     scopeOfVersion, can, activeHolders, checkInvariants, createAccess
   };
   const VT = (root.VT = root.VT || {});

@@ -1,9 +1,10 @@
-// Archive (DATA_MODEL §9): eligibility by meta.status.at, idempotent copy-verify-remove into archive/<YYYY>/, listing and restore.
+// Archive (DATA_MODEL §9): eligibility by meta.status.at, idempotent copy-verify-remove into archive/<YYYY>/ (the copy may carry a snapshot of the component library, SPEC 5.13), listing and restore.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('../core/elements.js') : root.VT.elements;
   const C = isNode ? require('./compute.js') : root.VT.compute;
+  const CL = isNode ? require('./componentLibrary.js') : root.VT.componentLibrary;
 
   const DAY_MS = 86400000;
 
@@ -26,7 +27,8 @@
    * Moves one version file to the archive: write copy (or accept an identical existing one), verify by re-reading, then remove
    * the original. Safe to run concurrently from several clients: a missing original (NotFound) means someone else finished.
    * If a different archive copy already exists, the live file overwrites it; a corrupt archive copy is never overwritten.
-   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number, actor?:{id:string,name:string}}} opts actor is passed to the store's authorizer (archive moves are exempt, so it may be omitted)
+   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number, actor?:{id:string,name:string}, snapshotFor?:(doc:Object)=>Object|null}} opts actor is passed to the store's authorizer (archive moves are exempt, so it may be omitted);
+   *   snapshotFor: the component library snapshot the archive copy keeps as `componentSnapshot` (null = none). Copies are compared without it: an existing copy that differs only there is accepted as is.
    * Right before removing, the source is read again; if it no longer equals what was copied (someone saved meanwhile) nothing is removed and
    * the result is 'changed' (the archive copy stays; the next sweep re-archives or overwrites it).
    * @returns {Promise<{status:'archived', path:string}|{status:'gone'|'not-eligible'|'corrupt'|'unsupported'|'changed'}|{status:'error', error:string}>}
@@ -43,8 +45,9 @@
     const dest = archivePathFor(file, r.doc);
     const existing = await store.readJson(dest);
     if (existing.state === 'corrupt') return { status: 'error', error: 'Archive copy exists but is corrupt: ' + dest };
-    if (!(existing.state === 'ok' && E.contentEquals(existing.doc, r.doc))) {
-      const w = await store.writeVerified(dest, r.doc, { actor: opts.actor });
+    if (!(existing.state === 'ok' && E.contentEquals(CL.withoutSnapshot(existing.doc), r.doc))) {
+      const snap = opts.snapshotFor ? opts.snapshotFor(r.doc) : null;
+      const w = await store.writeVerified(dest, snap ? Object.assign({}, r.doc, { componentSnapshot: snap }) : r.doc, { actor: opts.actor });
       if (!w.ok) return { status: 'error', error: w.error };
     }
     const again = await store.readJson(src);
@@ -94,7 +97,7 @@
 
   /**
    * Moves an archived version back to versions/. If it would be archived again immediately (still released/cancelled and old),
-   * a new status must be given; it is recorded as a normal status change by `actor`. An existing different live file is never overwritten.
+   * a new status must be given; it is recorded as a normal status change by `actor`. An existing different live file is never overwritten. The component snapshot stays behind (a live version reads the library live).
    * @param {Object} store @param {string} archivePath @param {{now:string, days:number, actor:{id:string,name:string}, status?:string}} opts
    * @returns {Promise<{status:'restored', path:string}|{status:'needs-status'|'exists'|'missing'|'corrupt'|'unsupported'}|{status:'error', error:string}>}
    */
@@ -106,9 +109,9 @@
     if (r.state !== 'ok') return { status: 'error', error: r.error || r.state };
     if (!opts.status && isArchiveEligible(r.doc, opts.now, opts.days)) return { status: 'needs-status' };
 
-    let doc = r.doc;
+    let doc = CL.withoutSnapshot(r.doc);
     if (opts.status) {
-      doc = E.deepClone(r.doc);
+      doc = E.deepClone(doc);
       doc.meta.status = E.applyChange(doc.meta.status, { value: opts.status }, { id: opts.actor.id, name: opts.actor.name }, opts.now, 'שוחזר מהארכיון');
     }
     const dest = 'versions/' + archivePath.split('/').pop();

@@ -1,4 +1,4 @@
-// Versions: template -> version copy (field performers, team picks), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template, dashboard summary.
+// Versions: template -> version copy (field performers, team picks, the component list), file naming/duplicates, status change through the release gate, approval / go-no-go decisions by team assignment, pull-from-template, dashboard summary.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -9,6 +9,7 @@
   const C = isNode ? require('./compute.js') : root.VT.compute;
   const R = isNode ? require('./rules.js') : root.VT.rules;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
+  const VC = isNode ? require('./versionComponents.js') : root.VT.versionComponents;
 
   const META_FIELDS = ['name', 'versionNumber', 'productId', 'tags', 'plannedRelease', 'jiraLink', 'notes', 'status'];
 
@@ -38,7 +39,8 @@
 
   /**
    * Builds a new version document from a template: full copy of structure, rules and the performers of every field (once, from then on independent), all elements at rev 1
-   * by the creator. The template is not modified. schemaVersion 3. The creator is the version's only manager; the team holds exactly the picks.
+   * by the creator. The template is not modified. schemaVersion 3. The creator is the version's only manager; the team holds exactly the picks. The template's visible components are copied
+   * to the version's own list (`components`, only when there is one; SPEC 5.13): from then on independent.
    * @param {Object} tpl template document
    * @param {{name:string,versionNumber:string,productId:string,tags?:string[],plannedRelease?:string,jiraLink?:string,notes?:string,status?:string}} meta
    * @param {{id:string,name:string}} actor creator (only id and name are stored)
@@ -74,6 +76,8 @@
       const key = typeof uid === 'string' ? TEAM.teamKey(pos, uid) : '';
       if (TEAM.parseTeamKey(key) && !doc.team[key]) doc.team[key] = E.newElement({ hidden: false }, by, now);
     }));
+    const components = VC.copyList(tpl, by, now);
+    if (Object.keys(components).length) doc.components = components;
     return doc;
   }
 

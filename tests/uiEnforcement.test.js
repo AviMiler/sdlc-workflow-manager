@@ -46,9 +46,9 @@ const optionsOf = (sel) => findAll(sel, (n) => n.tag === 'option').map((o) => o.
 const TAB_ROWS = [
   ['תבניות', ['template.view'], []], ['הגדרות', ['products.manage'], []], ['הגדרות', ['settings.manage'], []], ['הרשאות', ['permissions.manage'], []]
 ];
-test('tabs: each tab appears only for the object that opens it; dashboard, my tasks and the archive (open viewing) are always there', async () => {
+test('tabs: each tab appears only for the object that opens it; dashboard, my tasks the component library and the archive (open viewing) are always there', async () => {
   const bare = await as([NEUTRAL]);
-  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'המשימות שלי', 'ארכיון']);
+  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'המשימות שלי', 'ספריית רכיבים', 'ארכיון'], 'the component library is open for reading');
   for (const [label, objects] of TAB_ROWS) {
     const app = await as([NEUTRAL].concat(objects));
     assert.ok(tabs(app).indexOf(label) !== -1, label + ' with ' + objects.join());

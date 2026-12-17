@@ -1,4 +1,4 @@
-// Dashboard view (SPEC 5.7/5.9): heading with a narrative subtitle, release timeline, segmented views + filters, the versions list grouped by system, empty states, CSV export, auto-refresh, and the archive sweep on each load; viewing and exporting are open to everyone.
+// Dashboard view (SPEC 5.7/5.9): heading with a narrative subtitle, release timeline, segmented views + filters, the versions list grouped by system, empty states, CSV export, auto-refresh, and the archive sweep on each load (the archived copy keeps a component library snapshot); viewing and exporting are open to everyone.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -203,7 +203,9 @@
       const candidates = D.archiveCandidates(entries, now, days);
       if (!candidates.length) return false;
       try {
-        const r = await VT.archive.sweep(ctx.store, candidates, { now, days });
+        const CLU = VT.ui.componentLibrary;
+        await CLU.load(ctx); // the archived copy keeps a snapshot of its components' definitions (SPEC 5.13); a library that cannot be read only means no snapshot
+        const r = await VT.archive.sweep(ctx.store, candidates, { now, days, snapshotFor: (doc) => CLU.snapshotFor(ctx, doc) });
         r.errors.forEach((e) => reportOnce('error', 'ארכוב נכשל (' + e.file + ')', e.error));
         if (r.archived.length) toast.show('info', 'גירסאות שהועברו לארכיון: ' + r.archived.length);
         return r.archived.length > 0;

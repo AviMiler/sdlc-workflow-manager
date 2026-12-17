@@ -379,3 +379,21 @@ test('users: the search matches name and masked id only and hides the other rows
   assert.strictEqual(miss.hidden, true);
   assert.strictEqual(shown().length > 1, true, 'clearing the search shows everyone again');
 });
+
+test('roles: a role holding permissions.manage shows components.manage ticked and locked, with "ניתן אוטומטית עם ניהול הרשאות" (SPEC 5.13); another role can tick it freely', async () => {
+  const app = await bossApp();
+  await goTab(app, 'roles');
+  click(roleItem(app, 'boss'));
+  await flush();
+  const rowOf = (matrix) => findAll(matrix, (n) => n.tag === 'div' && /(^| )obj-row( |$)/.test(n.className) && textOf(n).indexOf('ניהול ספריית רכיבים') !== -1)[0];
+  const row = rowOf(card(app, 'אובייקטי הרול: boss'));
+  const box = findAll(row, (n) => n.tag === 'input')[0];
+  assert.strictEqual(box.checked, true);
+  assert.strictEqual(box.disabled, true);
+  assert.ok(textOf(row).indexOf('ניתן אוטומטית עם ניהול הרשאות') !== -1);
+  click(roleItem(app, 'lead'));
+  await flush();
+  const other = findAll(rowOf(card(app, 'אובייקטי הרול: lead')), (n) => n.tag === 'input')[0];
+  assert.strictEqual(!!other.checked, false);
+  assert.strictEqual(!!other.disabled, false);
+});
