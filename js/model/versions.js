@@ -15,12 +15,6 @@
   /** @param {{id:string,name:string}} a @returns {{id:string,name:string}} only id and name (never other user fields) */
   const ref = (a) => ({ id: a.id, name: a.name });
 
-  /** @param {Object} def item def @param {string} planned "YYYY-MM-DD" or "" @returns {string|null} planned release + dueOffsetDays */
-  function dueDateFor(def, planned) {
-    if (typeof def.dueOffsetDays !== 'number' || !/^\d{4}-\d{2}-\d{2}$/.test(planned || '')) return null;
-    return C.addDays(planned, def.dueOffsetDays);
-  }
-
   /**
    * Copies a template item into version form: fresh def element, origin link, empty value element (except display-only), and the access element (its performers) when `access` is given.
    * @param {Object} tplItem @param {string} planned @param {{id:string,name:string}} actor @param {string} now @param {{performers:'all'|string[]}} [access] its content (ignored for display-only fields)
@@ -29,7 +23,7 @@
     const item = { id: tplItem.id, origin: { templateItemId: tplItem.id }, def: E.newElement(E.contentOf(tplItem.def), actor, now) };
     if (access && !F.isDisplayOnly(tplItem.def.type)) item.access = E.newElement(access, actor, now);
     if (!F.isDisplayOnly(tplItem.def.type)) {
-      item.value = E.newElement({ data: {}, na: null, dueDate: dueDateFor(tplItem.def, planned) }, actor, now);
+      item.value = E.newElement({ data: {}, na: null }, actor, now);
     }
     return item;
   }
@@ -44,7 +38,7 @@
 
   /**
    * Builds a new version document from a template: full copy of structure, rules and the performers of every field (once, from then on independent), all elements at rev 1
-   * by the creator, dueDate computed from dueOffsetDays + planned release. The template is not modified. schemaVersion 3. The creator is the version's only manager; the team holds exactly the picks.
+   * by the creator. The template is not modified. schemaVersion 3. The creator is the version's only manager; the team holds exactly the picks.
    * @param {Object} tpl template document
    * @param {{name:string,versionNumber:string,productId:string,tags?:string[],plannedRelease?:string,jiraLink?:string,notes?:string,status?:string}} meta
    * @param {{id:string,name:string}} actor creator (only id and name are stored)
@@ -225,7 +219,7 @@
    * One dashboard row for a version.
    * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(templateId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the risk rule of the template the version was made from, looked up live by origin.templateId (templates.riskRuleIndex), absent/invalid = the default @param {Date|string|number} now
    * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
-   *   progressPercent:number, riskRule:{blocked:boolean, soonRules:{stage:string,days:number}[]}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
+   *   progressPercent:number, riskRule:{blocked:boolean, soonRules:{stage:string,days:number}[]}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueStages:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
    *   health = compute.versionHealth under the template's risk rule (riskRule = the rule it was judged by); currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
    *   unstaffed = how many positions of the version nobody is assigned to (unstaffedPositions = their ids);
    *   teamDamaged = the team list in the file is damaged (the whole `team` is not an object, or a key/element in it is malformed);
@@ -241,15 +235,15 @@
     const unstaffedIds = TEAM.unstaffedPositions(doc, teamIdx);
     const alerts = [];
     if (st.blockedItems.length) alerts.push('שדה חסום');
-    if (st.overdueItems.length) alerts.push('שדה באיחור');
+    if (st.overdueStages.length) alerts.push('שלב באיחור');
     if (st.pastDue) alerts.push('תאריך יעד עבר');
     return {
       id: doc.id, productName: ctx.productName(m('productId')), name: m('name'), versionNumber: m('versionNumber'),
       tagIds, tags: tagIds.map((id) => (ctx.tagName ? ctx.tagName(id) : id)).filter(Boolean),
       status: m('status'), plannedRelease: m('plannedRelease'),
-      progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue,
+      progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueStages: st.overdueStages, pastDue: st.pastDue,
       unstaffed: unstaffedIds.length, unstaffedPositions: unstaffedIds,
-      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, stageDone: C.stageDoneMap(doc) }, now, riskRule),
+      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueStages.length, stageDone: C.stageDoneMap(doc) }, now, riskRule),
       riskRule,
       currentStage: C.stageForNow(doc), teamUserIds: teamIdx.members.slice(),
       teamDamaged: teamIdx.damagedMap || teamIdx.damagedKeys.length > 0, teamMapDamaged: teamIdx.damagedMap
@@ -257,7 +251,7 @@
   }
 
   const api = {
-    META_FIELDS, dueDateFor, createVersionFromTemplate, versionFileName, findDuplicate, isActive,
+    META_FIELDS, createVersionFromTemplate, versionFileName, findDuplicate, isActive,
     changeStatus, applyDecision, pullDiff, applyPull, summarize
   };
   const VT = (root.VT = root.VT || {});

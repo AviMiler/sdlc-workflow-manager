@@ -19,7 +19,7 @@ function setMeta(doc, key, value) {
 }
 function setValue(doc, itemId, content) {
   doc.stages.forEach((s) => s.items.forEach((i) => {
-    if (i.id === itemId) i.value = E.applyChange(i.value, Object.assign({ data: {}, na: null, dueDate: null }, content), DANA, T1, '');
+    if (i.id === itemId) i.value = E.applyChange(i.value, Object.assign({ data: {}, na: null }, content), DANA, T1, '');
   }));
 }
 function setDef(target, patch) {
@@ -130,10 +130,10 @@ test('alerts: a clean version has none', () => {
   assert.deepStrictEqual(D.alerts(mk(), NOW), []);
 });
 
-test('alerts: blocked field, rejected approval, overdue field and past target date are separate kinds', () => {
+test('alerts: blocked field, rejected approval, late stage and past release date are separate kinds', () => {
   const d = mk({ plannedRelease: '2026-12-19' });
   setValue(d, 'itm_appr0001', { data: { decision: 'rejected', comment: 'x' } });
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-19' });
+  setDef(d.stages[0], { targetDate: '2026-12-19' });
   const kinds = D.alerts(d, NOW).map((a) => a.kind).sort();
   assert.deepStrictEqual(kinds, ['overdue', 'pastDue', 'rejected']);
   const rejected = D.alerts(d, NOW).find((a) => a.kind === 'rejected');
@@ -149,13 +149,16 @@ test('alerts: a status field set to blocked is kind "blocked" (not "rejected")',
   assert.strictEqual(a[0].itemId, 'itm_stat0001');
 });
 
-test('alerts: overdue boundary - due today is not overdue, due yesterday is; a completed field is never overdue', () => {
+test('alerts: late stage boundary - target today is not late, yesterday is (named by the stage); a done stage is never late', () => {
   const d = mk();
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-20' });
+  setDef(d.stages[0], { targetDate: '2026-12-20' });
   assert.deepStrictEqual(D.alerts(d, NOW), []);
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-19' });
-  assert.deepStrictEqual(D.alerts(d, NOW).map((a) => a.kind), ['overdue']);
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-19', data: { done: true } });
+  setDef(d.stages[0], { targetDate: '2026-12-19' });
+  const a = D.alerts(d, NOW);
+  assert.deepStrictEqual(a.map((x) => x.kind), ['overdue']);
+  assert.deepStrictEqual([a[0].stageId, a[0].itemId, a[0].label], ['stg_aaaaaaaa', null, 'פיתוח']);
+  d.stages[0].items.forEach((i) => { if (i.id !== 'itm_task0001') setDef(i, { hidden: true }); });
+  setValue(d, 'itm_task0001', { data: { done: true } });
   assert.deepStrictEqual(D.alerts(d, NOW), []);
 });
 
@@ -172,14 +175,13 @@ test('alerts: hidden stages and hidden fields raise nothing', () => {
   setDef(findItem(d, 'itm_appr0001'), { hidden: true });
   assert.deepStrictEqual(D.alerts(d, NOW), []);
   const d2 = mk();
-  setValue(d2, 'itm_task0001', { dueDate: '2026-01-01' });
-  setDef(d2.stages[0], { hidden: true });
+  setDef(d2.stages[0], { targetDate: '2026-01-01', hidden: true });
   assert.deepStrictEqual(D.alerts(d2, NOW), []);
 });
 
-test('alerts: also accepts a summarize row (blockedItems/overdueItems/pastDue)', () => {
+test('alerts: also accepts a summarize row (blockedItems/overdueStages/pastDue)', () => {
   const d = mk({ plannedRelease: '2026-12-19' });
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-01' });
+  setDef(d.stages[0], { targetDate: '2026-12-01' });
   setValue(d, 'itm_appr0001', { data: { decision: 'rejected' } });
   const kinds = D.alerts(summarize(d), NOW).map((a) => a.kind).sort();
   assert.deepStrictEqual(kinds, ['blocked', 'overdue', 'pastDue']);
@@ -224,7 +226,7 @@ const OLD = new Date(2027, 2, 1, 12, 0, 0); // well past 30 days after the statu
 
 test('myTasks: the open fields of the positions I am assigned to, with the documented shape and reason "performer"', () => {
   const d = mk({ name: 'גבייה 4.2' }, TEAM3);
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-19' });
+  setDef(d.stages[0], { targetDate: '2026-12-19' });
   const t = fieldTasks(D.myTasks([d], DEV, NOW));
   assert.deepStrictEqual(taskIds(t), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
   const task = t.find((x) => x.itemId === 'itm_task0001');
@@ -232,7 +234,8 @@ test('myTasks: the open fields of the positions I am assigned to, with the docum
     [task.kind, task.versionId, task.versionName, task.stageName, task.label, task.dueDate, task.overdue, task.blocked, task.reason],
     ['field', 'ver_test0001', 'גבייה 4.2', 'פיתוח', 'Code Review', '2026-12-19', true, false, 'performer']
   );
-  assert.strictEqual(t.find((x) => x.itemId === 'itm_text0001').dueDate, null);
+  assert.strictEqual(t.find((x) => x.itemId === 'itm_text0001').dueDate, '2026-12-19', 'a field carries the target date of its stage');
+  assert.strictEqual(fieldTasks(D.myTasks([mk({}, TEAM3)], DEV, NOW))[0].dueDate, null, 'no stage date = none');
 });
 
 test('myTasks: assigning me to a position gives me its fields at once; removing me takes them away (no field edit)', () => {
@@ -331,7 +334,8 @@ test('myTasks: only active versions - released and cancelled are skipped, on_hol
 test('myTasks: blocked flag, overdue boundary, empty list, several versions', () => {
   const d = mk({}, TEAM3);
   d.stages[0].items.push(item('itm_stat0001', 'status', 'סטטוס'));
-  setValue(d, 'itm_stat0001', { data: { status: 'blocked' }, dueDate: '2026-12-20' });
+  setValue(d, 'itm_stat0001', { data: { status: 'blocked' } });
+  setDef(d.stages[0], { targetDate: '2026-12-20' });
   const t = D.myTasks([d], DEV, NOW).find((x) => x.itemId === 'itm_stat0001');
   assert.deepStrictEqual([t.blocked, t.overdue], [true, false]);
   assert.deepStrictEqual(D.myTasks([], DEV, NOW), []);
@@ -376,14 +380,14 @@ test('myTasks: no staff task for a staffed version or a finished one', () => {
 
 test('dashboardCsvRows: feeds csv.dashboardCsv with exactly the filtered rows, extra row fields ignored', () => {
   const d = mk({ plannedRelease: '2026-12-19' });
-  setValue(d, 'itm_task0001', { dueDate: '2026-12-01' });
+  setDef(d.stages[0], { targetDate: '2026-12-01' });
   const row = rowOf(d, { productId: 'prd_a1b2c3d4', notes: 'סודי', doc: d });
   const rows = D.dashboardCsvRows([row]);
   assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['alerts', 'name', 'plannedRelease', 'productName', 'progressPercent', 'status', 'tags', 'versionNumber']);
   const text = CSV.dashboardCsv(rows);
   const lines = text.slice(1).split('\r\n');
   assert.strictEqual(lines.length, 2);
-  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,,development,2026-12-19,0,שדה באיחור; תאריך יעד עבר');
+  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,,development,2026-12-19,0,שלב באיחור; תאריך יעד עבר');
   assert.ok(text.indexOf('סודי') === -1);
 });
 
@@ -600,7 +604,7 @@ test('myTasks scope "current": only the current stage plus every overdue entry; 
   assert.deepStrictEqual(taskIds(fieldTasks(D.myTasks([d], DEV, NOW))), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
   assert.deepStrictEqual(taskIds(fieldTasks(D.myTasks([d], DEV, NOW, { scope: 'all' }))), ['itm_chk00001', 'itm_task0001', 'itm_text0001']);
   assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW, { scope: 'current' })), ['itm_task0001', 'itm_text0001'], 'the checklist is in the next stage');
-  setValue(d, 'itm_chk00001', { dueDate: '2026-12-19' });
+  setDef(d.stages[1], { targetDate: '2026-12-19' });
   assert.deepStrictEqual(taskIds(D.myTasks([d], DEV, NOW, { scope: 'current' })), ['itm_chk00001', 'itm_task0001', 'itm_text0001'], 'an overdue entry of a later stage is always shown');
   const open = mk({}, ['dev:' + DEV.id]);
   const staff = D.myTasks([open], { id: 'usr_mgr00001' }, NOW, { scope: 'current' });

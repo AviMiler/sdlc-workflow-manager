@@ -1,4 +1,4 @@
-// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
+// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field plus one target date per visible stage (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -55,6 +55,15 @@
     const perm = o.perm || { meta: true, status: true, release: true, gateOverride: true };
     const dis = { disabled: !!o.readOnly || !perm.meta };
 
+    // SPEC 5.4/§6: the target date of each visible stage (stage.def.targetDate); editing it is a stage-def edit, so it needs the structure permission
+    const stageDis = !!o.readOnly || perm.structure === false;
+    const stageRows = root.VT.compute.visibleStages(session.working).map((s) => {
+      const k = 'stage:' + s.id + '.def';
+      const input = h('input', { type: 'date', value: root.VT.compute.stageTarget(s) || '', disabled: stageDis, 'aria-label': 'תאריך יעד לשלב ' + (s.def.title || s.id),
+        onChange: (e) => { session.patch(k, { targetDate: e.target.value || null }); o.onChange(); } });
+      rows[k] = C.row('יעד לשלב: ' + (s.def.title || s.id), input);
+      return rows[k];
+    });
     const grid = h('div', { class: 'vh-fields form-grid' },
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
@@ -62,7 +71,8 @@
       field('plannedRelease', 'תאריך שחרור מתוכנן', h('input', { type: 'date', value: meta('plannedRelease'), disabled: dis.disabled, onChange: (e) => setMeta('plannedRelease')(e.target.value) })),
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),
-      field('notes', 'הערות', C.textarea(meta('notes'), setMeta('notes'), dis)));
+      field('notes', 'הערות', C.textarea(meta('notes'), setMeta('notes'), dis)),
+      stageRows);
 
     let opened = !!o.open;
     const onDocKey = (e) => { if (e.key === 'Escape' && !modalOpen()) close(); };
@@ -97,7 +107,7 @@
 
     function update() {
       saveBtn.disabled = root.VT.versionEdit.dirtyCount(session) === 0;
-      Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty['meta.' + k] ? ' dirty' : ''); });
+      Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty[k.indexOf('stage:') === 0 ? k : 'meta.' + k] ? ' dirty' : ''); });
     }
     update();
     return { el, update, open, close, focusFirst, isOpen: () => opened, destroy: () => root.document.removeEventListener('keydown', onDocKey) };

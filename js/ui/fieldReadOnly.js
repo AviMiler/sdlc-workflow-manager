@@ -129,7 +129,7 @@
   /** @param {Object} item @param {Object} env @returns {HTMLElement} "יעד: <date> · אחראי: <names>" as plain text ("—" for an empty one) */
   function planning(item, env) {
     const v = item.value || {};
-    return h('span', { class: 'field-planning-ro' }, 'יעד: ' + (displayDate(v.dueDate) || EMPTY) + ' · אחראי: ' + responsibleText(item, env));
+    return h('span', { class: 'field-planning-ro' }, 'אחראי: ' + responsibleText(item, env));
   }
 
   /** @param {Object} item @returns {HTMLElement|null} the "not relevant" reason as a note line, null when the field is relevant */

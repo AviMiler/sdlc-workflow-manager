@@ -54,10 +54,10 @@
   const KEY_LABELS = {
     done: 'בוצע', status: 'סטטוס', decision: 'החלטה', comment: 'הערה', text: 'טקסט', number: 'מספר', date: 'תאריך', datetime: 'תאריך ושעה',
     selected: 'נבחר', url: 'קישור', label: 'תווית', vote: 'הצבעה', checked: 'סומן', userId: 'משתמש', passed: 'עברו', failed: 'נכשלו',
-    blocked: 'חסומים', total: 'סה"כ', dueDate: 'תאריך יעד', assignee: 'אחראי', title: 'כותרת', hidden: 'מוסתר', requirement: 'דרישה',
+    blocked: 'חסומים', total: 'סה"כ', dueDate: 'תאריך יעד', targetDate: 'תאריך יעד', assignee: 'אחראי', title: 'כותרת', hidden: 'מוסתר', requirement: 'דרישה',
     order: 'סדר', name: 'שם', roles: 'תפקידים', list: 'רשימה', type: 'סוג', allowNA: 'לא רלוונטי מותר', ownerRole: 'תפקיד אחראי',
     description: 'תיאור', help: 'הסבר', config: 'הגדרות', dependsOn: 'תלויות', releaseGate: 'שער שחרור', requireNoteOnOverride: 'הערה בדריסה',
-    dueOffsetDays: 'ימים מהשחרור', stageId: 'שלב',
+    stageId: 'שלב',
     cells: 'תאים', key: 'מפתח', value: 'ערך', seq: 'מס׳', step: 'צעד', performer: 'מבצע', plannedTime: 'זמן מתוכנן', actualTime: 'זמן בפועל',
     severity: 'חומרה', owner: 'בעלים', rollback: 'Rollback', noContent: 'אין תוכן', performers: 'מבצעים', itemId: 'שדה', approvalMode: 'סוג אישור',
     entries: 'פריטים', options: 'אפשרויות', columns: 'עמודות', kind: 'סוג', rule: 'כלל', reason: 'סיבה', id: 'מזהה'

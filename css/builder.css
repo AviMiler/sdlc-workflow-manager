@@ -296,3 +296,15 @@
 @media (prefers-reduced-motion: reduce) {
   .b-field, .b-stage, .tp-tile, .tpl-card, .b-card-actions, .b-handle { transition: none; }
 }
+
+/* Risk rule card (js/ui/riskRuleEditor.js): one compact wrapping row per rule */
+.risk-rule-card .risk-rule-hint { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-sm); }
+.risk-rules-list { display: flex; flex-direction: column; gap: var(--sp-2); margin-block: var(--sp-2); }
+.risk-rule-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--c-border); border-radius: var(--radius); }
+.risk-rule-row select { flex: 1 1 10rem; min-width: 0; }
+.risk-rule-days { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.risk-rule-days input { width: 4.5rem; text-align: center; }
+.risk-rule-unit { color: var(--c-muted); white-space: nowrap; }
+.risk-rule-remove { margin-inline-start: auto; }
+.risk-rule-row .form-error { flex-basis: 100%; margin: 0; }
+.risk-rules-add { display: flex; align-items: center; gap: var(--sp-2); }

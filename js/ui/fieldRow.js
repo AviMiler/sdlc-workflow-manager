@@ -19,7 +19,6 @@
    * @typedef {Object} FieldRowOptions
    * @property {string} itemId @property {Object} session @property {Object} ctx app context
    * @property {boolean} readOnly disable every editor (newer-schema file)
-   * @property {(item:Object)=>boolean} [canEditPlanning] the user may set the due date of this field (version manager or performer); absent = like canPerform
    * @property {(item:Object)=>boolean} [canPerform] the user is a performer of this field (judged on the saved team); absent = everyone
    * @property {(item:Object, key:string)=>boolean} [canActForSlot] the user may act for this position's slot of an "all" approval / go-no-go; absent = everyone
    * @property {(item:Object)=>string[]} [waiting] the positions the field waits to have staffed (empty when nothing locks it)
@@ -117,29 +116,25 @@
     /** The editor (value editor + "not relevant") of a user who may edit: a fieldset built fresh whenever the field opens, so it shows the current value. */
     function buildEditorBox() {
       const na = item().value && item().value.na;
-      const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
+      // the field counts as completed only once the reason is typed (SPEC 5.4): the cue stays until then
+      const cue = h('p', { class: 'muted na-cue', role: 'status' }, 'המשימה תיחשב כהושלמה רק אחרי שתוזן סיבה');
+      const showCue = (on, text) => { cue.hidden = !on || String(text || '').trim() !== ''; };
+      const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); showCue(true, v); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
       reason.hidden = !na;
+      showCue(!!na, na && na.reason);
       const naBox = def.allowNA && !TEAM.isSlotted(item()) ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
         session.patch(valuePath, { na: on ? { reason: reason.value } : null });
         reason.hidden = !on;
+        showCue(on, reason.value);
         o.onChange();
-      }), reason) : null;
+      }), reason, cue) : null;
       return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), naBox);
-    }
-    let responsible = null;
-    const responsibleText = () => root.VT.ui.fieldReadOnly.responsibleText(item(), env);
-    /** Due date input of a user who may edit planning data, beside the responsible people as text (derived from the team positions of the field). */
-    function buildDetailsBox() {
-      const due = h('input', { type: 'date', value: (item().value && item().value.dueDate) || '', 'aria-label': 'תאריך יעד', onChange: (e) => { session.patch(valuePath, { dueDate: e.target.value || null }); o.onChange(); } });
-      responsible = h('span', { class: 'field-responsible' }, responsibleText());
-      return h('fieldset', { class: 'field-editor field-details' }, 'יעד: ', due, ' אחראי: ', responsible);
     }
     // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
     const valueSlot = h('div', { class: 'field-value' });
     const detailsSlot = h('span', { class: 'field-planning' });
-    const shown = { value: null, details: null };
+    const shown = { value: null };
     const valueLocked = () => R.itemEditState(session.working, itemId).locked || !!o.readOnly || env.performReadOnly;
-    const detailsLocked = () => !!o.readOnly || (o.canEditPlanning ? !o.canEditPlanning(item()) : env.performReadOnly);
     function paintValue() {
       const locked = valueLocked();
       if (!locked) {
@@ -151,17 +146,7 @@
       root.VT.dom.mount(valueSlot, h('div', { class: 'field-readonly' }, root.VT.ui.fieldReadOnly.render(item(), env), root.VT.ui.fieldReadOnly.naNote(item())));
       shown.value = 'view';
     }
-    function paintDetails() {
-      if (detailsLocked()) {
-        root.VT.dom.mount(detailsSlot, root.VT.ui.fieldReadOnly.planning(item(), env));
-        shown.details = 'view';
-      } else if (shown.details !== 'edit') {
-        root.VT.dom.mount(detailsSlot, buildDetailsBox());
-        shown.details = 'edit';
-      } else {
-        responsible.textContent = responsibleText();
-      }
-    }
+    function paintDetails() { root.VT.dom.mount(detailsSlot, root.VT.ui.fieldReadOnly.planning(item(), env)); }
     paintValue();
     paintDetails();
     const updated = h('span', { class: 'field-updated' });
@@ -169,7 +154,6 @@
     const note = h('div', { class: 'field-note' });
     const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'לא נשמר');
     const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
-    const dueChip = h('span', { class: 'due-chip', hidden: true });
     const markSlot = h('span', { class: 'field-mark' });
     const spec = () => TEAM.performersSpec(item());
     const performerNames = () => (spec().damaged ? 'ללא מבצעים' : spec().mode === 'all' ? 'כל חברי הגירסה' : spec().mode === 'positions' ? spec().positions.map((p) => root.VT.ui.teamChips.label(ctx, p)).join(', ') : '');
@@ -180,7 +164,7 @@
     const waitingText = h('span', { class: 'field-waiting-text' });
     const staffLink = o.openTeam ? h('button', { type: 'button', class: 'link-btn field-staff', onClick: () => o.openTeam() }, 'לשיבוץ') : null;
     const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true }, waitingText, staffLink);
-    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, label, valueSlot, h('div', { class: 'field-meta' }, dirtyNote, staleNote, dueChip, updated, history, detailsSlot), waitingLine, note));
+    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, label, valueSlot, h('div', { class: 'field-meta' }, dirtyNote, staleNote, updated, history, detailsSlot), waitingLine, note));
     let shownMark = null;
 
     function update() {
@@ -201,9 +185,6 @@
       dirtyNote.hidden = !dirty;
       updated.hidden = dirty; // an unsaved edit must not wear the old "updated by" line (QA 26)
       staleNote.hidden = !stale;
-      const overdue = CMP.isItemOverdue(item(), ctx.now());
-      dueChip.hidden = !overdue;
-      if (overdue) dueChip.textContent = 'יעד ' + FMT.shortDate(item().value.dueDate) + ' · עבר';
       const kind = VE.fieldMark(item(), { locked: es.locked, waiting });
       if (kind !== shownMark) { shownMark = kind; root.VT.dom.mount(markSlot, root.VT.ui.statusIcon.create(kind)); markSlot.className = 'field-mark mark-' + kind; }
       row.className = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');

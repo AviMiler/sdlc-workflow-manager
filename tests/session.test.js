@@ -32,7 +32,7 @@ test('patch merges into the current content of the element', () => {
   s.patch('item:itm_task0001.value', { data: { done: true } }, '');
   const v = P.getAt(s.working, 'item:itm_task0001.value');
   assert.deepStrictEqual(v.data, { done: true });
-  assert.strictEqual(v.dueDate, null);
+  assert.strictEqual(v.dueDate, undefined);
 });
 
 test('set on a missing entry creates it locally with baseRev null', () => {
@@ -42,12 +42,12 @@ test('set on a missing entry creates it locally with baseRev null', () => {
   assert.strictEqual(s.dirty['item:itm_gng00001.value.entries.qa'].baseRev, null);
 });
 
-test('an entry written before its field has a value creates the value with exactly data, na and dueDate', () => {
+test('an entry written before its field has a value creates the value with exactly data and na', () => {
   const doc = makeVersionDoc();
   delete doc.stages[1].items[1].value;
   const s = open(doc);
   s.set('item:itm_gng00001.value.entries.qa', { data: { vote: 'go', comment: '' } }, '');
-  assert.deepStrictEqual(E.contentOf(P.getAt(s.working, 'item:itm_gng00001.value')), { data: {}, na: null, dueDate: null });
+  assert.deepStrictEqual(E.contentOf(P.getAt(s.working, 'item:itm_gng00001.value')), { data: {}, na: null });
 });
 
 test('addStage and addItem add whole elements to working and dirty', () => {

@@ -9,14 +9,14 @@ const ref = { stageId: 's', itemId: 'i', label: 'x' };
 
 // hand-built rows (the shape versions.summarize + buildDashboard produce)
 const R = [
-  { id: 'a', status: 'development', plannedRelease: '2026-12-24', blockedItems: [], overdueItems: [], pastDue: false },
-  { id: 'b', status: 'testing', plannedRelease: '2027-02-01', blockedItems: [ref], overdueItems: [], pastDue: false },
-  { id: 'c', status: 'planning', plannedRelease: '2026-12-10', blockedItems: [], overdueItems: [], pastDue: true },
-  { id: 'd', status: 'ready', plannedRelease: '2026-12-27', blockedItems: [], overdueItems: [ref], pastDue: false },
-  { id: 'e', status: 'released', plannedRelease: '2026-12-22', blockedItems: [ref], overdueItems: [ref], pastDue: false },
-  { id: 'f', status: 'cancelled', plannedRelease: '', blockedItems: [], overdueItems: [], pastDue: false },
-  { id: 'g', status: 'on_hold', plannedRelease: '2026-12-20', blockedItems: [], overdueItems: [], pastDue: false },
-  { id: 'h', status: 'testing', plannedRelease: '2026-12-28', blockedItems: [], overdueItems: [], pastDue: false }
+  { id: 'a', status: 'development', plannedRelease: '2026-12-24', blockedItems: [], overdueStages: [], pastDue: false },
+  { id: 'b', status: 'testing', plannedRelease: '2027-02-01', blockedItems: [ref], overdueStages: [], pastDue: false },
+  { id: 'c', status: 'planning', plannedRelease: '2026-12-10', blockedItems: [], overdueStages: [], pastDue: true },
+  { id: 'd', status: 'ready', plannedRelease: '2026-12-27', blockedItems: [], overdueStages: [ref], pastDue: false },
+  { id: 'e', status: 'released', plannedRelease: '2026-12-22', blockedItems: [ref], overdueStages: [ref], pastDue: false },
+  { id: 'f', status: 'cancelled', plannedRelease: '', blockedItems: [], overdueStages: [], pastDue: false },
+  { id: 'g', status: 'on_hold', plannedRelease: '2026-12-20', blockedItems: [], overdueStages: [], pastDue: false },
+  { id: 'h', status: 'testing', plannedRelease: '2026-12-28', blockedItems: [], overdueStages: [], pastDue: false }
 ];
 const ids = (rows) => rows.map((r) => r.id).join('');
 
@@ -35,7 +35,7 @@ test('matchesKpi: released and cancelled versions never count as blocked, overdu
 });
 
 test('matchesKpi: "soon" is today through today+7 inclusive; yesterday, +8 days and no date are out', () => {
-  const row = (d) => ({ status: 'development', plannedRelease: d, blockedItems: [], overdueItems: [] });
+  const row = (d) => ({ status: 'development', plannedRelease: d, blockedItems: [], overdueStages: [] });
   assert.strictEqual(D.matchesKpi(row('2026-12-20'), 'soon', NOW), true);
   assert.strictEqual(D.matchesKpi(row('2026-12-27'), 'soon', NOW), true);
   assert.strictEqual(D.matchesKpi(row('2026-12-28'), 'soon', NOW), false);

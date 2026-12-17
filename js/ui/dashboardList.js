@@ -56,7 +56,7 @@
         return list[0].count === 1 && names.length === 1 ? 'אין משובץ: ' + positionName(names[0]) : list[0].count + ' תפקידים ללא משובץ';
       }
       if (kind === 'pastDue') return 'תאריך יעד עבר';
-      const word = { rejected: ['אישור נדחה', 'אישורים נדחו'], blocked: ['חסום', 'שדות חסומים'], overdue: ['באיחור', 'שדות באיחור'] }[kind];
+      const word = { rejected: ['אישור נדחה', 'אישורים נדחו'], blocked: ['חסום', 'שדות חסומים'], overdue: ['שלב באיחור', 'שלבים באיחור'] }[kind];
       return one ? word[0] + (one.label ? ': ' + one.label : '') : list.length + ' ' + word[1];
     };
     const kinds = NOTE_ORDER.filter((k) => groups[k]);

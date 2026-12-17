@@ -12,11 +12,12 @@
 .task-label { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .task-stage { font-size: var(--fs-sm); color: var(--c-muted); }
 .task-stage::before { content: "· "; }
-.task-flags { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1-5); }
+.task-flags { display: grid; grid-template-columns: 4.5rem 4.5rem 8.5rem 5rem; justify-items: start; align-items: center; gap: var(--sp-1-5); } /* four fixed slots: blocked | late | reason | date (an absent one keeps its place, .slot-empty) */
+.slot-empty { display: block; min-height: 1px; }
 .task-flags .badge { margin: 0; }
 .task-due { font-size: var(--fs-sm); color: var(--c-muted); }
 .task-due.is-late { color: var(--c-danger-dark); font-weight: var(--fw-semibold); }
-@media (max-width: 760px) { .task-row { grid-template-columns: minmax(0, 1fr) auto; } .task-flags { grid-column: 1; grid-row: 2; } .task-open { grid-column: 2; grid-row: 1 / span 2; } }
+@media (max-width: 760px) { .task-flags { grid-template-columns: repeat(2, auto); justify-content: start; } .slot-empty { display: none; } .task-row { grid-template-columns: minmax(0, 1fr) auto; } .task-flags { grid-column: 1; grid-row: 2; } .task-open { grid-column: 2; grid-row: 1 / span 2; } }
 
 /* ---------- archive: the dashboard's list look (no card, hairline rows, 62px high) ---------- */
 .archive-year { margin-bottom: var(--sp-4); }

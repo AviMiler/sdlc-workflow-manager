@@ -45,9 +45,9 @@
         days.value = String(stored ? stored.days : rule.days);
         days.setAttribute('aria-invalid', 'false');
       });
-      const remove = h('button', { type: 'button', class: 'btn btn-small', disabled: ro, 'aria-label': 'הסרת כלל ' + (i + 1), onClick: () => { setRules(current().soonRules.filter((x, j) => j !== i)); draw('add'); } }, 'הסרה');
+      const remove = h('button', { type: 'button', class: 'btn btn-small risk-rule-remove', disabled: ro, 'aria-label': 'הסרת כלל ' + (i + 1), onClick: () => { setRules(current().soonRules.filter((x, j) => j !== i)); draw('add'); } }, 'הסרה');
       return h('div', { class: 'risk-rule-row' + (known ? '' : ' is-missing') },
-        stage, h('span', null, ' ימים לפני השחרור: '), days, ' ', remove,
+        stage, h('span', { class: 'risk-rule-days' }, days, h('span', { class: 'risk-rule-unit' }, 'ימים לפני השחרור')), remove,
         known ? null : h('p', { class: 'form-error', role: 'status' }, 'השלב אינו קיים בתבנית (או מוסתר): הכלל לא נבדק. אפשר לבחור שלב אחר או להסיר את הכלל.'));
     }
 
@@ -59,7 +59,7 @@
       const used = rules.map((x) => x.stage);
       fill(list, rules.map((r, i) => rowFor(r, i, options, used)));
       const free = options.find((x) => used.indexOf(x.id) === -1);
-      const add = h('button', { type: 'button', class: 'btn', disabled: ro || !free || rules.length >= CMP.MAX_SOON_RULES, onClick: () => { setRules(current().soonRules.concat([{ stage: free.id, days: 7 }])); draw(rules.length); } }, 'הוספת כלל');
+      const add = h('button', { type: 'button', class: 'btn btn-small', disabled: ro || !free || rules.length >= CMP.MAX_SOON_RULES, onClick: () => { setRules(current().soonRules.concat([{ stage: free.id, days: 7 }])); draw(rules.length); } }, 'הוספת כלל');
       fill(addHolder, [add, rules.length >= CMP.MAX_SOON_RULES ? h('span', { class: 'muted' }, ' הגעת למקסימום ' + CMP.MAX_SOON_RULES + ' כללים') : !free ? h('span', { class: 'muted' }, ' לכל שלב כבר יש כלל') : null]);
       const target = focus === 'add' ? add : typeof focus === 'number' ? list.children[focus] && list.children[focus].children[0] : null;
       if (target && target.focus) target.focus();
@@ -67,10 +67,10 @@
     draw();
     return h('div', { class: 'card risk-rule-card' },
       h('h3', null, 'כלל סיכון'),
-      h('p', { class: 'muted' }, 'מתי גירסה שנוצרה מהתבנית מוצגת "בסיכון". "באיחור" ו"מושהה" לא משתנים. ברירת מחדל: שדה חסום, ושחרור בעוד 7 ימים כשהשלב האחרון לא הושלם. שינוי חל מיד על כל הגירסאות של התבנית.'),
+      h('p', { class: 'muted risk-rule-hint' }, 'מתי גירסה מהתבנית מוצגת "בסיכון". שינוי חל מיד על כל גירסאות התבנית.'),
       C.checkbox('שדה חסום', current().blocked, (on) => save({ blocked: on, soonRules: current().soonRules }), ro),
       h('h4', null, 'שחרור קרוב'),
-      h('p', { class: 'muted' }, 'כלל מסמן סיכון כשהשחרור המתוכנן בטווח הימים שנקבע (0 = יום השחרור בלבד) והשלב שלו לא הושלם. כל כלל שמתקיים מספיק. בלי כללים: הקריטריון כבוי.'),
+      h('p', { class: 'muted risk-rule-hint' }, 'סיכון כשהשחרור קרוב והשלב לא הושלם (0 = יום השחרור). כלל אחד שמתקיים מספיק.'),
       list, addHolder, error);
   }
 

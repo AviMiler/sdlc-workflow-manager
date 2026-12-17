@@ -40,7 +40,7 @@ test('newStage and newItem build elements with defaults from the field-type cata
 
 test('newItem with withValue adds an empty value element, except for display-only types', () => {
   const it = T.newItem('task', { label: 'x' }, DANA, T0, { withValue: true });
-  assert.deepStrictEqual(E.contentOf(it.value), { data: {}, na: null, dueDate: null });
+  assert.deepStrictEqual(E.contentOf(it.value), { data: {}, na: null });
   assert.strictEqual(it.value.rev, 1);
   assert.strictEqual(T.newItem('heading', { label: 'h' }, DANA, T0, { withValue: true }).value, undefined);
 });

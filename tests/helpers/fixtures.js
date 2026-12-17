@@ -25,7 +25,7 @@ function item(id, type, label, over, actor, now) {
   const def = Object.assign({ type, label, help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], order: 10, config: {}, hidden: false }, rest);
   const it = { id, origin: { templateItemId: id }, def: E.newElement(def, actor || DANA, now || T0) };
   if (DISPLAY_ONLY.indexOf(type) === -1) it.access = E.newElement({ performers }, actor || DANA, now || T0);
-  if (DISPLAY_ONLY.indexOf(type) === -1) it.value = E.newElement({ data: {}, na: null, dueDate: null }, actor || DANA, now || T0);
+  if (DISPLAY_ONLY.indexOf(type) === -1) it.value = E.newElement({ data: {}, na: null }, actor || DANA, now || T0);
   return it;
 }
 

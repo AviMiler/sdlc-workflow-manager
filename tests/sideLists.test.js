@@ -190,7 +190,7 @@ test('side lists never reach progress, stage state, blocked/overdue, the release
   assert.deepStrictEqual(R.checkStatusChange(risky, 'released'), R.checkStatusChange(plain, 'released'));
   assert.deepStrictEqual(risky.stages.map((s) => CMP.stageState(s)), plain.stages.map((s) => CMP.stageState(s)));
   const dash = (doc) => D.buildDashboard([{ file: 'v.json', state: 'ok', doc }], { productName: () => 'מ', userName: (id) => id }, '2026-12-05T00:00:00Z').rows[0];
-  const pick = (r) => [r.progressPercent, r.alerts, r.alertList, r.blockedItems, r.overdueItems, r.stageStates, r.assigneeIds];
+  const pick = (r) => [r.progressPercent, r.alerts, r.alertList, r.blockedItems, r.overdueStages, r.stageStates, r.assigneeIds];
   assert.deepStrictEqual(pick(dash(risky)), pick(dash(plain)));
 });
 

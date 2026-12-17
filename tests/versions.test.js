@@ -66,13 +66,12 @@ test('the version is a deep copy: editing it never touches the template object',
   assert.strictEqual(JSON.stringify(tpl), before);
 });
 
-test('dueDate is computed from dueOffsetDays and the planned release; null otherwise; a new value holds exactly data, na and dueDate (no assignee)', () => {
+test('a new value holds exactly data and na: no per-field due date, no offset in a template field def (the target date is per stage)', () => {
   const v = make();
-  assert.deepStrictEqual(Object.keys(E.contentOf(label(v, 'Branch').value)).sort(), ['data', 'dueDate', 'na']);
-  assert.strictEqual(label(v, 'Code Freeze').value.dueDate, '2026-12-06');
-  assert.strictEqual(label(v, 'Branch').value.dueDate, null);
-  assert.strictEqual(label(make(regular(), { plannedRelease: '' }), 'Code Freeze').value.dueDate, null);
-  assert.strictEqual(label(make(emergency(), { plannedRelease: '2026-12-10' }), 'בקשת שינוי רטרואקטיבית').value.dueDate, '2026-12-12');
+  assert.deepStrictEqual(Object.keys(E.contentOf(label(v, 'Branch').value)).sort(), ['data', 'na']);
+  assert.strictEqual(label(v, 'Code Freeze').value.dueDate, undefined);
+  assert.strictEqual('dueOffsetDays' in E.contentOf(label(regular(), 'Code Freeze').def), false);
+  assert.strictEqual(v.stages.every((st) => E.contentOf(st.def).targetDate === undefined), true, 'a new version has no stage target date');
 });
 
 test('createdBy keeps only id and name even if the actor object carries more', () => {
@@ -278,7 +277,7 @@ test('applyPull adds only the selected items and leaves every existing element u
   assert.deepStrictEqual(s0.dirtyPaths(), ['item:' + added.id]);
 });
 
-test('applyPull of a whole new stage brings its fields (dueDate computed) and records origin links', () => {
+test('applyPull of a whole new stage brings its fields and records origin links', () => {
   const s = open(make());
   const { tpl, newStage } = evolvedTemplate();
   const res = V.applyPull(s, tpl, { stageIds: [newStage.id] }, DANA, T2);
@@ -287,7 +286,6 @@ test('applyPull of a whole new stage brings its fields (dueDate computed) and re
   const st = P.findStage(s.working, newStage.id);
   assert.deepStrictEqual(st.origin, { templateStageId: newStage.id });
   assert.strictEqual(st.items.length, 2);
-  assert.strictEqual(st.items[0].value.dueDate, '2026-12-17');
   assert.strictEqual(V.pullDiff(s.working, tpl).stages.length, 0);
 });
 
@@ -306,7 +304,7 @@ test('applyPull skips an item whose new stage was not selected, and honours expl
 test('summarize builds the dashboard row with names, progress, stage states and alerts', () => {
   const v = make();
   const s = open(v);
-  s.patch('item:' + label(s.working, 'Code Freeze').id + '.value', { dueDate: '2026-11-01' });
+  s.patch('stage:' + s.working.stages[0].id + '.def', { targetDate: '2026-11-01' });
   s.patch('item:' + label(s.working, 'Code Review הושלם').id + '.value', { data: { done: true } });
   const row = V.summarize(s.working, { productName: () => 'גבייה', userName: () => 'דנה' }, NOW);
   assert.deepStrictEqual(
@@ -316,7 +314,7 @@ test('summarize builds the dashboard row with names, progress, stage states and 
   assert.strictEqual(row.stageStates.length, 10);
   assert.strictEqual(row.stageStates[1].state, 'in_progress');
   assert.ok(row.progressPercent > 0);
-  assert.deepStrictEqual(row.alerts, ['שדה באיחור']);
+  assert.deepStrictEqual(row.alerts, ['שלב באיחור']);
   assert.strictEqual(row.id, v.id);
 });
 

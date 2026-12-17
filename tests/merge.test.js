@@ -297,7 +297,7 @@ test('a row added where the fresh item has no value element creates the value (i
   assert.deepStrictEqual(r.conflicts, []);
   const value = P.getAt(r.merged, 'item:itm_text0001.value');
   assert.strictEqual(value.rev, 1);
-  assert.deepStrictEqual(E.contentOf(value), { data: {}, na: null, dueDate: null });
+  assert.deepStrictEqual(E.contentOf(value), { data: {}, na: null });
   assert.strictEqual(P.getAt(r.merged, row).data.text, 'א');
   assert.deepStrictEqual(r.applied.map((a) => a.path), [row]);
 });

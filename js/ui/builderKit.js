@@ -34,15 +34,8 @@
     return h('button', { type: 'button', class: 'btn btn-ghost btn-icon b-icon-btn' + (extraClass ? ' ' + extraClass : ''), 'aria-label': label, title: label, onClick }, icon(iconName));
   }
 
-  /** @param {number|null} n dueOffsetDays @returns {string} "5 ימים לפני השחרור" style text */
-  function dueText(n) {
-    if (n === 0) return 'ביום השחרור';
-    const days = Math.abs(n) === 1 ? 'יום' : Math.abs(n) + ' ימים';
-    return n < 0 ? days + ' לפני השחרור' : days + ' אחרי השחרור';
-  }
-
   /**
-   * Chips of a field card: requirement, who performs it (positions, "כל חברי הגירסה", or the danger chip "ללא מבצעים"), the approval kind, due offset (templates), dependencies, N/A allowed, hidden.
+   * Chips of a field card: requirement, who performs it (positions, "כל חברי הגירסה", or the danger chip "ללא מבצעים"), the approval kind, dependencies, N/A allowed, hidden.
    * @param {Object} item the field (its access element is read) @param {Object} ctx app context (settings) @param {'template'|'version'} kind @returns {HTMLElement[]}
    */
   function fieldChips(item, ctx, kind) {
@@ -51,7 +44,6 @@
     if (!F.isDisplayOnly(def.type)) out.push(C.chip(REQ_TEXT[def.requirement] || def.requirement, REQ_TONE[def.requirement]));
     if (def.type === 'approval' && TEAM.approvalModeOf(item) === 'all') out.push(C.chip('אישור של כולם', 'primary'));
     if (!F.isDisplayOnly(def.type)) root.VT.ui.teamChips.specChips(ctx, item).forEach((c) => out.push(c));
-    if (kind === 'template' && typeof def.dueOffsetDays === 'number') out.push(C.chip('יעד: ' + dueText(def.dueOffsetDays), 'neutral'));
     if ((def.dependsOn || []).length) out.push(C.chip('תלוי ב-' + def.dependsOn.length + ' שדות', 'primary'));
     if (def.allowNA) out.push(C.chip('"לא רלוונטי" מותר', 'neutral'));
     if (def.hidden) out.push(C.chip('מוסתר', 'warn'));
@@ -129,5 +121,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.builderKit = { REQUIREMENTS, REQ_TEXT, GROUP_LABELS, typeInfo, typeLabel, icon, typeTile, iconBtn, dueText, fieldChips, stageChips, isInvalid, invalidCount, dropSlot, slotToIndex, showDrop, clearDrop, disableTree };
+  VT.ui.builderKit = { REQUIREMENTS, REQ_TEXT, GROUP_LABELS, typeInfo, typeLabel, icon, typeTile, iconBtn, fieldChips, stageChips, isInvalid, invalidCount, dropSlot, slotToIndex, showDrop, clearDrop, disableTree };
 })(window);

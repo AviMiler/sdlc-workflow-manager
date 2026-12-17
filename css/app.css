@@ -476,7 +476,7 @@ p { margin: 0 0 var(--sp-2); }
 .view-subtitle, .empty-state-help, .form-row > .muted { max-width: 72ch; }
 code { direction: ltr; unicode-bidi: embed; background: var(--c-surface-3); color: var(--c-text-2); padding: 1px var(--sp-1-5); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--fs-sm); }
 a { color: var(--c-primary); text-decoration: none; }
-a:hover { color: var(--c-primary-hover); text-decoration: underline; }
+a:hover { color: var(--c-primary); text-decoration: underline; }
 ::selection { background: var(--c-primary-tint-2); }
 .muted { color: var(--c-muted); }
 .ltr { direction: ltr; unicode-bidi: embed; }
@@ -565,7 +565,7 @@ a.btn, a.btn:hover { color: var(--c-text); text-decoration: none; } /* a link st
   cursor: pointer;
   white-space: nowrap;
 }
-.link-btn:hover { background: var(--c-primary-tint); }
+.link-btn:hover, a.link-btn:hover { background: var(--c-primary-tint-2); color: var(--c-primary); } /* hover never darkens the text: the tint carries it, so it stays readable in both themes */
 .command-bar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 
 /* ---------- form controls: 40px, hairline border, blue border + soft halo on focus ---------- */

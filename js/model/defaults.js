@@ -27,7 +27,7 @@
   }
 
   // ---- compact field DSL -------------------------------------------------------------------------------------------
-  /** @typedef {{label:string,type:string,req:string,role?:string|null,approvers?:string[],na?:boolean,cfg?:Object,offset?:number,help?:string}} FieldSpec  role = the performing position (default: the stage role; null = "all version members"); approvers = the positions of an approval / go-no-go field (they perform it) */
+  /** @typedef {{label:string,type:string,req:string,role?:string|null,approvers?:string[],na?:boolean,cfg?:Object,help?:string}} FieldSpec  role = the performing position (default: the stage role; null = "all version members"); approvers = the positions of an approval / go-no-go field (they perform it) */
   const f = (label, type, req, extra) => Object.assign({ label, type, req }, extra || {});
   const yesNo = () => ({ options: [{ k: 'yes', label: 'כן' }, { k: 'no', label: 'לא' }] });
   const DB_HELP = 'אם אין שינויי DB בגירסה, בחרו "לא" וסמנו "לא רלוונטי" בשאר שדות השלב.';
@@ -44,7 +44,7 @@
         ] },
         { title: 'פיתוח', role: 'dev', items: [
           f('Branch', 'text', 'warn'),
-          f('Code Freeze', 'date', 'warn', { offset: -14 }),
+          f('Code Freeze', 'date', 'warn'),
           f('Code Review הושלם', 'task', 'block'),
           f('בדיקות יחידה עוברות', 'task', 'warn', { na: true }),
           f('מספר Build סופי', 'text', 'block'),
@@ -146,7 +146,7 @@
           f('Smoke', 'checklist', 'warn', { role: 'qa', cfg: { entries: ['כניסה למערכת', 'תהליך מרכזי', 'ממשקים', 'לוגים'] } })
         ] },
         { title: 'בדיעבד (תוך 48 שעות)', role: null, items: [
-          f('בקשת שינוי רטרואקטיבית', 'link', 'warn', { offset: 2 }),
+          f('בקשת שינוי רטרואקטיבית', 'link', 'warn'),
           f('אישור CAB בדיעבד', 'approval', 'warn', { approvers: ['cab'] }),
           f('Release Notes', 'link', 'warn', { role: 'docs' }), f('תחקיר', 'textarea', 'optional')
         ] }
@@ -180,7 +180,7 @@
         const access = { performers: it.type === 'approval' || it.type === 'gonogo' ? it.approvers.slice() : role ? [role] : 'all' };
         stage.items.push(T.newItem(it.type, {
           label: it.label, help: it.help || '', requirement: it.req, allowNA: !!it.na, access,
-          dueOffsetDays: it.offset === undefined ? null : it.offset, order: (ii + 1) * 10, config: resolveConfig(it, key)
+          order: (ii + 1) * 10, config: resolveConfig(it, key)
         }, SYSTEM_ACTOR, now, { id: detId('itm', key) }));
       });
       tpl.stages.push(stage);

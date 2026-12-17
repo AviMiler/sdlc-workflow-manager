@@ -99,7 +99,7 @@
 .stage-field:last-child { border-bottom: 0; }
 .stage-empty { margin: var(--sp-4) 0; }
 .stage-pager { display: flex; justify-content: space-between; margin-top: var(--sp-3-5); font-weight: var(--fw-medium); }
-.stage.is-locked .stage-field .field-label, .stage.is-locked .stage-field .field-editor:not(.field-details) { opacity: .6; } /* the due date stays at full strength: it remains editable in a locked stage */
+.stage.is-locked .stage-field .field-label, .stage.is-locked .stage-field .field-editor { opacity: .6; }
 
 /* ---------- status icons (js/ui/statusIcon.js) ---------- */
 .si { flex: none; }
@@ -127,8 +127,7 @@
 .field-meta .history-link:hover { text-decoration: underline; }
 .dirty-note { color: var(--c-warn); font-weight: var(--fw-semibold); }
 .stale-note { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--radius-full); background: var(--c-bg-changed); color: var(--c-on-bg-changed); font-weight: var(--fw-semibold); font-size: var(--fs-xs); }
-.due-chip { color: var(--c-danger-dark); font-weight: var(--fw-semibold); }
-.dirty-note[hidden], .stale-note[hidden], .due-chip[hidden] { display: none; }
+.dirty-note[hidden], .stale-note[hidden] { display: none; }
 .field-note { margin-top: var(--sp-1-5); font-size: var(--fs-sm); line-height: 1.5; color: var(--c-warn); }
 .field-waiting { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--c-warn); }
 .field-waiting[hidden], .field-note[hidden] { display: none; }
@@ -138,9 +137,20 @@
 .field-row.bg-changed { margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); border-radius: var(--radius-lg); background: var(--bg-changed); }
 .field-row.dirty .field-mark::after { content: ""; position: absolute; inset-inline-start: -10px; top: 24px; width: 4px; height: 4px; border-radius: 50%; background: var(--c-dirty); }
 fieldset.field-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
-fieldset.field-details { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); min-width: 0; max-width: 100%; font-size: var(--fs-sm); color: var(--c-muted); }
-fieldset.field-details input { height: 28px; font-size: var(--fs-sm); padding-inline-start: var(--sp-2); }
-.na-row { margin-top: var(--sp-2); }
+/* fixed slots in a field row (the same x position in every row and in every state): the "not relevant" switch has a fixed-width slot, the reason input its own slot beside it (it keeps its place while hidden), and the meta line is a grid of fixed columns (a hidden note keeps its cell) */
+.list-row.na-row { display: grid; grid-template-columns: 9.5rem minmax(0, 24rem); align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); padding: 0; }
+.list-row.na-row > :first-child { flex: none; min-width: 0; }
+.na-row > input[hidden] { display: block; visibility: hidden; }
+.na-row > .na-cue { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); }
+.na-row > .na-cue[hidden] { display: none; }
+.field-meta { display: grid; grid-template-columns: 5.5rem 5.5rem minmax(0, 1.4fr) 4.5rem minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); justify-items: start; }
+.field-meta > * { min-width: 0; }
+.field-meta > [hidden] { display: block; visibility: hidden; }
+@container sheet (max-width: 700px) {
+  .list-row.na-row { grid-template-columns: minmax(0, 1fr); }
+  .field-meta { display: flex; flex-wrap: wrap; }
+  .field-meta > [hidden] { display: none; }
+}
 /* a field the user may not edit is data (SPEC 5.10): plain text, no frame, no cursor change, no focus ring; a locked field shows "—" */
 .field-readonly { line-height: 1.45; cursor: default; }
 .field-row.is-locked .field-readonly { color: var(--c-faint); }

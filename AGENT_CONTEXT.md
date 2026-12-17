@@ -27,6 +27,7 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 - Layout: `.sheet-host` is the only scroller (`--sheet-h`); window scroll is not used; use `VT.dom.keepScroll` / `scrollHostToTop`. Not yet checked in real Chrome (short screens, <900px, print, notebook docking).
 
 ## Last Changes
+- 2026-12-17: owner test of "שוש": target date is per stage (`stage.def.targetDate`, details drawer; no per-field `dueDate`/`dueOffsetDays`, old keys ignored), `compute.isStageOverdue`/`overdueStages`, N/A cue, list_table single-line rows, link hover, risk-rule row redesign, fixed-slot CSS. SPEC criterion 45. 1747 tests (the `archive` timezone test fails before and after). Not browser-tested.
 - 2026-12-17: risk rule now has several 'release soon' rules per template, each with its own stage ('last' or a template stage) and days (SPEC §6, criterion 42; DATA_MODEL §5; `compute.stageDoneMap`); old 3-key shape not read. 1746 tests. Not browser-tested.
 - 2026-12-17: risk rule per template instead of per system (SPEC §6, criterion 42; scoping in `docs/RISK_RULE_PER_TEMPLATE_SCOPING.md`): 'כלל סיכון' card in the template builder, live lookup via `origin.templateId`, settings systems card without the rule. 1734 tests. Not browser-tested.
 - 2026-12-14: QA report + owner decisions (`docs/QA_DECISIONS_2026-12-14.md`); merged fixes 1-2, 4, 6-32 (except 3, 5, 33), builder auto-apply, tour typing, 34/54/55 (buttons now 'שמירה'). Merged from parallel sessions: 38, 39+40 (status = lifecycle, SPEC updated), 42-45, 51-53. All QA items (36-55 except 41) merged; none browser-tested. 1721 tests. 1706 tests.
@@ -45,10 +46,6 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 3. Tour revealer: the case where the target is in a locked (non-revealable) stage/field.
 4. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 5. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
-7. Open issues from owner's test of template "שוש" (2026-12-16, not started, none approved for build yet):
-   1. `list_table` field in the version form (example: "שינויי DB", columns object/script, change type, description, script link): the row is cut off/overlapping in RTL. The link and description inputs are clipped on the left by the table's horizontal scroll, the change-type select shows a truncated value ("inction"), and the two inputs stack inside one row. Needs a layout fix.
-   2. "לא רלוונטי" toggle on a task: when on, the task must count as completed (today it does not).
-   3. Target date: not per task, only per stage, and it is set in the version details (not in the template/task).
-   4. Link hover colour is too dark (CSS).
+7. Owner to re-test template "שוש" in real Chrome (2026-12-17 fixes: list_table single-line rows, N/A cue, per-stage target date in the details drawer, link hover, risk-rule rows, fixed slots in field rows / my tasks).
 6. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
 7. Owner to try the per-template risk rule in real Chrome on M: (builder card, live health change on the dashboard / my tasks / version header) and measure dashboard load with many templates (templates/ is now read on each dashboard load, cached by lastModified).

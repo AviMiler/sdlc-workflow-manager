@@ -391,3 +391,16 @@ test('an old embed item in a version file renders as an unknown type: a note, no
   assert.strictEqual(byText(row, 'button', 'שנה כתובת'), undefined);
   assert.ok(byText(app.$('view'), 'button', 'שמירה'), 'the form is fully built');
 });
+
+test('the version details drawer has one target date input per visible stage; typing one is a pending stage-def edit', async () => {
+  const app = await H.bootSignedIn();
+  app.win.setTimeout = () => 0;
+  const doc = makeVersionDoc();
+  app.mem.put('versions/ver_stagedate.json', JSON.stringify(doc));
+  await app.VT.ui.app.ctx.nav('version', { file: 'ver_stagedate.json' });
+  await H.flush();
+  const inputs = findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'date' && /^תאריך יעד לשלב /.test(n.attrs['aria-label'] || ''));
+  assert.strictEqual(inputs.length, doc.stages.length, 'one per visible stage');
+  H.setSelect(inputs[0], '2020-01-01'); // a change event with the typed value
+  assert.strictEqual(app.VT.ui.router.hasUnsaved(), true, 'the edit is pending in the session as a stage-def change');
+});

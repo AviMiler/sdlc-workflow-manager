@@ -56,8 +56,10 @@
   function taskRow(ctx, group, t) {
     if (t.kind === 'staff') return staffRow(ctx, group, t);
     const due = t.dueDate ? VT.ui.dashboard.dmy(t.dueDate) : '';
-    const flags = [t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null, t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null,
-      h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : REASON_TEXT[t.reason] || 'לפי הצוות'), due ? h('span', { class: 'task-due tabular' + (t.overdue ? ' is-late' : '') }, due) : null];
+    // fixed slots (SPEC 5.10 layout rule): blocked | late | reason | date always sit in the same column; an absent one leaves an empty placeholder
+    const slot = (el) => el || h('span', { class: 'slot-empty', 'aria-hidden': 'true' });
+    const flags = [slot(t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null), slot(t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null),
+      h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : REASON_TEXT[t.reason] || 'לפי הצוות'), slot(due ? h('span', { class: 'task-due tabular' + (t.overdue ? ' is-late' : '') }, due) : null)];
     return h('div', { class: 'task-row' + (t.overdue || t.blocked ? ' has-alert' : '') },
       h('div', { class: 'task-main' }, h('b', { class: 'task-label' }, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('span', { class: 'task-stage' }, t.stageName)),
       h('div', { class: 'task-flags' }, flags), openBtn(ctx, group, t));

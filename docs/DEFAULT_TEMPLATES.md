@@ -19,7 +19,7 @@
 | שדה | סוג | דרישה | NA | תפקיד | הערות |
 |---|---|---|---|---|---|
 | Branch | text | W | | dev | |
-| Code Freeze | date | W | | dev | dueOffsetDays −14 |
+| Code Freeze | date | W | | dev | |
 | Code Review הושלם | task | B | | dev | |
 | בדיקות יחידה עוברות | task | W | ✓ | dev | |
 | מספר Build סופי | text | B | | dev | |
@@ -109,7 +109,7 @@
 |---|---|
 | 1. אירוע ותיקון | קישור לאירוע (link, B) · מה תוקן (textarea, B) · מי אישר טלפונית (person, B) |
 | 2. התקנה | מועד התקנה (datetime, B) · NOC עודכן (task, B) · Smoke (checklist, W) |
-| 3. בדיעבד (תוך 48 שעות) | בקשת שינוי רטרואקטיבית (link, W, dueOffsetDays +2) · אישור CAB בדיעבד (approval cab, W) · Release Notes (link, W) · תחקיר (textarea, O) |
+| 3. בדיעבד (תוך 48 שעות) | בקשת שינוי רטרואקטיבית (link, W) · אישור CAB בדיעבד (approval cab, W) · Release Notes (link, W) · תחקיר (textarea, O) |
 
 ## תבנית לדוגמה: שוש
 

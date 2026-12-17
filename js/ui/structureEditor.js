@@ -11,7 +11,7 @@
   /**
    * @typedef {Object} StructureEditorOptions
    * @property {Object} session editing session over a template or version document (session.working is what is shown)
-   * @property {'template'|'version'} kind template: fields get dueOffsetDays; version: new fields also get a value element, stages show their state
+   * @property {'template'|'version'} kind template: no value elements; version: new fields also get a value element, stages show their state
    * @property {{user:{id:string,name:string}, settings:Object, now:()=>string}} ctx app context
    * @property {boolean} [readOnly] no editing controls (newer-schema or archived files, or no permission to edit the structure)
    * @property {boolean} [rulesReadOnly] the enforcement-rules editor is read-only (defaults to readOnly; the permissions feature lets a user edit rules without editing the structure)

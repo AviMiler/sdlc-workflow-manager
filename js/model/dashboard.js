@@ -206,7 +206,7 @@
    * Whether a dashboard row belongs to a KPI tile. Only active versions (not released/cancelled) count for any tile.
    * active: any active version; blocked: a blocked field; overdue: an overdue field or a past planned date;
    * soon: planned release from today through today+7 (inclusive).
-   * @param {{status:string, plannedRelease?:string, blockedItems?:Object[], overdueItems?:Object[], pastDue?:boolean}} row
+   * @param {{status:string, plannedRelease?:string, blockedItems?:Object[], overdueStages?:Object[], pastDue?:boolean}} row
    * @param {string} kpi one of KPIS (anything else matches nothing) @param {Date|string|number} now
    * @returns {boolean}
    */
@@ -216,7 +216,7 @@
     switch (kpi) {
       case 'active': return true;
       case 'blocked': return count(row.blockedItems) > 0;
-      case 'overdue': return count(row.overdueItems) > 0 || !!row.pastDue;
+      case 'overdue': return count(row.overdueStages) > 0 || !!row.pastDue;
       case 'soon': return W.inWeek(row, now);
       default: return false;
     }
@@ -281,7 +281,7 @@
     if (Array.isArray(docOrRow.stages)) {
       const st = C.versionState(docOrRow, now);
       blocked = st.blockedItems;
-      overdue = st.overdueItems;
+      overdue = st.overdueStages;
       pastDue = st.pastDue;
       planned = docOrRow.meta.plannedRelease.value;
       const idx = TEAM.teamIndex(docOrRow);
@@ -291,7 +291,7 @@
       C.visibleStages(docOrRow).forEach((s) => C.visibleValueItems(s).forEach((i) => { typeOf[i.id] = i.def.type; }));
     } else {
       blocked = docOrRow.blockedItems || [];
-      overdue = docOrRow.overdueItems || [];
+      overdue = docOrRow.overdueStages || [];
       pastDue = !!docOrRow.pastDue;
       planned = docOrRow.plannedRelease;
       unstaffed = typeof docOrRow.unstaffed === 'number' ? docOrRow.unstaffed : 0;
@@ -359,6 +359,7 @@
       const inScope = (stage, overdue) => !currentOnly || overdue || (!!cur && cur.id === stage.id);
       const idx = TEAM.teamIndex(doc);
       C.visibleStages(doc).forEach((stage) => C.visibleValueItems(stage).forEach((item) => {
+        const stageLate = C.isStageOverdue(stage, now);
         if (item.def.type === 'list_tasks' && !C.hasValidNA(item)) {
           L.openTasksFor(item, user.id).filter((t) => inScope(stage, !!t.dueDate && t.dueDate < C.todayStr(now))).forEach((t) => out.push({
             kind: 'row', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
@@ -367,10 +368,10 @@
         }
         if (C.isItemComplete(item)) return;
         const reason = teamReason(item, idx, user);
-        if (!reason || !inScope(stage, C.isItemOverdue(item, now))) return;
+        if (!reason || !inScope(stage, stageLate)) return;
         out.push({
           kind: 'field', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
-          dueDate: (item.value && item.value.dueDate) || null, overdue: C.isItemOverdue(item, now), blocked: C.isItemBlocked(item), reason
+          dueDate: C.stageTarget(stage), overdue: stageLate, blocked: C.isItemBlocked(item), reason
         });
       }));
       SL.openTasksFor(doc, user.id).forEach((t) => out.push({

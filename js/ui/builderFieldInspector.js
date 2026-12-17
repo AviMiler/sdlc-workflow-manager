@@ -14,13 +14,13 @@
   const APPROVAL_MODES = [{ id: 'any', label: 'אישור רגיל' }, { id: 'all', label: 'אישור של כולם' }];
 
   /**
-   * @typedef {{type:string, label:string, help:string, requirement:string, allowNA:boolean, dueOffsetDays:number|null,
+   * @typedef {{type:string, label:string, help:string, requirement:string, allowNA:boolean,
    *   dependsOn:Object[], config:Object, performers:(null|'all'|string[])}} FieldDraft performers = who performs the field: null (not chosen yet), "all" (every team member) or position ids; the approval kind is config.approvalMode
    */
 
   /** @param {string} type @returns {FieldDraft} an empty draft for a new field of `type` */
   function blankDraft(type) {
-    return { type, label: '', help: '', requirement: 'warn', allowNA: false, dueOffsetDays: null, dependsOn: [], config: F.defaultConfig(type), performers: null };
+    return { type, label: '', help: '', requirement: 'warn', allowNA: false, dependsOn: [], config: F.defaultConfig(type), performers: null };
   }
 
   /**
@@ -60,7 +60,7 @@
   /** @param {FieldDraft} d @returns {Object} def props for structure.addField / patchDef */
   function toProps(d) {
     const props = { label: String(d.label || '').trim(), help: d.help || '', config: FC.clean(d.type, d.config) };
-    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA && !slotted(d), dueOffsetDays: d.dueOffsetDays, dependsOn: d.dependsOn });
+    if (!F.isDisplayOnly(d.type)) Object.assign(props, { requirement: d.requirement, allowNA: !!d.allowNA && !slotted(d), dependsOn: d.dependsOn });
     return props;
   }
 
@@ -160,9 +160,6 @@
     if (!display) {
       general.push(C.row('דרישה', C.seg(K.REQUIREMENTS, d.requirement, (v) => { d.requirement = v; }, { label: 'רמת הדרישה' })));
       general.push(performersRows(b, d));
-      if (b.kind === 'template') {
-        general.push(C.row('מועד יעד (ימים ביחס לתאריך השחרור)', C.numberInput(d.dueOffsetDays, (n) => { d.dueOffsetDays = n; }, { int: true }), 'למשל ‎-5 = חמישה ימים לפני השחרור. ריק = ללא מועד.'));
-      }
     }
     const schema = FC.schemaFor(d.type);
     const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })

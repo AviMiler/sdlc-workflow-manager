@@ -120,7 +120,6 @@ VersionTracker/
           "def": { "rev": 1, "by": {}, "at": "", "history": [],
                    "type": "date", "label": "Code Freeze", "help": "",
                    "requirement": "warn", "allowNA": false,
-                   "dueOffsetDays": null,
                    "dependsOn": [], "order": 10, "config": {}, "hidden": false },
           "access": { "rev": 1, "by": {}, "at": "", "history": [], "performers": ["dev"] }
         }
@@ -174,7 +173,7 @@ VersionTracker/
 }
 ```
 - `value.na`: `null` או `{ "reason": "..." }`.
-- `value.dueDate` (`YYYY-MM-DD`, מחושב מ־`dueOffsetDays` ביצירה, ניתן לעריכה): חלק מאלמנט ה־`item.value`. `value.assignee` הוסר (2026-12-12): האחראי נגזר מתפקידי השדה והצוות; מפתח ישן בנתונים נתעלם ממנו, בלי מיגרציה.
+- `value.dueDate` ו־`def.dueOffsetDays` הוסרו (2026-12-17): תאריך היעד הוא של שלב, `stage.def.targetDate` (`YYYY-MM-DD`, אופציונלי, בקובץ הגירסה בלבד, נערך במגירת הפרטים כעריכת `stage:<id>.def`); מפתחות ישנים בקבצים מתעלמים מהם, בלי מיגרציה. `value.assignee` הוסר (2026-12-12): האחראי נגזר מתפקידי השדה והצוות; מפתח ישן בנתונים נתעלם ממנו, בלי מיגרציה.
 - סוג שדה (`def.type`) אינו ניתן לשינוי אחרי היצירה.
 - `config.pattern` בשדה `text` משפיע על "הושלם". תלות `block` בשלב ללא שדות חובה נחשבת מתקיימת.
 - הערה חובה בדריסה (`requireNoteOnOverride`) חלה על כל סוגי האלמנטים, חוץ ממילוי ראשון של ערך ריק. היא לא חלה על תבניות (אין להן `meta`).

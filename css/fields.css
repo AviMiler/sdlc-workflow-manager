@@ -284,13 +284,26 @@
 .lw-nc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .lw-nc input[type="text"] { min-width: 200px; }
 .lw-stale { margin: 0; }
-.lw-screen { display: flex; flex-direction: column; gap: var(--sp-2); }
+.lw-screen { display: flex; flex-direction: column; gap: var(--sp-2); container-type: inline-size; }
 .lw-table td, .lw-table th { vertical-align: middle; min-width: 0; }
 .lw-table td.lw-kind-link { min-width: 220px; }
 .lw-add, .lw-foot .btn { flex: none; white-space: nowrap; }
 .lw-table td input[type="text"], .lw-table td input[type="number"], .lw-table td input[type="date"], .lw-table td input[type="datetime-local"], .lw-table td select { width: 100%; min-width: 90px; }
 .lw-table td.lw-kind-bool { width: 1%; text-align: center; }
 .lw-table td.lw-kind-number input { min-width: 70px; }
+.lw-table td.lw-kind-select, .lw-table td.lw-kind-enum { min-width: 150px; }
+.lw-table td.lw-kind-select select, .lw-table td.lw-kind-enum select { min-width: 140px; }
+/* list_table / every list field: a real table, ONE compact line per row (headers once on top); the select shows its whole value, the link cell keeps its two inputs side by side, the remove button is the small last cell. Only when the field is too narrow the table scrolls inside its own container (padding keeps both edges visible). */
+table.data.lw-table { table-layout: auto; }
+table.data.lw-table th, table.data.lw-table td { box-sizing: border-box; height: 44px; padding: 0 var(--sp-2); white-space: nowrap; }
+table.data.lw-table th:first-child, table.data.lw-table td:first-child { padding-inline-start: var(--sp-3); }
+table.data.lw-table th:last-child, table.data.lw-table td:last-child { padding-inline-end: var(--sp-3); }
+.lw-table td.lw-kind-select, .lw-table td.lw-kind-enum { min-width: 13rem; }
+.lw-table td.lw-kind-select select, .lw-table td.lw-kind-enum select { min-width: 12rem; text-overflow: clip; }
+.lw-table td.lw-kind-text:not(.lw-main) { min-width: 12rem; }
+.lw-table td.lw-kind-link { min-width: 24rem; }
+.lw-table td.lw-kind-link .link-widget, .lw-table td.lw-kind-link .link-edit, .lw-table td.lw-kind-link .link-view { flex-wrap: nowrap; width: 100%; }
+.lw-table td.lw-kind-link .link-edit input { flex: 1 1 8rem; min-width: 0; width: auto; }
 .lw-actions { width: 1%; white-space: nowrap; }
 /* QA 8: a wide table scrolls sideways INSIDE its field (the wrapper may not grow past the field), shadows on the scrolling edges show there is more, and the actions column stays in view on the inline-end edge */
 .lw-screen, .lw-screen > .table-wrap { min-width: 0; max-width: 100%; }

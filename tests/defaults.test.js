@@ -99,7 +99,7 @@ test('regular template fields match the spec table (type, requirement, NA, role,
   const unit = find(d, 'בדיקות יחידה עוברות').def;
   assert.deepStrictEqual([unit.type, unit.requirement, unit.allowNA], ['task', 'warn', true]);
   const freeze = find(d, 'Code Freeze').def;
-  assert.deepStrictEqual([freeze.type, freeze.requirement, freeze.dueOffsetDays], ['date', 'warn', -14]);
+  assert.deepStrictEqual([freeze.type, freeze.requirement, 'dueOffsetDays' in freeze], ['date', 'warn', false]);
   const bugs = find(d, 'באגים קריטיים פתוחים').def;
   assert.deepStrictEqual([bugs.type, bugs.requirement, bugs.config.mustEqual], ['number', 'block', 0]);
   assert.strictEqual(find(d, 'באגים פתוחים (סה"כ)').def.requirement, 'optional');
@@ -144,7 +144,7 @@ test('hotfix and emergency follow their tables', () => {
   assert.strictEqual(find(h, 'אישור CAB').def.requirement, 'warn');
   const e = byId('tpl_default_emergency');
   const retro = find(e, 'בקשת שינוי רטרואקטיבית').def;
-  assert.deepStrictEqual([retro.type, retro.requirement, retro.dueOffsetDays], ['link', 'warn', 2]);
+  assert.deepStrictEqual([retro.type, retro.requirement, 'dueOffsetDays' in retro], ['link', 'warn', false]);
   assert.strictEqual(find(e, 'מי אישר טלפונית').def.type, 'person');
   assert.strictEqual(find(e, 'Smoke').def.requirement, 'warn');
   assert.strictEqual(find(e, 'תחקיר').def.requirement, 'optional');

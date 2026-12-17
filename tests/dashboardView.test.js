@@ -218,7 +218,7 @@ test('my tasks: open fields I am assigned to on the version team are grouped by 
   const doc = app.mem.peek('versions/' + file);
   const item = doc.stages.map((s) => s.items).reduce((a, b) => a.concat(b)).find((i) => i.value && i.access && Array.isArray(i.access.performers) && i.access.performers.indexOf('qa') !== -1);
   assert.ok(item, 'template has a QA-performed field');
-  item.value.dueDate = '2026-11-20';
+  doc.stages.find((st) => st.items.indexOf(item) !== -1).def.targetDate = '2026-11-20';
   app.mem.put('versions/' + file, JSON.stringify(doc));
   await open(app, 'המשימות שלי');
   assert.match(viewText(app), /גרסת משימות/);

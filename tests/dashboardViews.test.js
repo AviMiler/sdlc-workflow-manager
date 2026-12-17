@@ -12,7 +12,7 @@ function row(over) {
   n += 1;
   return Object.assign({
     id: 'ver_' + n, file: 'v' + n + '.json', productId: 'p1', productName: 'גבייה', name: 'גירסה ' + n, versionNumber: '1.0.' + n, status: 'development', plannedRelease: '2027-03-01',
-    health: 'ok', unstaffed: 0, teamDamaged: false, teamMapDamaged: false, isMine: true, blockedItems: [], overdueItems: [], pastDue: false, tagIds: [], notes: '', listText: ''
+    health: 'ok', unstaffed: 0, teamDamaged: false, teamMapDamaged: false, isMine: true, blockedItems: [], overdueStages: [], pastDue: false, tagIds: [], notes: '', listText: ''
   }, over || {});
 }
 const ids = (rows) => rows.map((r) => r.versionNumber).join(',');
@@ -35,7 +35,7 @@ test('needsAttention never flags a released or cancelled version, whatever its n
 });
 
 test('needsAttention computes the health from a row that lacks it (blocked field = risk, past date = late, on hold wins)', () => {
-  const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [], overdueItems: [], pastDue: false }, over);
+  const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [], overdueStages: [], pastDue: false }, over);
   assert.strictEqual(D.needsAttention(bare({ blockedItems: [{}] }), NOW), true);
   assert.strictEqual(D.needsAttention(bare({ pastDue: true }), NOW), true);
   assert.strictEqual(D.needsAttention(bare({ pastDue: true, status: 'on_hold' }), NOW), false);
@@ -150,7 +150,7 @@ test('groupBySystem: groups in settings order, keeps row order, drops empty syst
 });
 
 test('healthOf on a row that lacks health uses the rule the row carries (riskRule), else the default', () => {
-  const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [{}], overdueItems: [], pastDue: false }, over);
+  const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [{}], overdueStages: [], pastDue: false }, over);
   assert.strictEqual(V.healthOf(bare({}), NOW), 'risk');
   assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soonRules: [{ stage: 'last', days: 7 }] } }), NOW), 'ok');
   assert.strictEqual(V.healthOf(bare({ blockedItems: [], plannedRelease: '2026-12-20', riskRule: { blocked: true, soonRules: [{ stage: 'last', days: 10 }] } }), NOW), 'risk');

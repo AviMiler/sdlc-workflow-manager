@@ -64,7 +64,7 @@ test('a non-editor sees every representative type as text: no input, select, but
   assert.match(text('שדה אישור'), /אושר/);
   assert.match(text('שדה החלטה'), /QA: Go/);
   assert.match(text('שדה החלטה'), /: ממתין/);
-  assert.match(textOf(rowOf(app, 'שדה טקסט')), /יעד: — · אחראי: —/);
+  assert.match(textOf(rowOf(app, 'שדה טקסט')), /אחראי: —/);
 });
 
 test('an empty value is a dash, for every representative type', async () => {
@@ -87,12 +87,13 @@ test('a due date and the responsible people (derived from the team positions of 
   await H.flush();
   const planning = findAll(rowOf(app, 'שדה טקסט'), (n) => n.className === 'field-planning-ro')[0];
   assert.ok(planning);
-  assert.match(textOf(planning), /^יעד: 30\/12\/2026 · אחראי: /);
+  assert.match(textOf(planning), /^אחראי: /);
+  assert.doesNotMatch(textOf(planning), /יעד|30\/12\/2026/, 'a legacy field dueDate is ignored, no per-field date is shown');
   assert.ok(textOf(planning).indexOf(DANA.name) !== -1 || textOf(planning).indexOf(DANA.id) !== -1, 'the holder of the dev position: ' + textOf(planning));
   assert.ok(textOf(planning).indexOf(YOSI.id) === -1 && textOf(planning).indexOf(YOSI.name) === -1, 'the stale key names nobody');
 });
 
-test('an editor gets only the due date input in the planning box (no person picker); the responsible people are text beside it', async () => {
+test('an editor gets no input in the planning line (no date, no person picker): the responsible people are plain text', async () => {
   const app = await H.bootSignedIn();
   app.win.setTimeout = () => 0;
   const doc = makeVersionDoc();
@@ -101,20 +102,20 @@ test('an editor gets only the due date input in the planning box (no person pick
   app.mem.put('versions/' + VFILE, JSON.stringify(doc));
   await app.VT.ui.app.ctx.nav('version', { file: VFILE });
   await H.flush();
-  const box = findAll(rowOf(app, 'שדה טקסט'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0];
-  assert.ok(box, 'the user performs the field, so the planning box is editable');
-  assert.deepStrictEqual(findAll(box, (n) => n.tag === 'select').length, 0);
-  assert.deepStrictEqual(H.inputs(box).map((n) => n.attrs.type), ['date']);
+  const box = findAll(rowOf(app, 'שדה טקסט'), (n) => n.className === 'field-planning-ro')[0];
+  assert.ok(box, 'the planning line is text for everyone');
+  assert.deepStrictEqual(findAll(box, (n) => n.tag === 'select' || n.tag === 'input').length, 0);
+  assert.strictEqual(findAll(rowOf(app, 'שדה טקסט'), (n) => n.tag === 'input' && n.attrs.type === 'date').length, 0, 'no per-field date input');
   assert.match(textOf(box), /אחראי: /);
   assert.ok(textOf(box).indexOf(app.VT.ui.app.ctx.user.name) !== -1 || textOf(box).indexOf(app.VT.ui.app.ctx.user.id) !== -1, textOf(box));
 });
 
-test('editors see the editors as before: inputs, a fieldset, vote buttons, planning inputs', async () => {
+test('editors see the editors as before: inputs, a fieldset, vote buttons, no per-field date input', async () => {
   const app = await open(true, false);
   const text = rowOf(app, 'שדה טקסט');
   assert.ok(findAll(text, (n) => n.tag === 'fieldset' && n.className === 'field-editor').length === 1);
   assert.ok(H.inputs(text).some((n) => n.attrs.type === 'text'));
-  assert.ok(findAll(text, (n) => n.tag === 'fieldset' && /field-details/.test(n.className)).length === 1);
+  assert.strictEqual(findAll(text, (n) => n.tag === 'input' && n.attrs.type === 'date').length, 0, 'no per-field date input');
   assert.ok(findAll(rowOf(app, 'שדה החלטה'), (n) => n.tag === 'button' && textOf(n) === 'Go').length >= 1);
   assert.doesNotMatch(String(text.className), /is-readonly/);
 });

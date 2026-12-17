@@ -132,7 +132,7 @@ test('field rows: the value editors and the due date are disabled for a user who
   assert.ok(readOnlyData(fieldRow(notMember, 'Branch')), 'an "all members" field needs a place on the team');
   const no = await openA1(['template.view']);
   assert.ok(on(editorOf(fieldRow(no, 'Branch'))), 'there is no version.fill any more: the team decides');
-  assert.ok(findAll(fieldRow(no, 'Branch'), (n) => n.tag === 'fieldset' && /field-details/.test(n.className))[0], 'planning inputs for an editor');
+  assert.ok(findAll(fieldRow(no, 'Branch'), (n) => n.className === 'field-planning-ro')[0], 'the responsible people line, as text, for an editor');
   assert.ok(!findAll(fieldRow(notMember, 'Branch'), (n) => n.tag === 'fieldset' || n.tag === 'input' || n.tag === 'select').length, 'a non-editor sees no controls, the due date and the responsible people included');
 });
 

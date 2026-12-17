@@ -9,7 +9,7 @@
 | `requirement` | `block` / `warn` / `optional` (SPEC §5.5) |
 | `allowNA` | מותר לסמן "לא רלוונטי" עם סיבה |
 | `performers` | **(`item.access`, חובה בכל שדה שאינו לתצוגה בלבד; v3)** `"all"` (כל חברי הגירסה) או רשימת תפקידים. מי ממלא, מאשר או מצביע נקבע לפי השיבוץ בצוות הגירסה (DATA_MODEL §11, SPEC §5.2ב). `ownerRole` ו־`responsible` / `approvers` לא קיימים עוד |
-| `dueOffsetDays` | בתבנית: מספר ימים ביחס לתאריך השחרור (למשל −5). בגירסה מחושב ל־`dueDate`, שניתן לעריכה |
+| ~~`dueOffsetDays`~~ | הוסר 2026-12-17: אין תאריך יעד לשדה; תאריך יעד הוא של שלב (`stage.def.targetDate`, SPEC §6) |
 | `dependsOn` | `[{ itemId, mode: "block"|"warn" }]` |
 | `order`, `hidden` | סדר והסתרה |
 | `config` | הגדרות ייחודיות לסוג |

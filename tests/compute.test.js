@@ -14,6 +14,10 @@ function setValue(doc, itemId, content, entries) {
   const f = P.findItem(doc, itemId);
   f.item.value = Object.assign(E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, content), DANA, T0), entries ? { entries } : {});
 }
+const setTarget = (doc, stageIdx, targetDate) => {
+  const s = doc.stages[stageIdx];
+  s.def = E.applyChange(s.def, Object.assign(E.contentOf(s.def), { targetDate }), DANA, T0, '');
+};
 const setDef = (doc, itemId, patch) => {
   const f = P.findItem(doc, itemId);
   f.item.def = E.applyChange(f.item.def, Object.assign(E.contentOf(f.item.def), patch), DANA, T0, '');
@@ -64,17 +68,29 @@ test('a not-relevant mark never counts on a decision counted per position (go/no
   assert.strictEqual(C.hasValidNA(P.findItem(doc, 'itm_appr0001').item), true, 'a plain approval still honours NA');
 });
 
-test('item overdue: has a past dueDate and is not complete', () => {
+test('stage overdue: a past targetDate and the stage is not done; today is not late; a done or hidden stage never is; a malformed date is ignored', () => {
   const doc = makeVersionDoc();
-  const it = () => P.findItem(doc, 'itm_task0001').item;
-  setValue(doc, 'itm_task0001', { dueDate: '2026-11-30' });
-  assert.strictEqual(C.isItemOverdue(it(), NOW), true);
-  setValue(doc, 'itm_task0001', { dueDate: '2026-12-01' });
-  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
-  setValue(doc, 'itm_task0001', { dueDate: '2026-11-01', data: { done: true } });
-  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
-  setValue(doc, 'itm_task0001', { dueDate: null });
-  assert.strictEqual(C.isItemOverdue(it(), NOW), false);
+  const st = () => doc.stages[0];
+  setTarget(doc, 0, '2026-11-30');
+  assert.strictEqual(C.isStageOverdue(st(), NOW), true);
+  setTarget(doc, 0, '2026-12-01');
+  assert.strictEqual(C.isStageOverdue(st(), NOW), false);
+  setTarget(doc, 0, 'soon');
+  assert.strictEqual(C.stageTarget(st()), null);
+  assert.strictEqual(C.isStageOverdue(st(), NOW), false);
+  setTarget(doc, 0, '2026-11-01');
+  assert.strictEqual(C.stageTarget(st()), '2026-11-01');
+  setDef(doc, 'itm_task0001', { requirement: 'block' });
+  setValue(doc, 'itm_task0001', { data: { done: true } });
+  doc.stages[0].items.filter((i) => i.id !== 'itm_task0001').forEach((i) => setDef(doc, i.id, { hidden: true }));
+  assert.strictEqual(C.stageState(st()), 'done');
+  assert.strictEqual(C.isStageOverdue(st(), NOW), false, 'a done stage is not late');
+  setTarget(doc, 0, null);
+  assert.strictEqual(C.stageTarget(st()), null);
+  const old = P.findItem(doc, 'itm_text0001');
+  setValue(doc, 'itm_text0001', { dueDate: '2020-01-01' });
+  assert.strictEqual(C.versionState(doc, NOW).overdueStages.length, 0, 'an old field dueDate key is ignored');
+  assert.ok(old);
 });
 
 test('isCounted: visible value items that are block or warn only', () => {
@@ -145,13 +161,13 @@ test('progress of a version with nothing countable is 0 percent', () => {
   assert.deepStrictEqual(C.versionProgress(doc), { done: 0, total: 0, percent: 0 });
 });
 
-test('versionState reports blocked and overdue fields and a passed planned date', () => {
+test('versionState reports blocked fields, late stages and a passed planned date', () => {
   const doc = makeVersionDoc();
   setValue(doc, 'itm_appr0001', { data: { decision: 'rejected' } });
-  setValue(doc, 'itm_task0001', { dueDate: '2026-11-01' });
+  setTarget(doc, 0, '2026-11-01');
   const st = C.versionState(doc, NOW);
   assert.deepStrictEqual(st.blockedItems.map((b) => b.itemId), ['itm_appr0001']);
-  assert.deepStrictEqual(st.overdueItems.map((b) => b.itemId), ['itm_task0001']);
+  assert.deepStrictEqual(st.overdueStages.map((b) => b.stageId), ['stg_aaaaaaaa']);
   assert.strictEqual(st.pastDue, false);
   assert.strictEqual(st.hasAlert, true);
   assert.deepStrictEqual(st.stages.map((s) => s.state), ['blocked', 'not_started']);

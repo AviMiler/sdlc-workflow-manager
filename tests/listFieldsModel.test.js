@@ -93,9 +93,10 @@ test('a counted open high-risk row makes the field and its stage blocked; closin
   assert.strictEqual(C.isItemBlocked(listOf(na)), false);
 });
 
-test('overdue works on a list field like on any field: dueDate on the field value, not complete', () => {
-  const doc = docWith('list_text', {}, {}, { dueDate: '2026-12-01' });
-  assert.strictEqual(C.isItemOverdue(listOf(doc), NOW), true);
+test('a list field is late with its stage: the stage target date passed and the list not complete', () => {
+  const doc = docWith('list_text', {}, {});
+  doc.stages[0].def = E.applyChange(doc.stages[0].def, Object.assign(E.contentOf(doc.stages[0].def), { targetDate: '2026-12-01' }), { id: 'usr_dana0001', name: 'דנה' }, '2026-12-01T00:00:00.000Z', '');
+  assert.strictEqual(C.isStageOverdue(doc.stages[0], NOW), true);
 });
 
 // ---------- config schema ----------

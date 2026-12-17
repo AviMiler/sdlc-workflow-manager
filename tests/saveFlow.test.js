@@ -78,7 +78,7 @@ test('same field: the dialog gets who/when/why and both values; choosing mine wi
   assert.strictEqual(r.status, 'saved');
   const c = env.calls.conflicts[0][0];
   assert.strictEqual(c.path, TEXT);
-  assert.deepStrictEqual(c.mine, { data: { text: 'mine' }, na: null, dueDate: null });
+  assert.deepStrictEqual(c.mine, { data: { text: 'mine' }, na: null });
   assert.deepStrictEqual(c.theirs.data, { text: 'theirs' });
   assert.deepStrictEqual(c.by, DANA);
   assert.strictEqual(c.note, 'כי כך');

@@ -72,10 +72,16 @@
     return !!(item.value && (item.value.na || item.value.noContent)) || F.isFilled(item);
   }
 
-  /** @param {Item} item @param {Date|string|number} now @returns {boolean} has a dueDate before today and is not complete */
-  function isItemOverdue(item, now) {
-    const due = item.value && item.value.dueDate;
-    return !!due && due < todayStr(now) && !isItemComplete(item);
+  /** @param {Stage} stage @returns {string|null} the stage's target date (def.targetDate, "YYYY-MM-DD", set in the version details), or null when missing or malformed */
+  function stageTarget(stage) {
+    const t = stage && stage.def && stage.def.targetDate;
+    return typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null;
+  }
+
+  /** @param {Stage} stage @param {Date|string|number} now @returns {boolean} visible stage whose target date passed and which is not done (SPEC §6: a stage is late) */
+  function isStageOverdue(stage, now) {
+    const t = stageTarget(stage);
+    return !!t && t < todayStr(now) && stageState(stage) !== 'done' && stageState(stage) !== 'hidden';
   }
 
   /** @param {Item} item @returns {boolean} visible, has a value, and is block/warn (counts in stage-done and progress) */
@@ -135,19 +141,19 @@
    * Everything the dashboard needs about one version. `stages` lists every stage with its state.
    * @param {Object} doc version document
    * @param {Date|string|number} now
-   * @returns {{progress:Object, stages:{id:string,title:string,state:StageState}[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, hasAlert:boolean}}
+   * @returns {{progress:Object, stages:{id:string,title:string,state:StageState}[], blockedItems:Object[], overdueStages:Object[], pastDue:boolean, hasAlert:boolean}}
    */
   function versionState(doc, now) {
     const blockedItems = [];
-    const overdueItems = [];
+    const overdueStages = [];
     const stages = (doc.stages || []).map((s) => {
       const state = stageState(s);
       if (state !== 'hidden') {
         visibleValueItems(s).forEach((i) => {
           const ref = { stageId: s.id, itemId: i.id, label: i.def.label };
           if (isItemBlocked(i)) blockedItems.push(ref);
-          if (isItemOverdue(i, now)) overdueItems.push(ref);
         });
+        if (isStageOverdue(s, now)) overdueStages.push({ stageId: s.id, itemId: null, label: s.def.title, targetDate: stageTarget(s) });
       }
       return { id: s.id, title: s.def.title, state };
     });
@@ -155,8 +161,8 @@
     const status = doc.meta && doc.meta.status && doc.meta.status.value;
     const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status);
     return {
-      progress: versionProgress(doc), stages, blockedItems, overdueItems, pastDue,
-      hasAlert: blockedItems.length > 0 || overdueItems.length > 0 || pastDue
+      progress: versionProgress(doc), stages, blockedItems, overdueStages, pastDue,
+      hasAlert: blockedItems.length > 0 || overdueStages.length > 0 || pastDue
     };
   }
 
@@ -251,12 +257,12 @@
   function healthOfDoc(doc, now, rule) {
     const st = versionState(doc, now);
     return versionHealth({
-      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, stageDone: stageDoneMap(doc)
+      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueStages.length, stageDone: stageDoneMap(doc)
     }, now, rule);
   }
 
   const api = {
-    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
+    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, stageTarget, isStageOverdue, isCounted,
     visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
     DEFAULT_RISK_RULE, MAX_SOON_DAYS, MAX_SOON_RULES, isRiskRule, riskRuleOrDefault
   };

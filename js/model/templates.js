@@ -49,7 +49,7 @@
   /**
    * A new field. Config starts from the type's defaults (props.config overrides keys). With opts.withValue (versions) a
    * value element is created, except for display-only types.
-   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, dueOffsetDays, dependsOn, order, config, hidden, access (content of the field's own `access` element: {performers: "all"|position ids}; ignored for display-only types)
+   * @param {string} type field type id @param {Object} props label, help, requirement, allowNA, dependsOn, order, config, hidden, access (content of the field's own `access` element: {performers: "all"|position ids}; ignored for display-only types)
    * @param {Actor} actor @param {string} now @param {{rng?:()=>number, id?:string, withValue?:boolean}} [opts]
    * @returns {Item}
    * @throws {Error} for an unknown type
@@ -60,13 +60,13 @@
     const display = F.isDisplayOnly(type);
     const def = {
       type, label: props.label || '', help: props.help || '', requirement: display ? 'optional' : props.requirement || 'warn',
-      allowNA: !!props.allowNA, dueOffsetDays: props.dueOffsetDays === undefined ? null : props.dueOffsetDays,
+      allowNA: !!props.allowNA,
       dependsOn: props.dependsOn || [], order: props.order === undefined ? 10 : props.order,
       config: Object.assign(F.defaultConfig(type), props.config || {}), hidden: !!props.hidden
     };
     const item = { id: o.id || IDS.newId('itm', o.rng), def: E.newElement(def, actor, now) };
     if (props.access && !display) item.access = E.newElement(props.access, actor, now);
-    if (o.withValue && !display) item.value = E.newElement({ data: {}, na: null, dueDate: null }, actor, now);
+    if (o.withValue && !display) item.value = E.newElement({ data: {}, na: null }, actor, now);
     return item;
   }
 

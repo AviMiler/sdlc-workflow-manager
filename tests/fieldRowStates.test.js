@@ -8,7 +8,7 @@ const E = require('../js/core/elements.js');
 const { makeVersionDoc, item, DANA, T0 } = require('./helpers/fixtures.js');
 
 const VFILE = 'ver_rowstates.json';
-const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null, dueDate: null }, value), DANA, T0); return it; };
+const withValue = (it, value) => { it.value = E.newElement(Object.assign({ data: {}, na: null }, value), DANA, T0); return it; };
 
 async function open(items) {
   const app = await H.bootSignedIn();
@@ -54,5 +54,18 @@ test('the "לא רלוונטי" switch is offered on a plain field but never on 
   assert.strictEqual(naSwitch(rowOf(app, 'אישור יחיד')).length, 1, 'approval of kind "any" is not slotted');
   assert.strictEqual(naSwitch(rowOf(app, 'החלטה')).length, 0, 'go/no-go');
   assert.strictEqual(naSwitch(rowOf(app, 'אישור לכל התפקידים')).length, 0, 'approval of kind "all"');
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
+test('"לא רלוונטי" on: the cue says the task counts only once a reason is typed, and it goes away with the reason; no reason keeps its fixed slot while hidden', async () => {
+  const app = await open([item('itm_text0001', 'text', 'שדה רגיל', { allowNA: true })]);
+  const row = rowOf(app, 'שדה רגיל');
+  const cue = () => findAll(row, (n) => /(^| )na-cue( |$)/.test(n.className))[0];
+  assert.ok(cue().hidden, 'off: no cue');
+  H.setChecked(checkbox(row), true);
+  assert.strictEqual(cue().hidden, false, 'on, no reason: the cue is shown');
+  assert.match(textOf(cue()), /רק אחרי שתוזן סיבה/);
+  H.typeInto(findAll(row, (n) => n.tag === 'input' && n.attrs['aria-label'] === 'סיבת "לא רלוונטי"')[0], 'אין צורך');
+  assert.strictEqual(cue().hidden, true, 'a reason typed: the cue is gone');
   assert.deepStrictEqual(app.errorToasts(), []);
 });

@@ -243,12 +243,10 @@ test('healthOfDoc with per-stage rules: a rule on the test stage fires while it 
 
 // ---------- healthOfDoc ----------
 
-test('healthOfDoc reads the version state: an overdue field makes it late', () => {
+test('healthOfDoc reads the version state: a late stage (target date passed, not done) makes it late', () => {
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [task('itm_a0000001')]]]);
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'ok');
-  const d = item('itm_d0000001', 'task', 'פרט', { requirement: 'block' });
-  d.value = E.applyChange(d.value, { data: {}, na: null, dueDate: '2026-12-01' }, DANA, T1, '');
-  doc.stages[0].items.push(d);
+  doc.stages[0].def = E.applyChange(doc.stages[0].def, Object.assign(E.contentOf(doc.stages[0].def), { targetDate: '2026-12-01' }), DANA, T1, '');
   assert.strictEqual(C.healthOfDoc(doc, NOW), 'late');
 });
 

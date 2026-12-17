@@ -101,22 +101,18 @@ test('a go/no-go or an "all" approval value cannot carry a not-relevant mark or 
   itemOf(doc, 'itm_appr0001').def.config = {};
   assert.deepStrictEqual(bad('itm_appr0001', na), [], 'a plain approval keeps its NA');
   itemOf(doc, 'itm_appr0001').def.config = { approvalMode: 'all' };
-  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null, dueDate: '2026-12-31' }), [], 'a due date alone is fine');
+  assert.deepStrictEqual(bad('itm_gng00001', { data: {}, na: null }), [], 'an empty value is fine');
   const withNa = { def: { type: 'gonogo', label: 'x', config: { rule: 'all' } }, access: el({ performers: ['qa', 'dba'] }), value: Object.assign(E.newElement({ data: {}, na: { reason: 'x' }, dueDate: null }, DANA, T0), {}) };
   assert.strictEqual(run({ 'item:itm_new00001': added(withNa) }).invalid.length, 1, 'a new go/no-go cannot be added already marked not relevant');
 });
 
-test('the planning exception covers the due date only: a value write that changes just dueDate also accepts the version manager; any other change (data, na, a new assignee key) needs the performer tier alone', () => {
+test('a field value write needs the performer tier alone: the manager has no planning exception any more (the target date is per stage, a stage-def edit)', () => {
   const doc = fresh();
   const textItem = doc.stages[0].items.find((i) => i.id === 'itm_text0001');
   const tiersOf = (content) => only(run({ 'item:itm_text0001.value': d(content) }, doc), 'item:itm_text0001.value').anyOf.map((a) => a.tier);
   const stored = E.contentOf(textItem.value);
-  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31' })), ['perform', 'manager'], 'only the due date changed');
-  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31', data: { text: 'x' } })), ['perform'], 'data changed too');
-  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31', na: { reason: 'x' } })), ['perform'], 'na changed too');
-  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { assignee: 'usr_other001' })), ['perform'], 'the manager can no longer set an assignee: the key is not planning data');
-  textItem.value = el({ data: {}, na: null, dueDate: null, assignee: 'usr_stale0001' });
-  assert.deepStrictEqual(tiersOf({ data: {}, na: null, dueDate: '2026-12-31', assignee: 'usr_stale0001' }), ['perform', 'manager'], 'a stored legacy assignee that stays as it is does not block a due-date change');
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { dueDate: '2026-12-31' })), ['perform'], 'an old dueDate key is not planning data any more');
+  assert.deepStrictEqual(tiersOf(Object.assign({}, stored, { data: { text: 'x' } })), ['perform']);
 });
 
 test('a stage has no access list in any file: stage:<id>.access is invalid', () => {

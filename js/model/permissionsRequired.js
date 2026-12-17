@@ -161,16 +161,7 @@
       return;
     }
     const alts = [tier('perform', { spec, team: TI })];
-    // the due date of a field is planning data: the version manager may set it even when not a performer (nothing else in the value)
-    if (p.kind === 'itemValue' && f && onlyPlanningChanged(f.item.value, entry && entry.newContent)) alts.push(tier('manager', { scope: V }));
     res.requirements.push({ path, anyOf: alts });
-  }
-
-  /** @returns {boolean} the new value differs from the stored one in dueDate only (a stored legacy assignee key that stays as it is does not count) */
-  function onlyPlanningChanged(oldV, newV) {
-    if (!isPlain(newV)) return false;
-    const strip = (v) => { const c = Object.assign({}, isPlain(v) ? v : {}); delete c.dueDate; return Object.keys(c).filter((k) => c[k] !== null && c[k] !== undefined).sort().map((k) => [k, c[k]]); };
-    return E.contentEquals(strip(isPlain(oldV) ? E.contentOf(oldV) : {}), strip(newV));
   }
 
   function versionPath(res, path, p, entry, fresh, dirty, ctx, V, TI) {
