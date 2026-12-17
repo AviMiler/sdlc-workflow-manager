@@ -28,3 +28,4 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-17 — Extra field config limited: only select has config (options); no placeholder/pattern/rows options (alternatives: pass the builder's full per-type config)
 - 2026-12-17 — The summary has no "open" TFS counters (no TFS yet) and links each card to its tab; not shown in print/CSV/health/my tasks/search, like every component
 
+- 2026-12-17 — Owner checked component library 1א, 1ב and phase 2 in Chrome: OK (criteria 47-49)
