@@ -104,6 +104,8 @@
   async function navigate(name, params, mode) {
     const render = router.getView(name);
     if (!render) { toast.show('error', 'מסך לא קיים: ' + name); return false; }
+    const why = gate();
+    if (why) { showGate(why); return true; } // also reached from the address bar and back/forward
     if (router.hasUnsaved() && !(await confirmLeave())) return false;
     runCleanup();
     const token = ++state.token;
@@ -113,6 +115,7 @@
     state.name = name;
     state.params = params || {};
     VT.ui.topbar.render(ctx, name, state.params);
+    refreshRequests();
     try {
       const cleanup = await render(container, ctx, params || {});
       if (token !== state.token) { if (typeof cleanup === 'function') cleanup(); return true; } // a newer navigation owns the hash
@@ -164,6 +167,8 @@
    * @param {string} hash @param {'replace'|'none'} mode @returns {Promise<boolean>} false when the user declined to leave unsaved edits
    */
   async function openHash(hash, mode) {
+    const why = gate();
+    if (why) { showGate(why); return true; }
     const route = VT.ui.routeHash.parseHash(hash);
     let problem = null;
     if (hash && hash !== '#' && hash !== '#/' && !route) problem = 'כתובת לא תקינה, נפתח הדשבורד';
@@ -186,27 +191,44 @@
     await ctx.reloadAccess();
   };
 
-  /** @returns {boolean} true when permissions are enforced and the signed-in user's registration still waits for approval (they hold no permission object yet) */
-  function isPending() {
+  /** @returns {'pending'|'rejected'|null} why the signed-in user gets no screen (identity.gateOf) */
+  function gate() {
     const rec = ctx.user && ctx.usersDoc && ctx.usersDoc.users ? ctx.usersDoc.users[ctx.user.id] : null;
-    return !!rec && ctx.access.enforcement === 'on' && VT.users.statusOf(rec) === 'pending';
+    return VT.identity.gateOf(rec, ctx.access.enforcement);
   }
 
-  /** Shows the waiting screen instead of the app. */
-  function showPending() {
+  /** Shows the waiting / rejected screen instead of the app: no view, rail or Ctrl+K palette stays behind. */
+  function showGate(why) {
+    runCleanup();
+    state.token++; // a view still loading must not paint over the screen
+    VT.ui.palette.close();
+    VT.ui.palette.bind(null);
     VT.ui.topbar.clear();
-    VT.ui.identity.renderPending($('view'), ctx);
+    VT.ui.identity.renderGate($('view'), ctx, why);
   }
 
-  /** Waiting screen "check again": reloads users and permissions; when approved, opens the app. @returns {Promise<boolean>} false while still pending */
+  /** "Check again" and "send again": reloads users and permissions, then shows the gate screen or opens the app. @returns {Promise<'pending'|'rejected'|null>} what still holds the user */
   ctx.recheckPending = async function recheckPending() {
     await ctx.reloadConfig();
-    if (isPending()) return false;
+    const why = gate();
+    if (why) { showGate(why); return why; }
     showReadOnlyBanner();
     await openHash(currentHash(), 'replace');
     afterFirstOpen();
-    return true;
+    return null;
   };
+
+  /** Keeps a permissions manager's count of waiting requests current: re-reads the users file in the background and repaints the rail. */
+  async function refreshRequests() {
+    if (!ctx.access.objects.includes('permissions.manage')) return;
+    const before = ctx.usersDoc;
+    try {
+      const r = await ctx.store.readJson('config/users.json');
+      if ((r.state !== 'ok' && r.state !== 'newer') || ctx.usersDoc !== before) return; // a save in between is newer than this read
+      ctx.setUsersDoc(r.doc);
+      VT.ui.topbar.paintRequests(ctx);
+    } catch (e) { /* the number stays as last loaded */ }
+  }
 
   ctx.editRoles = () => VT.ui.identity.editRoles(ctx);
   ctx.switchUser = async () => {
@@ -214,8 +236,10 @@
     VT.ui.topbar.clear();
     await VT.ui.identity.switchUser(ctx, $('view'));
     await ctx.reloadAccess();
-    if (isPending()) { showPending(); return; }
+    const why = gate();
+    if (why) { showGate(why); return; }
     await ctx.nav('dashboard');
+    afterFirstOpen();
   };
   ctx.changeFolder = async () => {
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת תיקייה.'); return; }
@@ -264,7 +288,8 @@
     ctx.user = await VT.ui.identity.ensureUser(ctx, $('view'));
     await ctx.reloadAccess();
     showReadOnlyBanner();
-    if (isPending()) { showPending(); return; }
+    const why = gate();
+    if (why) { showGate(why); return; }
     await openHash(currentHash(), 'replace');
     afterFirstOpen();
   }

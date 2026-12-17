@@ -261,6 +261,7 @@
     const changed = changedKeys(E.contentOf(existing), c);
     if (uid === actorId && existing.status === 'provisioned' && changed.length === 1 && changed[0] === 'status' && c.status === 'active') exempt('claim');
     else if (uid === actorId && U.statusOf(existing) === 'active' && !existing.hidden && changed.every((k) => k === 'name')) exempt('own-name');
+    else if (uid === actorId && existing.status === 'rejected' && !existing.hidden && c.status === 'pending' && c.rejectReason === undefined && changed.every((k) => k === 'status' || k === 'rejectReason')) exempt('resend-request');
     else res.requirements.push({ path, anyOf: [alt('permissions.manage', null)] });
   }
 

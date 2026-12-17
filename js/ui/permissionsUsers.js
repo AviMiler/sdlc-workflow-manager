@@ -1,4 +1,4 @@
-// Permissions screen, "משתמשים" tab: the users card (search, status filter with counts, rows with chips, approve/reject, "more" menu for editing positions and direct roles, hide) and the pre-provisioning dialog.
+// Permissions screen, "משתמשים" tab: the users card (search, status filter with counts, rows with chips, approve/reject (with an optional reason), "more" menu for editing positions and direct roles, hide) and the pre-provisioning dialog.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -13,7 +13,7 @@
   const modal = VT.ui.modal;
   const toast = VT.ui.toast;
 
-  const FILTERS = [{ id: 'all', label: 'הכול' }, { id: 'active', label: 'פעילים' }, { id: 'pending', label: 'ממתינים לאישור' }, { id: 'provisioned', label: 'הוקמו מראש' }, { id: 'hidden', label: 'מוסתרים' }];
+  const FILTERS = [{ id: 'all', label: 'הכול' }, { id: 'active', label: 'פעילים' }, { id: 'pending', label: 'ממתינים לאישור' }, { id: 'provisioned', label: 'הוקמו מראש' }, { id: 'rejected', label: 'נדחו' }, { id: 'hidden', label: 'מוסתרים' }];
   const HEAD = ['משתמש', 'ת״ז', 'סטטוס', 'תפקידים', 'רולים ישירים', 'הרשאות אפקטיביות', ''];
   const matches = (filter, u) => (filter === 'hidden' ? u.hidden : !u.hidden && (filter === 'all' || u.status === filter));
 
@@ -62,8 +62,16 @@
       const el = elOf(id);
       const chosen = (el.requestedPositions || []).filter((p) => positions.some((x) => x.id === p));
       const ok = await modal.open({ title: 'אישור משתמש: ' + el.name, body: [h('p', { class: 'muted' }, 'התפקידים שביקש מסומנים. אפשר לשנות לפני האישור.'), checkGroup(positions, chosen)],
-        buttons: [{ label: 'אישור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }] });
+        buttons: [{ label: 'אישור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+        validate: (v) => (v === 'ok' && positions.length && !chosen.length ? I.errorText('roles') : null) });
       if (ok === 'ok') setUser(id, U.approveContent(el, chosen));
+    };
+    const reject = async (id) => {
+      const el = elOf(id);
+      let reason = '';
+      const ok = await modal.open({ title: 'דחיית בקשה: ' + el.name, body: C.row('סיבת הדחייה (לא חובה)', C.textarea('', (v) => { reason = v; }, { rows: '3' }), 'תוצג למי ששלח את הבקשה.'),
+        buttons: [{ label: 'דחיית הבקשה', kind: 'danger', value: 'ok' }, { label: 'ביטול', value: null }] });
+      if (ok === 'ok') setUser(id, U.rejectContent(el, reason));
     };
     const edit = async (id) => {
       const el = elOf(id);
@@ -85,17 +93,18 @@
     const row = (u) => {
       const el = elOf(u.id);
       const objects = PERM.effectiveObjects(PERM.userRecord(env.users(), u.id), env.perms());
-      const requested = u.status === 'pending' ? (el.requestedPositions || []).map(nameOfPosition) : [];
+      const requested = u.status === 'pending' || u.status === 'rejected' ? (el.requestedPositions || []).map(nameOfPosition) : [];
       const direct = (el.directRoles || []).map(nameOfRole);
       const pending = u.status === 'pending' && !u.hidden;
+      const approvable = pending || (u.status === 'rejected' && !u.hidden);
       return h('tr', { class: u.hidden ? 'is-hidden' : '', dataset: { search: u.name + ' ' + u.maskedId } },
-        h('td', null, K.person(u.name)), h('td', { class: 'ltr perm-id' }, u.maskedId), h('td', null, K.statusChip(u.status, u.hidden)),
+        h('td', null, K.person(u.name)), h('td', { class: 'ltr perm-id' }, u.maskedId), h('td', { title: u.status === 'rejected' && el.rejectReason ? 'סיבת הדחייה: ' + el.rejectReason : null }, K.statusChip(u.status, u.hidden)),
         h('td', null, h('div', { class: 'perm-chips' }, chips(u.roles.map(nameOfPosition), 'neutral'), requested.map((n) => h('span', { class: 'chip chip-requested' }, 'ביקש: ' + n)), u.roles.length || requested.length ? null : h('span', { class: 'muted' }, '—'))),
         h('td', null, h('div', { class: 'perm-chips' }, direct.length ? chips(direct, 'primary') : h('span', { class: 'muted' }, '—'))),
         h('td', { title: objects.map((o) => PERM.CATALOG_BY_ID[o].label).join(', ') }, objects.length + ' הרשאות'),
         h('td', { class: 'perm-actions' }, h('div', { class: 'perm-row-actions' },
-          pending ? [h('button', { type: 'button', class: 'btn btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => hide(u.id, true)) }, 'דחייה')] : null,
+          approvable ? h('button', { type: 'button', class: 'btn btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור') : null,
+          pending ? h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => reject(u.id)) }, 'דחייה') : null,
           C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
             { label: 'עריכת תפקידים', icon: 'edit', onSelect: run('עריכת תפקידים', () => edit(u.id)) },
             { label: u.hidden ? 'שחזור' : 'הסתרה', icon: u.hidden ? 'eye' : 'hide', onSelect: run('הסתרת משתמש', () => hide(u.id, !u.hidden)) }]))));

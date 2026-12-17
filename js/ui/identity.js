@@ -1,4 +1,4 @@
-// Identity UI (SPEC 5.1, 5.2א): first-run self-registration (pending approval while permissions are enforced), picking an existing user, claiming a pre-provisioned record by national id, userId in localStorage, switch user, edit own positions; ids shown masked.
+// Identity UI (SPEC 5.1, 5.2א): first-run self-registration (pending approval while permissions are enforced), picking an existing user, claiming a pre-provisioned record by national id, userId in localStorage, switch user, edit own positions, the waiting and rejected-request screens; ids shown masked.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -187,28 +187,45 @@
     ctx.setUser(I.currentUser(session.base, ctx.user.id));
   }
 
+  /** A rejected user sends the same request again (status back to pending). @param {Object} ctx @returns {Promise<void>} */
+  async function resend(ctx) {
+    const usersDoc = await freshUsers(ctx);
+    const el = usersDoc.users[ctx.user.id];
+    if (el && U.statusOf(el) === 'rejected') {
+      const session = S.createSession(usersDoc, { actor: ctx.user, now: ctx.now });
+      session.set('user:' + ctx.user.id, U.resendContent(el));
+      const out = await ctx.save(USERS_PATH, session);
+      if (out.status !== 'saved') return;
+      ctx.setUsersDoc(session.base);
+    }
+    await ctx.recheckPending(); // shows whatever applies now: the waiting screen, or the app
+  }
+
   /**
-   * The waiting screen of a user whose registration is pending approval (they hold no permission object yet).
-   * @param {HTMLElement} container @param {Object} ctx @returns {void}
+   * The only screen of a user who is not approved: waiting for approval, or the request was rejected (they hold no permission object).
+   * @param {HTMLElement} container @param {Object} ctx @param {'pending'|'rejected'} gate from identity.gateOf @returns {void}
    */
-  function renderPending(container, ctx) {
+  function renderGate(container, ctx, gate) {
     const rec = (ctx.usersDoc.users || {})[ctx.user.id] || {};
     const names = (rec.requestedPositions || []).map((id) => SET.roleName(ctx.settings, id)).join(', ');
-    const check = () => {
-      Promise.resolve(ctx.recheckPending()).then((done) => { if (!done) toast.show('info', 'ההרשמה עדיין ממתינה לאישור'); }).catch((e) => toast.reportError('בדיקת סטטוס', e));
-    };
+    const rejected = gate === 'rejected';
+    const run = (label, fn) => () => Promise.resolve().then(fn).catch((e) => toast.reportError(label, e));
+    const check = async () => { if ((await ctx.recheckPending()) === 'pending') toast.show('info', 'ההרשמה עדיין ממתינה לאישור'); };
+    const primary = rejected
+      ? (ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-primary', onClick: run('שליחת הבקשה', () => resend(ctx)) }, 'שליחת הבקשה מחדש'))
+      : h('button', { type: 'button', class: 'btn btn-primary', onClick: run('בדיקת סטטוס', check) }, 'בדיקה מחדש');
     root.VT.dom.mount(container, h('div', { class: 'auth-screen' },
       h('div', { class: 'auth-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), 'מעקב גירסאות'),
       h('div', { class: 'card' },
-        h('h3', null, 'ההרשמה ממתינה לאישור'),
-        h('p', null, 'שלום ' + ctx.user.name + ', ההרשמה נקלטה. מנהל הרשאות צריך לאשר אותה לפני שאפשר להשתמש בכלי.'),
+        h('h3', null, rejected ? 'הבקשה נדחתה' : 'ההרשמה ממתינה לאישור'),
+        h('p', null, 'שלום ' + ctx.user.name + (rejected ? ', מנהל הרשאות דחה את בקשת ההצטרפות.' : ', ההרשמה נקלטה. מנהל הרשאות צריך לאשר אותה לפני שאפשר להשתמש בכלי.')),
+        rejected && rec.rejectReason ? h('p', null, 'סיבת הדחייה: ' + rec.rejectReason) : null,
         names ? h('p', { class: 'muted' }, 'התפקידים שביקשת: ' + names) : null,
-        h('div', { class: 'form-actions' },
-          h('button', { type: 'button', class: 'btn btn-primary', onClick: check }, 'בדיקה מחדש'),
-          h('button', { type: 'button', class: 'btn', onClick: () => ctx.switchUser().catch((e) => toast.reportError('החלפת משתמש', e)) }, 'החלפת משתמש')))));
+        h('div', { class: 'form-actions' }, primary,
+          h('button', { type: 'button', class: 'btn', onClick: run('החלפת משתמש', () => ctx.switchUser()) }, 'החלפת משתמש')))));
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.identity = { ensureUser, switchUser, editRoles, renderPending };
+  VT.ui.identity = { ensureUser, switchUser, editRoles, renderGate };
 })(window);

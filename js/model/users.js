@@ -1,4 +1,4 @@
-// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction (self-registered, pending, provisioned), claim/approve/position edits, status and positions-or-roles reading.
+// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction (self-registered, pending, provisioned), claim/approve/reject/resend/position edits, status and positions-or-roles reading.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -54,11 +54,11 @@
     return list.slice();
   }
 
-  /** @param {Object|null} user @returns {'active'|'pending'|'provisioned'} a missing status is active (files written before the permissions feature); an unknown value fails closed as pending */
+  /** @param {Object|null} user @returns {'active'|'pending'|'provisioned'|'rejected'} a missing status is active (files written before the permissions feature); an unknown value fails closed as pending */
   function statusOf(user) {
     const s = user && user.status;
     if (s === undefined || s === null || s === 'active') return 'active';
-    return s === 'provisioned' ? 'provisioned' : 'pending';
+    return s === 'provisioned' || s === 'rejected' ? s : 'pending';
   }
 
   /**
@@ -111,7 +111,23 @@
   function approveContent(userEl, positions) {
     const c = Object.assign(E.contentOf(userEl), { status: 'active', positions: positions.slice() });
     delete c.requestedPositions;
+    delete c.rejectReason;
     delete c.roles;
+    return c;
+  }
+
+  /** @param {Object} userEl a pending user element @param {string} [reason] optional text shown to the person @returns {Object} content: status rejected (the request is kept, so it can be sent again) */
+  function rejectContent(userEl, reason) {
+    const c = Object.assign(E.contentOf(userEl), { status: 'rejected' });
+    const text = String(reason || '').trim();
+    if (text) c.rejectReason = text; else delete c.rejectReason;
+    return c;
+  }
+
+  /** @param {Object} userEl a rejected user element @returns {Object} content: the same request, pending again, without the old reason */
+  function resendContent(userEl) {
+    const c = Object.assign(E.contentOf(userEl), { status: 'pending' });
+    delete c.rejectReason;
     return c;
   }
 
@@ -154,7 +170,7 @@
 
   const api = {
     validateNationalId, maskNationalId, findByNationalId, validateRegistration, positionsOf, statusOf, buildUser, buildProvisionedUser, findClaimable,
-    claimContent, approveContent, positionsContent, listUsers, userRef, hasRole, rolesContent
+    claimContent, approveContent, rejectContent, resendContent, positionsContent, listUsers, userRef, hasRole, rolesContent
   };
   const VT = (root.VT = root.VT || {});
   VT.users = api;

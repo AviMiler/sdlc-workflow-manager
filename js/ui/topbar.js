@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts, the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts (permissions: waiting registration requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -101,6 +101,13 @@
     Object.keys(countEls.sys).forEach((id) => paintCount(countEls.sys[id], c.byProduct[id]));
   }
 
+  /** Paints the number of registration requests waiting for approval on the permissions tab; only a holder of permissions.manage sees it. @param {Object} ctx @returns {void} */
+  function paintRequests(ctx) {
+    const manager = !!(ctx.access && ctx.access.objects && ctx.access.objects.includes('permissions.manage'));
+    const n = manager && ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc).filter((u) => u.status === 'pending').length : 0;
+    paintCount(countEls.tabs.permissions, n);
+  }
+
   /** Marks the system button that matches the dashboard's saved product filter (only while the dashboard is shown). @returns {void} */
   function syncSystem() {
     const product = root.VT.ui.dashboardFilters.loadFilters().product;
@@ -157,6 +164,7 @@
         products.length ? h('div', { class: 'rail-systems' }, products.map((p) => systemBtn(ctx, p))) : null),
       ctx.user ? h('div', { class: 'rail-me' }, userMenu(ctx, safe)) : null);
     if (counts) setCounts(counts);
+    paintRequests(ctx);
     syncSystem();
   }
 
@@ -170,5 +178,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.topbar = { TABS, render, clear, initials, tabAllowed, setCounts, syncSystem };
+  VT.ui.topbar = { TABS, render, clear, initials, tabAllowed, setCounts, paintRequests, syncSystem };
 })(window);

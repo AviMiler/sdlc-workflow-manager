@@ -7,7 +7,7 @@
   const SET = VT.settings;
 
   const TABS = [{ id: 'overview', label: 'סקירה' }, { id: 'users', label: 'משתמשים' }, { id: 'roles', label: 'רולים' }, { id: 'positions', label: 'תפקידים לרולים' }, { id: 'manager', label: 'מנהל גירסה' }];
-  const STATUS = { active: ['ok', 'פעיל'], pending: ['warn', 'ממתין לאישור'], provisioned: ['info', 'הוקם מראש'] };
+  const STATUS = { active: ['ok', 'פעיל'], pending: ['warn', 'ממתין לאישור'], provisioned: ['info', 'הוקם מראש'], rejected: ['danger', 'נדחה'] };
   const SCOPES = { G: ['כללי', 'חל על כל הכלי'], V: ['גירסה', 'חל על גירסה שהמשתמש חבר בה'], P: ['מערכת', 'חל על מערכת'], PV: ['מערכת/גירסה', 'חל על מערכת או על גירסה'] };
 
   /**
@@ -84,7 +84,7 @@
     return h('span', { class: 'perm-person' }, h('span', { class: 'avatar avatar-sm', 'aria-hidden': 'true' }, VT.ui.topbar.initials(name)), h('span', { class: 'perm-person-name' }, name));
   }
 
-  /** @param {string} status 'active'|'pending'|'provisioned' @param {boolean} [hidden] a hidden user shows "מוסתר" whatever the status @returns {HTMLElement} status chip */
+  /** @param {string} status 'active'|'pending'|'provisioned'|'rejected' @param {boolean} [hidden] a hidden user shows "מוסתר" whatever the status @returns {HTMLElement} status chip */
   function statusChip(status, hidden) {
     if (hidden) return C.chip('מוסתר', 'neutral');
     const s = STATUS[status];

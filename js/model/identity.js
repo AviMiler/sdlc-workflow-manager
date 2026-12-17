@@ -1,4 +1,4 @@
-// Identity helpers (SPEC 5.1): resolve the signed-in user from users.json without the national id, Hebrew texts for registration errors, role toggling.
+// Identity helpers (SPEC 5.1): resolve the signed-in user from users.json without the national id, Hebrew texts for registration errors, role toggling, whether a user is held at the waiting/rejected screen.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -23,6 +23,17 @@
     return { id: userId, name: u.name, roles: U.positionsOf(u) };
   }
 
+  /**
+   * @param {Object|null} user the user's record in users.json @param {'on'|'off'|'locked'} enforcement
+   * @returns {'pending'|'rejected'|null} why this user gets no screen at all: waiting for approval (only while permissions are enforced or locked), rejected (always); null = may use the app
+   */
+  function gateOf(user, enforcement) {
+    if (!user) return null;
+    const status = U.statusOf(user);
+    if (status === 'rejected') return 'rejected';
+    return status === 'pending' && enforcement !== 'off' ? 'pending' : null;
+  }
+
   /** @param {string} code error code from users.validateRegistration or validateRolesEdit @returns {string} Hebrew message (the code itself if unknown) */
   function errorText(code) {
     return ERROR_TEXTS[code] || code;
@@ -44,7 +55,7 @@
     return roles.indexOf(roleId) === -1 ? roles.concat([roleId]) : roles.slice();
   }
 
-  const api = { currentUser, errorText, validateRolesEdit, toggleRole };
+  const api = { currentUser, gateOf, errorText, validateRolesEdit, toggleRole };
   const VT = (root.VT = root.VT || {});
   VT.identity = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

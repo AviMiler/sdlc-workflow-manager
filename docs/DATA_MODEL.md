@@ -93,7 +93,7 @@ VersionTracker/
 ```
 כל משתמש הוא אלמנט נפרד. שני רישומים בו־זמנית לא מתנגשים.
 
-**נבנה (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `provisioned` / `active`); `schemaVersion` 2.
+**נבנה (§10):** `roles` של המשתמש הופך ל־`positions`, ונוספים `directRoles` ו־`status` (`pending` / `rejected` / `provisioned` / `active`); `schemaVersion` 2.
 
 ## 5. `templates/<templateId>.json`
 > **מבנה v3 (נוכחי):** `schemaVersion: 3`; אין `ownerRole` ואין `stage.access`; לכל שדה שאינו לתצוגה בלבד אלמנט `item.access` = `{ "performers": "all" | [positionId] }` (חובה, §11), ובשדה `approval` גם `def.config.approvalMode`. הדוגמה שלהלן מציגה צורה ישנה לצורך המבנה הכללי בלבד (בלי `access` ו־`ownerRole`): אין עוד טיפול בסכמה ישנה.
@@ -281,7 +281,7 @@ VersionTracker/
 - **`settings.json`:** המפתח `roles` מקבל את השם `positions` (מזהים ללא שינוי). הקוד קורא את שני השמות ורושם את החדש. `schemaVersion` עולה ל־2, כך שלקוח ישן פותח את הקובץ לקריאה בלבד ולא דורס אותו (SPEC §7). ב־v2 נשמרת מראה קפואה של `roles` הישן. `status` חסר = `active`; `status` לא מוכר = `pending` (נכשל סגור). הסכמה לפי קובץ (settings ו־users ב־2, השאר ב־1); `storage.migrate` הוא קריאה-כתיבה של קובץ שלם, לשימוש "אתחול" בלבד.
 - **`users.json`:** המפתח `roles` של המשתמש הופך ל־`positions` (אותה קריאה כפולה, `schemaVersion` 2), ונוספים:
   - `directRoles`: רולים ישירים אופציונליים (חריגה).
-  - `status`: `pending` (נרשם בעצמו, ממתין; התפקידים שביקש ב־`requestedPositions`), `provisioned` (הוקם מראש על ידי `permissions.manage`, עוד לא נתבע) או `active`. משתמש שאינו `active` לא מקבל אובייקטים. נתבע בהזנת ת"ז תואמת, ואז `active` והמכשיר נקשר.
+  - `status`: `pending` (נרשם בעצמו, ממתין; התפקידים שביקש ב־`requestedPositions`), `rejected` (הבקשה נדחתה; `rejectReason` אופציונלי, `requestedPositions` נשמר; המשתמש עצמו רשאי להחזיר ל־`pending`), `provisioned` (הוקם מראש על ידי `permissions.manage`, עוד לא נתבע) או `active`. משתמש שאינו `active` לא מקבל אובייקטים. נתבע בהזנת ת"ז תואמת, ואז `active` והמכשיר נקשר.
 - **קובץ גירסה:** אין מפת `members` (נמחקה 2026-12-04); חברי הגירסה נגזרים מ־`team` (§11). **אין ירושת חברות מהמערכת** (בוטלה 2026-12-02): `memberships` של מערכת נשארות כנתונים ואינן מקנות דבר.
 - **תבניות:** כולן גלובליות; בגירסה 3 נושאות `performers` לכל שדה (§11).
 

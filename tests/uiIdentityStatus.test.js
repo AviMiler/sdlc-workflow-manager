@@ -72,6 +72,28 @@ test('the waiting screen checks again: still pending says so, after approval it 
   assert.ok(textOf(app.$('view')).indexOf('הרשמה ממתינה') === -1);
 });
 
+test('a pending user stays on the waiting screen when the address bar changes, and the rail stays empty', async () => {
+  const app = await bootAs('usr_pend0001', { world: world() });
+  await H.goHash(app, '#/dashboard');
+  assert.ok(textOf(app.$('view')).indexOf('ההרשמה ממתינה לאישור') !== -1);
+  assert.strictEqual(findAll(app.$('topbar'), (n) => n.tag === 'button').length, 0);
+});
+
+test('a rejected user sees the reason and can send the request again, which returns them to the waiting screen', async () => {
+  const w = world({ users: { usr_rej00001: { name: 'נדחה', nationalId: '666666664', positions: [], requestedPositions: ['qa'], status: 'rejected', rejectReason: 'פרטים שגויים' } } });
+  const app = await bootAs('usr_rej00001', { world: w });
+  assert.ok(textOf(app.$('view')).indexOf('הבקשה נדחתה') !== -1);
+  assert.ok(textOf(app.$('view')).indexOf('פרטים שגויים') !== -1);
+  click(byText(app.$('view'), 'button', 'שליחת הבקשה מחדש'));
+  await flush();
+  const rec = usersOnDisk(app).usr_rej00001;
+  assert.strictEqual(rec.status, 'pending');
+  assert.strictEqual(rec.rejectReason, undefined);
+  assert.deepStrictEqual(rec.requestedPositions, ['qa']);
+  assert.ok(textOf(app.$('view')).indexOf('ההרשמה ממתינה לאישור') !== -1);
+  assert.deepStrictEqual(app.errorToasts(), []);
+});
+
 test('a pending user under enforcement off is not held up (everything is allowed while permissions are off)', async () => {
   const w = world({ enforcement: 'off' });
   const app = await bootAs('usr_pend0001', { world: w });

@@ -150,7 +150,7 @@ test('roles: add, rename and hide are saved; deleting a role that is mapped to a
   assert.strictEqual(roleOf(app, 'lead').hidden, true);
 });
 
-test('users: a pending user is approved with chosen positions (request shown), or rejected (hidden)', async () => {
+test('users: a pending user is approved with chosen positions (request shown), or rejected with a reason; approval needs a position', async () => {
   const w = W.world();
   w.users.users.usr_pend0001 = el({ name: 'ממתין', nationalId: '444444442', positions: [], requestedPositions: ['qa', 'dev'], status: 'pending', hidden: false }, { id: 'usr_pend0001', name: 'ממתין' });
   w.users.users.usr_pend0002 = el({ name: 'ממתין שני', nationalId: '555555550', positions: [], requestedPositions: ['qa'], status: 'pending', hidden: false }, { id: 'usr_pend0002', name: 'ממתין שני' });
@@ -158,12 +158,21 @@ test('users: a pending user is approved with chosen positions (request shown), o
   await open(app);
   await goTab(app, 'users');
   const usersCard = () => card(app, 'משתמשים');
+  assert.strictEqual(tab(app, 'הרשאות').getAttribute('data-count'), '2', 'waiting requests are counted on the rail');
   click(byText(rowIn(usersCard(), 'ממתין שני'), 'button', 'דחייה'));
+  await flush();
+  typeInto(findAll(app.$('modal-root'), (n) => n.tag === 'textarea')[0], ' חסר אישור ');
+  click(modalBtn(app, 'דחיית הבקשה'));
   await flush();
   click(byText(rowIn(usersCard(), 'ממתין'), 'button', 'אישור'));
   await flush();
   assert.ok(textOf(app.$('modal-root')).indexOf('QA') !== -1, 'the requested positions are offered');
   setChecked(checkboxOf(app.$('modal-root'), 'פיתוח'), false);
+  setChecked(checkboxOf(app.$('modal-root'), 'QA'), false);
+  click(modalBtn(app, 'אישור'));
+  await flush();
+  assert.ok(textOf(app.$('modal-root')).indexOf('יש לבחור לפחות תפקיד אחד') !== -1, 'no approval without a position');
+  setChecked(checkboxOf(app.$('modal-root'), 'QA'), true);
   click(modalBtn(app, 'אישור'));
   await flush();
   click(saveBtn(app, 'שמירת משתמשים'));
@@ -172,8 +181,10 @@ test('users: a pending user is approved with chosen positions (request shown), o
   assert.strictEqual(ok.status, 'active');
   assert.deepStrictEqual(ok.positions, ['qa']);
   assert.strictEqual(ok.requestedPositions, undefined);
-  assert.strictEqual(users(app).usr_pend0002.hidden, true);
-  assert.strictEqual(users(app).usr_pend0002.status, 'pending');
+  assert.strictEqual(users(app).usr_pend0002.status, 'rejected');
+  assert.strictEqual(users(app).usr_pend0002.rejectReason, 'חסר אישור');
+  assert.strictEqual(users(app).usr_pend0002.hidden, false);
+  assert.strictEqual(tab(app, 'הרשאות').getAttribute('data-count'), null);
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
