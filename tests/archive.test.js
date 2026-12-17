@@ -44,9 +44,10 @@ test('age uses the status change time, not plannedRelease or creation', () => {
   assert.strictEqual(A.isArchiveEligible(d, NOW, 30), false);
 });
 
-test('archivePathFor puts the file under archive/<year of the status change>/', () => {
-  assert.strictEqual(A.archivePathFor('a.json', docWithStatus('released', '2026-03-05T10:00:00.000Z')), 'archive/2026/a.json');
-  assert.strictEqual(A.archivePathFor('a.json', docWithStatus('released', '2025-12-31T23:00:00.000Z')), 'archive/2025/a.json');
+test('archivePathFor puts the file under archive/<local year of the status change>/ (instants built from local dates, so it holds in every timezone)', () => {
+  assert.strictEqual(A.archivePathFor('a.json', docWithStatus('released', new Date(2026, 2, 5, 12, 0).toISOString())), 'archive/2026/a.json');
+  assert.strictEqual(A.archivePathFor('a.json', docWithStatus('released', new Date(2025, 11, 31, 23, 30).toISOString())), 'archive/2025/a.json');
+  assert.strictEqual(A.archivePathFor('a.json', docWithStatus('released', new Date(2026, 0, 1, 0, 30).toISOString())), 'archive/2026/a.json');
 });
 
 test('archiveVersion copies, verifies, then removes from versions/', async () => {
@@ -54,7 +55,7 @@ test('archiveVersion copies, verifies, then removes from versions/', async () =>
   const { fs, store } = setup(doc);
   const r = await A.archiveVersion(store, 'a.json', opts);
   assert.strictEqual(r.status, 'archived');
-  const year = new Date(daysAgo(40)).getUTCFullYear();
+  const year = new Date(daysAgo(40)).getFullYear();
   assert.strictEqual(r.path, 'archive/' + year + '/a.json');
   assert.deepStrictEqual(fs.peek(r.path), doc);
   assert.strictEqual(fs.files.has('versions/a.json'), false);
