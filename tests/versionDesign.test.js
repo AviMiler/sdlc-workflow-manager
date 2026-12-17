@@ -134,4 +134,14 @@ test('header outside the scroll area: collapses once scrolled past the height it
   scroll(107);
   assert.ok(sbar(app).hidden);
   assert.strictEqual(area.style.paddingTop, '');
+  const resize = (h) => { app.win.innerHeight = h; app.handlers.resize.forEach((fn) => fn({})); };
+  scroll(300);
+  resize(900); // tall: the collapsed header comes back, without the padding, and stays
+  assert.ok(sbar(app).hidden);
+  assert.strictEqual(area.style.paddingTop, '');
+  scroll(400);
+  assert.ok(sbar(app).hidden);
+  resize(899); // short again while scrolled: collapses without waiting for a scroll
+  assert.ok(!sbar(app).hidden);
+  assert.strictEqual(area.style.paddingTop, '100px');
 });

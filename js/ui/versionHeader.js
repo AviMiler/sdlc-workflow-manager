@@ -11,6 +11,7 @@
   const U = root.VT.urls;
 
   const NOTES_MAX = 90;
+  const COLLAPSE_BELOW_H = 900; // window height in px: from here up there is room for the full header, which then never collapses
   const SBAR_H = 48; // the compact bar's height: --vh-sbar-h in css/version.css
   const COLLAPSE_AFTER = 24, EXPAND_WITHIN = 8; // px past the freed height: the gap between the two keeps a resting scroll position from flapping, and the padding is always still out of view when the header returns
 
@@ -113,14 +114,14 @@
     function onScroll() {
       if (!scrollsAlone()) return;
       if (stuck) { if (area.scrollTop < shift + EXPAND_WITHIN) collapse(false); return; }
+      if (root.innerHeight >= COLLAPSE_BELOW_H) return;
       const gain = area.getBoundingClientRect().top - sticky.getBoundingClientRect().top - SBAR_H;
       if (gain <= 0 || area.scrollTop < gain + COLLAPSE_AFTER) return;
       pad(gain);
       collapse(true);
     }
     function onResize() {
-      if (!stuck || !shift) return;
-      collapse(false);
+      if (stuck && (shift || scrollsAlone())) collapse(false); // also a bar left over from the whole-sheet layout; onScroll() collapses again if the window is still short
       onScroll();
     }
     if (root.addEventListener) root.addEventListener('resize', onResize);

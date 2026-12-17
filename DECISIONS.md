@@ -49,3 +49,4 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-17 — Server settings: no default DataFolder (refuses to start), port 5080, bind 127.0.0.1, `VT_` env and command-line overrides; bootstrap creates missing folders/settings/users at startup as "מערכת" — owner (Q4, Q5, Q7).
 - 2026-12-17 — Per-runtime C# tests via `server/test-runtimes.ps1 -Runtime 6|8|9|10|all` (pins the test runtimeconfig to the chosen major and asserts it) — RollForward=LatestMajor always picks the newest runtime.
 - 2026-12-17 — Parity files (`tools/parity/generate.js` → `server/tests/parity/*.json`) compare JSON.parse failure texts by prefix only — V8 and C# word parse errors differently; the contract is the `JSON parse failed: ` prefix and the corrupt state.
+- 2026-12-18 — Version header collapses only in a window under 900px high; taller windows keep the full header — owner.
