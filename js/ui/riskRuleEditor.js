@@ -45,7 +45,7 @@
         days.value = String(stored ? stored.days : rule.days);
         days.setAttribute('aria-invalid', 'false');
       });
-      const remove = h('button', { type: 'button', class: 'btn btn-small risk-rule-remove', disabled: ro, 'aria-label': 'הסרת כלל ' + (i + 1), onClick: () => { setRules(current().soonRules.filter((x, j) => j !== i)); draw('add'); } }, 'הסרה');
+      const remove = C.removeButton({ disabled: ro, ariaLabel: 'הסרת כלל ' + (i + 1), onClick: () => { setRules(current().soonRules.filter((x, j) => j !== i)); draw('add'); } });
       return h('div', { class: 'risk-rule-row' + (known ? '' : ' is-missing') },
         stage, h('span', { class: 'risk-rule-days' }, days, h('span', { class: 'risk-rule-unit' }, 'ימים לפני השחרור')), remove,
         known ? null : h('p', { class: 'form-error', role: 'status' }, 'השלב אינו קיים בתבנית (או מוסתר): הכלל לא נבדק. אפשר לבחור שלב אחר או להסיר את הכלל.'));

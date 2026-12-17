@@ -564,6 +564,10 @@ a.btn, a.btn:hover { color: var(--c-text); text-decoration: none; } /* a link st
 .btn-small { height: var(--control-h-sm); padding: 0 var(--sp-2-5); font-size: var(--fs-sm); gap: var(--sp-1-5); }
 .btn-icon { width: var(--control-h); height: var(--control-h); padding: 0; }
 .btn-icon.btn-small { width: var(--control-h-sm); }
+.btn-remove { flex: none; display: inline-grid; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--c-muted); cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.btn-remove:hover:not(:disabled), .btn-remove:focus-visible:not(:disabled) { background: var(--bg-error); color: var(--c-danger-dark); border-color: var(--c-danger); }
+.btn-remove:focus-visible { box-shadow: var(--ring-danger); outline: none; }
+.btn-remove:disabled { opacity: .45; cursor: not-allowed; }
 .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .link-btn {
   font: inherit;

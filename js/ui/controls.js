@@ -78,6 +78,15 @@
     return h('div', { class: 'form-row' }, h('label', null, label), control, hint ? h('div', { class: 'muted' }, hint) : null);
   }
 
+  /**
+   * The one shared remove-row button (css/app.css .btn-remove): a small square trash icon, muted at rest and red on hover/focus; the visible text is hidden but kept for screen readers.
+   * @param {{onClick:()=>void, ariaLabel?:string, disabled?:boolean}} o @returns {HTMLButtonElement}
+   */
+  function removeButton(o) {
+    return h('button', { type: 'button', class: 'btn-remove', title: o.ariaLabel || 'הסרה', 'aria-label': o.ariaLabel || null, disabled: !!o.disabled, onClick: o.onClick },
+      icon('trash'), h('span', { class: 'visually-hidden' }, 'הסרה'));
+  }
+
   /** @param {string} name icon modifier (css/shell.css: .icon-<name>) @returns {HTMLSpanElement} decorative 16px line icon */
   function icon(name) {
     return h('span', { class: 'icon icon-' + name, 'aria-hidden': 'true' });
@@ -245,5 +254,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState, crumb };
+  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, removeButton, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState, crumb };
 })(window);

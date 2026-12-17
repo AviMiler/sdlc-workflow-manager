@@ -305,6 +305,6 @@
 .risk-rule-days { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .risk-rule-days input { width: 4.5rem; text-align: center; }
 .risk-rule-unit { color: var(--c-muted); white-space: nowrap; }
-.risk-rule-remove { margin-inline-start: auto; }
+.risk-rule-row .btn-remove { margin-inline-start: auto; }
 .risk-rule-row .form-error { flex-basis: 100%; margin: 0; }
 .risk-rules-add { display: flex; align-items: center; gap: var(--sp-2); }

@@ -60,7 +60,7 @@
         C.text(entry.label, (v) => { entry.label = v; refresh(); }, { placeholder: 'תווית', disabled: !!entry.hidden }),
         small('↑', () => swap(i, i - 1), 'למעלה'),
         small('↓', () => swap(i, i + 1), 'למטה'),
-        entry.hidden ? small('שחזור', () => restore(entry)) : small('הסרה', () => remove(i)),
+        entry.hidden ? small('שחזור', () => restore(entry)) : C.removeButton({ onClick: () => remove(i) }),
         entry.hidden ? h('span', { class: 'muted' }, 'מוסתר') : null));
       const add = h('button', { type: 'button', class: 'btn btn-small', onClick: () => { list().push(FC.newEntry(type, ctl.key)); changed(); } }, '+ הוספה');
       root.VT.dom.mount(host, rows, add);
@@ -106,10 +106,10 @@
           C.select(COLUMN_KINDS, col.kind, (v) => setKind(col, v), { disabled: hidden || isSaved(col.id) }),
           small('↑', () => swap(i, i - 1), 'למעלה'),
           small('↓', () => swap(i, i + 1), 'למטה'),
-          hidden ? small('שחזור', () => { delete col.hidden; changed(); }) : small('הסרה', () => {
+          hidden ? small('שחזור', () => { delete col.hidden; changed(); }) : C.removeButton({ onClick: () => {
             if (isSaved(col.id)) col.hidden = true; else list().splice(i, 1);
             changed();
-          }),
+          } }),
           hidden ? h('span', { class: 'muted' }, 'מוסתר') : null);
         const options = col.kind === 'select' && !hidden ? h('div', { class: 'col-options' }, listEditor({ key: 'options', label: 'אפשרויות', idPrefix: 'opt' }, 'list_table', col, refresh, nested)) : null;
         return h('div', { class: 'col-row' + (hidden ? ' is-hidden' : '') }, head, options);

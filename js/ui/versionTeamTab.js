@@ -104,7 +104,7 @@
       const managers = VA.managersOf(doc());
       const nameOf = (id) => TC.userName(ctx, id);
       const row = (id, tag, onRemove) => h('div', { class: 'team-manager-row' }, avatar(nameOf(id), id), h('strong', null, nameOf(id)), tag ? h('span', { class: 'badge' }, tag) : null,
-        edit && onRemove ? h('button', { type: 'button', class: 'link-btn', 'aria-label': 'הסרת ' + nameOf(id) + ' מהמנהלים', onClick: onRemove }, 'הסרה') : null);
+        edit && onRemove ? root.VT.ui.controls.removeButton({ ariaLabel: 'הסרת ' + nameOf(id) + ' מהמנהלים', onClick: onRemove }) : null);
       const skipped = VA.malformedManagers(doc());
       const extraManagers = managers.filter((id) => owners.indexOf(id) === -1);
       return h('aside', { class: 'panel team-managers' }, h('h3', null, 'מנהלי הגירסה'),
