@@ -30,3 +30,6 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 
 - 2026-12-17 — Owner checked component library 1א, 1ב and phase 2 in Chrome: OK (criteria 47-49)
 - 2026-12-17 — Owner dropped component library 1ג (.xlsx import); the plan has manual entry and copy-from-version only
+- 2026-12-17 — Version page top area redesigned (owner confirmed 4 problems, delegated the design): compact header (tighter crumb/title/meta/tabs rows, ~31px shorter), header capped to the form grid width (`--v-page-max`) so the actions line up with the stage cards; the gray stage area pads by `--view-pad-x` (= #view padding) so cards share the header's edges; same information and actions, no DOM change.
+- 2026-12-17 — Sticky bar (QA 48) bleeds to the sheet edges with content aligned to the header; the stage rail, stage scroll targets and the structure tab's inspector (narrow editor) stop below it (`--vh-sbar-h`); `.structure-host --builder-chrome` 400px -> 369px to match the shorter header.
+- 2026-12-17 — Stray vertical scrollbar on the underline tab strips fixed at the cause (`.vtabs`, `.perm-tabs`): inset-shadow base line and the active underline inside the strip (was `bottom: -1px`, 1px overflow in an overflow-x container); `overflow-y: hidden` kept as a guard. Replaces the stopped agent's partial `overflow-y`-only fix, which clipped the underline to 1px.

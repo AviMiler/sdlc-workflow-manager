@@ -30,7 +30,12 @@
 /* desktop: a fixed-height workspace; each pane scrolls on its own (when the editor is 1000px wide or less the page scrolls as one, see the rules after this block).
    --builder-chrome = everything above the builder (page padding, view header, toolbar, host-specific tabs), tuned per host. */
 .structure-editor { --builder-chrome: 262px; container-type: inline-size; } /* the layout below reacts to the width the editor really gets (the rail, a docked team notebook or a narrow sheet take room from it), not to the window */
-.structure-host { --builder-chrome: 400px; }
+.structure-host { --builder-chrome: 369px; }
+/* version "structure" tab: where the page scrolls as one (editor 1000px or narrower), the version page's compact sticky bar (--vh-sbar-h, css/version.css) covers the sheet top, so sticky panes and scrolled-to stage cards stop below it */
+@container (max-width: 1000px) {
+  .structure-host .b-inspector { top: calc(var(--vh-sbar-h) + var(--sp-4)); max-height: calc(var(--sheet-h) - var(--vh-sbar-h) - var(--sp-8)); }
+  .structure-host .b-stage { scroll-margin-top: calc(var(--vh-sbar-h) + var(--sp-6)); }
+}
 @container (min-width: 1001px) {
   .builder { height: calc(var(--sheet-h) - var(--builder-chrome)); min-height: 480px; align-items: stretch; }
   .b-outline, .b-canvas, .b-inspector, .b-preview-process {

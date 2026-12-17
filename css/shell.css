@@ -260,7 +260,7 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
 .user-menu-section .seg-btn:hover:not(.is-active) { background: transparent; }
 
 /* ---------- page area ---------- */
-#view { padding: var(--sp-8) var(--sp-8) 96px; } /* the bottom padding leaves room for the floating save bar */
+#view { --view-pad-x: var(--sp-8); padding: var(--sp-8) var(--view-pad-x) 96px; } /* the bottom padding leaves room for the floating save bar; --view-pad-x lets full-bleed bands (the version page's gray stage area and sticky bar) line up with the page edges */
 #banner-root:not(:empty) { padding: var(--sp-5) var(--sp-8) 0; }
 #banner-root .banner { margin-bottom: 0; }
 .view-header {
@@ -344,7 +344,7 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
   .user-btn-text { display: none; }
   .user-menu.is-up { position: fixed; top: 60px; bottom: auto; inset-inline-start: auto; inset-inline-end: var(--sp-2); }
   .sheet-host { margin: 0 var(--sp-1-5) var(--sp-1-5); min-height: 0; height: auto; flex: 1 1 0; }
-  #view { padding: var(--sp-5) var(--sp-4) 96px; }
+  #view { --view-pad-x: var(--sp-4); padding: var(--sp-5) var(--view-pad-x) 96px; }
   #banner-root:not(:empty) { padding: var(--sp-4) var(--sp-4) 0; }
 }
 

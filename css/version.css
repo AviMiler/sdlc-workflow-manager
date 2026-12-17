@@ -1,8 +1,12 @@
 /* Version page (studio redesign): header (breadcrumb, title, version tag, health pill, progress, key facts), underline tabs, the vertical stage pipeline beside ONE stage at a time with checklist-style field rows (status icon, label, value, meta), decision widgets and history, the "עריכת פרטים" drawer, the side drawer (lists / linked screens), the team roles table and the tag list. */
 
-/* ---------- header ---------- */
-.vh { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.vh-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+/* the form grid (stage rail + gap + stage column) sets the page width: the header is capped to it, so its actions sit at the stage cards' left edge instead of the far sheet edge; --vh-sbar-h = the compact sticky bar, which sticky content below it (the stage rail, the structure inspector) and scroll targets keep clear of */
+:root { --v-rail-w: 260px; --v-stage-max: 860px; --v-page-max: calc(var(--v-rail-w) + var(--sp-4) + var(--v-stage-max)); --vh-sbar-h: 48px; }
+
+/* ---------- header: crumb, title row (title, tag, health, ring ... actions), key facts; tight rows, no gaps beyond the grid ---------- */
+.vh { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1-5); max-width: var(--v-page-max); margin-bottom: 0; }
+.vh-crumb { display: flex; margin-bottom: calc(-1 * var(--sp-1)); }
+.vh-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 .vh-title { margin: 0; font-size: var(--fs-3xl); line-height: 1.1; font-weight: var(--fw-bold); letter-spacing: -.3px; text-wrap: balance; }
 .vtag { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-2-5); border-radius: var(--radius); background: var(--c-surface-3); color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); direction: ltr; }
 .vh-progress { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--c-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
@@ -10,7 +14,7 @@
 .vh-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .dirty-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: var(--sp-1); border-radius: 50%; background: var(--c-dirty); }
 .dirty-dot[hidden] { display: none; }
-.vh-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1-5) var(--sp-6); margin: var(--sp-3) 0 0; font-size: var(--fs-md); }
+.vh-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-6); margin: 0; font-size: var(--fs-md); }
 .vh-fact { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .vh-fact dt { color: var(--c-faint); }
 .vh-fact dd { margin: 0; min-width: 0; font-weight: var(--fw-medium); }
@@ -32,9 +36,9 @@
 .vh-drawer-foot { display: flex; gap: var(--sp-2); margin-top: auto; }
 
 /* ---------- tabs: טופס / צוות / מבנה ---------- */
-/* QA 48: compact sticky bar, shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page */
-.vh-sticky { position: sticky; top: 0; z-index: 40; height: 0; }
-.vh-sbar { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-3); background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: var(--shadow-xs); font-size: var(--fs-sm); }
+/* QA 48: compact sticky bar, shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page. It bleeds to the sheet edges (like the gray stage area) and pads its content to the header's edges: the name over the title, the tabs and "⋯" over the header's actions */
+.vh-sticky { position: sticky; top: 0; z-index: 40; height: 0; margin-inline: calc(-1 * var(--view-pad-x)); }
+.vh-sbar { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; gap: var(--sp-3); height: var(--vh-sbar-h); padding-inline: var(--view-pad-x) max(var(--view-pad-x), calc(100% - var(--view-pad-x) - var(--v-page-max))); background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: var(--shadow-xs); font-size: var(--fs-sm); }
 .vh-sbar[hidden] { display: none; }
 .vh-sbar-name { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .vh-sbar-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
@@ -44,20 +48,21 @@
 .vh-sbar-tab.is-active { color: var(--c-text); font-weight: var(--fw-bold); box-shadow: inset 0 -2px 0 var(--c-text); }
 .vh-sbar-tab:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
 @media (max-width: 700px) { .vh-sbar-stage, .vh-sbar-date { display: none; } }
-.vtabs { display: flex; gap: var(--sp-5); margin-top: var(--sp-4); border-bottom: 1px solid var(--c-border); overflow-x: auto; }
-.tab-btn { position: relative; display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 42px; padding: 0; border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+/* the base line is an inset shadow and the active underline sits inside the strip (bottom: 0, over the line): nothing pokes past the box, so the sideways-scrolling strip never grows a vertical scrollbar (overflow-x alone makes y "auto") */
+.vtabs { display: flex; gap: var(--sp-5); margin-top: var(--sp-2); box-shadow: inset 0 -1px 0 var(--c-border); overflow-x: auto; overflow-y: hidden; }
+.tab-btn { position: relative; display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 40px; padding: 0; border: 0; background: none; color: var(--c-muted); font: inherit; cursor: pointer; white-space: nowrap; }
 .tab-btn:hover { color: var(--c-text); }
 .tab-btn:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
 .tab-btn.is-active { color: var(--c-text); font-weight: var(--fw-bold); }
-.tab-btn.is-active::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--c-text); }
+.tab-btn.is-active::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--c-text); }
 .tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 var(--sp-1-5); border-radius: var(--radius-full); background: var(--bg-warn); color: var(--c-warn); font-size: var(--fs-2xs); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 .tab-badge::after { content: attr(data-count); }
 .tab-badge[hidden] { display: none; }
 
 /* ---------- pipeline + stage ---------- */
-.vbody { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
+.vbody { display: grid; grid-template-columns: var(--v-rail-w) minmax(0, 1fr); align-items: start; }
 .vbody[hidden], .structure-host[hidden], .team-host[hidden] { display: none; }
-.pipe { position: sticky; top: var(--sp-4); padding: var(--sp-5) var(--sp-3) var(--sp-5) var(--sp-4); }
+.pipe { position: sticky; top: calc(var(--vh-sbar-h) + var(--sp-4)); padding: var(--sp-5) var(--sp-3) var(--sp-5) var(--sp-4); }
 .pipe-cap { margin: 0; padding: 0 var(--sp-3) var(--sp-2-5); font-size: var(--fs-sm); color: var(--c-faint); font-variant-numeric: tabular-nums; }
 .pipe-list { margin: 0; padding: 0; list-style: none; }
 .pipe-item { position: relative; }
@@ -83,7 +88,7 @@
 .pipe-badge.is-stale { min-width: 18px; height: 18px; padding: 0 var(--sp-1-5); border-radius: var(--radius-full); background: var(--c-bg-changed); color: var(--c-on-bg-changed); font-size: var(--fs-2xs); }
 
 .stage-list { min-width: 0; }
-.stage { max-width: 860px; padding: var(--sp-6) var(--sp-8) var(--sp-10); scroll-margin-top: var(--sp-4); }
+.stage { max-width: var(--v-stage-max); padding: var(--sp-6) var(--sp-8) var(--sp-10); scroll-margin-top: calc(var(--vh-sbar-h) + var(--sp-4)); }
 .stage[hidden] { display: none; }
 .stage-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
 .stage-kicker { font-size: var(--fs-sm); color: var(--c-faint); font-variant-numeric: tabular-nums; }
@@ -382,9 +387,9 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-add-wrap.is-need .mc-box { border-style: dashed; border-color: var(--c-warn-accent); background: var(--bg-warn); }
 
 /* ---------- version page form tab: card layout on a gray stage area (screen only; print keeps the plain rules above) ----------
-   The header and tabs stay on the white sheet; .vbody bleeds to the sheet edges (negative margins = #view padding in shell.css) and turns gray, the stage list, the stage heading and every field row become white cards, and each field's meta line is a footer strip of its card. Display-only fields (headings / text) stay cardless on the gray. */
+   The header and tabs stay on the white sheet; .vbody bleeds to the sheet edges (negative margins = #view padding, --view-pad-x in shell.css) and turns gray, padded back by the same amount so the cards share the header's edges; the stage list, the stage heading and every field row become white cards, and each field's meta line is a footer strip of its card. Display-only fields (headings / text) stay cardless on the gray. */
 @media screen {
-  .vbody { gap: var(--sp-4); margin-inline: calc(-1 * var(--sp-8)); margin-bottom: -96px; padding: var(--sp-4) var(--sp-5) calc(96px + var(--sp-4)); background: var(--c-bg-stage); }
+  .vbody { gap: var(--sp-4); margin-inline: calc(-1 * var(--view-pad-x)); margin-bottom: -96px; padding: var(--sp-4) var(--view-pad-x) calc(96px + var(--sp-4)); background: var(--c-bg-stage); }
   .pipe { padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
   .stage { padding: 0 0 var(--sp-4); }
   .stage-head { align-items: center; padding: var(--sp-3-5) var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
@@ -405,7 +410,6 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
   .stage-field > .field-row.field-display { padding: 0; border: 0; border-radius: 0; background: none; }
   .stage-pager { margin-top: var(--sp-4); }
 }
-@media screen and (max-width: 900px) { .vbody { margin-inline: calc(-1 * var(--sp-4)); padding-inline: var(--sp-4); } }
 @media screen {
   @container sheet (max-width: 900px) {
     .stage-field > .field-row .field-meta { display: flex; flex-wrap: wrap; }
