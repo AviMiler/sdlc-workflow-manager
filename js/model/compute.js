@@ -1,4 +1,4 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the risk rule of the version's template: DEFAULT_RISK_RULE, MAX_SOON_DAYS, isRiskRule, riskRuleOrDefault), plus small date helpers.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the risk rule of the version's template: DEFAULT_RISK_RULE, MAX_SOON_DAYS, MAX_SOON_RULES, isRiskRule, riskRuleOrDefault), plus small date helpers.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -175,36 +175,64 @@
     return { id: stages[i].id, title: stages[i].def.title, index: i + 1, total: stages.length, allDone: at === -1 };
   }
 
-  /** @param {{stages?:Stage[]}} doc @returns {boolean} the last visible stage is passed (done, or without a counted field; false without visible stages): the "release soon" risk rule is met once it is */
+  /** @param {Stage} s @returns {boolean} the stage is passed: done, or without a counted (block/warn) field (like stageForNow) */
+  function stagePassed(s) {
+    return stageState(s) === 'done' || visibleValueItems(s).filter(isCounted).length === 0;
+  }
+
+  /** @param {{stages?:Stage[]}} doc @returns {boolean} the last visible stage is passed (done, or without a counted field; false without visible stages): the 'last' soon rule is met once it is */
   function lastStageDone(doc) {
     const stages = visibleStages(doc);
     const last = stages[stages.length - 1];
-    return !!last && (stageState(last) === 'done' || visibleValueItems(last).filter(isCounted).length === 0); // like stageForNow: a stage without a counted field is passed
+    return !!last && stagePassed(last);
+  }
+
+  /** @param {{stages?:Stage[]}} doc version document @returns {Object<string,boolean>} 'last' (the last visible stage, absent without visible stages) and, per visible stage, its template stage id (origin.templateStageId, else its own id; the first stage of an id wins) -> passed; a stage missing or hidden in the version has no key */
+  function stageDoneMap(doc) {
+    const stages = visibleStages(doc);
+    const out = {};
+    if (!stages.length) return out;
+    out.last = stagePassed(stages[stages.length - 1]);
+    stages.forEach((s) => { const key = (s.origin && s.origin.templateStageId) || s.id; if (!(key in out)) out[key] = stagePassed(s); });
+    return out;
   }
 
   const HEALTH_SOON_DAYS = 7;
   const MAX_SOON_DAYS = 60;
+  const MAX_SOON_RULES = 10;
   const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
-  /** The risk rule of a template that has none (or an invalid one, or is hidden / deleted / unread): a blocked field, or a release within 7 days while the last stage is not done (SPEC 5.7). */
-  const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soon: true, soonDays: HEALTH_SOON_DAYS });
+  /** The risk rule of a template that has none (or an invalid one, or the old {blocked,soon,soonDays} shape, or is hidden / deleted / unread): a blocked field, or a release within 7 days while the last stage is not done (SPEC 5.7). */
+  const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soonRules: Object.freeze([Object.freeze({ stage: 'last', days: HEALTH_SOON_DAYS })]) });
 
-  /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}: no other keys, nothing missing */
+  /** @param {*} r @returns {boolean} exactly {stage:non-empty string, days:integer 0-60} */
+  function isSoonRule(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+    const keys = Object.keys(r);
+    return keys.length === 2 && keys.indexOf('stage') !== -1 && keys.indexOf('days') !== -1 && typeof r.stage === 'string' && r.stage !== '' && Number.isInteger(r.days) && r.days >= 0 && r.days <= MAX_SOON_DAYS;
+  }
+
+  /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soonRules:[{stage:'last'|<template stage id>, days:integer 0-60}]}: at most 10 rules, one per stage, no other keys (the old {blocked,soon,soonDays} shape is invalid) */
   function isRiskRule(rule) {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
     const keys = Object.keys(rule);
-    if (keys.length !== 3 || !['blocked', 'soon', 'soonDays'].every((k) => keys.indexOf(k) !== -1)) return false;
-    return typeof rule.blocked === 'boolean' && typeof rule.soon === 'boolean' && Number.isInteger(rule.soonDays) && rule.soonDays >= 0 && rule.soonDays <= MAX_SOON_DAYS;
+    if (keys.length !== 2 || keys.indexOf('blocked') === -1 || keys.indexOf('soonRules') === -1) return false;
+    if (typeof rule.blocked !== 'boolean' || !Array.isArray(rule.soonRules) || rule.soonRules.length > MAX_SOON_RULES) return false;
+    if (!rule.soonRules.every(isSoonRule)) return false;
+    return new Set(rule.soonRules.map((r) => r.stage)).size === rule.soonRules.length;
   }
 
-  /** @param {*} rule @returns {{blocked:boolean, soon:boolean, soonDays:number}} the rule when valid, else the default AS A WHOLE (a half-valid rule is never mixed with defaults) */
-  const riskRuleOrDefault = (rule) => (isRiskRule(rule) ? { blocked: rule.blocked, soon: rule.soon, soonDays: rule.soonDays } : { blocked: DEFAULT_RISK_RULE.blocked, soon: DEFAULT_RISK_RULE.soon, soonDays: DEFAULT_RISK_RULE.soonDays });
+  /** @param {*} rule @returns {{blocked:boolean, soonRules:{stage:string, days:number}[]}} a fresh copy of the rule when valid, else the default AS A WHOLE (a half-valid rule is never mixed with defaults) */
+  function riskRuleOrDefault(rule) {
+    const r = isRiskRule(rule) ? rule : DEFAULT_RISK_RULE;
+    return { blocked: r.blocked, soonRules: r.soonRules.map((x) => ({ stage: x.stage, days: x.days })) };
+  }
 
   /**
    * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the version's template rule
-   * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the last stage is not done); else ok.
-   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number, lastStageDone?:boolean}} v lastStageDone: the last visible stage is done (the "soon" risk does not apply then)
+   * (a blocked field, which also covers a rejected approval and a no-go, and/or ANY soon rule firing: a release from today through today+days while that rule's stage is not done); else ok.
+   * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number, stageDone?:Object<string,boolean>, lastStageDone?:boolean}} v stageDone: stageDoneMap(doc), a rule whose stage has no key is ignored; for 'last' a hand-built row may carry lastStageDone instead (absent = not done)
    * @param {Date|string|number} now
-   * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the risk rule of the version's template; undefined or invalid = DEFAULT_RISK_RULE
+   * @param {{blocked:boolean, soonRules:{stage:string, days:number}[]}} [rule] the risk rule of the version's template; undefined or invalid = DEFAULT_RISK_RULE
    * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
    */
   function versionHealth(v, now, rule) {
@@ -213,22 +241,24 @@
     if (v.pastDue || (v.overdueCount || 0) > 0) return 'late';
     const r = riskRuleOrDefault(rule);
     const today = todayStr(now);
-    const soon = r.soon && v.lastStageDone !== true && YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today && v.plannedRelease <= addDays(today, r.soonDays);
+    const planned = YMD_RE.test(v.plannedRelease || '') && v.plannedRelease >= today ? v.plannedRelease : null;
+    const done = (stage) => (v.stageDone && typeof v.stageDone[stage] === 'boolean' ? v.stageDone[stage] : stage === 'last' ? v.lastStageDone === true : undefined);
+    const soon = planned !== null && r.soonRules.some((x) => done(x.stage) === false && planned <= addDays(today, x.days));
     return (r.blocked && (v.blockedCount || 0) > 0) || soon ? 'risk' : 'ok';
   }
 
-  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the risk rule of the version's template @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
+  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soonRules:Object[]}} [rule] the risk rule of the version's template @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
   function healthOfDoc(doc, now, rule) {
     const st = versionState(doc, now);
     return versionHealth({
-      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, lastStageDone: lastStageDone(doc)
+      status: doc.meta.status.value, plannedRelease: doc.meta.plannedRelease.value, pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, stageDone: stageDoneMap(doc)
     }, now, rule);
   }
 
   const api = {
-    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
+    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
     visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
-    DEFAULT_RISK_RULE, MAX_SOON_DAYS, isRiskRule, riskRuleOrDefault
+    DEFAULT_RISK_RULE, MAX_SOON_DAYS, MAX_SOON_RULES, isRiskRule, riskRuleOrDefault
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;

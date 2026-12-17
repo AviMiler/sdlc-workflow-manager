@@ -563,7 +563,7 @@ test('buildDashboard gives every row the health under the rule of its own templa
     setValue(d, 'itm_stat0001', { data: { status: 'blocked' } });
     return d;
   };
-  const rules = { tpl_rulea001: { blocked: false, soon: true, soonDays: 14 }, tpl_ruleb001: { blocked: true, soon: false, soonDays: 7 } };
+  const rules = { tpl_rulea001: { blocked: false, soonRules: [{ stage: 'last', days: 14 }] }, tpl_ruleb001: { blocked: true, soonRules: [] } };
   const asked = [];
   const rctx = Object.assign({ riskRule: (id) => { asked.push(id); return rules[id]; } }, ctx);
   const entries = [

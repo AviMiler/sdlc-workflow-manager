@@ -146,9 +146,9 @@
   }
 
   /**
-   * The risk rule of a template (SPEC §6): its optional top-level `riskRule` element. Missing, invalid (not exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}),
+   * The risk rule of a template (SPEC §6): its optional top-level `riskRule` element. Missing, invalid (not exactly {blocked:boolean, soonRules:[{stage,days 0-60}]}),
    * a hidden template or no template at all read as the WHOLE default rule.
-   * @param {Object|null|undefined} doc template document @returns {{blocked:boolean, soon:boolean, soonDays:number}} a fresh object
+   * @param {Object|null|undefined} doc template document @returns {{blocked:boolean, soonRules:{stage:string,days:number}[]}} a fresh object
    */
   function riskRuleOf(doc) {
     const el = doc && typeof doc === 'object' && !(doc.def && doc.def.hidden) ? doc.riskRule : undefined;
@@ -158,7 +158,7 @@
   /**
    * The risk rule of every readable template in a folder listing, by template id (one entry per file, read once per load). A file counts only when it was read 'ok'
    * and its name is "<doc.id>.json" (the file a version's origin.templateId points at); hidden ones map to the default like any other missing rule.
-   * @param {{file:string, state:string, doc?:Object}[]} entries storage.loadTemplates entries @returns {Object<string,{blocked:boolean, soon:boolean, soonDays:number}>}
+   * @param {{file:string, state:string, doc?:Object}[]} entries storage.loadTemplates entries @returns {Object<string,{blocked:boolean, soonRules:{stage:string,days:number}[]}>}
    */
   function riskRuleIndex(entries) {
     const out = {};

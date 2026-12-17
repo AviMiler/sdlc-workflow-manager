@@ -152,14 +152,14 @@ test('groupBySystem: groups in settings order, keeps row order, drops empty syst
 test('healthOf on a row that lacks health uses the rule the row carries (riskRule), else the default', () => {
   const bare = (over) => Object.assign({ status: 'development', plannedRelease: '2027-03-01', blockedItems: [{}], overdueItems: [], pastDue: false }, over);
   assert.strictEqual(V.healthOf(bare({}), NOW), 'risk');
-  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soon: true, soonDays: 7 } }), NOW), 'ok');
-  assert.strictEqual(V.healthOf(bare({ blockedItems: [], plannedRelease: '2026-12-20', riskRule: { blocked: true, soon: true, soonDays: 10 } }), NOW), 'risk');
-  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soon: true, soonDays: 7 }, health: 'late' }), NOW), 'late', 'a row that has a health keeps it');
-  assert.strictEqual(D.needsAttention(bare({ riskRule: { blocked: false, soon: false, soonDays: 7 } }), NOW), false);
+  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soonRules: [{ stage: 'last', days: 7 }] } }), NOW), 'ok');
+  assert.strictEqual(V.healthOf(bare({ blockedItems: [], plannedRelease: '2026-12-20', riskRule: { blocked: true, soonRules: [{ stage: 'last', days: 10 }] } }), NOW), 'risk');
+  assert.strictEqual(V.healthOf(bare({ riskRule: { blocked: false, soonRules: [{ stage: 'last', days: 7 }] }, health: 'late' }), NOW), 'late', 'a row that has a health keeps it');
+  assert.strictEqual(D.needsAttention(bare({ riskRule: { blocked: false, soonRules: [] } }), NOW), false);
 });
 
 test('the week view and the narrative stay fixed at 7 days whatever the template risk rule is', () => {
-  const rule = { blocked: true, soon: true, soonDays: 30 };
+  const rule = { blocked: true, soonRules: [{ stage: 'last', days: 30 }] };
   assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-18', riskRule: rule }), NOW), false);
-  assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-17', riskRule: { blocked: true, soon: true, soonDays: 0 } }), NOW), true);
+  assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-17', riskRule: { blocked: true, soonRules: [{ stage: 'last', days: 0 }] } }), NOW), true);
 });

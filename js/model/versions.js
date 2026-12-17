@@ -225,7 +225,7 @@
    * One dashboard row for a version.
    * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(templateId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the risk rule of the template the version was made from, looked up live by origin.templateId (templates.riskRuleIndex), absent/invalid = the default @param {Date|string|number} now
    * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
-   *   progressPercent:number, riskRule:{blocked:boolean, soon:boolean, soonDays:number}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
+   *   progressPercent:number, riskRule:{blocked:boolean, soonRules:{stage:string,days:number}[]}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
    *   health = compute.versionHealth under the template's risk rule (riskRule = the rule it was judged by); currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
    *   unstaffed = how many positions of the version nobody is assigned to (unstaffedPositions = their ids);
    *   teamDamaged = the team list in the file is damaged (the whole `team` is not an object, or a key/element in it is malformed);
@@ -249,7 +249,7 @@
       status: m('status'), plannedRelease: m('plannedRelease'),
       progressPercent: st.progress.percent, stageStates: st.stages, alerts, blockedItems: st.blockedItems, overdueItems: st.overdueItems, pastDue: st.pastDue,
       unstaffed: unstaffedIds.length, unstaffedPositions: unstaffedIds,
-      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, lastStageDone: C.lastStageDone(doc) }, now, riskRule),
+      health: C.versionHealth({ status: m('status'), plannedRelease: m('plannedRelease'), pastDue: st.pastDue, blockedCount: st.blockedItems.length, overdueCount: st.overdueItems.length, stageDone: C.stageDoneMap(doc) }, now, riskRule),
       riskRule,
       currentStage: C.stageForNow(doc), teamUserIds: teamIdx.members.slice(),
       teamDamaged: teamIdx.damagedMap || teamIdx.damagedKeys.length > 0, teamMapDamaged: teamIdx.damagedMap

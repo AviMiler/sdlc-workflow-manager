@@ -29,7 +29,7 @@
 
   /**
    * @param {Object} ctx app context @param {string|undefined} templateId the version's origin.templateId
-   * @returns {{blocked:boolean, soon:boolean, soonDays:number}} the template's rule from the last load; the default for an unknown, hidden, deleted or unread template (a fresh object)
+   * @returns {{blocked:boolean, soonRules:{stage:string,days:number}[]}} the template's rule from the last load; the default for an unknown, hidden, deleted or unread template (a fresh object)
    */
   function ruleFor(ctx, templateId) {
     const index = memo.store === ctx.store ? memo.index : {};
@@ -37,7 +37,7 @@
     return VT.compute.riskRuleOrDefault(known ? index[templateId] : undefined);
   }
 
-  /** @param {Object} ctx @param {Object} doc version document @returns {{blocked:boolean, soon:boolean, soonDays:number}} the rule of the template the version was made from (origin.templateId) */
+  /** @param {Object} ctx @param {Object} doc version document @returns {{blocked:boolean, soonRules:{stage:string,days:number}[]}} the rule of the template the version was made from (origin.templateId) */
   const ruleOfDoc = (ctx, doc) => ruleFor(ctx, doc && doc.origin ? doc.origin.templateId : undefined);
 
   VT.ui = VT.ui || {};

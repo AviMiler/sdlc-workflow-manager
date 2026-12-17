@@ -222,7 +222,7 @@
     const edit = () => res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
     if (p.kind === 'stageAccess') res.invalid.push({ path, reason: 'forbidden-content' });
     else if (p.kind === 'itemAccess') performersRequirement(res, path, p, entry, fresh, dirty, null, 'template');
-    else if (p.kind === 'riskRule') { // the template's risk rule (SPEC §6): exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}, under template.edit
+    else if (p.kind === 'riskRule') { // the template's risk rule (SPEC §6): exactly {blocked:boolean, soonRules:[{stage,days 0-60}]} (max 10, one per stage), under template.edit
       if (!C.isRiskRule(entry.newContent)) res.invalid.push({ path, reason: 'forbidden-content' });
       else edit();
     }

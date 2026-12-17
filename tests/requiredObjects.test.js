@@ -239,26 +239,28 @@ test('settings: products need products.manage; positions, legacy roles and param
 test('settings: an old per-system riskRule in a products entry (dropped 2026-12-17) is ignored: any value needs products.manage only and is never refused; a riskRule path in settings is unknown', () => {
   const ctx = { file: 'config/settings.json', actor: DANA };
   const prod = (riskRule) => ({ list: [{ id: PRD, name: 'A', hidden: false }, Object.assign({ id: PRD2, name: 'B', hidden: false }, riskRule === undefined ? {} : { riskRule })] });
-  [undefined, { blocked: false, soon: true, soonDays: 0 }, { blocked: true, soon: true, soonDays: 61 }, { blocked: 'yes' }, null, 'risk', []].forEach((rule) => {
+  [undefined, { blocked: false, soonRules: [{ stage: 'last', days: 0 }] }, { blocked: true, soonRules: [{ stage: 'last', days: 61 }] }, { blocked: 'yes' }, null, 'risk', []].forEach((rule) => {
     const res = RQ.requiredObjects({ products: d(prod(rule)) }, {}, ctx);
     assert.ok(isClean(res), JSON.stringify(rule));
     assert.deepStrictEqual(only(res, 'products').anyOf, [{ object: 'products.manage', scope: null }], JSON.stringify(rule));
   });
-  assert.deepStrictEqual(RQ.requiredObjects({ riskRule: d({ blocked: true, soon: true, soonDays: 7 }) }, {}, ctx).invalid, [{ path: 'riskRule', reason: 'unknown-path' }]);
+  assert.deepStrictEqual(RQ.requiredObjects({ riskRule: d({ blocked: true, soonRules: [{ stage: 'last', days: 7 }] }) }, {}, ctx).invalid, [{ path: 'riskRule', reason: 'unknown-path' }]);
 });
 
 test('template: the riskRule element needs template.edit (not products.manage) and must be exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}; anything else is forbidden-content', () => {
   const ctx = { file: 'templates/tpl_a.json', actor: DANA };
-  [{ blocked: false, soon: true, soonDays: 0 }, { blocked: true, soon: false, soonDays: 60 }].forEach((rule) => {
+  [{ blocked: false, soonRules: [{ stage: 'last', days: 0 }] }, { blocked: true, soonRules: [] }].forEach((rule) => {
     [d(rule), added(rule)].forEach((entry) => {
       const res = RQ.requiredObjects({ riskRule: entry }, {}, ctx);
       assert.ok(isClean(res), JSON.stringify(rule));
       assert.deepStrictEqual(only(res, 'riskRule').anyOf, [{ object: 'template.edit', scope: null }]);
     });
   });
-  [{ blocked: true, soon: true, soonDays: 61 }, { blocked: true, soon: true, soonDays: -1 }, { blocked: true, soon: true, soonDays: 1.5 }, { blocked: true, soon: true, soonDays: '7' },
-    { blocked: 'yes', soon: true, soonDays: 7 }, { blocked: true, soon: 1, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: true },
-    { blocked: true, soon: true, soonDays: 7, rev: 3 }, null, 'risk', [], {}].forEach((bad) => {
+  [{ blocked: true, soonRules: [{ stage: 'last', days: 61 }] }, { blocked: true, soon: true, soonDays: -1 }, { blocked: true, soon: true, soonDays: 1.5 }, { blocked: true, soon: true, soonDays: '7' },
+    { blocked: 'yes', soonRules: [{ stage: 'last', days: 7 }] }, { blocked: true, soon: 1, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: true },
+    { blocked: true, soon: true, soonDays: 7, rev: 3 }, { blocked: true, soonRules: [{ stage: 'last', days: 7 }, { stage: 'last', days: 3 }] },
+    { blocked: true, soonRules: Array.from({ length: 11 }, (_, i) => ({ stage: 'stg_' + i, days: 1 })) }, { blocked: true, soonRules: [{ stage: 'last', days: 7.5 }] },
+    null, 'risk', [], {}].forEach((bad) => {
     const res = RQ.requiredObjects({ riskRule: d(bad) }, {}, ctx);
     assert.deepStrictEqual(res.invalid, [{ path: 'riskRule', reason: 'forbidden-content' }], JSON.stringify(bad));
     assert.strictEqual(res.requirements.length, 0, 'a refused content asks for nothing');
@@ -266,7 +268,7 @@ test('template: the riskRule element needs template.edit (not products.manage) a
 });
 
 test('version: there is no riskRule path in a version file (no copy, no version-level editing)', () => {
-  assert.deepStrictEqual(run({ riskRule: d({ blocked: true, soon: true, soonDays: 7 }) }).invalid, [{ path: 'riskRule', reason: 'unknown-path' }]);
+  assert.deepStrictEqual(run({ riskRule: d({ blocked: true, soonRules: [{ stage: 'last', days: 7 }] }) }).invalid, [{ path: 'riskRule', reason: 'unknown-path' }]);
 });
 
 test('settings: versionManagerGrants needs permissions.manage (not settings.manage); only an exact {list} of allowed unique ids is accepted', () => {
@@ -512,10 +514,10 @@ test('creating a template needs template.create, a built-in default included (no
 test('creating a template that carries a riskRule: a valid element needs template.create only; an invalid one is forbidden-content', () => {
   const tpl = (riskRule) => Object.assign({ schemaVersion: 3, id: 'tpl_ab12cd34', rev: 1, def: el({ name: 'x' }), rules: el({}), stages: [] }, riskRule === undefined ? {} : { riskRule });
   const FILE = 'templates/tpl_ab12cd34.json';
-  const ok = RQ.requiredForDocument('create', FILE, tpl(el({ blocked: false, soon: false, soonDays: 0 })), wctx(DANA));
+  const ok = RQ.requiredForDocument('create', FILE, tpl(el({ blocked: false, soonRules: [] })), wctx(DANA));
   assert.ok(isClean(ok));
   assert.deepStrictEqual(ok.requirements, [{ path: FILE, anyOf: [{ object: 'template.create', scope: null }] }]);
-  [el({ blocked: true }), el({ blocked: true, soon: true, soonDays: 99 }), null, 'x', []].forEach((bad) => {
+  [el({ blocked: true }), el({ blocked: true, soonRules: [{ stage: 'last', days: 99 }] }), null, 'x', []].forEach((bad) => {
     const res = RQ.requiredForDocument('create', FILE, tpl(bad), wctx(DANA));
     assert.deepStrictEqual(res.invalid, [{ path: FILE, reason: 'forbidden-content' }], JSON.stringify(bad));
     assert.strictEqual(res.requirements.length, 0);

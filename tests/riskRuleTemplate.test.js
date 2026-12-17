@@ -16,7 +16,8 @@ const { createFakeFs } = require('./helpers/fakeFs.js');
 const { el, makePerms, makeUsers, DANA, T0 } = require('./helpers/permFixtures.js');
 
 const NOW = '2026-12-17T10:00:00.000Z';
-const RULE = { blocked: false, soon: true, soonDays: 21 };
+const RULE = { blocked: false, soonRules: [{ stage: 'last', days: 21 }, { stage: 'tpl_stage_qa', days: 3 }] };
+const OLD_SHAPE = { blocked: false, soon: true, soonDays: 21 };
 const tpl = (rule, over) => Object.assign(T.newTemplate({ name: 'רגיל' }, DANA, T0, { id: 'tpl_rule0001' }), rule === undefined ? {} : { riskRule: el(rule) }, over || {});
 
 // ---------- model ----------
@@ -26,15 +27,15 @@ test('a new template has no riskRule (missing = the default); riskRuleOf reads a
   assert.strictEqual('riskRule' in fresh, false);
   assert.deepStrictEqual(T.riskRuleOf(fresh), C.DEFAULT_RISK_RULE);
   assert.deepStrictEqual(T.riskRuleOf(tpl(RULE)), RULE);
-  [{ blocked: false }, { blocked: false, soon: true, soonDays: 61 }, { blocked: 'no', soon: true, soonDays: 7 }, { blocked: true, soon: true, soonDays: 7, x: 1 }].forEach((bad) => {
+  [{ blocked: false }, { blocked: false, soonRules: [{ stage: 'last', days: 61 }] }, { blocked: 'no', soonRules: [{ stage: 'last', days: 7 }] }, { blocked: true, soonRules: [], x: 1 }, OLD_SHAPE, { blocked: true, soon: true, soonDays: 7 }, { blocked: true, soonRules: [{ stage: 'last', days: 7 }, { stage: 'last', days: 2 }] }].forEach((bad) => {
     assert.deepStrictEqual(T.riskRuleOf(tpl(bad)), C.DEFAULT_RISK_RULE, JSON.stringify(bad));
   });
   ['risk', null, [], 7].forEach((raw) => assert.deepStrictEqual(T.riskRuleOf(tpl(undefined, { riskRule: raw })), C.DEFAULT_RISK_RULE, JSON.stringify(raw)));
   assert.deepStrictEqual(T.riskRuleOf(null), C.DEFAULT_RISK_RULE);
   assert.deepStrictEqual(T.riskRuleOf(undefined), C.DEFAULT_RISK_RULE);
   const r = T.riskRuleOf(fresh);
-  r.soonDays = 30;
-  assert.strictEqual(T.riskRuleOf(fresh).soonDays, 7, 'a fresh object: the default is never shared');
+  r.soonRules[0].days = 30;
+  assert.strictEqual(T.riskRuleOf(fresh).soonRules[0].days, 7, 'a fresh object: the default is never shared');
 });
 
 test('riskRuleOf: a hidden template reads as the default whatever rule it carries', () => {
@@ -45,7 +46,7 @@ test('riskRuleOf: a hidden template reads as the default whatever rule it carrie
 
 test('riskRuleIndex: one rule per readable template file named <id>.json; corrupt, newer-unreadable and misnamed files are left out (= the default for their versions)', () => {
   const a = tpl(RULE);
-  const b = Object.assign(tpl({ blocked: true, soon: false, soonDays: 0 }), { id: 'tpl_rule0002' });
+  const b = Object.assign(tpl({ blocked: true, soonRules: [] }), { id: 'tpl_rule0002' });
   const idx = T.riskRuleIndex([
     { file: 'tpl_rule0001.json', state: 'ok', doc: a },
     { file: 'tpl_rule0002.json', state: 'ok', doc: b },
@@ -53,19 +54,20 @@ test('riskRuleIndex: one rule per readable template file named <id>.json; corrup
     { file: 'tpl_other001.json', state: 'ok', doc: Object.assign(tpl(RULE), { id: 'tpl_rule0009' }) },
     null
   ]);
-  assert.deepStrictEqual(idx, { tpl_rule0001: RULE, tpl_rule0002: { blocked: true, soon: false, soonDays: 0 } });
+  assert.deepStrictEqual(idx, { tpl_rule0001: RULE, tpl_rule0002: { blocked: true, soonRules: [] } });
   assert.deepStrictEqual(T.riskRuleIndex(undefined), {});
 });
 
 test('cloneTemplate copies a valid riskRule as a fresh rev-1 element, and drops an invalid one (it reads as the default anyway)', () => {
   const src = tpl(RULE);
-  src.riskRule = E.applyChange(src.riskRule, { blocked: true, soon: true, soonDays: 3 }, DANA, NOW, 'tweak');
+  src.riskRule = E.applyChange(src.riskRule, { blocked: true, soonRules: [{ stage: 'last', days: 3 }] }, DANA, NOW, 'tweak');
   const copy = T.cloneTemplate(src, DANA, NOW);
-  assert.deepStrictEqual(E.contentOf(copy.riskRule), { blocked: true, soon: true, soonDays: 3 });
+  assert.deepStrictEqual(E.contentOf(copy.riskRule), { blocked: true, soonRules: [{ stage: 'last', days: 3 }] });
   assert.strictEqual(copy.riskRule.rev, 1);
   assert.deepStrictEqual(copy.riskRule.history, []);
   assert.notStrictEqual(copy.riskRule, src.riskRule);
   assert.strictEqual('riskRule' in T.cloneTemplate(tpl({ blocked: true }), DANA, NOW), false);
+  assert.strictEqual('riskRule' in T.cloneTemplate(tpl(OLD_SHAPE), DANA, NOW), false, 'the old 3-key shape is not carried on');
   assert.strictEqual('riskRule' in T.cloneTemplate(tpl(), DANA, NOW), false);
 });
 
@@ -82,7 +84,7 @@ test('the riskRule path: parse, get and set on the top-level element; a conflict
   assert.deepStrictEqual(P.parsePath('riskRule'), { kind: 'riskRule', whole: false });
   const t = tpl(RULE);
   assert.strictEqual(P.getAt(t, 'riskRule'), t.riskRule);
-  const next = el({ blocked: true, soon: true, soonDays: 1 });
+  const next = el({ blocked: true, soonRules: [{ stage: 'last', days: 1 }] });
   assert.strictEqual(P.setAt(t, 'riskRule', next), true);
   assert.strictEqual(t.riskRule, next);
   assert.strictEqual(FMT.pathLabel(t, 'riskRule'), 'כלל סיכון');
@@ -100,9 +102,9 @@ test('session + merge: a rule set on a template without one becomes a new elemen
   assert.strictEqual(first.merged.riskRule.rev, 1);
   assert.strictEqual(first.merged.rev, base.rev + 1, 'the template rev goes up');
   const s2 = S.createSession(first.merged, { actor: DANA, now: () => NOW });
-  s2.patch('riskRule', { soonDays: 5 });
+  s2.patch('riskRule', { soonRules: [{ stage: 'last', days: 5 }] });
   const second = M.mergeDirty(E.deepClone(first.merged), s2.dirty, { actor: DANA, now: NOW });
-  assert.deepStrictEqual(E.contentOf(second.merged.riskRule), { blocked: false, soon: true, soonDays: 5 });
+  assert.deepStrictEqual(E.contentOf(second.merged.riskRule), { blocked: false, soonRules: [{ stage: 'last', days: 5 }] });
   assert.strictEqual(second.merged.riskRule.rev, 2);
   assert.strictEqual(second.merged.riskRule.history.length, 1);
   const other = { id: 'usr_other001', name: 'אחר' };
@@ -141,7 +143,7 @@ const saveRule = (w, who, content) => {
 test('storage: saving the template risk rule needs template.edit; products.manage alone is forbidden; an invalid rule is forbidden even with template.edit', async () => {
   const w = world();
   assert.strictEqual((await saveRule(w, PRODUCTS, RULE)).status, 'forbidden', 'products.manage does not govern the rule any more');
-  for (const bad of [{ blocked: true, soon: true, soonDays: 61 }, { blocked: 'no', soon: true, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: 1 }]) {
+  for (const bad of [{ blocked: true, soonRules: [{ stage: 'last', days: 61 }] }, { blocked: 'no', soonRules: [{ stage: 'last', days: 7 }] }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: 1 }]) {
     assert.strictEqual((await saveRule(w, EDITOR, bad)).status, 'forbidden', JSON.stringify(bad));
   }
   assert.strictEqual('riskRule' in disk(w, FILE), false, 'nothing was written by the refused saves');
