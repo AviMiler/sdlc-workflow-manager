@@ -37,7 +37,26 @@
 .plan-callout { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--c-border-strong); border-radius: var(--radius-lg); background: var(--c-surface-2); }
 .plan-callout > div { flex: 1 1 auto; }
 .plan-note { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--c-muted); }
-.plan-note[hidden], .plan-skipped[hidden] { display: none; }
+.plan-note[hidden], .plan-skipped[hidden], .plan-callout[hidden] { display: none; }
+.pcd { display: flex; flex-direction: column; gap: var(--sp-3); }
+.pcd p { margin: 0; }
+.pcd-search { flex: 0 0 auto; width: 100%; margin-inline-start: 0; }
+.pcd-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 46vh; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); }
+.pcd-loading { padding: var(--sp-4); text-align: center; }
+.pcd-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-3); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--c-surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pcd-row:hover:not(:disabled) { border-color: var(--c-muted); }
+.pcd-row:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 1px; }
+.pcd-row.is-selected { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-focus-halo); }
+.pcd-row.is-empty { opacity: .55; cursor: not-allowed; }
+.pcd-row-main { display: flex; flex-direction: column; min-width: 0; }
+.pcd-row-sub { font-size: var(--fs-sm); }
+.pcd-row-count { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.pcd-summary { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pcd-sections { margin: 0; padding: 0; list-style: none; border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
+.pcd-sections li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+.pcd-sections li + li { border-top: 1px solid var(--c-border); }
+.pcd-warnings { margin: 0; padding-inline-start: var(--sp-5); font-size: var(--fs-sm); color: var(--c-muted); }
+.pcd-mode { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
 
 .plan-section { border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); background: var(--c-surface); }
 .plan-section-head { display: flex; align-items: center; padding: var(--sp-1) var(--sp-2); }

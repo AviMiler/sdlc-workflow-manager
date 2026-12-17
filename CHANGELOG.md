@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-17: Component library phase 1ב: copy a plan from another version (SPEC §5.13, criterion 48; `js/model/componentPlanCopy.js`, `js/ui/planCopyDialog.js`, entry in `planPanel.js` "⋯" and an empty-plan callout; `tests/componentPlanCopy.test.js`). No data shape change. Not browser-tested.
+
 - 2026-12-17: הדרכה: יעד בשלב או בשדה נעולים מציג בועה שמסבירה למה נעול, עם כפתור דילוג לצעד הבא (SPEC §5.11, קריטריון 46; `tour.js` `setRevealer` יכול להחזיר `{locked:{title,text}}`, `versionForm.js` `lockedReason`, `tests/tourLocked.test.js`).
 
 - 2026-12-17: Tests: archive year test no longer depends on the local timezone (the code was right: archive year = local year of `meta.status.at`; the test had hardcoded UTC instants); added direct version save bar tests. Full suite 1755 passes in UTC and Asia/Jerusalem.

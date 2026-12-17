@@ -1,4 +1,4 @@
-// A "plan" component's tab in the team notebook (SPEC 5.13): name and description, "בוצע X מתוך Y" per environment, filters (responsible incl. "שלי", environment, status; not kept), the sections (js/ui/planTable.js), full screen, print (this tab only) and CSV (all visible records, filters never apply), and the tab's "⋯" (show removed records, remove the component from the version).
+// A "plan" component's tab in the team notebook (SPEC 5.13): name and description, "בוצע X מתוך Y" per environment, filters (responsible incl. "שלי", environment, status; not kept), the sections (js/ui/planTable.js), full screen, print (this tab only) and CSV (all visible records, filters never apply), and the tab's "⋯" (copy a plan from another version, show removed records, remove the component from the version).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -34,6 +34,7 @@
       h('button', { type: 'button', class: 'btn btn-command', onClick: () => printPlan() }, C.icon('print'), 'הדפסה'),
       h('button', { type: 'button', class: 'btn btn-command', onClick: () => exportCsv() }, C.icon('download'), 'CSV'),
       C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
+        o.editable && sections.length ? { label: 'העתקת תוכנית מגירסה אחרת…', icon: 'duplicate', onSelect: () => copyFromVersion() } : null,
         { label: 'הצגת רשומות שהוסרו', icon: 'eye', onSelect: () => { state.showHidden = !state.showHidden; o.onChange(); } },
         o.onRemove ? 'separator' : null,
         o.onRemove ? { label: 'הסרת הרכיב מהגירסה', icon: 'trash', danger: true, onSelect: o.onRemove } : null
@@ -44,6 +45,9 @@
     const filters = buildFilters();
     const tables = sections.map((s) => PT.create({ cmpId, section: s, def, envs, session, ctx, editable: o.editable, state, onChange: o.onChange, isStale: o.isStale, focus }));
     const skipped = h('div', { class: 'banner banner-warn plan-skipped', role: 'status', hidden: true });
+    const copyHint = o.editable && sections.length ? h('div', { class: 'plan-callout', role: 'note', hidden: true }, C.icon('duplicate'),
+      h('div', null, h('strong', null, 'התוכנית ריקה'), h('div', { class: 'muted' }, 'אפשר להתחיל מתוכנית של גירסה קודמת, מכל מערכת.')),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: () => copyFromVersion() }, 'העתקה מגירסה אחרת')) : null;
 
     const noEnvs = envs.length ? null : h('div', { class: 'plan-callout', role: 'note' }, C.icon('info'),
       h('div', null, h('strong', null, 'עדיין לא הוגדרו סביבות'), h('div', { class: 'muted' }, 'עמודות הסטטוס יופיעו אחרי שיוגדרו סביבות בספריית הרכיבים.')),
@@ -59,7 +63,7 @@
         envs.length && sections.length ? progress : null,
         o.why ? h('div', { class: 'plan-readonly', role: 'note' }, C.icon('info'), h('span', null, o.why)) : null,
         sections.length ? filters.el : null),
-      h('div', { class: 'plan-body' }, skipped, noEnvs, showHiddenNote, noSections, tables.map((t) => t.el)));
+      h('div', { class: 'plan-body' }, skipped, copyHint, noEnvs, showHiddenNote, noSections, tables.map((t) => t.el)));
 
     function buildFilters() {
       const respSel = h('select', { 'aria-label': 'סינון לפי אחראי', onChange: (e) => setFilter('responsible', e.target.value) });
@@ -104,6 +108,18 @@
       }));
     }
 
+    /** "העתקת תוכנית מגירסה אחרת": the copy joins the notebook's unsaved changes (no separate save). */
+    async function copyFromVersion() {
+      try {
+        const r = await root.VT.ui.planCopyDialog.run({ ctx, session, cmpId, def });
+        if (!r) return;
+        o.onChange();
+        root.VT.ui.toast.show('success', 'הועתקו ' + r.added + ' רשומות' + (r.hidden ? ', ' + r.hidden + ' קיימות הוסרו' : '') + '. השינוי יישמר עם "שמירה" במחברת.');
+      } catch (e) {
+        root.VT.ui.toast.reportError('העתקת תוכנית', e);
+      }
+    }
+
     function exportCsv() {
       root.VT.ui.download.downloadText(PL.csvFileName(def.name, o.versionName()), PL.csvText(session.working, cmpId, def, o.envs, textCtx));
     }
@@ -135,6 +151,7 @@
       skipped.hidden = !bad;
       skipped.textContent = bad ? (bad === 1 ? 'רשומה אחת פגומה ולא מוצגת.' : bad + ' רשומות פגומות ולא מוצגות.') + ' הקובץ לא נדרס.' : '';
       showHiddenNote.hidden = !state.showHidden;
+      if (copyHint) copyHint.hidden = PL.records(session.working, cmpId).length > 0;
     }
 
     update();
