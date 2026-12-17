@@ -1,0 +1,11 @@
+<!-- Api layer: ASP.NET Core minimal API (data only, no static files): POST /api/<method>, GET /api/health, X-VT-User identity, error mapping, CORS allow-list, settings. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>VersionTracker.Api</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VersionTracker.Application\VersionTracker.Application.csproj" />
+    <ProjectReference Include="..\VersionTracker.Infrastructure\VersionTracker.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

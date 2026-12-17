@@ -1,0 +1,20 @@
+<!-- Tests for VersionTracker.Domain (xUnit; net6.0, run on every installed runtime with test-runtimes.ps1). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>VersionTracker.Domain.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VersionTracker.Domain\VersionTracker.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <None Include="..\parity\*.json" LinkBase="parity" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

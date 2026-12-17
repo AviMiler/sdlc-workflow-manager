@@ -187,3 +187,17 @@ Version Tracker: single-HTML dashboard + dynamic version forms on shared drive M
 | `tests/versionStages.test.js` | One-stage-at-a-time version page: current stage, `stage` hash param, pager, drafts across stages, pipeline badges, save bar, details drawer, tour revealer, manager-only "לשיבוץ", team table. |
 | `tests/versionRefresh.test.js`, `fieldRowStates.test.js`, `permissionsTabHash.test.js` | Version redraw keeps the drawer/iframes and the read-problem banner; field row states (locked -> open keeps the typed value, no NA switch on slotted fields); permissions tab in the URL hash. |
 | `tests/*.test.js` | One node test file per module (core, model, ui), plus acceptance.test.js (criteria 1-9, two-client simulation) and browserload.test.js (classic-script load in a bare window). Design round adds builder, theme, controls, dom, dashboardKpi, versionDesign, paths, structure, fieldRenderers and configEditors tests. The "studio" redesign adds `health.test.js` (stage-for-now, health, summarize), `dashboardViews.test.js` (views, counts, narrative, grouping), `timeline.test.js` and `dashboardList.test.js` (list rows, filters, timeline, 50 versions); F4 adds `templatesList.test.js` (selected structure, track, active-version counts) and cases in settings / rail / format / templates tests. |
+
+## server/ (C# server, docs/SERVER_PLAN.md)
+
+| Path | Purpose |
+|------|---------|
+| `server/VersionTracker.sln`, `server/Directory.Build.props` | Solution; net6.0, RollForward=LatestMajor, C# 10, warnings as errors. |
+| `server/test-runtimes.ps1` | Runs the test projects on a chosen installed runtime (`-Runtime 6\|8\|9\|10\|all`). |
+| `server/src/VersionTracker.Domain/` | Pure rules, no deps: `Json/` (JS-exact JSON DOM, reader, writer, `Js` semantics), `Elements/`, `Ids/`, `Paths/`, `Schema/`, `Merge/`, `Config/` (default settings/users). |
+| `server/src/VersionTracker.Application/` | `Storage/` (IDocumentStore, StorageService = storage.js), `Authorization/` (IAuthorizer hooks, AllowAllAuthorizer), `Bootstrap/` (folders + config), `Identity/` (X-VT-User → actor), `Time/`. |
+| `server/src/VersionTracker.Infrastructure/Files/` | FileDocumentStore (atomic write, create-if-absent), PathGuard, PathLocks. |
+| `server/src/VersionTracker.Api/` | `Hosting/` (ServerHost, ServerOptions), `Endpoints/` (health, POST /api/<method>, error envelope), `appsettings.json`. |
+| `server/tests/VersionTracker.*.Tests/`, `server/tests/Shared/` | xUnit tests per layer; Shared = parity loader, runtime check, storage scenario runner + fakeFs twin. |
+| `server/tests/parity/*.json` | Generated JS results (do not edit; regenerate with `node tools/parity/generate.js`). |
+| `tools/parity/generate.js` | Runs the JS core over fixed cases and storage scenarios and writes the parity files. |

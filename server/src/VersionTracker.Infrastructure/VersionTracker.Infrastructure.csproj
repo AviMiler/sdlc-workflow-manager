@@ -1,0 +1,9 @@
+<!-- Infrastructure layer: the folder implementation of IDocumentStore (FileDocumentStore), PathGuard and the per-path lock. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>VersionTracker.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VersionTracker.Application\VersionTracker.Application.csproj" />
+  </ItemGroup>
+</Project>

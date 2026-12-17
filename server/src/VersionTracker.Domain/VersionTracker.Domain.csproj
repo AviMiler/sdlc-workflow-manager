@@ -1,0 +1,6 @@
+<!-- Domain layer: pure rules (JSON model, elements, ids, paths, schema, merge, config defaults). No IO, no project or package references. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>VersionTracker.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

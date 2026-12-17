@@ -1,0 +1,9 @@
+<!-- Application layer: StorageService (the save algorithm), the authorizer contract, folder bootstrap, identity. Defines IDocumentStore; knows nothing of folders or Mongo. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>VersionTracker.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VersionTracker.Domain\VersionTracker.Domain.csproj" />
+  </ItemGroup>
+</Project>

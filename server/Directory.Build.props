@@ -1,0 +1,14 @@
+<!-- Shared build settings for every server project: net6.0 API surface only, runs on the newest installed runtime (RollForward=LatestMajor). -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- net6.0 is out of support; building for it is deliberate (owner: ".NET 6 up to the newest"). -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

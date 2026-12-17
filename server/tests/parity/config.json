@@ -1,0 +1,9 @@
+{"generatedBy":"tools/parity/generate.js (do not edit; re-run after any change to the JS rules)",
+"cases":[
+{"fn":"defaultSettings","actor":{"id":"system","name":"מערכת"},"now":"2026-11-30T09:00:00.000Z","value":{"schemaVersion":1,"products":{"rev":1,"by":{"id":"system","name":"מערכת"},"at":"2026-11-30T09:00:00.000Z","note":"","history":[],"list":[]},"tags":{"rev":1,"by":{"id":"system","name":"מערכת"},"at":"2026-11-30T09:00:00.000Z","note":"","history":[],"list":[]},"roles":{"rev":1,"by":{"id":"system","name":"מערכת"},"at":"2026-11-30T09:00:00.000Z","note":"","history":[],"list":[]},"archiveAfterDays":30,"refreshSeconds":30}},
+{"fn":"defaultSettings","actor":{"id":"usr_dana0001","name":"דנה כהן"},"now":"2026-11-30T09:10:00.000Z","value":{"schemaVersion":1,"products":{"rev":1,"by":{"id":"usr_dana0001","name":"דנה כהן"},"at":"2026-11-30T09:10:00.000Z","note":"","history":[],"list":[]},"tags":{"rev":1,"by":{"id":"usr_dana0001","name":"דנה כהן"},"at":"2026-11-30T09:10:00.000Z","note":"","history":[],"list":[]},"roles":{"rev":1,"by":{"id":"usr_dana0001","name":"דנה כהן"},"at":"2026-11-30T09:10:00.000Z","note":"","history":[],"list":[]},"archiveAfterDays":30,"refreshSeconds":30}},
+{"fn":"emptyUsers","value":{"schemaVersion":1,"users":{}}},
+{"fn":"folders","value":["config","templates","versions","archive","components"]},
+{"fn":"files","value":{"settings":"config/settings.json","users":"config/users.json"}},
+{"fn":"systemActor","value":{"id":"system","name":"מערכת"}}
+]}
