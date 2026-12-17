@@ -7,7 +7,7 @@ Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 us
 All SPEC §10 steps built, plus list fields, Layer A permissions, template stage/field delete, the version-team model (SPEC §5.2ב, docs/VERSION_TEAM_DESIGN.md), the 2026-12-07 spec batch and the setup guide/tour. The 2026-12-10 UI redesign (owner-approved: side rail shell, Ctrl+K palette, new dashboard, one-stage version page; SPEC §5.7, §5.10, §5.12, criteria 36-41) is built on branch `claude/peaceful-rubin-rc3orn` (6 commits, not merged). On top of it (2026-12-12, uncommitted in the working tree): the team notebook "מחברת צוות" (side pane with in-pane save footer, docked beside the page at >=1200px) and side-list share scope (`owner`). `node tests/run.js`: 1755 pass (UTC and Asia/Jerusalem). Verify: Go. Last real-Chrome run on M: (2026-12-08) predates the redesign and the notebook.
 
 ## Pending Idea (not approved, do not build)
-FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks and free lists inside the side pane (the notebook), plus an own task-management layer over TFS. Waiting on the owner's answers to its open questions (TFS access method is the big one: static file, no server, Chrome only).
+Feature D generalised (2026-12-17) into a component library ("ספריית רכיבים"): reusable components defined once (new permission `components.manage`), chosen in the template, shown as tabs in the notebook pane. Scoping: docs/COMPONENT_LIBRARY_SCOPING.md (owner answers §3.2, phases §10, open questions §12). Milestones dropped; "plan" = deployment plan. MVP = deployment plan (1א infra + plan, 1ב copy from previous version, 1ג .xlsx import). TFS (one Feature tree, write-back) only after a phase-0 probe on the org network. Open: מ4, מ9, מ14, מ15, מ21-מ24.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -47,4 +47,4 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 1. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 2. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
 3. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
-4. Draft feature D (docs/FEATURES_DRAFT.md §D: per-version info, plan, TFS tasks): not approved; open product questions remain.
+4. Feature D = component library: owner answers to docs/COMPONENT_LIBRARY_SCOPING.md §12 (מ21+מ24 block MVP 1א, מ22 blocks 1ב, מ23 + sample Excel block 1ג); phase 0 = TFS probe on the org network.
