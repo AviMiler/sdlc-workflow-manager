@@ -7,7 +7,7 @@ Version Tracker: static `tracker.html` (Chrome only) on shared drive M:, ~200 us
 All SPEC §10 steps built, plus list fields, Layer A permissions, template stage/field delete, the version-team model (SPEC §5.2ב, docs/VERSION_TEAM_DESIGN.md), the 2026-12-07 spec batch and the setup guide/tour. The 2026-12-10 UI redesign (owner-approved: side rail shell, Ctrl+K palette, new dashboard, one-stage version page; SPEC §5.7, §5.10, §5.12, criteria 36-41) is merged into `main`. Also on `main`: the team notebook "מחברת צוות" (side pane with in-pane save footer, docked beside the page at >=1200px) and side-list share scope (`owner`). Component library phase 1א (SPEC §5.13: library screen, environments, plan editor, template card, notebook plan tabs), 1ב (copy a plan) and phase 2 ("מידע כללי" form component + fixed "סיכום" tab) built 2026-12-17 and merged into `main`; checked in Chrome by the owner 2026-12-17: OK. `node tests/run.js`: 1828 pass (UTC and Asia/Jerusalem). Verify: Go. Last real-Chrome run on M: (2026-12-08) predates the redesign and the notebook.
 
 ## Pending Idea (not approved, do not build)
-Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): 1ג .xlsx import (waits for a sample file), TFS only after a phase-0 probe on the org network.
+Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): TFS only after a phase-0 probe on the org network.
 
 ## Standing Facts
 - One JSON file per version; element-level optimistic concurrency (`rev`) + verify-after-write.
@@ -33,4 +33,4 @@ Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): 1ג .xls
 1. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 2. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
 3. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
-4. 1ג .xlsx import waits for an Excel sample from the owner; TFS waits for the phase-0 probe.
+4. TFS waits for the phase-0 probe (docs/COMPONENT_LIBRARY_SCOPING.md §9-§10). 1ג .xlsx import dropped (owner 2026-12-17).

@@ -29,3 +29,4 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-17 — The summary has no "open" TFS counters (no TFS yet) and links each card to its tab; not shown in print/CSV/health/my tasks/search, like every component
 
 - 2026-12-17 — Owner checked component library 1א, 1ב and phase 2 in Chrome: OK (criteria 47-49)
+- 2026-12-17 — Owner dropped component library 1ג (.xlsx import); the plan has manual entry and copy-from-version only
