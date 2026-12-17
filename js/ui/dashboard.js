@@ -72,11 +72,11 @@
   /** @param {Object} ctx @param {Object[]} entries @returns {Object[]} the entries to list: viewing is open to every active user, so all of them */
   const visibleEntries = (ctx, entries) => entries;
 
-  /** @param {Object} ctx @returns {{productName:(id:string)=>string, userName:(id:string)=>string, riskRule:(id:string)=>Object}} name lookups and the system risk rule (settings.riskRuleOf) for dashboard.buildDashboard */
+  /** @param {Object} ctx @returns {{productName:(id:string)=>string, userName:(id:string)=>string, riskRule:(templateId:string)=>Object}} name lookups and the risk rule of a version's template (templateRiskRules, from the last load) for dashboard.buildDashboard */
   function rowContext(ctx) {
     const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
     return {
-      productName: (id) => VT.settings.productName(ctx.settings, id), riskRule: (id) => VT.settings.riskRuleOf(ctx.settings, id), tagName: (id) => VT.settings.tagName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
+      productName: (id) => VT.settings.productName(ctx.settings, id), riskRule: (templateId) => VT.ui.templateRiskRules.ruleFor(ctx, templateId), tagName: (id) => VT.settings.tagName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
       isMine: (doc) => (ctx.access ? ctx.access.mine([doc]).length === 1 : true)
     };
   }
@@ -218,7 +218,7 @@
       busy = true;
       loading.hidden = false;
       try {
-        let entries = await loadEntries(ctx);
+        let entries = (await Promise.all([loadEntries(ctx), VT.ui.templateRiskRules.load(ctx)]))[0]; // the template rules: once per load, never failing the load
         if (destroyed) return;
         rebuild(entries);
         drawResults();

@@ -46,8 +46,7 @@ VersionTracker/
 {
   "schemaVersion": 1,
   "products": { "rev": 1, "by": {}, "at": "", "history": [], "list": [
-    { "id": "prd_a1b2c3d4", "name": "מערכת גבייה", "hidden": false,
-      "riskRule": { "blocked": true, "soon": true, "soonDays": 7 } }
+    { "id": "prd_a1b2c3d4", "name": "מערכת גבייה", "hidden": false }
   ]},
   "roles": { "rev": 1, "by": {}, "at": "", "history": [], "list": [
     { "id": "dev", "name": "פיתוח" },
@@ -66,7 +65,7 @@ VersionTracker/
 }
 ```
 - **קובץ חדש (2026-12-03):** `roles.list` (ובקובץ v2 `positions.list`) מתחיל **ריק**: אין תפקידי ברירת מחדל, והדוגמה למעלה להמחשת המבנה בלבד. כל עוד הרשימה ריקה רישום משתמש ועריכת תפקידים לא דורשים תפקיד.
-- `products.list[].riskRule` (אופציונלי, נבנה 2026-12-13; **הקובץ נשאר באותה `schemaVersion`**, אין העלאה): כלל "בסיכון" של המערכת (SPEC §6). בדיוק שלושה מפתחות: `blocked` (בוליאני: שדה חסום מסמן סיכון), `soon` (בוליאני: שחרור קרוב בסטטוס שאינו `ready` מסמן סיכון), `soonDays` (מספר שלם 0-60: ימים קדימה, 0 = היום בלבד). חסר = ברירת המחדל `{blocked:true, soon:true, soonDays:7}`. כלל לא תקין (מפתח חסר או נוסף, ערך שאינו בוליאני, `soonDays` שאינו שלם בטווח) נקרא כברירת המחדל **כולה**, לא כשילוב. הקריאה דרך `settings.riskRuleOf(settings, productId)` והכתיבה דרך `setProductRiskRule`. הוא חלק מרשומת המערכת ברשימה `products` (אלמנט אחד, נתיב רשימה `products`), ולכן נדרש `products.manage`; המאשר דוחה `riskRule` לא תקין (`forbidden-content`), ושמירת מערכת (`editProduct`) מוחקת כלל לא תקין שנשמר, כך שהוא מתקן את עצמו.
+- `products.list[].riskRule` (**הוסר 2026-12-17**, היה כלל הסיכון לפי מערכת מ־2026-12-13): הכלל עבר לקובץ התבנית (§5). ערך שנשאר ברשומת מערכת **מושמט בלי הגירה**: לא נקרא, לא נבדק במאשר (שמירה של `products` לא נדחית בגללו) ולא נמחק אקטיבית; עריכת מערכת מעבירה את הרשומה כמות שהיא.
 - `owners` (אופציונלי, חסר = ריק; **הקובץ נשאר `schemaVersion` 2**, אין העלאה): אחראי מערכת, אלמנט לכל זוג `<productId>:<userId>` (נתיב `dirty`: `owner:<prd>:<usr>`), הסרה = `hidden: true`. מנוהל בידי `products.manage`. ראו §11.
 - `versionManagerGrants` (אופציונלי, חסר = ריק; נבנה 2026-12-07): אלמנט `{list:[objectId]}` של אובייקטי `version.*` שמנהל גירסה מקבל בגירסה שהוא מנהל שלה (נתיב רשימה `versionManagerGrants`). מזהים לא מוכרים מתעלמים מהם; כתיבה עם מזהה לא מוכר או כפול נדחית (`forbidden-content`); כתיבה דורשת `permissions.manage`. ראו VERSION_ACCESS_DESIGN §11.
 - `release_manager` הוסר מרשימת ברירת המחדל של התפקידים (2026-12-02); נתונים קיימים לא נמחקים.
@@ -105,6 +104,8 @@ VersionTracker/
            "name": "שחרור רגיל", "description": "", "hidden": false },
   "rules": { "rev": 1, "by": {}, "at": "", "history": [],
              "releaseGate": "warn", "requireNoteOnOverride": true },
+  "riskRule": { "rev": 1, "by": {}, "at": "", "history": [],
+                "blocked": true, "soon": true, "soonDays": 7 },
   "stages": [
     {
       "id": "stg_dev00001",
@@ -129,6 +130,7 @@ VersionTracker/
 ```
 - `rev` ברמת הקובץ עולה בכל שמירה של התבנית. גירסה שומרת את ה־`rev` של התבנית ממנו נוצרה.
 - בתבנית אין `value`.
+- `riskRule` (אופציונלי, נבנה 2026-12-17; **הקובץ נשאר `schemaVersion` 3**, אין העלאה): כלל "בסיכון" של התבנית (SPEC §6), אלמנט ברמת הקובץ עם `rev`/`history` משלו, נתיב `dirty` `riskRule`. **לא** בתוך `rules`, כי `rules` מועתק לגירסה. תוכן: בדיוק שלושה מפתחות: `blocked` (בוליאני: שדה חסום מסמן סיכון), `soon` (בוליאני: שחרור קרוב כשהשלב האחרון לא הושלם מסמן סיכון), `soonDays` (מספר שלם 0-60: ימים קדימה, 0 = היום בלבד). חסר = ברירת המחדל `{blocked:true, soon:true, soonDays:7}`. כלל לא תקין (מפתח חסר או נוסף, ערך שאינו בוליאני, `soonDays` שאינו שלם בטווח) נקרא כברירת המחדל **כולה**, לא כשילוב; הקובץ אינו נחשב פגום בגללו. כתיבה דורשת `template.edit`; המאשר דוחה תוכן לא תקין (`forbidden-content`), גם בקובץ תבנית חדש. קריאה: `templates.riskRuleOf(templateDoc)` (תבנית מוסתרת = ברירת המחדל). **הגירסה אינה מקבלת עותק:** היא קוראת את הכלל חי דרך `origin.templateId` (§6), ובקובץ גירסה הנתיב `riskRule` אינו קיים. שכפול תבנית (`cloneTemplate`) מעתיק כלל תקין כאלמנט חדש.
 
 ## 6. `versions/<file>.json`
 > **מבנה v3 (נוכחי):** `schemaVersion: 3`, אין `meta.releaseManager`, אין `ownerRole` בהגדרות, אין `members` ואין `stage.access`; יש `managers`, `team` (`team:<positionId>:<usrId>`) ו־`item.access` (§11). הדוגמה שלהלן מציגה צורה ישנה לצורך המבנה הכללי בלבד.

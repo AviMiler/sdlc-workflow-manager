@@ -1035,7 +1035,6 @@ tr.is-hidden { opacity: .55; }
 .print-only { display: none; }
 /* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */
 .print-block { display: none; }
-.settings-risk { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); align-items: center; }
 .settings-systems td { vertical-align: top; }
 
 /* ---------- user picker (VT.ui.userPicker, QA 50): one search input, the same listbox as the combo; position beside the name ---------- */

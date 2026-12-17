@@ -1,0 +1,160 @@
+// Tests for the per-template risk rule (SPEC §6, DATA_MODEL §5): the template model (riskRuleOf, riskRuleIndex, clone), the `riskRule` path through session and merge, the conflict label, and the real storage authorizer (template.edit, forbidden-content).
+'use strict';
+const assert = require('node:assert');
+const { test } = require('./helpers/harness.js');
+const T = require('../js/model/templates.js');
+const C = require('../js/model/compute.js');
+const V = require('../js/model/versions.js');
+const P = require('../js/core/paths.js');
+const S = require('../js/core/session.js');
+const M = require('../js/core/merge.js');
+const E = require('../js/core/elements.js');
+const FMT = require('../js/ui/format.js');
+const AUTH = require('../js/model/authorize.js');
+const { createStorage } = require('../js/core/storage.js');
+const { createFakeFs } = require('./helpers/fakeFs.js');
+const { el, makePerms, makeUsers, DANA, T0 } = require('./helpers/permFixtures.js');
+
+const NOW = '2026-12-17T10:00:00.000Z';
+const RULE = { blocked: false, soon: true, soonDays: 21 };
+const tpl = (rule, over) => Object.assign(T.newTemplate({ name: 'רגיל' }, DANA, T0, { id: 'tpl_rule0001' }), rule === undefined ? {} : { riskRule: el(rule) }, over || {});
+
+// ---------- model ----------
+
+test('a new template has no riskRule (missing = the default); riskRuleOf reads a valid rule and the WHOLE default otherwise', () => {
+  const fresh = T.newTemplate({ name: 'x' }, DANA, T0);
+  assert.strictEqual('riskRule' in fresh, false);
+  assert.deepStrictEqual(T.riskRuleOf(fresh), C.DEFAULT_RISK_RULE);
+  assert.deepStrictEqual(T.riskRuleOf(tpl(RULE)), RULE);
+  [{ blocked: false }, { blocked: false, soon: true, soonDays: 61 }, { blocked: 'no', soon: true, soonDays: 7 }, { blocked: true, soon: true, soonDays: 7, x: 1 }].forEach((bad) => {
+    assert.deepStrictEqual(T.riskRuleOf(tpl(bad)), C.DEFAULT_RISK_RULE, JSON.stringify(bad));
+  });
+  ['risk', null, [], 7].forEach((raw) => assert.deepStrictEqual(T.riskRuleOf(tpl(undefined, { riskRule: raw })), C.DEFAULT_RISK_RULE, JSON.stringify(raw)));
+  assert.deepStrictEqual(T.riskRuleOf(null), C.DEFAULT_RISK_RULE);
+  assert.deepStrictEqual(T.riskRuleOf(undefined), C.DEFAULT_RISK_RULE);
+  const r = T.riskRuleOf(fresh);
+  r.soonDays = 30;
+  assert.strictEqual(T.riskRuleOf(fresh).soonDays, 7, 'a fresh object: the default is never shared');
+});
+
+test('riskRuleOf: a hidden template reads as the default whatever rule it carries', () => {
+  const t = tpl(RULE);
+  t.def = E.applyChange(t.def, Object.assign(E.contentOf(t.def), { hidden: true }), DANA, NOW, '');
+  assert.deepStrictEqual(T.riskRuleOf(t), C.DEFAULT_RISK_RULE);
+});
+
+test('riskRuleIndex: one rule per readable template file named <id>.json; corrupt, newer-unreadable and misnamed files are left out (= the default for their versions)', () => {
+  const a = tpl(RULE);
+  const b = Object.assign(tpl({ blocked: true, soon: false, soonDays: 0 }), { id: 'tpl_rule0002' });
+  const idx = T.riskRuleIndex([
+    { file: 'tpl_rule0001.json', state: 'ok', doc: a },
+    { file: 'tpl_rule0002.json', state: 'ok', doc: b },
+    { file: 'tpl_bad00001.json', state: 'corrupt', error: 'x' },
+    { file: 'tpl_other001.json', state: 'ok', doc: Object.assign(tpl(RULE), { id: 'tpl_rule0009' }) },
+    null
+  ]);
+  assert.deepStrictEqual(idx, { tpl_rule0001: RULE, tpl_rule0002: { blocked: true, soon: false, soonDays: 0 } });
+  assert.deepStrictEqual(T.riskRuleIndex(undefined), {});
+});
+
+test('cloneTemplate copies a valid riskRule as a fresh rev-1 element, and drops an invalid one (it reads as the default anyway)', () => {
+  const src = tpl(RULE);
+  src.riskRule = E.applyChange(src.riskRule, { blocked: true, soon: true, soonDays: 3 }, DANA, NOW, 'tweak');
+  const copy = T.cloneTemplate(src, DANA, NOW);
+  assert.deepStrictEqual(E.contentOf(copy.riskRule), { blocked: true, soon: true, soonDays: 3 });
+  assert.strictEqual(copy.riskRule.rev, 1);
+  assert.deepStrictEqual(copy.riskRule.history, []);
+  assert.notStrictEqual(copy.riskRule, src.riskRule);
+  assert.strictEqual('riskRule' in T.cloneTemplate(tpl({ blocked: true }), DANA, NOW), false);
+  assert.strictEqual('riskRule' in T.cloneTemplate(tpl(), DANA, NOW), false);
+});
+
+test('a version made from a template with a rule gets no copy of it (only rules is copied)', () => {
+  const doc = V.createVersionFromTemplate(tpl(RULE), { name: 'v', versionNumber: '1', productId: 'prd_a1b2c3d4' }, DANA, NOW);
+  assert.strictEqual('riskRule' in doc, false);
+  assert.strictEqual('riskRule' in doc.rules, false);
+  assert.strictEqual(doc.origin.templateId, 'tpl_rule0001', 'the live lookup key');
+});
+
+// ---------- path, session, merge, label ----------
+
+test('the riskRule path: parse, get and set on the top-level element; a conflict label in Hebrew', () => {
+  assert.deepStrictEqual(P.parsePath('riskRule'), { kind: 'riskRule', whole: false });
+  const t = tpl(RULE);
+  assert.strictEqual(P.getAt(t, 'riskRule'), t.riskRule);
+  const next = el({ blocked: true, soon: true, soonDays: 1 });
+  assert.strictEqual(P.setAt(t, 'riskRule', next), true);
+  assert.strictEqual(t.riskRule, next);
+  assert.strictEqual(FMT.pathLabel(t, 'riskRule'), 'כלל סיכון');
+});
+
+test('session + merge: a rule set on a template without one becomes a new element; a later edit bumps its rev; a parallel change of the same rule conflicts', () => {
+  const base = tpl();
+  const s = S.createSession(base, { actor: DANA, now: () => NOW });
+  s.set('riskRule', RULE);
+  assert.deepStrictEqual(Object.keys(s.dirty), ['riskRule']);
+  assert.strictEqual(s.dirty.riskRule.baseRev, null);
+  const first = M.mergeDirty(E.deepClone(base), s.dirty, { actor: DANA, now: NOW });
+  assert.deepStrictEqual(first.conflicts, []);
+  assert.deepStrictEqual(E.contentOf(first.merged.riskRule), RULE);
+  assert.strictEqual(first.merged.riskRule.rev, 1);
+  assert.strictEqual(first.merged.rev, base.rev + 1, 'the template rev goes up');
+  const s2 = S.createSession(first.merged, { actor: DANA, now: () => NOW });
+  s2.patch('riskRule', { soonDays: 5 });
+  const second = M.mergeDirty(E.deepClone(first.merged), s2.dirty, { actor: DANA, now: NOW });
+  assert.deepStrictEqual(E.contentOf(second.merged.riskRule), { blocked: false, soon: true, soonDays: 5 });
+  assert.strictEqual(second.merged.riskRule.rev, 2);
+  assert.strictEqual(second.merged.riskRule.history.length, 1);
+  const other = { id: 'usr_other001', name: 'אחר' };
+  const s3 = S.createSession(first.merged, { actor: other, now: () => NOW });
+  s3.patch('riskRule', { blocked: true });
+  const clash = M.mergeDirty(E.deepClone(second.merged), s3.dirty, { actor: other, now: NOW });
+  assert.deepStrictEqual(clash.conflicts.map((c) => c.path), ['riskRule']);
+});
+
+// ---------- storage authorizer (enforcement on) ----------
+
+const EDITOR = { id: 'usr_editor01', name: 'עורך תבניות' }; // template.edit
+const PRODUCTS = { id: 'usr_prod0001', name: 'מנהל מערכות' }; // products.manage only
+const CREATOR = { id: 'usr_creat001', name: 'יוצר' }; // template.create
+const FILE = 'templates/tpl_rule0001.json';
+
+function world() {
+  const fs = createFakeFs();
+  fs.put('config/permissions.json', JSON.stringify(makePerms({
+    roles: { tpl: ['template.view', 'template.edit'], prod: ['products.manage'], create: ['template.create'] },
+    positionRoles: { tplpos: ['tpl'], prodpos: ['prod'], createpos: ['create'] }
+  })));
+  fs.put('config/users.json', JSON.stringify(makeUsers({ [EDITOR.id]: { positions: ['tplpos'] }, [PRODUCTS.id]: { positions: ['prodpos'] }, [CREATOR.id]: { positions: ['createpos'] } })));
+  fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30 }));
+  fs.put(FILE, JSON.stringify(tpl()));
+  return { fs, store: createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() }) };
+}
+const disk = (w, p) => JSON.parse(w.fs.files.get(p).text);
+const saveRule = (w, who, content) => {
+  const base = disk(w, FILE);
+  const dirty = {};
+  M.markDirty(dirty, base, 'riskRule', content, '');
+  return w.store.save(FILE, { base, dirty, actor: who });
+};
+
+test('storage: saving the template risk rule needs template.edit; products.manage alone is forbidden; an invalid rule is forbidden even with template.edit', async () => {
+  const w = world();
+  assert.strictEqual((await saveRule(w, PRODUCTS, RULE)).status, 'forbidden', 'products.manage does not govern the rule any more');
+  for (const bad of [{ blocked: true, soon: true, soonDays: 61 }, { blocked: 'no', soon: true, soonDays: 7 }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: 1 }]) {
+    assert.strictEqual((await saveRule(w, EDITOR, bad)).status, 'forbidden', JSON.stringify(bad));
+  }
+  assert.strictEqual('riskRule' in disk(w, FILE), false, 'nothing was written by the refused saves');
+  assert.strictEqual((await saveRule(w, EDITOR, RULE)).status, 'saved');
+  const saved = disk(w, FILE).riskRule;
+  assert.deepStrictEqual(E.contentOf(saved), RULE);
+  assert.strictEqual(saved.by.id, EDITOR.id);
+});
+
+test('storage: creating a template file with a valid rule needs template.create; with an invalid rule it is refused', async () => {
+  const w = world();
+  const doc = (rule) => Object.assign(tpl(rule), { id: 'tpl_new00001' });
+  assert.strictEqual((await w.store.createDocument('templates/tpl_new00001.json', doc({ blocked: true }), { actor: CREATOR })).status, 'forbidden');
+  assert.strictEqual(w.fs.files.has('templates/tpl_new00001.json'), false);
+  assert.strictEqual((await w.store.createDocument('templates/tpl_new00001.json', doc(RULE), { actor: CREATOR })).status, 'created');
+});

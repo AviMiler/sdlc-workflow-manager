@@ -223,17 +223,18 @@
 
   /**
    * One dashboard row for a version.
-   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(productId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the system's risk rule (settings.riskRuleOf), absent = the default @param {Date|string|number} now
+   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(templateId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the risk rule of the template the version was made from, looked up live by origin.templateId (templates.riskRuleIndex), absent/invalid = the default @param {Date|string|number} now
    * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
    *   progressPercent:number, riskRule:{blocked:boolean, soon:boolean, soonDays:number}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueItems:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
-   *   health = compute.versionHealth under the system's risk rule; currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
+   *   health = compute.versionHealth under the template's risk rule (riskRule = the rule it was judged by); currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
    *   unstaffed = how many positions of the version nobody is assigned to (unstaffedPositions = their ids);
    *   teamDamaged = the team list in the file is damaged (the whole `team` is not an object, or a key/element in it is malformed);
    *   teamMapDamaged = the whole `team` is not an object (then unstaffed is meaningless); implies teamDamaged
    */
   function summarize(doc, ctx, now) {
     const st = C.versionState(doc, now);
-    const riskRule = C.riskRuleOrDefault(ctx.riskRule ? ctx.riskRule(doc.meta.productId.value) : undefined);
+    const templateId = doc.origin && typeof doc.origin.templateId === 'string' ? doc.origin.templateId : '';
+    const riskRule = C.riskRuleOrDefault(ctx.riskRule && templateId ? ctx.riskRule(templateId) : undefined);
     const teamIdx = TEAM.teamIndex(doc);
     const m = (k) => doc.meta[k].value;
     const tagIds = doc.meta.tags && Array.isArray(doc.meta.tags.value) ? doc.meta.tags.value.filter((x) => typeof x === 'string') : [];

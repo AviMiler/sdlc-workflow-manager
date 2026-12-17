@@ -222,6 +222,10 @@
     const edit = () => res.requirements.push({ path, anyOf: [alt('template.edit', null)] });
     if (p.kind === 'stageAccess') res.invalid.push({ path, reason: 'forbidden-content' });
     else if (p.kind === 'itemAccess') performersRequirement(res, path, p, entry, fresh, dirty, null, 'template');
+    else if (p.kind === 'riskRule') { // the template's risk rule (SPEC §6): exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}, under template.edit
+      if (!C.isRiskRule(entry.newContent)) res.invalid.push({ path, reason: 'forbidden-content' });
+      else edit();
+    }
     else if (['templateDef', 'rules', 'stage', 'stageDef', 'item', 'itemDef'].indexOf(p.kind) !== -1) {
       const c = entry.newContent;
       if ((p.kind === 'stage' || p.kind === 'item') && !addAccessOk(c, p.kind)) { res.invalid.push({ path, reason: 'forbidden-content' }); return; }
@@ -230,18 +234,9 @@
     } else res.invalid.push({ path, reason: 'unknown-path' });
   }
 
-  /** @returns {boolean} no entry of the products list carries a riskRule that is not exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60} (the rest of the list content is not judged here) */
-  function productsContentOk(content) {
-    const list = isPlain(content) && Array.isArray(content.list) ? content.list : [];
-    return list.every((p) => !isPlain(p) || !has(p, 'riskRule') || C.isRiskRule(p.riskRule));
-  }
-
   function settingsPath(res, path, p, entry) {
     const need = (object) => res.requirements.push({ path, anyOf: [alt(object, null)] });
-    if (p.kind === 'list' && p.name === 'products') {
-      if (!productsContentOk(entry.newContent)) res.invalid.push({ path, reason: 'forbidden-content' });
-      else need('products.manage');
-    } else if (p.kind === 'list' && p.name === 'tags') need('products.manage');
+    if (p.kind === 'list' && (p.name === 'products' || p.name === 'tags')) need('products.manage'); // an old per-system riskRule left in a products entry (dropped 2026-12-17) is ignored, never a reason to refuse
     else if ((p.kind === 'list' && (p.name === 'positions' || p.name === 'roles')) || (p.kind === 'scalar' && (p.name === 'archiveAfterDays' || p.name === 'refreshSeconds'))) need('settings.manage');
     else if (p.kind === 'list' && p.name === 'versionManagerGrants') {
       // what version managers may do is a permissions decision (permissions.manage, stricter than the settings objects); only an exact {list} of allowed, unique ids is accepted
@@ -321,7 +316,10 @@
 
   // --- whole-file operations ------------------------------------------------------------------------------------------------
 
-  function createTemplate(res, file) {
+  /** A new template file needs template.create; a risk rule it carries must be valid (forbidden-content otherwise), like a later riskRule write. */
+  function createTemplate(res, file, doc) {
+    const rule = isPlain(doc) && has(doc, 'riskRule') ? doc.riskRule : undefined;
+    if (rule !== undefined && !(isPlain(rule) && C.isRiskRule(E.contentOf(rule)))) { res.invalid.push({ path: file, reason: 'forbidden-content' }); return; }
     res.requirements.push({ path: file, anyOf: [alt('template.create', null)] });
   }
 
@@ -343,7 +341,7 @@
     const bad = () => res.invalid.push({ path: file, reason: 'unknown-path' });
     if (op === 'create') {
       if (kind === 'version') { if (facts.archiveNameTaken === true) res.invalid.push({ path: file, reason: 'forbidden-document' }); else createVersion(res, file, doc, ctx.actor, facts); }
-      else if (kind === 'template') createTemplate(res, file);
+      else if (kind === 'template') createTemplate(res, file, doc);
       else if (kind === 'settings' || kind === 'users' || kind === 'permissions') res.requirements.push({ path: file, anyOf: [alt('permissions.manage', null)] }); // only reached while permissions are enforced
       else bad();
     } else if (op === 'write') {

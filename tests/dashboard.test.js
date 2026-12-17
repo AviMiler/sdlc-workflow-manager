@@ -553,26 +553,29 @@ test('railCounts of nothing is all zeros, and a system with only finished versio
   assert.deepStrictEqual(D.railCounts([{ status: 'released', productId: 'prd_a' }], []).byProduct, {});
 });
 
-// ---------- risk rule per system ----------
+// ---------- risk rule per template (SPEC §6) ----------
 
-test('buildDashboard gives every row the health under its own system rule; the blocked alert and the KPI/week windows do not depend on it', () => {
-  const blockedDoc = (productId, planned) => {
-    const d = mk({ productId, plannedRelease: planned });
+test('buildDashboard gives every row the health under the rule of its own template (origin.templateId, not the system); the blocked alert and the KPI/week windows do not depend on it', () => {
+  const withTpl = (d, tpl) => { d.origin = Object.assign({}, d.origin, { templateId: tpl }); return d; };
+  const blockedDoc = (productId, planned, tpl) => {
+    const d = withTpl(mk({ productId, plannedRelease: planned }), tpl);
     d.stages[0].items.push(item('itm_stat0001', 'status', 'סטטוס עבודה', { requirement: 'warn' }));
     setValue(d, 'itm_stat0001', { data: { status: 'blocked' } });
     return d;
   };
-  const rules = { prd_a1b2c3d4: { blocked: false, soon: true, soonDays: 14 }, prd_b2: { blocked: true, soon: false, soonDays: 7 } };
-  const rctx = Object.assign({ riskRule: (id) => rules[id] }, ctx);
+  const rules = { tpl_rulea001: { blocked: false, soon: true, soonDays: 14 }, tpl_ruleb001: { blocked: true, soon: false, soonDays: 7 } };
+  const asked = [];
+  const rctx = Object.assign({ riskRule: (id) => { asked.push(id); return rules[id]; } }, ctx);
   const entries = [
-    { file: 'a.json', state: 'ok', doc: blockedDoc('prd_a1b2c3d4', '2027-03-01') },
-    { file: 'b.json', state: 'ok', doc: blockedDoc('prd_b2', '2026-12-21') },
-    { file: 'c.json', state: 'ok', doc: mk({ productId: 'prd_a1b2c3d4', plannedRelease: '2027-01-02' }) },
-    { file: 'd.json', state: 'ok', doc: mk({ productId: 'prd_zzzzzzzz', plannedRelease: '2026-12-21' }) }
+    { file: 'a.json', state: 'ok', doc: blockedDoc('prd_a1b2c3d4', '2027-03-01', 'tpl_rulea001') },
+    { file: 'b.json', state: 'ok', doc: blockedDoc('prd_a1b2c3d4', '2026-12-21', 'tpl_ruleb001') },
+    { file: 'c.json', state: 'ok', doc: withTpl(mk({ productId: 'prd_a1b2c3d4', plannedRelease: '2027-01-02' }), 'tpl_rulea001') },
+    { file: 'd.json', state: 'ok', doc: withTpl(mk({ productId: 'prd_a1b2c3d4', plannedRelease: '2026-12-21' }), 'tpl_gone0001') }
   ];
   const rows = D.buildDashboard(entries, rctx, NOW).rows;
-  assert.deepStrictEqual(rows.map((r) => r.health), ['ok', 'risk', 'risk', 'risk'], 'a: blocked ignored; b: blocked counts; c: 13 days is inside 14; d: no rule for the system -> hook returns undefined -> default');
-  assert.deepStrictEqual(D.buildDashboard(entries, ctx, NOW).rows.map((r) => r.health), ['risk', 'risk', 'ok', 'risk'], 'without ctx.riskRule every system uses the default');
+  assert.deepStrictEqual(rows.map((r) => r.health), ['ok', 'risk', 'risk', 'risk'], 'a: blocked ignored; b: blocked counts; c: 13 days is inside 14; d: unknown template -> hook returns undefined -> default (same system as a-c)');
+  assert.deepStrictEqual(asked.slice().sort(), ['tpl_gone0001', 'tpl_rulea001', 'tpl_rulea001', 'tpl_ruleb001']);
+  assert.deepStrictEqual(D.buildDashboard(entries, ctx, NOW).rows.map((r) => r.health), ['risk', 'risk', 'ok', 'risk'], 'without ctx.riskRule every template uses the default');
   assert.strictEqual(rows[0].blockedItems.length, 1, 'the blocked field stays in the row');
   assert.deepStrictEqual(rows[0].alertList.map((x) => x.kind), ['blocked'], 'the blocked-field alert is not configurable');
   assert.strictEqual(D.inWeek(rows[2], NOW), false, 'the "this week" window stays 7 days whatever the rule says');

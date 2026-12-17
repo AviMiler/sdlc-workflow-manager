@@ -6,7 +6,7 @@
    * Parses a dirty path.
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
-   * kinds: meta, rules, templateDef, list (products|tags|roles|positions|versionManagerGrants), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
+   * kinds: meta, rules, riskRule (the template's risk rule element, template files only), templateDef, list (products|tags|roles|positions|versionManagerGrants), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
    * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), sideList (`sidelist:<lst_id>`) and sideEntry (`sidelist:<lst_id>.entries.<row_id>`, a row of a side list), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
@@ -15,6 +15,7 @@
     let m;
     if ((m = /^meta\.([A-Za-z0-9_]+)$/.exec(path))) return { kind: 'meta', field: safe(path, m[1]), whole: false };
     if (path === 'rules') return { kind: 'rules', whole: false };
+    if (path === 'riskRule') return { kind: 'riskRule', whole: false };
     if (path === 'def') return { kind: 'templateDef', whole: false };
     if (path === 'products' || path === 'tags' || path === 'roles' || path === 'positions' || path === 'versionManagerGrants') return { kind: 'list', name: path, whole: false };
     if (path === 'archiveAfterDays' || path === 'refreshSeconds' || path === 'enforcement') return { kind: 'scalar', name: path, whole: false };
@@ -93,6 +94,7 @@
     switch (p.kind) {
       case 'meta': return doc.meta ? doc.meta[p.field] : undefined;
       case 'rules': return doc.rules;
+      case 'riskRule': return doc.riskRule;
       case 'templateDef': return doc.def;
       case 'list': case 'scalar': return doc[p.name];
       case 'stage': return findStage(doc, p.stageId) || undefined;
@@ -147,6 +149,7 @@
     switch (p.kind) {
       case 'meta': doc.meta = doc.meta || {}; doc.meta[p.field] = el; return true;
       case 'rules': doc.rules = el; return true;
+      case 'riskRule': doc.riskRule = el; return true;
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;

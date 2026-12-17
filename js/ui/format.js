@@ -151,6 +151,7 @@
     try { p = P.parsePath(path); } catch (e) { return path; }
     if (p.kind === 'meta') return 'פרט גירסה: ' + (META_LABELS[p.field] || p.field);
     if (p.kind === 'rules') return 'כללי אכיפה';
+    if (p.kind === 'riskRule') return 'כלל סיכון';
     if (p.kind === 'templateDef') return 'הגדרות תבנית';
     if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];

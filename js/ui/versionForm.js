@@ -59,7 +59,8 @@
   async function render(container, ctx, params) {
     const routeParams = params || {};
     const path = pathFor(routeParams.file);
-    const r = await ctx.store.readJson(path);
+    const RR = root.VT.ui.templateRiskRules;
+    const [r] = await Promise.all([ctx.store.readJson(path), RR.load(ctx)]); // the header's health uses the rule of the version's template (read live, never failing the page)
     const archived = !!routeParams.archived;
     if (r.state !== 'ok' && r.state !== 'newer') {
       const why = r.state === 'missing' ? 'הגירסה לא נמצאה (ייתכן שהועברה לארכיון או נמחקה)' : 'הקובץ פגום או לא קריא ולא נדרס';
@@ -318,10 +319,14 @@
     /** Auto-refresh (SPEC 5.6): adopt the file if someone else changed it; untouched fields update, edited ones are marked "changed in the background". */
     async function refreshOnce() {
       if (view.busy || view.closed || root.VT.ui.embedFrame.isActive()) return;
-      const fresh = await ctx.store.readJson(path);
+      const ruleBefore = JSON.stringify(RR.ruleOfDoc(ctx, session.working));
+      const [fresh] = await Promise.all([ctx.store.readJson(path), RR.load(ctx)]);
       if (view.closed) return;
       reportReadState(fresh.state);
-      if (fresh.state !== 'ok' || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) return;
+      if (fresh.state !== 'ok' || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) {
+        if (JSON.stringify(RR.ruleOfDoc(ctx, session.working)) !== ruleBefore) view.header.update(); // the template's risk rule changed: only the health pill moves
+        return;
+      }
       session.rebase(fresh.doc);
       editor.refresh();
       draw();

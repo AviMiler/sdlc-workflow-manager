@@ -1,4 +1,4 @@
-// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js.
+// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill (under the template's risk rule from templateRiskRules) and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -80,7 +80,7 @@
       const planned = meta('plannedRelease');
       const validPlanned = /^\d{4}-\d{2}-\d{2}$/.test(planned || '');
       const items = menuItems();
-      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, SET.riskRuleOf(ctx.settings, meta('productId')))] || root.VT.ui.dashboardList.HEALTH.ok;
+      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, root.VT.ui.templateRiskRules.ruleOfDoc(ctx, doc))] || root.VT.ui.dashboardList.HEALTH.ok;
       const stageLine = (cur ? cur.title + ' ' + cur.index + '/' + cur.total : '—') + ' · ' + st.progress.percent + '%';
       root.VT.dom.mount(stickyBar,
         h('span', { class: 'vh-sbar-name' }, h('strong', null, meta('name') || ''), meta('versionNumber') ? h('span', { class: 'vtag ltr' }, 'v' + meta('versionNumber')) : null),
@@ -133,7 +133,7 @@
       title.textContent = meta('name') || '';
       vtag.textContent = meta('versionNumber') ? 'v' + meta('versionNumber') : '';
       vtag.hidden = !meta('versionNumber');
-      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, SET.riskRuleOf(ctx.settings, meta('productId')))] || root.VT.ui.dashboardList.HEALTH.ok;
+      const hp = root.VT.ui.dashboardList.HEALTH[CMP.healthOfDoc(doc, now, root.VT.ui.templateRiskRules.ruleOfDoc(ctx, doc))] || root.VT.ui.dashboardList.HEALTH.ok;
       pill.className = 'hpill ' + hp.cls;
       pill.textContent = hp.label;
       root.VT.dom.mount(ringSlot, C.progressRing(st.progress.percent, 40));

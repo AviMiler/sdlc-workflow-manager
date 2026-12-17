@@ -158,7 +158,7 @@ test('healthOf on a row that lacks health uses the rule the row carries (riskRul
   assert.strictEqual(D.needsAttention(bare({ riskRule: { blocked: false, soon: false, soonDays: 7 } }), NOW), false);
 });
 
-test('the week view and the narrative stay fixed at 7 days whatever the system rule is', () => {
+test('the week view and the narrative stay fixed at 7 days whatever the template risk rule is', () => {
   const rule = { blocked: true, soon: true, soonDays: 30 };
   assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-18', riskRule: rule }), NOW), false);
   assert.strictEqual(D.inWeek(row({ plannedRelease: '2026-12-17', riskRule: { blocked: true, soon: true, soonDays: 0 } }), NOW), true);

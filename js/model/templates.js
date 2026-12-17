@@ -1,4 +1,4 @@
-// Template/structure builders shared by templates and versions: new template/stage/field (a field carries its performers), clone, listing, active-version counts per template, reorder patches.
+// Template/structure builders shared by templates and versions: new template/stage/field (a field carries its performers), clone (with the risk rule), listing, active-version counts per template, reorder patches, and the template's risk rule (riskRuleOf, riskRuleIndex: SPEC §6, read live by versions through origin.templateId).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -76,7 +76,7 @@
   }
 
   /**
-   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements, name + " (עותק)".
+   * Duplicates a template with all new ids (template, stages, fields), dependencies remapped, fresh rev-1 elements (rules and a valid risk rule included), name + " (עותק)".
    * @param {Object} src @param {Actor} actor @param {string} now @param {() => number} [rng]
    * @returns {Object}
    */
@@ -89,6 +89,7 @@
     const remap = (deps, key) => (deps || []).map((d) => Object.assign({}, d, { [key]: map[d[key]] || d[key] }));
     const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
+    if (src.riskRule && C.isRiskRule(E.contentOf(src.riskRule))) copy.riskRule = E.newElement(E.contentOf(src.riskRule), actor, now); // an invalid rule reads as the default anyway: it is not carried on
     const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});
     copy.stages = src.stages.map((s) => ({
       id: map[s.id],
@@ -144,7 +145,30 @@
     return out;
   }
 
-  const api = { activeVersionCounts, newTemplate, newStage, newItem, nextOrder, cloneTemplate, listTemplates, reorderPatches };
+  /**
+   * The risk rule of a template (SPEC §6): its optional top-level `riskRule` element. Missing, invalid (not exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}),
+   * a hidden template or no template at all read as the WHOLE default rule.
+   * @param {Object|null|undefined} doc template document @returns {{blocked:boolean, soon:boolean, soonDays:number}} a fresh object
+   */
+  function riskRuleOf(doc) {
+    const el = doc && typeof doc === 'object' && !(doc.def && doc.def.hidden) ? doc.riskRule : undefined;
+    return C.riskRuleOrDefault(el && typeof el === 'object' && !Array.isArray(el) ? E.contentOf(el) : undefined);
+  }
+
+  /**
+   * The risk rule of every readable template in a folder listing, by template id (one entry per file, read once per load). A file counts only when it was read 'ok'
+   * and its name is "<doc.id>.json" (the file a version's origin.templateId points at); hidden ones map to the default like any other missing rule.
+   * @param {{file:string, state:string, doc?:Object}[]} entries storage.loadTemplates entries @returns {Object<string,{blocked:boolean, soon:boolean, soonDays:number}>}
+   */
+  function riskRuleIndex(entries) {
+    const out = {};
+    (entries || []).forEach((e) => {
+      if (e && e.state === 'ok' && e.doc && typeof e.doc.id === 'string' && e.file === e.doc.id + '.json') out[e.doc.id] = riskRuleOf(e.doc);
+    });
+    return out;
+  }
+
+  const api = { riskRuleOf, riskRuleIndex, activeVersionCounts, newTemplate, newStage, newItem, nextOrder, cloneTemplate, listTemplates, reorderPatches };
   const VT = (root.VT = root.VT || {});
   VT.templates = api;
   if (isNode) module.exports = api;

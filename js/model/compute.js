@@ -1,4 +1,4 @@
-// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the per-system risk rule: DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault), plus small date helpers.
+// Computed state (SPEC §6): field complete/blocked/overdue, stage state, version progress and alerts, stage-for-now and health (under the risk rule of the version's template: DEFAULT_RISK_RULE, MAX_SOON_DAYS, isRiskRule, riskRuleOrDefault), plus small date helpers.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -185,7 +185,7 @@
   const HEALTH_SOON_DAYS = 7;
   const MAX_SOON_DAYS = 60;
   const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
-  /** The risk rule of a system that has none configured: a blocked field, or a release within 7 days while the last stage is not done (SPEC 5.7). */
+  /** The risk rule of a template that has none (or an invalid one, or is hidden / deleted / unread): a blocked field, or a release within 7 days while the last stage is not done (SPEC 5.7). */
   const DEFAULT_RISK_RULE = Object.freeze({ blocked: true, soon: true, soonDays: HEALTH_SOON_DAYS });
 
   /** @param {*} rule @returns {boolean} exactly {blocked:boolean, soon:boolean, soonDays:integer 0-60}: no other keys, nothing missing */
@@ -200,11 +200,11 @@
   const riskRuleOrDefault = (rule) => (isRiskRule(rule) ? { blocked: rule.blocked, soon: rule.soon, soonDays: rule.soonDays } : { blocked: DEFAULT_RISK_RULE.blocked, soon: DEFAULT_RISK_RULE.soon, soonDays: DEFAULT_RISK_RULE.soonDays });
 
   /**
-   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the system's rule
+   * Health of a version for the dashboard (SPEC 5.7): released/cancelled are neutral; on_hold; late (planned date passed or an overdue field); risk per the version's template rule
    * (a blocked field, which also covers a rejected approval and a no-go, and/or a release from today through today+soonDays while the last stage is not done); else ok.
    * @param {{status:string, plannedRelease?:string, pastDue?:boolean, blockedCount?:number, overdueCount?:number, lastStageDone?:boolean}} v lastStageDone: the last visible stage is done (the "soon" risk does not apply then)
    * @param {Date|string|number} now
-   * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule; undefined or invalid = DEFAULT_RISK_RULE
+   * @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the risk rule of the version's template; undefined or invalid = DEFAULT_RISK_RULE
    * @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'}
    */
   function versionHealth(v, now, rule) {
@@ -217,7 +217,7 @@
     return (r.blocked && (v.blockedCount || 0) > 0) || soon ? 'risk' : 'ok';
   }
 
-  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the system's risk rule @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
+  /** @param {Object} doc version document @param {Date|string|number} now @param {{blocked:boolean, soon:boolean, soonDays:number}} [rule] the risk rule of the version's template @returns {'released'|'cancelled'|'on_hold'|'late'|'risk'|'ok'} versionHealth of the saved document */
   function healthOfDoc(doc, now, rule) {
     const st = versionState(doc, now);
     return versionHealth({
@@ -228,7 +228,7 @@
   const api = {
     todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, isItemOverdue, isCounted,
     visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
-    DEFAULT_RISK_RULE, isRiskRule, riskRuleOrDefault
+    DEFAULT_RISK_RULE, MAX_SOON_DAYS, isRiskRule, riskRuleOrDefault
   };
   const VT = (root.VT = root.VT || {});
   VT.compute = api;

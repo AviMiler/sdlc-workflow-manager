@@ -70,38 +70,23 @@ test('settings owners: products.manage adds and hides an owner element; anyone e
   assert.strictEqual(disk(w, 'config/settings.json').owners[PRD + ':usr_new00001'].hidden, false);
 });
 
-test('settings: a system risk rule is saved with products.manage only, and an invalid rule is refused even with it', async () => {
-  const w = world();
-  const settings = disk(w, 'config/settings.json');
-  const list = (riskRule) => ({ list: [{ id: PRD, name: 'גבייה', hidden: false, riskRule }] });
-  const edit = (who, content) => {
-    const dirty = {};
-    M.markDirty(dirty, settings, 'products', content, '');
-    return w.store.save('config/settings.json', { base: settings, dirty, actor: who });
-  };
-  const rule = { blocked: false, soon: true, soonDays: 14 };
-  assert.strictEqual((await edit(MEMBER, list(rule))).status, 'forbidden', 'no products.manage');
-  assert.strictEqual((await edit(OWNER, list(rule))).status, 'forbidden', 'a system owner is not a products manager');
-  assert.strictEqual((await edit(LEAD, list({ blocked: false, soon: true, soonDays: 61 }))).status, 'forbidden', 'days out of range');
-  assert.strictEqual((await edit(LEAD, list({ blocked: 'no', soon: true, soonDays: 7 }))).status, 'forbidden', 'a flag that is not boolean');
-  assert.strictEqual((await edit(LEAD, list({ blocked: true, soon: true, soonDays: 7, extra: 1 }))).status, 'forbidden', 'an unknown key');
-  assert.deepStrictEqual(disk(w, 'config/settings.json').products.list, [], 'nothing was written by the refused saves');
-  assert.strictEqual((await edit(LEAD, list(rule))).status, 'saved');
-  assert.deepStrictEqual(disk(w, 'config/settings.json').products.list[0].riskRule, rule);
-});
-
-test('settings: a corrupt riskRule already on disk does not block later products saves: the model drops it, and the save passes the authorizer', async () => {
+test('settings: an old per-system riskRule (valid or corrupt) in a products entry is ignored by the authorizer: products.manage saves pass, others stay forbidden', async () => {
   const w = world();
   const raw = disk(w, 'config/settings.json');
-  raw.products = el({ list: [{ id: PRD, name: 'גבייה', hidden: false, riskRule: { blocked: true } }, { id: 'prd_other001', name: 'חיוב', hidden: false }] });
+  raw.products = el({ list: [{ id: PRD, name: 'גבייה', hidden: false, riskRule: { blocked: true } }, { id: 'prd_other001', name: 'חיוב', hidden: false, riskRule: { blocked: false, soon: true, soonDays: 61 } }] });
   w.fs.put('config/settings.json', JSON.stringify(raw));
   const base = disk(w, 'config/settings.json');
   const SET = require('../js/model/settings.js');
-  const dirty = {};
-  M.markDirty(dirty, base, 'products', SET.renameProduct(base, 'prd_other001', 'חיוב 2').content, '');
-  assert.strictEqual((await w.store.save('config/settings.json', { base, dirty, actor: LEAD })).status, 'saved');
-  assert.strictEqual('riskRule' in disk(w, 'config/settings.json').products.list[0], false, 'the corrupt rule is gone');
-  assert.strictEqual(disk(w, 'config/settings.json').products.list[1].name, 'חיוב 2');
+  const edit = (who) => {
+    const dirty = {};
+    M.markDirty(dirty, base, 'products', SET.renameProduct(base, 'prd_other001', 'חיוב 2').content, '');
+    return w.store.save('config/settings.json', { base, dirty, actor: who });
+  };
+  assert.strictEqual((await edit(MEMBER)).status, 'forbidden', 'no products.manage');
+  assert.strictEqual((await edit(LEAD)).status, 'saved', 'the old rules do not make the content forbidden');
+  const list = disk(w, 'config/settings.json').products.list;
+  assert.strictEqual(list[1].name, 'חיוב 2');
+  assert.deepStrictEqual(list[0].riskRule, { blocked: true }, 'carried on as it was (no migration, no clean-up)');
 });
 
 test('a system owner manages the team of every version of the system without being listed; but being owner, manager or scope.all never lets anybody fill a field', async () => {

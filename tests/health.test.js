@@ -216,11 +216,12 @@ test('healthOfDoc takes the rule too: the same document is risk by default and o
   assert.strictEqual(C.healthOfDoc(doc, NOW, { blocked: false, soon: true, soonDays: 14 }), 'risk');
 });
 
-test('summarize applies the system rule from ctx.riskRule(productId), and the default without it', () => {
+test('summarize applies the rule of the version\'s template from ctx.riskRule(origin.templateId), and the default without it or without an origin template', () => {
   const V = require('../js/model/versions.js');
   const blocked = item('itm_s0000001', 'status', 'מצב', { requirement: 'block' });
   blocked.value = E.applyChange(blocked.value, { data: { status: 'blocked' }, na: null, dueDate: null }, DANA, T1, '');
   const doc = mk([['stg_aaaaaaaa', 'פיתוח', [blocked]]]);
+  doc.origin = { templateId: 'tpl_rule0001', templateRev: 1 };
   const ctx = (riskRule) => ({ productName: (id) => id, userName: (id) => id, riskRule });
   assert.strictEqual(V.summarize(doc, ctx(undefined), NOW).health, 'risk');
   const seen = [];
@@ -228,7 +229,12 @@ test('summarize applies the system rule from ctx.riskRule(productId), and the de
   assert.strictEqual(off.health, 'ok');
   assert.deepStrictEqual(off.riskRule, { blocked: false, soon: true, soonDays: 7 }, 'the row carries the rule it was judged by');
   assert.deepStrictEqual(V.summarize(doc, ctx(undefined), NOW).riskRule, C.DEFAULT_RISK_RULE);
-  assert.deepStrictEqual(seen, [doc.meta.productId.value], 'the rule is looked up by the version product');
+  assert.deepStrictEqual(seen, ['tpl_rule0001'], 'the rule is looked up by the version\'s template, not its system');
   assert.strictEqual(off.blockedItems.length, 1, 'the blocked-field alert itself is unchanged');
   assert.deepStrictEqual(off.alerts, ['שדה חסום']);
+  const orphan = Object.assign({}, doc, { origin: undefined });
+  const asked = [];
+  assert.strictEqual(V.summarize(orphan, ctx((id) => { asked.push(id); return { blocked: false, soon: false, soonDays: 0 }; }), NOW).health, 'risk', 'no origin template: the default');
+  assert.deepStrictEqual(asked, [], 'nothing to look up');
+  assert.strictEqual(V.summarize(doc, ctx(() => ({ blocked: false })), NOW).health, 'risk', 'an invalid rule from the lookup: the whole default');
 });

@@ -1,4 +1,4 @@
-// Process builder inspector (left, sticky): shows the field inspector, the stage inspector (title, description, the read-only positions of its fields, stage dependencies; add or edit), or with nothing selected the process settings (host extras, enforcement rules) and summary stats.
+// Process builder inspector (left, sticky): shows the field inspector, the stage inspector (title, description, the read-only positions of its fields, stage dependencies; add or edit), or with nothing selected the process settings (host extras, enforcement rules, and in a template the separate risk rule card) and summary stats.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -125,7 +125,7 @@
     ];
   }
 
-  /** Nothing selected: process settings (host extras such as template details, then enforcement rules) and summary stats. */
+  /** Nothing selected: process settings (host extras such as template details, then enforcement rules, then (template only) the risk rule card) and summary stats. */
   function processPanel(b) {
     return h('div', { class: 'b-inspector-inner' },
       h('div', { class: 'b-inspector-head' },
@@ -133,7 +133,9 @@
         h('div', { class: 'b-inspector-titles' }, h('h3', null, 'הגדרות תהליך'), h('span', { class: 'muted' }, 'בחרו שלב או שדה כדי לערוך אותו כאן'))),
       h('dl', { class: 'b-stats' }, stats(b.session.working).map((s) => h('div', { class: 'b-stat' }, h('dt', null, s.label), h('dd', { class: 'tabular' }, String(s.value))))),
       b.processExtras ? h('section', { class: 'b-inspector-section' }, b.processExtras(b.notify)) : null,
-      h('section', { class: 'b-inspector-section' }, root.VT.ui.rulesEditor.render({ session: b.session, readOnly: b.rulesReadOnly, onChange: b.notify })));
+      h('section', { class: 'b-inspector-section' }, root.VT.ui.rulesEditor.render({ session: b.session, readOnly: b.rulesReadOnly, onChange: b.notify })),
+      // the risk rule lives on the template only (read live by its versions, never copied): no such card in a version's structure tab
+      b.kind === 'template' ? h('section', { class: 'b-inspector-section' }, root.VT.ui.riskRuleEditor.render({ session: b.session, readOnly: b.readOnly, onChange: b.notify })) : null);
   }
 
   /**

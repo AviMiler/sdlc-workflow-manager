@@ -1,4 +1,4 @@
-// QA 52: one "מערכות" card per system (name+colour, owners with search, risk rule, actions); form errors in the settings screen are a line in the card, never a toast.
+// QA 52: one "מערכות" card per system (name+colour, owners with search, actions; the risk rule moved to the template builder 2026-12-17); form errors in the settings screen are a line in the card, never a toast.
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf } = require('./helpers/fakeDom.js');
@@ -9,15 +9,15 @@ const BOSS = 'usr_boss0001';
 const open = async () => { const app = await H.bootAs(BOSS, { world: W.world(), hash: '#/settings' }); await H.flush(); return app; };
 const titles = (app) => findAll(app.$('view'), (n) => n.tag === 'h3').map((n) => textOf(n).trim());
 
-test('settings: systems, owners and risk rule are ONE card; no separate owners / risk cards', async () => {
+test('settings: systems and owners are ONE card; no separate owners / risk cards, and no risk controls in a system row (the rule is per template)', async () => {
   const app = await open();
   const t = titles(app);
   assert.strictEqual(t.filter((x) => x === 'מערכות').length, 1);
   assert.ok(t.indexOf('אחראי מערכת') === -1 && t.indexOf('כלל סיכון לפי מערכת') === -1, t.join('|'));
   const row = findAll(W.cardOf(app, 'מערכות'), (n) => n.tag === 'tr' && n.dataset.product === W.PRD_A)[0];
   assert.ok(row, 'a row per system');
-  assert.ok(findAll(row, (n) => n.tag === 'input' && n.attrs.type === 'number').length === 1, 'risk days in the same row');
-  assert.ok(findAll(row, (n) => n.tag === 'input' && n.attrs.type === 'checkbox').length === 2);
+  assert.strictEqual(findAll(row, (n) => n.tag === 'input' && (n.attrs.type === 'number' || n.attrs.type === 'checkbox')).length, 0, 'no risk days / checkboxes');
+  assert.ok(t.indexOf('כלל סיכון') === -1, 'no risk card in the settings');
   assert.ok(textOf(row).indexOf('שינוי שם') !== -1, 'actions in the same row');
 });
 

@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), risk rule, rename/hide actions; tags, roles, parameters) for products (add/rename/hide), owners, the risk rule of each system, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), rename/hide actions; tags, roles, parameters) for products (add/rename/hide), owners, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,8 +11,6 @@
   const PATH = 'config/settings.json';
   const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
   const TAG_ERRORS = { name: 'יש להזין שם', duplicate: 'תגית בשם הזה כבר קיימת', unknown: 'התגית לא נמצאה' };
-  const RISK_ERRORS = { unknown: 'המערכת לא נמצאה', rule: 'כלל סיכון לא תקין' };
-  const RISK_DAYS_MESSAGE = 'ימים לשחרור קרוב: מספר שלם בין 0 ל-60';
   const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Inline error line of a card (role=alert, hidden when there is no message). @param {string} [text] @returns {HTMLElement} */
@@ -161,15 +159,13 @@
     const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
 
     /**
-     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; an owner element is hidden, never deleted),
-     * the risk rule (two checkboxes + the "soon" window, 0-60 days) and rename/hide; the add form is under the table. Errors show in a line inside the card.
+     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; an owner element is hidden, never deleted)
+     * and rename/hide; the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
      */
     function systemsCard() {
       const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
       const nameOf = (id) => (users[id] ? users[id].name : id);
       const active = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active');
-      const riskError = h('p', { class: 'form-error', role: 'alert', hidden: true });
-      const applyRisk = (p, patch) => { riskError.hidden = true; applyResult('systems', 'products', SET.setProductRiskRule(settings(), p.id, Object.assign({}, SET.riskRuleOf(settings(), p.id), patch)), RISK_ERRORS); };
       const ownersCell = (p) => {
         const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
         const options = active.concat(owners.filter((id) => active.indexOf(id) === -1 && users[id])).map((id) => ({ id, label: nameOf(id) }));
@@ -179,34 +175,21 @@
           draw();
         }, { readOnly: productsReadOnly, label: 'אחראי מערכת ' + p.name, placeholder: 'חיפוש משתמש…', emptyCatalogText: 'אין משתמשים' });
       };
-      const riskCell = (p) => {
-        const rule = SET.riskRuleOf(settings(), p.id);
-        const reject = () => { riskError.textContent = RISK_DAYS_MESSAGE; riskError.hidden = false; }; // while typing: only the message; the field goes back to the stored value on blur (below)
-        const daysInput = C.numberInput(rule.soonDays, (n) => { if (n === null) { reject(); daysInput.setAttribute('aria-invalid', 'true'); return; } guard('כלל סיכון', () => applyRisk(p, { soonDays: n }))(); },
-          { disabled: productsReadOnly, int: true, min: 0, max: 60, onInvalid: reject });
-        daysInput.addEventListener('change', () => { if (daysInput.getAttribute('aria-invalid') === 'true') { daysInput.value = String(SET.riskRuleOf(settings(), p.id).soonDays); daysInput.setAttribute('aria-invalid', 'false'); } });
-        daysInput.style.width = '6rem';
-        return h('div', { class: 'settings-risk' },
-          C.checkbox('שדה חסום', rule.blocked, (on) => guard('כלל סיכון', () => applyRisk(p, { blocked: on }))(), productsReadOnly),
-          C.checkbox('שחרור קרוב כשלא מוכן', rule.soon, (on) => guard('כלל סיכון', () => applyRisk(p, { soon: on }))(), productsReadOnly),
-          h('label', { class: 'settings-days' }, 'ימים לשחרור קרוב ', daysInput));
-      };
       const actionsCell = (p) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
         h('button', { type: 'button', class: 'btn btn-small', onClick: guard('שינוי שם מערכת', () => renameProduct(p)) }, 'שינוי שם'),
         h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הסתרת מערכת', () => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }) }, p.hidden ? 'שחזור' : 'הסתרה')));
       const rows = settings().products.list.map((p) => h('tr', { class: p.hidden ? 'is-hidden' : '', dataset: { product: p.id } },
         h('td', { class: 'settings-name' }, sysDot(p), p.name, p.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
-        p.hidden ? h('td', { colspan: 2, class: 'muted' }, '') : h('td', null, ownersCell(p)),
-        p.hidden ? null : h('td', null, riskCell(p)),
+        p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, ownersCell(p)),
         productsReadOnly ? null : actionsCell(p)));
       const skipped = root.VT.versionAccess.malformedOwners(settings());
       return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'מערכות'),
         skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
-        h('p', { class: 'muted settings-hint' }, 'לכל מערכת: אחראים (פותחים בה גירסאות ומנהלים את כולן; מינוי מוסיף ולא מחליף) וכלל סיכון. גירסה מוצגת "בסיכון" כשיש בה שדה חסום, או כשהשחרור המתוכנן בתוך מספר הימים שנקבע והגירסה עדיין לא "מוכן". "באיחור" ו"מושהה" לא משתנים. ברירת מחדל: שניהם פעילים, 7 ימים.'),
+        h('p', { class: 'muted settings-hint' }, 'לכל מערכת: אחראים (פותחים בה גירסאות ומנהלים את כולן; מינוי מוסיף ולא מחליף). כלל הסיכון ("בסיכון") נקבע בכל תבנית, בבונה התבניות.'),
         rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table settings-systems' },
-          h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'אחראים'), h('th', null, 'כלל סיכון'), productsReadOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
+          h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'אחראים'), productsReadOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
           h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'),
-        productsReadOnly ? null : productForm(), errorLine(msgs.systems), riskError);
+        productsReadOnly ? null : productForm(), errorLine(msgs.systems));
     }
 
     function draw() {
