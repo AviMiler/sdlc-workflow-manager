@@ -284,11 +284,30 @@
     }
 
     /**
+     * @param {Object[]} line the target's lineage (innermost first)
+     * @returns {{title:string,text:string}|null} why the stage or field holding a hidden tour target is locked (so it cannot be shown), null when neither is locked
+     */
+    function lockedReason(line) {
+      const find = (n, pred) => { for (const c of Array.from(n.children || [])) { if (pred(c)) return c; const d = find(c, pred); if (d) return d; } return null; };
+      const noteText = (n, cls) => { const x = find(n, (c) => hasClass(c, cls) && !c.hidden && String(c.textContent || '').indexOf('נעול') === 0); return x ? String(x.textContent).trim() : ''; };
+      const rowEl = line.find((n) => hasClass(n, 'field-row') && hasClass(n, 'is-locked'));
+      if (rowEl) {
+        const why = find(rowEl, (c) => hasClass(c, 'field-waiting') && !c.hidden) ? 'השדה ממתין לשיבוץ מבצע, וייפתח כשמישהו ישובץ בלשונית "צוות".' : noteText(rowEl, 'field-note') || 'השדה סגור לעריכה כרגע.';
+        return { title: 'השדה נעול', text: 'אי אפשר להראות את הצעד הזה כי השדה נעול. ' + why + ' אפשר לדלג לצעד הבא.' };
+      }
+      const stageEl = line.find((n) => hasClass(n, 'stage') && hasClass(n, 'is-locked') && String(n.tagName || n.tag).toLowerCase() === 'section');
+      if (!stageEl) return null;
+      return { title: 'השלב נעול', text: 'אי אפשר להראות את הצעד הזה כי השלב נעול. ' + (noteText(stageEl, 'stage-note') || 'הוא ייפתח אחרי שיושלם שלב קודם.') + ' אפשר לדלג לצעד הבא.' };
+    }
+
+    /**
      * Tour hook (tour.js setRevealer): makes a control that is hidden by this view's own layout visible: switches to its tab, shows its stage, or opens the details drawer.
-     * @param {Object} node the hidden target found under #view @returns {boolean} true when something was changed (the tour looks again)
+     * @param {Object} node the hidden target found under #view @returns {boolean|{locked:{title:string,text:string}}} true when something was changed (the tour looks again); `{locked}` when the target sits in a locked stage or field (nothing is shown, the tour explains it)
      */
     function reveal(node) {
       const line = lineage(node);
+      const lock = lockedReason(line);
+      if (lock) return { locked: lock };
       const stagePanelEl = line.find((n) => hasClass(n, 'stage') && String(n.tagName || n.tag).toLowerCase() === 'section');
       if (line.some((n) => hasClass(n, 'vh-drawer-wrap'))) { if (view.details.isOpen()) return false; view.details.open(); return true; }
       const tab = line.some((n) => hasClass(n, 'structure-host')) ? 'structure' : line.some((n) => hasClass(n, 'team-host')) ? 'team' : (stagePanelEl || line.some((n) => hasClass(n, 'vbody'))) ? 'form' : null;
