@@ -1,5 +1,11 @@
 # CHANGELOG
 
+- 2026-12-17: הדרכה: יעד בשלב או בשדה נעולים מציג בועה שמסבירה למה נעול, עם כפתור דילוג לצעד הבא (SPEC §5.11, קריטריון 46; `tour.js` `setRevealer` יכול להחזיר `{locked:{title,text}}`, `versionForm.js` `lockedReason`, `tests/tourLocked.test.js`).
+
+- 2026-12-17: Tests: archive year test no longer depends on the local timezone (the code was right: archive year = local year of `meta.status.at`; the test had hardcoded UTC instants); added direct version save bar tests. Full suite 1755 passes in UTC and Asia/Jerusalem.
+
+- 2026-12-17: Side lists panel: removed the count from the 'הצג מוסתרות' toggle (owner decision 2026-12-17, SPEC 5.3ג); no counters left in the pane. Other panes (screens panel 'הצג מוסתרים (N)', list widget hidden rows) still show counts.
+
 - 2026-12-17: Version page form tab card layout (owner-approved sketch A, style only): the stage area under the tabs is a gray band (`--c-bg-stage`, new token, = `--c-bg` in dark), the stage list (`.pipe`), stage heading (`.stage-head`) and each field row are white cards; the field meta line is a footer strip of its card (`--c-surface-2`); display-only fields stay cardless. CSS only (`css/version.css` screen-only block at the end, `css/app.css` token). Not browser-tested.
 
 - 2026-12-17: One shared remove button `VT.ui.controls.removeButton` (`.btn-remove`, css/app.css): small fixed-size square trash icon (`icon-trash`), muted at rest, red tint on hover/focus, title and aria-label "הסרה" (visible text kept as `.visually-hidden`, so tests and screen readers still find "הסרה"). Used by list rows (listWidget), config editors (list options, table columns), risk-rule rows and the version managers list. Not browser-tested.
