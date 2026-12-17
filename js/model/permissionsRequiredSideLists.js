@@ -101,7 +101,7 @@
     return !has(doc, 'sideLists') || (isPlain(doc.sideLists) && Object.keys(doc.sideLists).length === 0);
   }
 
-  const api = { sideListRequirement, startsEmpty, configOk, columnOk };
+  const api = { sideListRequirement, startsEmpty, configOk, columnOk, optionsOk };
   const VT = (root.VT = root.VT || {});
   VT.permissionsRequiredSideLists = api;
   if (isNode) module.exports = api;

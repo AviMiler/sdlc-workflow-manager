@@ -133,6 +133,17 @@
     return CL.visibleEnvironments(envs).map((e) => ({ id: e.id, label: e.label, total: recs.length, done: recs.filter((r) => isDone(def, statusOf(def, r, e.id))).length }));
   }
 
+  /** @param {{done:number, total:number}} p one row of progress() @returns {string} "בוצע X מתוך Y" (the plan tab's header line and the summary tab) */
+  const progressText = (p) => 'בוצע ' + p.done + ' מתוך ' + p.total;
+
+  /**
+   * How many visible records each visible section holds.
+   * @param {Object} doc @param {string} cmpId @param {Object} def @returns {{id:string, label:string, count:number}[]}
+   */
+  function sectionCounts(doc, cmpId, def) {
+    return CL.visibleSections(def).map((s) => ({ id: s.id, label: s.label, count: records(doc, cmpId, { sectionId: s.id }).length }));
+  }
+
   /** @param {Object} section @returns {Object[]} listTypes columns (get / label / kind / options) of the section's visible columns */
   const columnsOf = (section) => L.columnsFor('list_table', { columns: section.columns });
 
@@ -191,7 +202,7 @@
     return clean(componentName) + '_' + clean(versionName || 'גירסה') + '.csv';
   }
 
-  const api = { PATH, contentOf, records, skippedCount, numbers, newRecord, moveOrder, statusOf, isDone, statusLabel, isFiltering, matches, progress, columnsOf, tableRows, csvText, printSections, csvFileName };
+  const api = { PATH, contentOf, records, skippedCount, numbers, newRecord, moveOrder, statusOf, isDone, statusLabel, isFiltering, matches, progress, progressText, sectionCounts, columnsOf, tableRows, csvText, printSections, csvFileName };
   const VT = (root.VT = root.VT || {});
   VT.componentPlan = api;
   if (isNode) module.exports = api;

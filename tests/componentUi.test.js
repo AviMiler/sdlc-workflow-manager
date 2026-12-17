@@ -59,7 +59,8 @@ const view = (app) => app.$('view');
 const drawer = (app) => ofClass(view(app), 'sidedrawer')[0];
 const tabs = (app) => findAll(drawer(app), (n) => n.tag === 'button' && n.attrs.role === 'tab');
 const tabLabels = (app) => tabs(app).map((t) => textOf(t).trim());
-const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); };
+const tabNamed = (app, label) => tabs(app).find((t) => textOf(t).trim() === label);
+const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); const t = tabNamed(app, 'תוכנית עלייה'); if (t) click(t); }; // the notebook opens on "סיכום": these tests work in the plan tab
 const plan = (app) => ofClass(drawer(app), 'plan-panel').find((p) => !p.parent || !p.parent.hidden);
 const sections = (app) => ofClass(plan(app), 'plan-section');
 const rows = (section) => ofClass(section, 'plan-row');
@@ -67,18 +68,18 @@ const byLabel = (root, label) => findAll(root, (n) => (n.tag === 'input' || n.ta
 const disk = (app) => app.mem.peek('versions/' + VFILE);
 const saveNotebook = async (app) => { click(btnNamed(ofClass(drawer(app), 'savebar-inline')[0], 'שמירה')); await flush(); };
 
-test('notebook: a tab per component comes first (and opens first), then "רשימות" and "מסכים"; the "+" follows the tab row', async () => {
+test('notebook: the fixed "סיכום" tab is first and opens by default, then a tab per component, then "רשימות" and "מסכים"; the "+" follows the tab row', async () => {
   const app = await open();
-  openDrawer(app);
-  assert.deepStrictEqual(tabLabels(app), ['תוכנית עלייה', 'רשימות', 'מסכים']);
-  assert.strictEqual(tabs(app)[0].attrs['aria-selected'], 'true');
+  click(ofClass(view(app), 'sidedrawer-handle')[0]);
+  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'תוכנית עלייה', 'רשימות', 'מסכים']);
+  assert.strictEqual(tabs(app)[0].attrs['aria-selected'], 'true', 'opens on the summary, not on the first component');
   assert.strictEqual(tabs(app)[0].tabIndex, 0);
   assert.strictEqual(tabs(app)[1].tabIndex, -1, 'roving focus: one tab in the tab order');
   fire(tabs(app)[0], 'keydown', { key: 'ArrowLeft' });
   assert.strictEqual(tabs(app)[1].attrs['aria-selected'], 'true', 'RTL: ArrowLeft goes to the next tab');
   assert.strictEqual(app.doc.focused, tabs(app)[1]);
   fire(tabs(app)[1], 'keydown', { key: 'End' });
-  assert.strictEqual(tabs(app)[2].attrs['aria-selected'], 'true');
+  assert.strictEqual(tabs(app)[3].attrs['aria-selected'], 'true');
   assert.ok(btnNamed(drawer(app), 'הוספת רכיב'), 'the "+" of the components');
 });
 
@@ -204,8 +205,8 @@ test('"+": the template\'s missing components first; adding opens its tab; the s
   assert.deepStrictEqual(items.slice(0, 1), ['תוכנית חזרה']);
   click(menuItem(drawer(app), 'תוכנית חזרה'));
   await flush();
-  assert.deepStrictEqual(tabLabels(app), ['תוכנית עלייה', 'תוכנית חזרה', 'רשימות', 'מסכים']);
-  assert.strictEqual(tabs(app)[1].attrs['aria-selected'], 'true');
+  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'תוכנית עלייה', 'תוכנית חזרה', 'רשימות', 'מסכים']);
+  assert.strictEqual(tabs(app)[2].attrs['aria-selected'], 'true');
   assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['component:' + CMP2]);
 });
 
@@ -218,7 +219,7 @@ test('removing a component (tab "⋯", with a confirmation) hides it on the list
   assert.ok(modalOpen(app));
   click(modalBtn(app, 'הסרה'));
   await flush();
-  assert.deepStrictEqual(tabLabels(app), ['רשימות', 'מסכים']);
+  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'רשימות', 'מסכים']);
   await saveNotebook(app);
   assert.deepStrictEqual(plain(E.contentOf(disk(app).components[CMP])), { order: 10, hidden: true });
   assert.ok(disk(app).componentData[CMP].records.rec_aaaaaaa1, 'the data stays');
@@ -233,7 +234,7 @@ test('a released version: the plan is read-only with the reason, no "+ רשומ�
   assert.strictEqual(findAll(plan(app), (n) => n.tag === 'input').length, 0);
   const arch = await open({ archived: true, mutate: (doc) => { doc.componentSnapshot = { at: T0, environments: [], components: { [CMP]: { id: CMP, kind: 'plan', name: 'השם בזמן הארכוב', description: '', hidden: false, sections: [], statuses: [] } } }; } });
   openDrawer(arch);
-  assert.deepStrictEqual(tabLabels(arch), ['השם בזמן הארכוב', 'רשימות', 'מסכים']);
+  assert.deepStrictEqual(tabLabels(arch), ['סיכום', 'השם בזמן הארכוב', 'רשימות', 'מסכים']);
 });
 
 test('no environments yet: no status columns and a notice with a link to the library; a definition that cannot be read keeps its tab with a notice', async () => {
@@ -244,7 +245,7 @@ test('no environments yet: no status columns and a notice with a link to the lib
   assert.strictEqual(ofClass(plan(app), 'plan-progress').length, 0);
   const gone = await open({ list: { cmp_missing1: el({ order: 10, hidden: false }) } });
   openDrawer(gone);
-  assert.strictEqual(tabLabels(gone)[0], 'רכיב לא זמין');
+  assert.strictEqual(tabLabels(gone)[1], 'רכיב לא זמין');
   assert.ok(textOf(drawer(gone)).indexOf('הגדרת הרכיב אינה זמינה') !== -1);
 });
 

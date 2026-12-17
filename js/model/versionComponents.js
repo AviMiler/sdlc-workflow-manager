@@ -52,6 +52,11 @@
     return out;
   }
 
+  /** @param {Object} doc a version @param {Object} lib a Library @returns {boolean} a visible, readable general-info ("form") component is on the version's list (a version carries one: the summary tab reads it) */
+  function hasForm(doc, lib) {
+    return entries(doc).some((x) => { const e = CL.entryOf(lib, x.id); return !!e && e.state === 'ok' && !e.def.hidden && e.def.kind === 'form'; });
+  }
+
   /**
    * What "הוספת רכיב" offers in a version: visible library components not shown in it (never listed, or removed earlier: adding again restores the data).
    * @param {Object} doc @param {Object} lib @param {string[]} templateIds the visible components of the version's template, in its order
@@ -66,15 +71,16 @@
   }
 
   /**
-   * The "new in the template" suggestion (like pulling new fields): the first component of the template that the version has never had (a removed one is not offered again) and that the library shows.
+   * The "new in the template" suggestion (like pulling new fields): the first component of the template that the version has never had (a removed one is not offered again) and that the library shows; a second general-info component is never suggested.
    * @param {Object} doc @param {Object} lib @param {string[]} templateIds @param {string[]} [dismissed] ids the user put off in this page session @returns {{id:string, name:string}|null}
    */
   function suggestion(doc, lib, templateIds, dismissed) {
     const skip = dismissed || [];
+    const formTaken = hasForm(doc, lib);
     for (const id of templateIds || []) {
       if (isListed(doc, id) || skip.indexOf(id) !== -1) continue;
       const e = CL.entryOf(lib, id);
-      if (e && e.state === 'ok' && !e.def.hidden) return { id, name: e.def.name };
+      if (e && e.state === 'ok' && !e.def.hidden && !(formTaken && e.def.kind === 'form')) return { id, name: e.def.name };
     }
     return null;
   }
@@ -99,7 +105,7 @@
     return out;
   }
 
-  const api = { PATH, entries, isListed, nextOrder, isLocked, tabs, addable, suggestion, idsOf, copyList, visibleContent };
+  const api = { PATH, entries, isListed, nextOrder, isLocked, tabs, hasForm, addable, suggestion, idsOf, copyList, visibleContent };
   const VT = (root.VT = root.VT || {});
   VT.versionComponents = api;
   if (isNode) module.exports = api;

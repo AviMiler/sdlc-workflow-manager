@@ -1,4 +1,4 @@
-// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel).
+// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel) and renderOptions (a select's options alone, for the general-info fields).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -176,7 +176,15 @@
     return columnsEditor({ key: 'columns', label: 'עמודות' }, config, refresh || (() => {}), env);
   }
 
+  /**
+   * The options editor of a select field alone (no "done" subset): add, rename, reorder, remove or restore; a saved option is hidden, never deleted.
+   * @param {{options?:Object[]}} config draft edited in place @param {ConfigEnv} env @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
+   */
+  function renderOptions(config, env, refresh) {
+    return listEditor({ key: 'options', label: 'אפשרויות', idPrefix: 'opt' }, 'select', config, refresh || (() => {}), env);
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.configEditors = { render, renderColumns };
+  VT.ui.configEditors = { render, renderColumns, renderOptions };
 })(window);

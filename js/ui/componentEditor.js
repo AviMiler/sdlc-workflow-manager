@@ -1,4 +1,4 @@
-// View 'component' (SPEC 5.13): the editor of one library component of kind "plan": name and description, the statuses (label, "done" mark, order, hide / restore; the first visible one is the default), and the sections, each with its table columns (the list_table columns editor). Its own save bar (Ctrl+S); read-only without components.manage.
+// View 'component' (SPEC 5.13): the editor of one library component. Kind "plan": name and description, the statuses (label, "done" mark, order, hide / restore; the first visible one is the default), and the sections, each with its table columns (the list_table columns editor). Kind "form": name and description, the fixed base and the extra fields (js/ui/componentFormEditor.js). Its own save bar (Ctrl+S); read-only without components.manage.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -156,7 +156,10 @@
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הרכיב נשמר בגירסה חדשה יותר של הכלי ונפתח לקריאה בלבד.') : null,
         readOnly && r.state !== 'newer' ? h('div', { class: 'banner banner-readonly' }, 'לקריאה בלבד: עריכת רכיבים דורשת הרשאת "ניהול ספריית רכיבים".') : null,
         h('p', { class: 'muted cmp-ed-usage' }, n ? (n === 1 ? 'תבנית אחת משתמשת ברכיב.' : n + ' תבניות משתמשות ברכיב.') + ' שינוי כאן מופיע בכל הגירסאות שהרכיב מצורף אליהן.' : 'אף תבנית עדיין לא משתמשת ברכיב.'),
-        h('div', { class: 'cmp-ed' }, h('div', { class: 'cmp-ed-side' }, detailsCard(), statusesCard()), sectionsCard()),
+        d.kind === 'form'
+          ? h('div', { class: 'cmp-ed' }, h('div', { class: 'cmp-ed-side' }, detailsCard()),
+            h('div', { class: 'cmp-ed-sections' }, VT.ui.componentFormEditor.baseCard(), VT.ui.componentFormEditor.fieldsCard({ session, readOnly, setError, touched, draw, guard })))
+          : h('div', { class: 'cmp-ed' }, h('div', { class: 'cmp-ed-side' }, detailsCard(), statusesCard()), sectionsCard()),
         view.saveBar ? view.saveBar.el : null);
       touched();
     }

@@ -137,7 +137,7 @@
       let note = entry.note || '';
       let override = false;
       if (existing.rev === entry.baseRev) {
-        const isValue = p.kind === 'itemValue' || p.kind === 'entry' || p.kind === 'sideEntry';
+        const isValue = p.kind === 'itemValue' || p.kind === 'entry' || p.kind === 'sideEntry' || p.kind === 'cmpField' || p.kind === 'cmpFieldEntry';
         override = !mine && !!(existing.by && existing.by.id) && !(isValue && E.isEmptyValueContent(E.contentOf(existing)));
       } else {
         const res = resolutions[path];

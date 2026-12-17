@@ -1,0 +1,47 @@
+/* General-info component (SPEC 5.13): the library editor's base and extra-field cards, the version's "מידע כללי" tab (groups, facts read from the version's details, fields) and the fixed "סיכום" tab (cards, progress, open risks). Tokens only. */
+
+/* ---------- library editor ---------- */
+.cmp-base-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0 0; padding: 0; list-style: none; }
+.cmp-base-group { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface-2); }
+.cmp-base-items { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.cmp-base-items li + li { margin-top: var(--sp-0-5); }
+.cmp-fields > p, .cmp-base > p { margin: var(--sp-1) 0 0; }
+.cmp-field-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3) 0 0; padding: 0; list-style: none; }
+.cmp-field { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); }
+.cmp-field.is-hidden { opacity: .7; }
+.cmp-field-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.cmp-field-name { flex: 1 1 180px; min-width: 0; font-weight: var(--fw-semibold); }
+.cmp-field-actions { display: flex; gap: var(--sp-0-5); margin-inline-start: auto; }
+
+/* ---------- version tab: "מידע כללי" ---------- */
+.cmp-form, .cmp-summary { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; } /* the layout of the plan tab (plan-head / plan-body live in components.css) */
+.cmp-form-body { gap: var(--sp-4); }
+.cmp-form-group { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); background: var(--c-surface); }
+.cmp-form-group-title { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
+.cmp-form-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.cmp-form-label { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.cmp-form-control { min-width: 0; }
+.cmp-form-control textarea { width: 100%; }
+.cmp-from-details { display: flex; flex-direction: column; gap: var(--sp-2); }
+.cmp-from-note { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--fs-xs); }
+.cmp-edit-details { height: auto; padding: 0 var(--sp-1); }
+.cmp-facts { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: var(--sp-1-5) var(--sp-4); margin: 0; }
+.cmp-fact { display: contents; }
+.cmp-fact dt { color: var(--c-muted); font-size: var(--fs-sm); }
+.cmp-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cmp-stage-dates, .cmp-team { margin: 0; padding: 0; list-style: none; }
+
+/* ---------- version tab: "סיכום" ---------- */
+.cmp-summary-body { gap: var(--sp-3); }
+.cmp-sum-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); background: var(--c-surface); }
+.cmp-sum-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.cmp-sum-head h4 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.cmp-sum-open { height: auto; padding: 0 var(--sp-1); font-size: var(--fs-sm); }
+.cmp-sum-empty { margin: 0; font-size: var(--fs-sm); }
+.cmp-sum-purpose { margin: 0; }
+.cmp-sum-dates, .cmp-sum-risks, .cmp-sum-sections { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.cmp-sum-risk { display: flex; align-items: baseline; gap: var(--sp-2); }
+.cmp-sum-risk-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cmp-sum-sections li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) 0; border-bottom: 1px solid var(--c-border-subtle); }
+.cmp-sum-sections li:last-child { border-bottom: 0; }
+.cmp-sum-notes { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--c-surface-2); }

@@ -168,6 +168,7 @@
       if (p && ITEM_KINDS.indexOf(p.kind) !== -1) key = 'item:' + p.itemId;
       else if (p && (p.kind === 'stage' || p.kind === 'stageDef' || p.kind === 'stageAccess')) key = 'stage:' + p.stageId;
       else if (p && (p.kind === 'sideList' || p.kind === 'sideEntry')) key = 'sidelist:' + p.listId;
+      else if (p && p.kind === 'cmpFieldEntry') key = 'cmp:' + p.componentId + '.field:' + p.fieldId;
       keys[key] = true;
     });
     return Object.keys(keys).length;
@@ -180,14 +181,14 @@
   const notebookDirtyPaths = (session) => Object.keys(session.dirty).filter(isNotebookPath);
 
   /**
-   * "N unsaved changes" of the team notebook alone: a side list with its rows counts once, each screen, component list entry and component record once; form, team and structure edits are not counted.
+   * "N unsaved changes" of the team notebook alone: a side list with its rows counts once, each screen, component list entry, component record and general-info field (with its list rows) once; form, team and structure edits are not counted.
    * @param {{dirty:Object}} session @returns {number}
    */
   function notebookDirtyCount(session) {
     const keys = {};
     notebookDirtyPaths(session).forEach((path) => {
       const p = parseOrNull(path);
-      keys[p && (p.kind === 'sideList' || p.kind === 'sideEntry') ? 'sidelist:' + p.listId : path] = true;
+      keys[p && (p.kind === 'sideList' || p.kind === 'sideEntry') ? 'sidelist:' + p.listId : p && p.kind === 'cmpFieldEntry' ? 'cmp:' + p.componentId + '.field:' + p.fieldId : path] = true;
     });
     return Object.keys(keys).length;
   }

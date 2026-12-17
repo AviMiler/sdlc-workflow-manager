@@ -226,7 +226,8 @@
         session, ctx, lib, templateIds: CLU.templateIds(ctx, session.working.origin ? session.working.origin.templateId : ''), readOnly, archived,
         memberOk: !ctx.access || ctx.access.canUseSideLists(session.base), state: view.components, drawerState: view.drawerState, drawer: () => view.drawer,
         onChange: () => updateAll(), redraw: () => draw(), versionName: () => [metaValue('name'), metaValue('versionNumber')].filter(Boolean).join(' '),
-        isStale: (path) => view.stale.indexOf(path) !== -1
+        isStale: (path) => view.stale.indexOf(path) !== -1,
+        onEditDetails: !readOnly && !archived && (p.meta || p.structure) ? () => { if (view.details) view.details.open(); } : null
       });
       const drawerKey = JSON.stringify([readOnly, !!sideListsEditable, notice, readOnly || !p.screens, ctx.user ? ctx.user.id : null, nb.key]); // the user: personal side lists are shown per viewer
       const keepDrawer = !!view.drawer && view.drawerKey === drawerKey;

@@ -1,12 +1,15 @@
-// The components of a version in the team notebook (SPEC 5.13): one tab per component on the version's list (a "plan" tab, or a "not available" tab when the definition cannot be read), the "+" after the tabs ("הוספת רכיב": the template's missing components first), the one-line suggestion of a component new in the template, and removing a component (its data is kept).
+// The components of a version in the team notebook (SPEC 5.13): the fixed "סיכום" tab first, then one tab per component on the version's list (a "plan" tab, a "form" (מידע כללי) tab, or a "not available" tab when the definition cannot be read), the "+" after the tabs ("הוספת רכיב": the template's missing components first), the one-line suggestion of a component new in the template, and removing a component (its data is kept).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
   const VC = root.VT.versionComponents;
   const C = root.VT.ui.controls;
   const PP = root.VT.ui.planPanel;
+  const FP = root.VT.ui.formPanel;
+  const SP = root.VT.ui.summaryPanel;
 
   const TAB_PREFIX = 'cmp:';
+  const SUMMARY_TAB = 'summary'; // the fixed first tab: it belongs to every version, never to a component
   const UNAVAILABLE_WHY = {
     missing: 'קובץ הרכיב לא נמצא בספרייה.',
     damaged: 'קובץ הרכיב פגום או לא קריא, ולא נדרס.',
@@ -19,9 +22,9 @@
 
   /**
    * @param {{session:Object, ctx:Object, lib:Object, templateIds:string[], readOnly:boolean, archived:boolean, memberOk:boolean, state:Object, drawerState:Object,
-   *   onChange:()=>void, redraw:()=>void, isStale:(path:string)=>boolean, versionName:()=>string, drawer:()=>(Object|null)}} o
+   *   onChange:()=>void, redraw:()=>void, isStale:(path:string)=>boolean, versionName:()=>string, drawer:()=>(Object|null), onEditDetails:(()=>void)|null}} o
    *   lib: the library to show (an archived version: its snapshot first); memberOk: the user may use the notebook's shared items (member or manager, judged on the saved team);
-   *   drawerState: the notebook's state (the tab to open after adding a component); redraw: rebuilds the form (and the notebook, whose tabs change); drawer: the notebook built from these tabs (for the full screen)
+   *   drawerState: the notebook's state (the tab to open after adding a component); redraw: rebuilds the form (and the notebook, whose tabs change); drawer: the notebook built from these tabs (for the full screen); onEditDetails: opens the version's "עריכת פרטים" (null when the user may not edit the details)
    * @returns {{key:string, make:()=>{tabs:Object[], tabsEnd:HTMLElement|null, top:{el:HTMLElement, update:()=>void}|null}}} key changes whenever the tabs must be rebuilt; make builds them (only then: a kept notebook needs nothing new)
    */
   function build(o) {
@@ -29,9 +32,12 @@
     const locked = VC.isLocked(session.base);
     const canAdd = !o.readOnly && !o.archived && o.memberOk && !locked;
     const canManageLib = !ctx.readOnly && root.VT.ui.access.can(ctx, 'components.manage');
-    const why = o.archived || o.readOnly ? '' : locked ? 'הגירסה שוחררה או בוטלה, ולכן התוכנית נעולה לעריכה.' : !o.memberOk ? 'רק חברי הצוות של הגירסה ומנהליה יכולים לערוך את התוכנית.' : '';
+    const reason = (lockedText, noun) => (o.archived || o.readOnly ? '' : locked ? lockedText : !o.memberOk ? 'רק חברי הצוות של הגירסה ומנהליה יכולים לערוך את ' + noun + '.' : '');
+    const why = reason('הגירסה שוחררה או בוטלה, ולכן התוכנית נעולה לעריכה.', 'התוכנית');
+    const formWhy = reason('הגירסה שוחררה או בוטלה, ולכן המידע הכללי נעול לעריכה.', 'המידע הכללי');
     const fullScreen = { get: () => !!o.drawerState.fullScreen, set: (on) => { if (o.drawer()) o.drawer().setFullScreen(on); } };
     const tabsInfo = VC.tabs(session.working, lib);
+    const hasForm = VC.hasForm(session.working, lib); // a version carries one general-info component: the summary reads it
 
     function add(id) {
       const listed = VC.isListed(session.working, id);
@@ -68,6 +74,15 @@
     function make() {
       const tabs = tabsInfo.map((t) => {
         if (t.state !== 'ok') return { id: TAB_PREFIX + t.id, label: t.name || 'רכיב לא זמין', panel: unavailablePanel(t) };
+        if (t.def.kind === 'form') {
+          return {
+            id: TAB_PREFIX + t.id, label: t.def.name,
+            panel: FP.create({
+              cmpId: t.id, def: t.def, session, ctx, editable: canAdd, why: formWhy, onChange: o.onChange, onEditDetails: o.onEditDetails,
+              onRemove: canAdd ? () => remove(t.id, t.def.name) : null, onEditComponent: canManageLib ? () => ctx.nav('component', { id: t.id }) : null
+            })
+          };
+        }
         state.plans[t.id] = state.plans[t.id] || PP.newState();
         const panel = PP.create({
           cmpId: t.id, def: t.def, envs: lib.environments || [], session, ctx, editable: canAdd, why, state: state.plans[t.id], onChange: o.onChange,
@@ -79,12 +94,15 @@
         return { id: TAB_PREFIX + t.id, label: t.def.name, panel };
       });
 
+      const summary = { id: SUMMARY_TAB, label: 'סיכום', panel: SP.create({ session, ctx, lib: () => lib, openTab: (id) => { if (o.drawer()) o.drawer().select(TAB_PREFIX + id, true); } }) };
       let tabsEnd = null;
       if (canAdd) {
         const options = VC.addable(session.working, lib, o.templateIds);
         const fromTpl = options.filter((x) => x.fromTemplate);
         const rest = options.filter((x) => !x.fromTemplate);
-        const item = (x) => ({ label: x.name + (x.removed ? ' (הוסר קודם, הנתונים נשמרו)' : ''), icon: 'add', onSelect: () => add(x.id) });
+        const item = (x) => (x.kind === 'form' && hasForm
+          ? { label: x.name + ' (בגירסה כבר יש מידע כללי)', disabled: true, onSelect: () => {} }
+          : { label: x.name + (x.removed ? ' (הוסר קודם, הנתונים נשמרו)' : ''), icon: 'add', onSelect: () => add(x.id) });
         const items = [].concat(fromTpl.map(item), fromTpl.length && rest.length ? ['separator'] : [], rest.map(item));
         if (!items.length) items.push({ label: 'אין רכיבים נוספים להוספה', disabled: true, onSelect: () => {} });
         if (canManageLib) items.push('separator', { label: 'ניהול ספריית הרכיבים', icon: 'components', onSelect: () => ctx.nav('components') });
@@ -107,10 +125,10 @@
         top = { el, update };
       }
 
-      return { tabs, tabsEnd, top };
+      return { tabs: [summary].concat(tabs), tabsEnd, top };
     }
 
-    const key = JSON.stringify([canAdd, canManageLib, why, tabsInfo.map((t) => [t.id, t.state, t.def || t.why]), lib.environments || [], (o.templateIds || []).join(',')]);
+    const key = JSON.stringify([canAdd, canManageLib, !!o.onEditDetails, why, formWhy, tabsInfo.map((t) => [t.id, t.state, t.def || t.why]), lib.environments || [], (o.templateIds || []).join(',')]);
     return { key, make };
   }
 

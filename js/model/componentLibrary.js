@@ -1,4 +1,4 @@
-// Component library model (SPEC 5.13, pure): component files (components/<cmp_id>.json: def, sections with table columns, statuses marked "done"), the system-wide environments file (components/environments.json), their normalized read form, new components / sections / statuses / environments, the library index built from a folder listing, and the snapshot an archived version keeps.
+// Component library model (SPEC 5.13, pure): component files (components/<cmp_id>.json: def, sections with table columns and statuses marked "done" for a plan, extra fields for a general-info form), the system-wide environments file (components/environments.json), their normalized read form, new components / sections / statuses / environments, the library index built from a folder listing, and the snapshot an archived version keeps.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -23,7 +23,8 @@
    * @typedef {{id:string, label:string, kind:string, hidden:boolean, options?:{id:string,label:string,hidden?:boolean}[]}} Column a list_table column (listTypes TABLE_KINDS)
    * @typedef {{id:string, label:string, order:number, hidden:boolean, columns:Column[], at?:string}} Section
    * @typedef {{id:string, label:string, done:boolean, hidden:boolean}} Status
-   * @typedef {{id:string, kind:string, name:string, description:string, hidden:boolean, sections:Section[], statuses:Status[]}} Definition the read form of a component file (sections sorted, hidden ones included)
+   * @typedef {{id:string, label:string, type:string, config:Object, order:number, hidden:boolean}} FormField an extra field of a "form" component (type: componentForm.EXTRA_TYPES; the fixed base fields are not stored)
+   * @typedef {{id:string, kind:string, name:string, description:string, hidden:boolean, sections:Section[], statuses:Status[], fields:FormField[]}} Definition the read form of a component file (sections and fields sorted, hidden ones included; sections / statuses stay empty for a form and fields for a plan)
    * @typedef {{id:string, label:string, order:number, hidden:boolean}} Environment
    * @typedef {{state:'ok', def:Definition}|{state:'damaged'|'newer'|'unknown-kind', name?:string}} LibraryEntry
    * @typedef {{components:Object<string,LibraryEntry>, environments:Environment[], snapshot?:boolean}} Library environments: every environment (hidden ones too), sorted
@@ -46,16 +47,23 @@
       .map((s) => ({ id: s.id, label: String(s.label || ''), done: s.done === true, hidden: s.hidden === true }));
   }
 
+  /** @param {string} id @param {Object} el a field element @returns {FormField} its content, normalized (config copied as stored) */
+  function fieldOf(id, el) {
+    return { id, label: String(el.label || ''), type: String(el.type || ''), config: isPlain(el.config) ? E.deepClone(el.config) : {}, order: num(el.order), hidden: el.hidden === true, at: el.at };
+  }
+
   /**
    * @param {Object} doc a component file @returns {Definition|null} its read form; null when it is not a usable component document (no def element or no id)
    */
   function normalize(doc) {
     if (!isPlain(doc) || !isPlain(doc.def) || typeof doc.id !== 'string') return null;
     const sections = isPlain(doc.sections) ? doc.sections : {};
+    const fields = isPlain(doc.fields) ? doc.fields : {};
     return {
       id: doc.id, kind: String(doc.def.kind || ''), name: String(doc.def.name || ''), description: String(doc.def.description || ''), hidden: doc.def.hidden === true,
       sections: Object.keys(sections).filter((k) => IDS.isId(k, 'sec') && isPlain(sections[k])).map((k) => sectionOf(k, sections[k])).sort(byOrder),
-      statuses: statusesOf(doc.statuses && doc.statuses.list)
+      statuses: statusesOf(doc.statuses && doc.statuses.list),
+      fields: Object.keys(fields).filter((k) => IDS.isId(k, 'fld') && isPlain(fields[k])).map((k) => fieldOf(k, fields[k])).sort(byOrder).map((f) => { delete f.at; return f; })
     };
   }
 
@@ -117,7 +125,7 @@
 
   /**
    * @param {{kind:string, name:string, description?:string}} props @param {{id:string,name:string}} actor @param {string} now @param {()=>number} [rng]
-   * @returns {Object} a new component file (schemaVersion 1, rev 1): a plan starts with no sections and the default statuses ("לא בוצע", "בוצע" = done)
+   * @returns {Object} a new component file (schemaVersion 1, rev 1): a plan starts with no sections and the default statuses ("לא בוצע", "בוצע" = done); a form starts with no extra fields
    * @throws {Error} for a kind this code does not know
    */
   function newComponent(props, actor, now, rng) {
@@ -127,6 +135,7 @@
       def: E.newElement({ kind: props.kind, name: String(props.name || '').trim(), description: String(props.description || ''), hidden: false }, actor, now),
       sections: {}
     };
+    if (props.kind === 'form') doc.fields = {};
     if (props.kind === 'plan') doc.statuses = E.newElement({ list: DEFAULT_STATUSES.map((s) => ({ id: IDS.newId('sts', rng), label: s.label, done: s.done, hidden: false })) }, actor, now);
     return doc;
   }
@@ -139,6 +148,7 @@
     const def = normalize(src);
     const doc = newComponent({ kind: def.kind, name: def.name + ' (עותק)', description: def.description }, actor, now, rng);
     def.sections.forEach((s) => { doc.sections[IDS.newId('sec', rng)] = E.newElement({ label: s.label, order: s.order, hidden: s.hidden, columns: E.deepClone(s.columns) }, actor, now); });
+    def.fields.forEach((f) => { doc.fields[IDS.newId('fld', rng)] = E.newElement({ label: f.label, type: f.type, config: E.deepClone(f.config), order: f.order, hidden: f.hidden }, actor, now); });
     if (src.statuses) doc.statuses = E.newElement({ list: def.statuses.map((s) => Object.assign({}, s)) }, actor, now);
     return doc;
   }
@@ -147,6 +157,9 @@
   function newSection(doc, label, rng) {
     return { id: IDS.newId('sec', rng), content: { label: String(label || '').trim(), order: nextOrder(doc.sections), hidden: false, columns: [] } };
   }
+
+  /** @param {Object} doc component file @param {string} label @param {string} type one of componentForm.EXTRA_TYPES @param {Object} config the type's config ({} but for a select: {options}) @param {()=>number} [rng] @returns {{id:string, content:{label:string, type:string, config:Object, order:number, hidden:boolean}}} a new extra field (not stored) */
+  const newField = (doc, label, type, config, rng) => ({ id: IDS.newId('fld', rng), content: { label: String(label || '').trim(), type, config: config || {}, order: nextOrder(doc.fields), hidden: false } });
 
   /** @param {string} label @param {boolean} done @param {()=>number} [rng] @returns {Status} */
   const newStatus = (label, done, rng) => ({ id: IDS.newId('sts', rng), label: String(label || '').trim(), done: !!done, hidden: false });
@@ -184,7 +197,7 @@
     const own = isPlain(snap.components) ? snap.components : {};
     Object.keys(own).forEach((id) => {
       const d = own[id];
-      if (IDS.isId(id, 'cmp') && isPlain(d) && Array.isArray(d.sections) && Array.isArray(d.statuses)) components[id] = K.isKnown(d.kind) ? { state: 'ok', def: d } : { state: 'unknown-kind', name: String(d.name || '') };
+      if (IDS.isId(id, 'cmp') && isPlain(d) && Array.isArray(d.sections) && Array.isArray(d.statuses) && (d.fields === undefined || Array.isArray(d.fields))) components[id] = K.isKnown(d.kind) ? { state: 'ok', def: d } : { state: 'unknown-kind', name: String(d.name || '') };
     });
     return { components, environments: Array.isArray(snap.environments) ? snap.environments.filter(isPlain) : (live && live.environments) || [], snapshot: true };
   }
@@ -208,7 +221,7 @@
 
   const api = {
     DIR, ENV_FILE, ENV_PATH, SCHEMA, DEFAULT_STATUSES, pathOf, isComponentFile, normalize, environmentsOf, fromEntries, definitions, entryOf,
-    visibleSections, visibleStatuses, defaultStatus, visibleEnvironments, visibleColumns, nextOrder, newComponent, cloneComponent, newSection, newStatus,
+    visibleSections, visibleStatuses, defaultStatus, visibleEnvironments, visibleColumns, nextOrder, newComponent, cloneComponent, newSection, newStatus, newField,
     newEnvironment, newEnvironmentsDoc, snapshotOf, withSnapshot, withoutSnapshot, templateUseCount
   };
   const VT = (root.VT = root.VT || {});

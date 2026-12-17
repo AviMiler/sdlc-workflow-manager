@@ -134,7 +134,8 @@ async function open(o) {
 }
 const view = (app) => app.$('view');
 const drawer = (app) => ofClass(view(app), 'sidedrawer')[0];
-const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); };
+const tabNamed = (app, label) => findAll(drawer(app), (n) => n.tag === 'button' && n.attrs.role === 'tab').find((t) => textOf(t).trim() === label);
+const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); const t = tabNamed(app, 'תוכנית עלייה'); if (t) click(t); }; // the notebook opens on "סיכום": these tests work in the plan tab
 const plan = (app) => ofClass(drawer(app), 'plan-panel').find((p) => !p.parent || !p.parent.hidden);
 const modalText = (app) => textOf(app.$('modal-root'));
 const modalRows = (app) => ofClass(app.$('modal-root'), 'pcd-row');

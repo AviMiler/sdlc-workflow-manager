@@ -198,7 +198,7 @@
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
       case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, ctx.actor); return; // the member-or-manager tier, no catalog object
-      case 'component': case 'cmpRecord': PRC.versionRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the component list and plan records: the same tier as side lists
+      case 'component': case 'cmpRecord': case 'cmpField': case 'cmpFieldEntry': PRC.versionRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the component list, plan records and general-info values: the same tier as side lists
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });

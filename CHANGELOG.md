@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-17: Component library phase 2: "מידע כללי" component (fixed base from the version's details, extra fields, editable purpose/links/risks) and the fixed first "סיכום" notebook tab (SPEC §5.13, criterion 49; `js/model/componentForm.js`, `componentSummary.js`, `js/ui/formPanel.js`, `summaryPanel.js`, `componentFormEditor.js`). Notebook now opens on the summary.
 - 2026-12-17: Component library phase 1ב: copy a plan from another version (SPEC §5.13, criterion 48; `js/model/componentPlanCopy.js`, `js/ui/planCopyDialog.js`, entry in `planPanel.js` "⋯" and an empty-plan callout; `tests/componentPlanCopy.test.js`). No data shape change. Not browser-tested.
 
 - 2026-12-17: הדרכה: יעד בשלב או בשדה נעולים מציג בועה שמסבירה למה נעול, עם כפתור דילוג לצעד הבא (SPEC §5.11, קריטריון 46; `tour.js` `setRevealer` יכול להחזיר `{locked:{title,text}}`, `versionForm.js` `lockedReason`, `tests/tourLocked.test.js`).

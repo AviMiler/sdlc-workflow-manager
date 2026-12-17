@@ -1,4 +1,4 @@
-// View 'components' (SPEC 5.13): the component library. A card per component (name, kind, description, how many templates use it; open, duplicate, hide / restore), "+ רכיב חדש" (kind, then name), the system-wide environments (add, rename, reorder, hide / restore), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
+// View 'components' (SPEC 5.13): the component library. A card per component (name, kind, description, how many templates use it, parts: sections or extra fields; open, duplicate, hide / restore), "+ רכיב חדש" (kind, then name), the system-wide environments (add, rename, reorder, hide / restore), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -96,12 +96,12 @@
         def.hidden ? { label: 'שחזור', icon: 'eye', onSelect: () => setHidden(def, false) } : { label: 'הסתרה', icon: 'eye-off', danger: true, onSelect: () => setHidden(def, true) }
       ]) : null;
       return h('article', { class: 'cmp-card' + (def.hidden ? ' is-hidden' : '') },
-        h('div', { class: 'cmp-card-head' }, h('span', { class: 'cmp-card-icon' }, C.icon('flow')),
+        h('div', { class: 'cmp-card-head' }, h('span', { class: 'cmp-card-icon' }, C.icon(K.iconOf(def.kind))),
           h('button', { type: 'button', class: 'cmp-card-name', onClick: open }, def.name), menu),
         h('div', { class: 'cmp-card-meta' }, C.chip(K.labelOf(def.kind), 'primary'), def.hidden ? C.chip('מוסתר', 'neutral') : null),
         def.description ? h('p', { class: 'cmp-card-desc muted' }, def.description) : null,
         h('div', { class: 'cmp-card-foot muted' }, n ? (n === 1 ? 'בשימוש בתבנית אחת' : 'בשימוש ב-' + n + ' תבניות') : 'אף תבנית עדיין לא משתמשת ברכיב',
-          ' · ', def.sections.filter((s) => !s.hidden).length + ' חלקים'));
+          ' · ', def.kind === 'form' ? def.fields.filter((f) => !f.hidden).length + ' שדות נוספים' : def.sections.filter((s) => !s.hidden).length + ' חלקים'));
     }
 
     function envCard() {
@@ -164,7 +164,7 @@
         h('div', { class: 'cmp-lib-grid' },
           h('section', { class: 'cmp-lib-main', 'aria-label': 'רכיבים' },
             live.length ? h('div', { class: 'cmp-grid' }, live.map(card)) : h('div', { class: 'card' }, C.emptyState({
-              icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא חלק שאפשר לצרף לתבנית, כמו תוכנית עלייה עם חלקים, אחראים וסטטוס לכל סביבה.',
+              icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא חלק שאפשר לצרף לתבנית, כמו תוכנית עלייה עם חלקים, אחראים וסטטוס לכל סביבה, או מידע כללי על הגירסה.',
               action: canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null
             })),
             hidden.length ? h('div', { class: 'cmp-hidden-toggle' }, h('button', { type: 'button', class: 'link-btn', 'aria-expanded': state.showHidden ? 'true' : 'false', onClick: () => { state.showHidden = !state.showHidden; draw(); } },
@@ -176,7 +176,7 @@
     VT.dom.mount(container,
       h('div', { class: 'view-header dash-head' },
         h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'ספריית רכיבים'),
-          h('p', { class: 'view-subtitle muted' }, 'רכיבים שתבניות מצרפות לגירסאות, כמו תוכנית עלייה. שינוי כאן מופיע בכל הגירסאות שמשתמשות ברכיב.')),
+          h('p', { class: 'view-subtitle muted' }, 'רכיבים שתבניות מצרפות לגירסאות, כמו תוכנית עלייה ומידע כללי. שינוי כאן מופיע בכל הגירסאות שמשתמשות ברכיב.')),
         loading, h('span', { class: 'topbar-spacer' }),
         canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null),
       body);

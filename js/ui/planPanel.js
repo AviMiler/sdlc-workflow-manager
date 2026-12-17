@@ -103,7 +103,7 @@
         const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
         return h('li', { class: 'plan-env' + (p.total && p.done === p.total ? ' is-complete' : '') },
           h('span', { class: 'plan-env-name' }, p.label),
-          h('span', { class: 'plan-env-count' }, 'בוצע ' + p.done + ' מתוך ' + p.total),
+          h('span', { class: 'plan-env-count' }, PL.progressText(p)),
           h('span', { class: 'plan-env-bar', role: 'progressbar', 'aria-label': p.label, 'aria-valuemin': '0', 'aria-valuemax': String(p.total), 'aria-valuenow': String(p.done) }, h('span', { style: { width: pct + '%' } })));
       }));
     }
