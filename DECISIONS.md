@@ -38,3 +38,6 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-17 — A pending user is fully blocked (waiting screen only); hash change / back button hole closed — owner answer 2.
 - 2026-12-17 — Rejection is `status: rejected` (no longer hiding): own screen with optional reason and "send again"; the manager can still approve a rejected record; records hidden by the old rejection stay hidden — owner answers 3-4.
 - 2026-12-17 — Count of waiting requests next to "הרשאות" on the rail for permissions.manage holders only; approval needs a position when positions are defined — owner answers 5-6.
+- 2026-12-17 — Version page: only the area below the tabs scrolls, scrollbar starts under the header; the compact header (QA 48) stays and now swaps in above that area — owner; updates the "sheet is the only scroller" rule of SPEC 5.10 for this page.
+- 2026-12-17 — Short or narrow window (under 600px either way): the whole sheet scrolls as before with the sticky compact bar — a fixed header would leave too little to read.
+- 2026-12-17 — Collapse keeps content still (area padded by the freed height, collapse 24px past it, expand within 8px of it); the stage rail slides up to the bar — owner: the first version was jumpy.

@@ -1,4 +1,4 @@
-// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill (under the template's risk rule from templateRiskRules) and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js.
+// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill (under the template's risk rule from templateRiskRules) and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js. Also the collapse of that header into the compact bar while the page is scrolled.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,6 +11,8 @@
   const U = root.VT.urls;
 
   const NOTES_MAX = 90;
+  const SBAR_H = 48; // the compact bar's height: --vh-sbar-h in css/version.css
+  const COLLAPSE_AFTER = 24, EXPAND_WITHIN = 8; // px past the freed height: the gap between the two keeps a resting scroll position from flapping, and the padding is always still out of view when the header returns
 
   /** @param {string} ymd "YYYY-MM-DD" @returns {string} "dd/mm/yyyy" (string split: no time zone shifts) */
   const dmy = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? ymd.slice(8) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : ymd || '');
@@ -24,7 +26,7 @@
 
   /**
    * @param {VersionHeaderOptions} o
-   * @returns {{el:HTMLElement, sticky:HTMLElement, destroy:()=>void, update:()=>void, setDirty:(n:number)=>void, detailsBtn:HTMLElement}} sticky = the compact bar (name + version, status, stage + percent, release date, tabs, "⋯"; QA 48): shown only while the full header is scrolled off the screen, its content is built only then; update() refreshes title, health, progress and the key facts from session.working (unsaved edits included); setDirty(n) shows a dot on "עריכת פרטים" while n meta fields are unsaved
+   * @returns {{el:HTMLElement, sticky:HTMLElement, watch:(area:HTMLElement)=>void, onScroll:()=>void, expand:()=>boolean, destroy:()=>void, update:()=>void, setDirty:(n:number)=>void, detailsBtn:HTMLElement}} sticky = the compact bar (name + version, status, stage + percent, release date, tabs, "⋯"; QA 48): shown instead of the full header once the page is scrolled, its content is built only then. watch() takes the area below the tabs; onScroll() is its scroll handler; expand() scrolls it back to the top and returns whether the header was collapsed. update() refreshes title, health, progress and the key facts from session.working (unsaved edits included); setDirty(n) shows a dot on "עריכת פרטים" while n meta fields are unsaved
    */
   function create(o) {
     const { session, ctx } = o;
@@ -66,12 +68,12 @@
       if (stuck) drawSticky();
     }
 
-    // compact sticky bar (QA 48): a zero-height sticky wrapper (no layout shift) holding the bar; the bar's content exists only while the full header is out of view
+    // compact bar (QA 48), its content exists only while collapsed. Two layouts (css/version.css): normally the header sits above a scroll area of its own and onScroll() swaps header and bar; in a short or narrow window that area is no box, the whole sheet scrolls and the observer below shows the bar once the header has left
     const stickyBar = h('div', { class: 'vh-sbar no-print', hidden: true });
     const sticky = h('div', { class: 'vh-sticky no-print' }, stickyBar);
     let stuck = false;
     function drawSticky() {
-      if (!stuck) { root.VT.dom.mount(stickyBar); stickyBar.hidden = true; return; }
+      if (!stuck) { stickyBar.hidden = true; root.VT.dom.clear(stickyBar); return; }
       const doc = session.working;
       const now = ctx.now();
       const st = CMP.versionState(doc, now);
@@ -92,9 +94,40 @@
         items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null);
       stickyBar.hidden = false;
     }
+    let area = null; // the scroll area below the tabs
+    let shift = 0; // how much taller the area got by collapsing; kept as top padding so the content does not move, and as --vh-lift so sticky panes still move up to the bar
+    const scrollsAlone = () => !!area && area.clientHeight > 0;
+    function pad(px) {
+      shift = px;
+      if (!area) return;
+      area.style.paddingTop = px ? px + 'px' : '';
+      if (area.style.setProperty) area.style.setProperty('--vh-lift', px + 'px');
+    }
+    // the padding is removed only after the header is back: the other order leaves a moment with a shorter scroll range, which clamps the position
+    function collapse(on) {
+      stuck = on;
+      drawSticky();
+      if (!on) pad(0);
+    }
+    // no layout is read between showing the bar and padding the area, so the browser never clamps the scroll position: the maximum scroll is the same collapsed and expanded, which also rules out a collapse / expand loop on short content
+    function onScroll() {
+      if (!scrollsAlone()) return;
+      if (stuck) { if (area.scrollTop < shift + EXPAND_WITHIN) collapse(false); return; }
+      const gain = area.getBoundingClientRect().top - sticky.getBoundingClientRect().top - SBAR_H;
+      if (gain <= 0 || area.scrollTop < gain + COLLAPSE_AFTER) return;
+      pad(gain);
+      collapse(true);
+    }
+    function onResize() {
+      if (!stuck || !shift) return;
+      collapse(false);
+      onScroll();
+    }
+    if (root.addEventListener) root.addEventListener('resize', onResize);
     let observer = null;
     if (root.IntersectionObserver) {
       observer = new root.IntersectionObserver((entries) => {
+        if (scrollsAlone()) return; // the header never leaves the screen here, onScroll() decides
         const e = entries[entries.length - 1];
         const r = e.boundingClientRect;
         const next = !e.isIntersecting && r.height > 0 && r.top <= 0; // scrolled off through the top (a hidden or detached header has no height)
@@ -161,7 +194,14 @@
     update();
     const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, progressEl, h('span', { class: 'topbar-spacer' }), actions), facts);
     if (observer) observer.observe(el);
-    return { el, sticky, destroy: () => { if (observer) observer.disconnect(); }, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
+    function expand() {
+      if (!stuck || !scrollsAlone()) return false;
+      area.scrollTop = 0;
+      collapse(false);
+      return true;
+    }
+    const destroy = () => { if (observer) observer.disconnect(); if (root.removeEventListener) root.removeEventListener('resize', onResize); };
+    return { el, sticky, watch: (node) => { area = node; }, onScroll, expand, destroy, update, setDirty: (n) => { dirtyDot.hidden = !n; }, detailsBtn, notebookBtn };
   }
 
   const VT = (root.VT = root.VT || {});

@@ -33,8 +33,14 @@
 .structure-host { --builder-chrome: 369px; }
 /* version "structure" tab: where the page scrolls as one (editor 1000px or narrower), the version page's compact sticky bar (--vh-sbar-h, css/version.css) covers the sheet top, so sticky panes and scrolled-to stage cards stop below it */
 @container (max-width: 1000px) {
-  .structure-host .b-inspector { top: calc(var(--vh-sbar-h) + var(--sp-4)); max-height: calc(var(--sheet-h) - var(--vh-sbar-h) - var(--sp-8)); }
+  .structure-host .b-inspector { top: calc(var(--vh-sbar-h) + var(--sp-4) - var(--vh-lift, 0px)); max-height: calc(var(--sheet-h) - var(--vh-sbar-h) - var(--sp-8)); }
   .structure-host .b-stage { scroll-margin-top: calc(var(--vh-sbar-h) + var(--sp-6)); }
+}
+/* under the fixed header (css/version.css) the visible height is the scroll area's, not the sheet's (cqh leaves out its 96px bottom padding) */
+@media screen and (min-height: 600px) and (min-width: 600px) {
+  @container (max-width: 1000px) {
+    .structure-host .b-inspector { max-height: calc(100cqh + 96px + var(--vh-lift, 0px) - var(--sp-8)); }
+  }
 }
 @container (min-width: 1001px) {
   .builder { height: calc(var(--sheet-h) - var(--builder-chrome)); min-height: 480px; align-items: stretch; }

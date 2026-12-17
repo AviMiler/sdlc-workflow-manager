@@ -1,4 +1,4 @@
-// DOM helper: h(tag, props, ...children) builds elements with text-only children (no innerHTML), svg() does the same for SVG elements, plus clear/mount and keepScroll/scrollHostToTop (all scrolling happens inside .sheet-host).
+// DOM helper: h(tag, props, ...children) builds elements with text-only children (no innerHTML), svg() does the same for SVG elements, plus clear/mount and keepScroll/scrollHostToTop (scrolling happens inside .sheet-host, on the version page inside .vscroll).
 (function (root) {
   'use strict';
 
@@ -68,11 +68,23 @@
       while (el.firstChild) el.removeChild(el.firstChild);
     }
 
-    /** @returns {Object|null} the <main class="sheet-host"> when it is a real scroll container (numeric scrollTop, content taller than the box), else null; tolerates a document without querySelector */
-    function sheetScroller() {
+    /** The page's scroll containers, innermost first: the version page's area below its fixed header (.vscroll), else the sheet. */
+    const SCROLLERS = ['.vscroll', '.sheet-host'];
+
+    /** @param {string} sel @returns {Object|null} the element with a numeric scrollTop, else null; tolerates a document without querySelector */
+    function scrollBox(sel) {
       const d = documentOf();
-      const host = d && typeof d.querySelector === 'function' ? d.querySelector('.sheet-host') : null;
-      return host && typeof host.scrollTop === 'number' && host.scrollHeight > host.clientHeight ? host : null;
+      const el = d && typeof d.querySelector === 'function' ? d.querySelector(sel) : null;
+      return el && typeof el.scrollTop === 'number' ? el : null;
+    }
+
+    /** @returns {{sel:string, el:Object}|null} the first scroll container whose content is taller than its box */
+    function activeScroller() {
+      for (const sel of SCROLLERS) {
+        const el = scrollBox(sel);
+        if (el && el.scrollHeight > el.clientHeight) return { sel, el };
+      }
+      return null;
     }
 
     /** @returns {Object|null} the window when it can scroll (fallback for layouts where the page, not the sheet, scrolls) */
@@ -81,14 +93,15 @@
     }
 
     /**
-     * Runs fn and puts the scroll position back if fn moved it: the sheet's (all scrolling happens inside .sheet-host) or, when the sheet does not scroll, the window's.
+     * Runs fn and puts the scroll position back if fn moved it: that of .vscroll / .sheet-host (looked up again after fn, which may have rebuilt it) or, when neither scrolls, the window's.
      * @param {() => *} fn @returns {*} fn's result
      */
     function keepScroll(fn) {
-      const host = sheetScroller();
-      if (host) {
-        const top = host.scrollTop, left = host.scrollLeft;
+      const found = activeScroller();
+      if (found) {
+        const top = found.el.scrollTop, left = found.el.scrollLeft;
         const out = fn();
+        const host = scrollBox(found.sel) || found.el;
         if (host.scrollTop !== top) host.scrollTop = top;
         if (typeof left === 'number' && host.scrollLeft !== left) host.scrollLeft = left;
         return out;
@@ -101,11 +114,9 @@
       return out;
     }
 
-    /** Resets the scroll to the top (a new screen opened): the sheet and, as a fallback, the window. */
+    /** Resets the scroll to the top (a new screen opened): the scroll containers and, as a fallback, the window. */
     function scrollHostToTop() {
-      const d = documentOf();
-      const host = d && typeof d.querySelector === 'function' ? d.querySelector('.sheet-host') : null;
-      if (host && typeof host.scrollTop === 'number') host.scrollTop = 0;
+      SCROLLERS.forEach((sel) => { const el = scrollBox(sel); if (el) el.scrollTop = 0; });
       const win = windowScroller();
       if (win) win.scrollTo(0, 0);
     }

@@ -277,6 +277,7 @@
       view.teamBadge = h('span', { class: 'tab-badge', hidden: true, 'aria-hidden': 'true' });
       const tabBtn = (id) => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) },
         TAB_LABEL[id], id === 'team' ? view.teamBadge : null); if (id === 'team') view.teamBtn = b; return b; };
+      let scrollArea = null;
       const nodes = [
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הגירסה נכתבה בגירסה חדשה יותר של הכלי ונפתחה לקריאה בלבד.') : null,
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
@@ -286,11 +287,13 @@
         view.header.sticky,
         view.header.el,
         h('div', { class: 'vtabs no-print', role: 'tablist' }, TABS.map(tabBtn)),
-        h('div', { class: 'vbody', hidden: view.tab !== 'form' }, view.stepper.el, view.formArea),
-        h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
-        h('div', { class: 'team-host', hidden: view.tab !== 'team' }, view.teamTab.el),
+        scrollArea = h('div', { class: 'vscroll', onScroll: () => view.header.onScroll() }, // everything below the tabs: the only part of the page that scrolls (css/version.css), so the header above never does
+          h('div', { class: 'vbody', hidden: view.tab !== 'form' }, view.stepper.el, view.formArea),
+          h('div', { class: 'structure-host', hidden: view.tab !== 'structure' }, editor.el),
+          h('div', { class: 'team-host', hidden: view.tab !== 'team' }, view.teamTab.el)),
         view.details.el,
         view.saveBar ? view.saveBar.el : null];
+      view.header.watch(scrollArea);
       mountKeeping(container, view.drawer.el, keepDrawer, nodes);
       updateAll();
       if (detailsWasOpen) view.details.focusFirst();
@@ -322,6 +325,7 @@
       const lock = lockedReason(line);
       if (lock) return { locked: lock };
       const stagePanelEl = line.find((n) => hasClass(n, 'stage') && String(n.tagName || n.tag).toLowerCase() === 'section');
+      if (line.some((n) => hasClass(n, 'vh') || hasClass(n, 'vtabs')) && view.header.expand()) return true; // the header is collapsed to the compact bar
       if (line.some((n) => hasClass(n, 'vh-drawer-wrap'))) { if (view.details.isOpen()) return false; view.details.open(); return true; }
       const tab = line.some((n) => hasClass(n, 'structure-host')) ? 'structure' : line.some((n) => hasClass(n, 'team-host')) ? 'team' : (stagePanelEl || line.some((n) => hasClass(n, 'vbody'))) ? 'form' : null;
       let changed = false;

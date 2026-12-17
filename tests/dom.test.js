@@ -119,6 +119,18 @@ test('mount keeps the sheet scroll when the container already had content, and d
   assert.strictEqual(typeof orig, 'function');
 });
 
+test('keepScroll prefers the version page scroll area and restores the element that replaced it', () => {
+  const box = () => ({ scrollTop: 0, scrollLeft: 0, scrollHeight: 900, clientHeight: 300 });
+  const sheet = box(), before = box(), after = box();
+  let area = before;
+  before.scrollTop = 250;
+  const doc = createFakeDocument();
+  doc.querySelector = (sel) => (sel === '.vscroll' ? area : sheet);
+  createDom(doc).keepScroll(() => { area = after; });
+  assert.strictEqual(after.scrollTop, 250);
+  assert.strictEqual(sheet.scrollTop, 0);
+});
+
 test('scrollHostToTop resets the sheet and scrolls the window to 0,0; it tolerates a missing sheet', () => {
   const host = scrollable(900);
   const calls = [];

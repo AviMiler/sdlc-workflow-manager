@@ -35,8 +35,27 @@
 .vh-fields textarea { min-height: 84px; }
 .vh-drawer-foot { display: flex; gap: var(--sp-2); margin-top: auto; }
 
+/* ---------- only the area below the tabs (.vscroll) scrolls: the header, full or collapsed, sits above it, so the scrollbar starts under it and nothing is covered. A short or very narrow window has no room for that: there .vscroll is no box at all and the whole sheet scrolls, with the compact bar sticky over it (also the print layout) ---------- */
+.vscroll { display: contents; }
+@media screen and (min-height: 600px) and (min-width: 600px) {
+  .sheet-host:has(> #view > .vscroll) { display: flex; flex-direction: column; padding-bottom: 0; } /* the save bar's room is .vscroll's bottom padding */
+  .sheet-host:has(> #view > .vscroll) > #banner-root { flex: none; }
+  #view:has(> .vscroll) { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding-block: 0; }
+  #view:has(> .vscroll) > * { flex: none; }
+  #view:has(> .vscroll) > .banner:first-child { margin-top: var(--sp-4); }
+  #view:has(> .vscroll) > .vh { padding-top: var(--sp-8); } /* the page's top padding belongs to the header, so the collapsed bar sits at the top */
+  /* bleeds to the sheet edges so the scrollbar sits on the edge; min-height: if the header and banners ever leave less, the sheet scrolls too instead of clipping; overflow-anchor: the header swaps by itself, the browser must not "correct" the position; container-type size lets sticky panes inside measure the visible height (cqh); --vh-sbar-h: nothing inside is covered by the bar */
+  #view:has(> .vscroll) > .vscroll { --vh-sbar-h: 0px; display: block; flex: 1 1 0; min-height: 200px; margin-inline: calc(-1 * var(--view-pad-x)); padding: 0 var(--view-pad-x) 96px; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; container: vscroll / size; }
+  #view > .vh-sticky { position: static; height: auto; flex: none; }
+  #view > .vh-sticky > .vh-sbar { position: static; }
+  #view:has(> .vh-sticky > .vh-sbar:not([hidden])) > .vh, #view:has(> .vh-sticky > .vh-sbar:not([hidden])) > .vtabs { display: none; }
+}
+@media screen and (min-height: 600px) and (min-width: 600px) and (max-width: 900px) {
+  #view:has(> .vscroll) > .vh { padding-top: var(--sp-5); }
+}
+
 /* ---------- tabs: טופס / צוות / מבנה ---------- */
-/* QA 48: compact sticky bar, shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page. It bleeds to the sheet edges (like the gray stage area) and pads its content to the header's edges: the name over the title, the tabs and "⋯" over the header's actions */
+/* QA 48: compact bar. Base rules = the sticky form for short / narrow windows (the block below puts it in the flow above .vscroll otherwise): shown only while the full header is scrolled off; the wrapper has no height, so showing it never shifts the page. It bleeds to the sheet edges (like the gray stage area) and pads its content to the header's edges: the name over the title, the tabs and "⋯" over the header's actions */
 .vh-sticky { position: sticky; top: 0; z-index: 40; height: 0; margin-inline: calc(-1 * var(--view-pad-x)); }
 .vh-sbar { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; gap: var(--sp-3); height: var(--vh-sbar-h); padding-inline: var(--view-pad-x) max(var(--view-pad-x), calc(100% - var(--view-pad-x) - var(--v-page-max))); background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: var(--shadow-xs); font-size: var(--fs-sm); }
 .vh-sbar[hidden] { display: none; }
@@ -60,9 +79,11 @@
 .tab-badge[hidden] { display: none; }
 
 /* ---------- pipeline + stage ---------- */
+/* --vh-lift: while the header is collapsed the scroll area carries that much top padding (versionHeader.js), which sticky offsets count from; taking it off lets the rail slide up to the bar */
+@media (prefers-reduced-motion: reduce) { .vbody > .pipe { transition: none; } }
 .vbody { display: grid; grid-template-columns: var(--v-rail-w) minmax(0, 1fr); align-items: start; }
 .vbody[hidden], .structure-host[hidden], .team-host[hidden] { display: none; }
-.pipe { position: sticky; top: calc(var(--vh-sbar-h) + var(--sp-4)); padding: var(--sp-5) var(--sp-3) var(--sp-5) var(--sp-4); }
+.pipe { position: sticky; transition: top var(--t) var(--ease); top: calc(var(--vh-sbar-h) + var(--sp-4) - var(--vh-lift, 0px)); padding: var(--sp-5) var(--sp-3) var(--sp-5) var(--sp-4); }
 .pipe-cap { margin: 0; padding: 0 var(--sp-3) var(--sp-2-5); font-size: var(--fs-sm); color: var(--c-faint); font-variant-numeric: tabular-nums; }
 .pipe-list { margin: 0; padding: 0; list-style: none; }
 .pipe-item { position: relative; }

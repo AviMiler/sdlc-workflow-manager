@@ -114,3 +114,24 @@ test('sticky header: a tab in the compact bar switches the page tab', async () =
   H.click(findAll(sbar(app), (n) => /\bvh-sbar-tab\b/.test(n.className))[1]);
   assert.match(app.win.location.hash, /tab=team/);
 });
+
+test('header outside the scroll area: collapses once scrolled past the height it frees, pads the area by it, expands near that height', async () => {
+  const { app } = await openWithObserver();
+  const area = findAll(app.$('view'), (n) => n.className === 'vscroll')[0];
+  assert.deepStrictEqual(Array.from(area.children).map((n) => n.className), ['vbody', 'structure-host', 'team-host']);
+  const wrap = findAll(app.$('view'), (n) => /\bvh-sticky\b/.test(n.className))[0];
+  Object.assign(area, { clientHeight: 500, style: { setProperty(k, v) { this[k] = v; } }, getBoundingClientRect: () => ({ top: 248 }) });
+  wrap.getBoundingClientRect = () => ({ top: 100 }); // gain = 248 - 100 - 48
+  const scroll = (top) => { area.scrollTop = top; require('./helpers/fakeDom.js').fire(area, 'scroll'); };
+  scroll(123);
+  assert.ok(sbar(app).hidden);
+  scroll(124);
+  assert.ok(!sbar(app).hidden);
+  assert.strictEqual(area.style.paddingTop, '100px');
+  assert.strictEqual(area.style['--vh-lift'], '100px');
+  scroll(108);
+  assert.ok(!sbar(app).hidden);
+  scroll(107);
+  assert.ok(sbar(app).hidden);
+  assert.strictEqual(area.style.paddingTop, '');
+});
