@@ -180,7 +180,7 @@ test('the hidden-lists toggle follows the filter and never counts another user\'
     };
   } });
   openPanel(app);
-  assert.ok(btn(panel(app), 'הצג מוסתרות (1)'), 'only the shared hidden list counts');
+  assert.ok(btn(panel(app), 'הצג מוסתרות'), 'toggle shows (a hidden shared list exists)');
 });
 
 test('the new-list form has a scope choice (משותף / אישי) defaulting from the filter: משותף under הכל and משותף, אישי under אישי', async () => {
@@ -416,7 +416,7 @@ test('hiding a saved list sets hidden (never deletes), drops it from the list; "
   assert.strictEqual(app.session.get('sidelist:lst_aaaaaaaa').hidden, true);
   assert.deepStrictEqual(dirty(app), ['sidelist:lst_aaaaaaaa']);
   assert.strictEqual(cards(app).length, 0);
-  click(btn(panel(app), 'הצג מוסתרות (1)'));
+  click(btn(panel(app), 'הצג מוסתרות'));
   assert.strictEqual(cards(app).length, 1);
   assert.match(textOf(cards(app)[0]), /מוסתרת/);
   click(btn(cards(app)[0], 'שחזור'));
@@ -649,15 +649,17 @@ const hiddenMix = (doc, app) => {
   };
 };
 
-test('the hidden-lists toggle counts what the active filter shows: הכל 3 (shared + my two), משותף 1, אישי 2; another user\'s hidden list never counts', async () => {
+test('the hidden-lists toggle shows no count and follows the active filter: it lists only what the filter covers; another user\'s hidden list never appears', async () => {
   const app = await open(null, { mutate: hiddenMix });
   openPanel(app);
-  assert.ok(btn(panel(app), 'הצג מוסתרות (3)'));
+  assert.ok(btn(panel(app), 'הצג מוסתרות'));
+  assert.ok(!btn(panel(app), 'הצג מוסתרות (3)'));
   click(scopeBtn(app, 'משותף'));
-  assert.ok(btn(panel(app), 'הצג מוסתרות (1)'));
+  click(btn(panel(app), 'הצג מוסתרות'));
+  assert.deepStrictEqual(cards(app).map(cardName), ['חבויה משותפת']);
+  click(btn(panel(app), 'הסתר מוסתרות'));
   click(scopeBtn(app, 'אישי'));
-  assert.ok(btn(panel(app), 'הצג מוסתרות (2)'));
-  click(btn(panel(app), 'הצג מוסתרות (2)'));
+  click(btn(panel(app), 'הצג מוסתרות'));
   assert.deepStrictEqual(cards(app).map(cardName), ['חבויה שלי', 'חבויה שלי 2']);
 });
 
