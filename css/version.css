@@ -380,3 +380,37 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-add-wrap { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 160px; }
 .team-add-wrap .mc { flex: 1 1 160px; }
 .team-add-wrap.is-need .mc-box { border-style: dashed; border-color: var(--c-warn-accent); background: var(--bg-warn); }
+
+/* ---------- version page form tab: card layout on a gray stage area (screen only; print keeps the plain rules above) ----------
+   The header and tabs stay on the white sheet; .vbody bleeds to the sheet edges (negative margins = #view padding in shell.css) and turns gray, the stage list, the stage heading and every field row become white cards, and each field's meta line is a footer strip of its card. Display-only fields (headings / text) stay cardless on the gray. */
+@media screen {
+  .vbody { gap: var(--sp-4); margin-inline: calc(-1 * var(--sp-8)); margin-bottom: -96px; padding: var(--sp-4) var(--sp-5) calc(96px + var(--sp-4)); background: var(--c-bg-stage); }
+  .pipe { padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
+  .stage { padding: 0 0 var(--sp-4); }
+  .stage-head { align-items: center; padding: var(--sp-3-5) var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
+  .stage-fields { display: flex; flex-direction: column; gap: var(--sp-2-5); margin-top: var(--sp-2-5); }
+  .stage-field { min-width: 0; border-bottom: 0; }
+  .stage-field > .field-row { padding: var(--sp-3-5) var(--sp-5) 0; border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
+  .stage-field > .field-row .field-body { display: flex; flex-direction: column; }
+  .stage-field > .field-row .field-meta { order: 99; margin: var(--sp-3-5) calc(-1 * (var(--sp-5) + 40px)) 0 calc(-1 * var(--sp-5)); padding: var(--sp-1-5) var(--sp-5); border-top: 1px solid var(--c-border-subtle); border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); background: var(--c-surface-2); }
+  /* footer strip: the "updated by" text stays on one line (its column sizes to the text; the other slots keep their fixed width) */
+  .stage-field > .field-row .field-meta { grid-template-columns: 5.5rem 5.5rem minmax(max-content, 1.4fr) 4.5rem minmax(0, 1fr); }
+  .stage-field > .field-row .field-meta > .dirty-note { grid-column: 1; }
+  .stage-field > .field-row .field-meta > .stale-note { grid-column: 2; }
+  .stage-field > .field-row .field-meta > .field-updated { grid-column: 3; white-space: nowrap; }
+  .stage-field > .field-row .field-meta > .history-link { grid-column: 4; }
+  .stage-field > .field-row .field-meta > :nth-child(5) { grid-column: 5; }
+  .stage-field > .field-row.bg-changed { margin-inline: 0; padding-inline: var(--sp-5); background: var(--bg-changed); }
+  .stage-field > .field-row.dirty .field-mark::after { inset-inline-start: 7px; top: 22px; }
+  .stage-field > .field-row.field-display { padding: 0; border: 0; border-radius: 0; background: none; }
+  .stage-pager { margin-top: var(--sp-4); }
+}
+@media screen and (max-width: 900px) { .vbody { margin-inline: calc(-1 * var(--sp-4)); padding-inline: var(--sp-4); } }
+@media screen {
+  @container sheet (max-width: 900px) {
+    .stage-field > .field-row .field-meta { display: flex; flex-wrap: wrap; }
+    .stage-field > .field-row .field-meta > .field-updated { white-space: normal; }
+    .pipe { padding: var(--sp-2) var(--sp-3); }
+    .stage { padding: 0 0 var(--sp-4); }
+  }
+}

@@ -70,6 +70,7 @@
 
   /* ---- light theme colors ---- */
   --c-bg: #eceef2;               /* the page behind the rail and the sheet */
+  --c-bg-stage: #f3f4f7;         /* the gray area under the version tabs that holds the field cards */
   --c-surface: #ffffff;          /* the sheet */
   --c-surface-2: #f8f9fb;
   --c-surface-3: #eff1f4;        /* segmented track, tags */
@@ -240,6 +241,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --c-bg: #0e1013;
+    --c-bg-stage: #0e1013;
     --c-surface: #16181c;
     --c-surface-2: #1a1d21;
     --c-surface-3: #23262b;
@@ -356,6 +358,7 @@
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
     --c-bg: #0e1013;
+    --c-bg-stage: #0e1013;
     --c-surface: #16181c;
     --c-surface-2: #1a1d21;
     --c-surface-3: #23262b;

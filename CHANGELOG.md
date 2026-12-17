@@ -1,5 +1,7 @@
 # CHANGELOG
 
+- 2026-12-17: Version page form tab card layout (owner-approved sketch A, style only): the stage area under the tabs is a gray band (`--c-bg-stage`, new token, = `--c-bg` in dark), the stage list (`.pipe`), stage heading (`.stage-head`) and each field row are white cards; the field meta line is a footer strip of its card (`--c-surface-2`); display-only fields stay cardless. CSS only (`css/version.css` screen-only block at the end, `css/app.css` token). Not browser-tested.
+
 - 2026-12-17: One shared remove button `VT.ui.controls.removeButton` (`.btn-remove`, css/app.css): small fixed-size square trash icon (`icon-trash`), muted at rest, red tint on hover/focus, title and aria-label "הסרה" (visible text kept as `.visually-hidden`, so tests and screen readers still find "הסרה"). Used by list rows (listWidget), config editors (list options, table columns), risk-rule rows and the version managers list. Not browser-tested.
 
 - 2026-12-17: Secondary buttons stand out (owner, after Chrome check): `.btn` now has a tinted background (`--c-btn-bg`, hover/active steps), a stronger border (`--c-btn-border`) and semibold text in light and dark; ghost/command, primary and danger buttons keep their own look (hover keeps a transparent/no border), so primary stays clearly stronger. Shared tokens in `css/app.css`, no per-spot changes. Not browser-tested.

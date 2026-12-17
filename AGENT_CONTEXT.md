@@ -24,9 +24,10 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 - Health (בזמן/בסיכון/באיחור/מושהה) and current stage are derived in `compute.js`, never stored. System colour = product order in settings (ninth wraps). A view that paints asynchronously (renderList-style) must return a cleanup.
 
 - Risk rule per template: optional top-level `riskRule` element of the template file {blocked, soonRules:[{stage:'last'|template stage id, days 0-60}]} (max 10, one per stage; any rule firing = risk; a stage missing in the version is ignored; `template.edit`; never inside `rules`, never copied to a version). Versions read it live by `origin.templateId` through `VT.ui.templateRiskRules` (load once per load); missing/invalid (incl. the old {blocked,soon,soonDays}, never migrated)/hidden/deleted/unread = whole default {blocked:true, soonRules:[{last,7}]}. Old `settings.products[i].riskRule` is ignored. 'השבוע' view, soon KPI, timeline stay at 7 days.
-- Layout: `.sheet-host` is the only scroller (`--sheet-h`); window scroll is not used; use `VT.dom.keepScroll` / `scrollHostToTop`. Not yet checked in real Chrome (short screens, <900px, print, notebook docking).
+- Layout: `.sheet-host` is the only scroller (`--sheet-h`); window scroll is not used; use `VT.dom.keepScroll` / `scrollHostToTop`. Checked in real Chrome by the owner (2026-12-17).
 
 ## Last Changes
+- 2026-12-17: version page form tab restyled as cards on a gray band (CSS only, `--c-bg-stage`; see CHANGELOG). 1747 tests (the `archive` timezone test fails before and after). Not browser-tested.
 - 2026-12-17: owner test of "שוש": target date is per stage (`stage.def.targetDate`, details drawer; no per-field `dueDate`/`dueOffsetDays`, old keys ignored), `compute.isStageOverdue`/`overdueStages`, N/A cue, list_table single-line rows, link hover, risk-rule row redesign, fixed-slot CSS. SPEC criterion 45. 1747 tests (the `archive` timezone test fails before and after). Not browser-tested.
 - 2026-12-17: risk rule now has several 'release soon' rules per template, each with its own stage ('last' or a template stage) and days (SPEC §6, criterion 42; DATA_MODEL §5; `compute.stageDoneMap`); old 3-key shape not read. 1746 tests. Not browser-tested.
 - 2026-12-17: risk rule per template instead of per system (SPEC §6, criterion 42; scoping in `docs/RISK_RULE_PER_TEMPLATE_SCOPING.md`): 'כלל סיכון' card in the template builder, live lookup via `origin.templateId`, settings systems card without the rule. 1734 tests. Not browser-tested.
@@ -40,12 +41,12 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 - 2026-12-14 (QA 50+36, branch `fix/qa-50-user-picker`): `VT.ui.userPicker` (one user, search by name/position, `.value` holds the id, options `{id,label,hint}`) replaces user selects; team tab row = `multiCombo` of free holders + "שבצו אותי" (refocused after each add). Tests find options via `H.openCombo` / `H.pickUser`. Not browser-tested.
 
 ## Next Steps
-1. Owner to try the redesign in real Chrome on M: (branch not merged; shell, dashboard timeline, one-stage form, palette) and the new notebook pane (docked at >=1200px vs overlay, footer save/cancel, personal lists across two users).
-1a. Pending owner confirmation: the "הצג מוסתרות (N)" toggle keeps its count (the only counter left in the pane).
+0. Done (owner 2026-12-17): browser check in real Chrome of everything pending (redesign, notebook pane, per-template risk rule, "שוש" fixes, form-tab card layout).
+1. Pending owner confirmation: the "הצג מוסתרות (N)" toggle keeps its count (the only counter left in the pane).
 2. Follow-up tests: direct tests for `versionSaveBar` (palette empty state / Enter with no results done, QA 45).
 3. Tour revealer: the case where the target is in a locked (non-revealable) stage/field.
 4. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 5. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
-7. Owner to re-test template "שוש" in real Chrome (2026-12-17 fixes: list_table single-line rows, N/A cue, per-stage target date in the details drawer, link hover, risk-rule rows, fixed slots in field rows / my tasks).
 6. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
-7. Owner to try the per-template risk rule in real Chrome on M: (builder card, live health change on the dashboard / my tasks / version header) and measure dashboard load with many templates (templates/ is now read on each dashboard load, cached by lastModified).
+7. Draft feature D (docs/FEATURES_DRAFT.md §D: per-version info, plan, TFS tasks): not approved; open product questions remain.
+8. The `archive` timezone test fails (before and after the 2026-12-17 changes).
