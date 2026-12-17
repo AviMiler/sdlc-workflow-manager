@@ -44,5 +44,10 @@ FEATURES_DRAFT.md §D (2026-12-15): per-version general info, plan, TFS tasks an
 3. Tour revealer: the case where the target is in a locked (non-revealable) stage/field.
 4. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 5. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
+7. Open issues from owner's test of template "שוש" (2026-12-16, not started, none approved for build yet):
+   1. `list_table` field in the version form (example: "שינויי DB", columns object/script, change type, description, script link): the row is cut off/overlapping in RTL. The link and description inputs are clipped on the left by the table's horizontal scroll, the change-type select shows a truncated value ("inction"), and the two inputs stack inside one row. Needs a layout fix.
+   2. "לא רלוונטי" toggle on a task: when on, the task must count as completed (today it does not).
+   3. Target date: not per task, only per stage, and it is set in the version details (not in the template/task).
+   4. Link hover colour is too dark (CSS).
 6. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
 7. Owner to try the per-template risk rule in real Chrome on M: (builder card, live health change on the dashboard / my tasks / version header) and measure dashboard load with many templates (templates/ is now read on each dashboard load, cached by lastModified).
