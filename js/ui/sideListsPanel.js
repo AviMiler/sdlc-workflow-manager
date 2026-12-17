@@ -250,7 +250,7 @@
       warning.hidden = skipped === 0;
       warning.textContent = skipped ? skipped + ' רשימות צד פגומות דולגו' : '';
       hiddenToggle.hidden = hiddenCount === 0;
-      hiddenToggle.textContent = (state.showHidden ? 'הסתר מוסתרות (' : 'הצג מוסתרות (') + hiddenCount + ')';
+      hiddenToggle.textContent = state.showHidden ? 'הסתר מוסתרות' : 'הצג מוסתרות';
       if (editing === null) addBtn.hidden = !canEdit;
       addBtn.className = 'btn sidelists-add ' + (shown.length === 0 ? 'btn-primary' : 'btn-command');
       const live = {};
