@@ -1,8 +1,9 @@
-// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions. Each turns a request body + caller id into a StorageService call and returns the JS-shaped result.
+// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions. Each turns a request body + caller id into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using VersionTracker.Application.Authorization;
 using VersionTracker.Application.Identity;
 using VersionTracker.Application.Storage;
 using VersionTracker.Domain.Elements;
@@ -10,13 +11,6 @@ using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Api.Endpoints
 {
-    /// <summary>initializePermissions before phase B2 (HTTP 501, error name 'NotImplementedError').</summary>
-    public sealed class NotAvailableYetException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        public NotAvailableYetException(string message) : base(message) { }
-    }
-
     /// <summary>The method table behind POST /api/&lt;method&gt;.</summary>
     public sealed class StoreMethods
     {
@@ -24,13 +18,15 @@ namespace VersionTracker.Api.Endpoints
 
         private readonly StorageService storage;
         private readonly ActorResolver actors;
+        private readonly PermissionsSetup setup;
         private readonly Dictionary<string, Func<RequestBody, string?, Task<JsValue>>> table;
 
         /// <summary>Creates the method table.</summary>
-        public StoreMethods(StorageService storage, ActorResolver actors)
+        public StoreMethods(StorageService storage, ActorResolver actors, PermissionsSetup setup)
         {
             this.storage = storage;
             this.actors = actors;
+            this.setup = setup;
             table = new Dictionary<string, Func<RequestBody, string?, Task<JsValue>>>(StringComparer.Ordinal)
             {
                 ["readJson"] = ReadJson,
@@ -123,7 +119,10 @@ namespace VersionTracker.Api.Endpoints
             return (await storage.MigrateAsync(path)).ToJs();
         }
 
-        private Task<JsValue> InitializePermissions(RequestBody b, string? userId) =>
-            throw new NotAvailableYetException("initializePermissions is not available until server phase B2");
+        private async Task<JsValue> InitializePermissions(RequestBody b, string? userId)
+        {
+            Actor actor = (await ActorFor("initializePermissions", userId, null, null, null))!;
+            return (await setup.InitializeAsync(actor)).ToJs();
+        }
     }
 }

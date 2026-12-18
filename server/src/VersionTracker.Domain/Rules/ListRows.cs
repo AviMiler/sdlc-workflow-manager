@@ -1,4 +1,4 @@
-// Dynamic list fields for the release gate (port of the counting part of js/model/listTypes.js): which rows count (visible, main content filled), when a list field is complete (minRows, every counted row closed for status types) and when its "no content" mark is valid.
+// Dynamic list fields (port of parts of js/model/listTypes.js): the list types and table column kinds the side-list and component rules check, and for the release gate which rows count (visible, main content filled), when a list field is complete (minRows, every counted row closed for status types) and when its "no content" mark is valid.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
@@ -28,6 +28,9 @@ namespace VersionTracker.Domain.Rules
             "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__", "__lookupSetter__", "isPrototypeOf", "propertyIsEnumerable",
             "toString", "valueOf", "__proto__", "toLocaleString"
         };
+
+        /// <summary>TABLE_KINDS: the column kinds of a list_table.</summary>
+        public static readonly string[] TableKinds = { "text", "number", "date", "select", "person", "link" };
 
         /// <summary>isList: one of the eight dynamic list types (own key of the registry, with JS key coercion).</summary>
         public static bool IsList(JsValue? type) => Types.ContainsKey(JsProps.Key(type));

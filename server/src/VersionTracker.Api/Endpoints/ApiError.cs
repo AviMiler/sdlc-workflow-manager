@@ -1,4 +1,4 @@
-// Maps exceptions to HTTP status + {error:{name, message[, verdict]}} (owner answer Q3-A): 400 BadRequestError, 401 UnauthenticatedError, 403 ForbiddenError, 404 NotFoundError, 501 NotImplementedError, 500 otherwise (name = the JS error name: TypeError or Error).
+// Maps exceptions to HTTP status + {error:{name, message[, verdict]}} (owner answer Q3-A): 400 BadRequestError, 401 UnauthenticatedError, 403 ForbiddenError, 404 NotFoundError, 500 otherwise (name = the JS error name: TypeError or Error).
 using System;
 using VersionTracker.Application.Authorization;
 using VersionTracker.Application.Identity;
@@ -22,7 +22,6 @@ namespace VersionTracker.Api.Endpoints
             UnauthenticatedException _ => new ApiError(401, Envelope("UnauthenticatedError", e.Message)),
             ForbiddenException f => new ApiError(403, Envelope("ForbiddenError", f.Message, f.Verdict.ToJs())),
             DocumentNotFoundException _ => new ApiError(404, Envelope("NotFoundError", e.Message)),
-            NotAvailableYetException _ => new ApiError(501, Envelope("NotImplementedError", e.Message)),
             JsTypeError _ => new ApiError(500, Envelope("TypeError", e.Message)),
             _ => new ApiError(500, Envelope("Error", e.Message))
         };

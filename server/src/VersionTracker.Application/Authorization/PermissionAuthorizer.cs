@@ -1,4 +1,5 @@
-// The real authorizer (port of check/finalize in js/model/authorize.js): reads config/permissions.json, users.json and settings.json fresh on every call and judges the request with the Domain requirement rules; phase B1 also refuses letter-case variants of tool paths and everything phase B2 has to judge (side lists, components, archive moves).
+// The real authorizer (port of check/finalize in js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -10,9 +11,17 @@ using VersionTracker.Domain.Schema;
 
 namespace VersionTracker.Application.Authorization
 {
-    /// <summary>The authorizer the server installs (SPEC 5.2א). check: path case, phase-B2 boundary, then the JS logic; finalize: the lockout guard.</summary>
+    /// <summary>The authorizer the server installs (SPEC 5.2א). check: path case, then the JS logic (component lock, enforcement mode, requirements); finalize: the lockout guard.</summary>
     public sealed class PermissionAuthorizer : IAuthorizer
     {
+        private readonly TimeZoneInfo zone;
+
+        /// <summary>Creates the authorizer for the host's time zone (the archive path of a version uses the local year of its status date, as in the browser).</summary>
+        public PermissionAuthorizer() : this(TimeZoneInfo.Local) { }
+
+        /// <summary>Creates the authorizer for a given time zone (tests).</summary>
+        public PermissionAuthorizer(TimeZoneInfo zone) { this.zone = zone; }
+
         private const string PermsPath = "config/permissions.json";
         private const string UsersPath = "config/users.json";
         private const string SettingsPath = "config/settings.json";
@@ -26,18 +35,17 @@ namespace VersionTracker.Application.Authorization
             IAuthorizerIo io = req.Io;
             string? folded = FileKinds.CaseVariantOf(req.Path);
             if (folded is not null) return PathCaseVerdict(req.Path, folded);
-            List<PathReason> lockParts = PhaseB2Boundary.AnyMode(req.Op, req.Path, req.Dirty);
-            if (lockParts.Count > 0) return NotImplementedVerdict(lockParts);
             bool save = req.Op == "save";
+            // מ12: a released or cancelled version keeps its components read-only for everyone, also with enforcement off or no permissions file
+            List<string> locked = save && FileKinds.Of(req.Path) == "version" ? ComponentRules.LockedPaths(req.Dirty, req.Fresh) : new List<string>();
+            if (locked.Count > 0) return LockedVersionVerdict(locked);
             PermsRead perms = save && req.Path == PermsPath ? ShapeChecked(req.Fresh) : await ReadPermissions(io).ConfigureAwait(false);
             string mode = PermissionRules.EnforcementOf(perms.Doc, perms.State);
             if (mode == "off") return Verdict.Allow;
-            List<PathReason> b2Parts = PhaseB2Boundary.Of(req.Op, req.Path, req.Dirty, req.Doc);
-            if (b2Parts.Count > 0) return NotImplementedVerdict(b2Parts);
             RequiredResult required = save
                 ? RequiredObjects.Of(req.Dirty ?? new JsObject(), req.Fresh ?? new JsObject(), req.Path, req.Actor)
-                : RequiredForDocument.Of(req.Op, req.Path, req.Doc);
-            if (required.Requirements.Count == 0 && required.Invalid.Count == 0 && required.NotImplemented.Count == 0) return Verdict.Allow;
+                : RequiredForDocument.Of(req.Op, req.Path, req.Doc, req.Actor, await FactGatherer.GatherAsync(req.Op, req.Path, req.Doc, io, zone).ConfigureAwait(false));
+            if (required.Requirements.Count == 0 && required.Invalid.Count == 0) return Verdict.Allow;
             if (mode == "locked") return new Verdict(false, "locked", new DeniedItem[0], "Permissions are locked: config/permissions.json is " + (perms.State == "ok" ? "invalid" : perms.State));
             JsValue? usersDoc = req.Path == UsersPath && save ? req.Fresh : (await io.ReadJsonAsync(UsersPath).ConfigureAwait(false)).Doc;
             JsObject? user = PermissionRules.UserRecord(usersDoc, req.Actor is null ? null : new JsString(req.Actor.Id));
@@ -72,15 +80,15 @@ namespace VersionTracker.Application.Authorization
         public static string Describe(IEnumerable<DeniedItem> denied) =>
             "Permission denied: " + string.Join("; ", denied.Select(d => d.Path + " (" + (d.Objects.Count > 0 ? "needs " + string.Join(" or ", d.Objects) : d.Reason) + ")"));
 
-        /// <summary>Phase B1: a path that names a tool file only after case folding (e.g. config/Users.json, versions/a.JSON) is refused in every mode, before any rule.</summary>
+        /// <summary>Server only: a path that names a tool file only after case folding (e.g. config/Users.json, versions/a.JSON) is refused in every mode, before any rule.</summary>
         private static Verdict PathCaseVerdict(string path, string kind) =>
             new Verdict(false, "path-case", new[] { new DeniedItem(path, new string[0], "path-case") },
                 "Refused: " + path + " differs only in letter case from a " + kind + " file path; use the exact lower-case form");
 
-        /// <summary>Phase B1: what phase B2 has to judge is refused (cause = the area: side-lists, components, archive).</summary>
-        private static Verdict NotImplementedVerdict(IReadOnlyList<PathReason> parts) =>
-            new Verdict(false, Evaluation.NotImplemented, parts.Select(p => new DeniedItem(p.Path, new string[0], Evaluation.NotImplemented, p.Reason)).ToList(),
-                "Not available until server phase B2: " + string.Join("; ", parts.Select(p => p.Path + " (" + p.Reason + ")")));
+        /// <summary>The component lock: every component path of a released or cancelled version is refused with 'locked-version'.</summary>
+        private static Verdict LockedVersionVerdict(IReadOnlyList<string> locked) =>
+            new Verdict(false, "locked-version", locked.Select(p => new DeniedItem(p, new string[0], "locked-version")).ToList(),
+                "Refused: the version is released or cancelled, its components are read-only (" + string.Join(", ", locked) + ")");
 
         /// <summary>shapeChecked: a wrong shape counts as corrupt.</summary>
         private static PermsRead ShapeChecked(JsObject? doc) => SchemaRules.ValidateShape("permissions", doc).Ok ? new PermsRead("ok", doc) : new PermsRead("corrupt", null);

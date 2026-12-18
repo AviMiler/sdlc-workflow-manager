@@ -1,4 +1,4 @@
-// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths; side-list and component paths are listed as NotImplemented (phase B2).
+// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,8 +17,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         private static readonly string[] TemplateEditKinds = { "templateDef", "rules", "stage", "stageDef", "item", "itemDef" };
 
         /// <summary>
-        /// What a save (a dirty map against the freshly read document) needs. Requirements are ANDed, alternatives ORed; exempt paths need nothing; invalid paths are never allowed;
-        /// NotImplemented paths (side lists and component paths of a version, component paths of a template, any path of a library file) are refused until phase B2.
+        /// What a save (a dirty map against the freshly read document) needs. Requirements are ANDed, alternatives ORed; exempt paths need nothing; invalid paths are never allowed.
         /// </summary>
         public static RequiredResult Of(JsObject dirty, JsObject fresh, string file, Actor? actor)
         {
@@ -58,7 +57,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     case "users": ConfigFileRules.UserPath(res, path, p, entry, fresh, actor is null ? null : new JsString(actor.Id)); break;
                     case "permissions": ConfigFileRules.PermissionsPath(res, path, p); break;
                     case "component":
-                    case "environments": res.NotImplemented.Add(new PathReason(path, PhaseB2Boundary.Components)); break;
+                    case "environments": ComponentRules.LibraryRequirement(res, path, p, entry, fresh, kind); break;
                     default: res.Refuse(path, "unknown-path"); break;
                 }
             }
@@ -118,11 +117,11 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 case "entry": FieldValueRules.ValueRequirement(res, path, p, entry, fresh, dirty, team); return;
                 case "screen": Need("version.screens.edit"); return;
                 case "sideList":
-                case "sideEntry": res.NotImplemented.Add(new PathReason(path, PhaseB2Boundary.SideLists)); return;
+                case "sideEntry": SideListRules.SideListRequirement(res, path, p, entry, fresh, dirty, scope, team, actor); return; // the member-or-manager tier, no catalog object
                 case "component":
                 case "cmpRecord":
                 case "cmpField":
-                case "cmpFieldEntry": res.NotImplemented.Add(new PathReason(path, PhaseB2Boundary.Components)); return;
+                case "cmpFieldEntry": ComponentRules.VersionRequirement(res, path, p, entry, fresh, dirty, scope, team); return; // the component list, plan records and general-info values: the same tier as side lists
                 case "team": RequiredAccess.TeamRequirement(res, path, p, entry, fresh, scope, positionsNow); return;
                 case "manager": RequiredAccess.ManagerRequirement(res, path, entry, scope); return;
                 default: res.Refuse(path, "unknown-path"); return;
@@ -156,7 +155,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
             void Edit() => res.Need(path, new ObjectAlternative("template.edit", null));
             if (p.Kind == "stageAccess") res.Refuse(path, "forbidden-content");
             else if (p.Kind == "itemAccess") RequiredAccess.PerformersRequirement(res, path, p, entry, fresh, dirty, null, "template");
-            else if (p.Kind == "component") res.NotImplemented.Add(new PathReason(path, PhaseB2Boundary.Components));
+            else if (p.Kind == "component") ComponentRules.TemplateRequirement(res, path, p, entry); // the template's component list (template.edit)
             else if (p.Kind == "riskRule")
             {
                 if (!RiskRules.IsRiskRule(Js.Get(entry, "newContent"))) res.Refuse(path, "forbidden-content");

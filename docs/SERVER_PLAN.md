@@ -1,6 +1,6 @@
 # תוכנית: שרת ‎.NET (C#) מעל תיקיית הנתונים, בדרך ל־Mongo
 
-סטטוס: **מאושר על ידי בעל המוצר (2026-12-17).** שלב א נבנה ונבדק (2026-12-17, §10). שלב ב1 נבנה ונבדק (2026-12-18, §11). הבא: שלב ב2.
+סטטוס: **מאושר על ידי בעל המוצר (2026-12-17).** שלב א נבנה ונבדק (2026-12-17, §10). שלב ב1 נבנה ונבדק (2026-12-18, §11). שלב ב2 נבנה ונבדק (2026-12-18, §12). הבא: שלב ג.
 
 ## 1. החלטות בעל המוצר (2026-12-17)
 
@@ -60,7 +60,7 @@ server/
   - קריאה לא דורשת כותרת. כתיבה בלי כותרת, עם מזהה לא חוקי (`^[a-z0-9_]{1,64}$`) או עם משתמש שאין לו רשומה: `401 UnauthenticatedError`.
   - רשומה קיימת, בכל סטטוס (ממתין, נדחה, מוקצה, מוסתר): ה־actor הוא המזהה והשם מהרשומה. `actor` שנשלח בגוף הבקשה מתעלמים ממנו.
   - אין רשומה: מותר רק רישום עצמי, כלומר `save` של `config/users.json` שה־dirty שלו מוסיף את `user:<id>` של אותו משתמש, עם `actorName` לא ריק.
-- תשובות: מה שה־JS מחזיר יוצא `200` כמו שהוא. מה שה־JS זורק יוצא `{error:{name, message[, verdict]}}`: `400 BadRequestError` (גוף או נתיב לא חוקיים), `401 UnauthenticatedError`, `403 ForbiddenError` עם `verdict`, `404 NotFoundError` (וגם `UnknownMethodError` למתודה לא מוכרת), `501 NotImplementedError` (`initializePermissions` עד שלב ב), `500 TypeError`/`Error`. `remove` מצליח מחזיר `{}`.
+- תשובות: מה שה־JS מחזיר יוצא `200` כמו שהוא. מה שה־JS זורק יוצא `{error:{name, message[, verdict]}}`: `400 BadRequestError` (גוף או נתיב לא חוקיים), `401 UnauthenticatedError`, `403 ForbiddenError` עם `verdict`, `404 NotFoundError` (וגם `UnknownMethodError` למתודה לא מוכרת), `500 TypeError`/`Error`. `remove` מצליח מחזיר `{}`. `initializePermissions` (גוף ריק, משתמש מזוהה) מחזיר `{permissions, settings, users}` כמו `authorize.initialize`.
 - `loadDir` מחזיר `{entries, unchanged}`: `entries` = קבצים חדשים או שהשתנו (`{file, path, state, doc?, error?, lastModified, size}`), `unchanged` = שמות. האסימון הוא זמן השינוי באלפיות שנייה, והגודל בבתים.
 - **השרת לא מגיש את הדף** (בעל המוצר: "השרת צריך רק לשלוח נתונים"). הדף יוגש בנפרד, ושלב ג יחליט איך. דפדפן שפותח את הדף ממקור אחר צריך להופיע ב־`AllowedOrigins` (ברירת מחדל ריקה = אין גישה ממקור אחר). **שאלה פתוחה לשלב ג:** דף שנפתח מ־`file://` שולח מקור `null`. כדי לאפשר אותו צריך לרשום `null` במפורש, וזו הגנה חלשה, כי כל קובץ מקומי שולח את אותו מקור. לא הוחלט.
 
@@ -77,11 +77,11 @@ server/
 |---|---|---|
 | **א. יסוד** | פתרון ושכבות; Domain: אלמנטים, נתיבים, מזהים, סכמה, מיזוג; StorageService מלא עם Authorizer שמתיר הכול; FileDocumentStore, PathGuard, נעילה לכל נתיב; כל ה־API; בדיקות זהות למיזוג, לסכמה ולנתיבים | בדיקות עוברות על כל runtime מותקן; השרת עולה מול תיקייה זמנית ושומר גירסה |
 | **ב1. הרשאות: הליבה** | Domain: משתמשים, צוות, קטלוג ההרשאות, הרשאות מנהל, גישה לגירסה, דרישות לשמירה של גירסה, תבנית, settings, users ו־permissions, דרישות ליצירת תבנית וקובץ הגדרות, שער השחרור, מניעת נעילה; Authorizer אמיתי ב־DI; דחייה של כל מה ששייך ל־ב2 ושל נתיב שהאותיות שלו לא תואמות (§11) | בדיקות הזהות של ההרשאות עוברות (§11) |
-| **ב2. הרשאות: השאר** | רשימות צד, ספריית רכיבים (כולל נעילת רכיבים בגירסה משוחררת או מבוטלת), יצירת גירסה, העברה לארכיון ושחזור (העובדות מהעותק השני בדיסק); migrate ו־initializePermissions; בדיקות זהות לכל אלה | תרחישי ההרשאות של בדיקות ה־JS עוברים גם ב־C#, בלי דחיות `not-implemented` |
+| **ב2. הרשאות: השאר** | רשימות צד, ספריית רכיבים (כולל נעילת רכיבים בגירסה משוחררת או מבוטלת), יצירת גירסה, העברה לארכיון ושחזור (העובדות מהעותק השני בדיסק); migrate ו־initializePermissions; בדיקות זהות לכל אלה. **נבנה 2026-12-18 (§12).** | תרחישי ההרשאות של בדיקות ה־JS עוברים גם ב־C#, בלי דחיות `not-implemented` |
 | **ג. הדפדפן** | `js/ui/httpStore.js` (אותו ממשק כמו createStorage), זיהוי מצב ב־`app.js`, דילוג על בחירת תיקייה, הסתרת "החלפת תיקייה", ציון המצב במסך | בדיקות ה־UI הקיימות עוברות במצב תיקייה; בדיקת עשן מול שרת |
 | **ד. בדיקה ידנית ותיעוד** | בעל המוצר מריץ מול עותק של הנתונים ב־Chrome; SPEC, PROJECT_MAP, הוראות הפעלה | אישור בעל המוצר |
 
-**עד סוף שלב ב2 השרת לא רץ מול נתונים אמיתיים:** בשלב ב1 הוא דוחה כל מה ששייך ל־ב2 (§11).
+**עד הבדיקה של בעל המוצר בשלב ד השרת לא רץ מול נתונים אמיתיים.** מאז שלב ב2 הוא אוכף את כל כללי ההרשאות (§12), והאזהרה בהפעלה אומרת שאסור להריץ אותו מול נתונים אמיתיים עד הבדיקה הזאת.
 
 ## 8. מחוץ לתוכנית
 
@@ -109,6 +109,8 @@ Mongo, אימות משתמשים, הרצה על מכונה מרכזית, HTTPS, 
 
 ## 11. שלב ב1: מה נבנה (2026-12-18)
 
+הגבול של ב2 שמתואר כאן (דחיות `not-implemented`, ‏501 ל־`initializePermissions`, האזהרה של ב1) הוסר בשלב ב2 (§12). כלל האותיות בנתיב נשאר.
+
 - **Domain:** העתקה של `users.js` (`Users/`), ‏`team.js` (`Team/`), ‏`managerGrants.js`, ‏`permissions.js` (קטלוג, IMPLIED, ‏enforcementOf, ‏userRecord, ‏scopeOfVersion, ‏can, ‏checkInvariants, ‏seedPermissions) ו־`versionAccess.js` (`Permissions/`). ‏`permissionsRequired.js` ו־`permissionsRequiredAccess.js` ב־`Permissions/Requirements/`: ‏fileKind, ‏requiredObjects (גירסה, תבנית, settings, users, permissions), ‏requiredForDocument (יצירת תבנית וקובץ הגדרות), ‏evaluate. מ־`rules.js` ו־`compute.js` רק מה שהם קוראים (`Rules/`): שער השחרור עם ההשלמה של כל סוג שדה ורשימה, וצורת כלל הסיכון.
 - **Application:** ‏`PermissionAuthorizer` במקום `AllowAllAuthorizer` ב־DI (‏`AllowAllAuthorizer` נשאר רק לבדיקות). קורא את `config/permissions.json`, ‏`users.json` ו־`settings.json` מחדש בכל בקשה, כמו `authorize.js`. ‏resolveRefs, הסיבה `settings-unreadable` ו־describe זהים ל־JS. ל־`DeniedItem` נוסף `cause` אופציונלי. האזהרה בהפעלה: ההרשאות נאכפות, אזורי ב2 נדחים, ואסור להריץ מול נתונים אמיתיים לפני ב2. ‏`initializePermissions` מחזיר 501 עד ב2.
 - **סדר הבדיקה ב־check:** (1) אותיות בנתיב, (2) נעילת הרכיבים של ב2, (3) הקריאה של permissions.json ומצב האכיפה (כבוי = מותר), (4) שאר אזורי ב2, (5) הלוגיקה של `authorize.js`. ‏finalize (מניעת נעילה) זהה ל־JS.
@@ -125,3 +127,17 @@ Mongo, אימות משתמשים, הרצה על מכונה מרכזית, HTTPS, 
   - אין מקרה שדולג.
 - **סטיות מכוונות מה־JS:** (1) שער השחרור: בדיקת `pattern` של שדה טקסט רצה ב־.NET רק בתת־קבוצה של תחביר שזהה ב־JS. תבנית אחרת, טקסט עם ירידת שורה או רווח לא־ASCII, או תא טבלה שה־JS קורא מאב־הטיפוס, נחשבים "לא בטוח" והשדה נחשב לא מושלם. זה מחמיר: אזהרה או חסימה במקום שחרור. (2) הדחיות של ב2 ושל אותיות בנתיב (למעלה). (3) `createVersion` לא הועתק (ב2). (4) ל־resolveRefs אין היום מי שמייצר `{ref:'version'}`, והוא הועתק בכל זאת.
 - **בדיקות 2026-12-18:** ‏`node tests/run.js`: ‏1832 עברו. ‏`dotnet test server/VersionTracker.sln`: ‏1530 עברו (Domain 1380, ‏Application 71, ‏Infrastructure 66, ‏Api 13). ‏`server/test-runtimes.ps1 -Runtime all`: כולן עברו על 8, 9 ו־10. בדיקות ה־Api לא רצו על 10, כי ASP.NET Core 10 לא מותקן. ‏‎.NET 6 לא מותקן ועוד לא נבדק.
+
+## 12. שלב ב2: מה נבנה (2026-12-18)
+
+- **Domain:** העתקה של `permissionsRequiredSideLists.js` (`Permissions/Requirements/SideListRules.cs`: תוכן רשימה ושורה, `owner` שנקבע פעם אחת, עמודות ואפשרויות של list_table, דרגת member-or-manager, רשימות ריקות בגירסה חדשה), של `permissionsRequiredComponents.js` (`ComponentShapes.cs`: צורות התוכן, `ComponentRules.cs`: הדרישות ונעילת הרכיבים), של `createVersion` (`CreateVersionRule.cs`, כולל templatePerformers של `authorize.js`), ושל החלקים ש־`versionComponents.js`, ‏`componentKinds.js`, ‏`componentForm.js` (`EXTRA_TYPES`), ‏`componentLibrary.js` (`withoutSnapshot`) ו־`listTypes.js` (`TABLE_KINDS`) נותנים לכללים (`Components/`, ‏`Rules/ListRows.cs`). `archivePathFor` ו־sameVersion/equalExceptStatus ב־`Archiving/ArchiveCopies.cs`. ‏`requiredForDocument` מקבל עכשיו actor ו־`DocumentFacts` (העובדות של ה־JS: דגל הוא true או false רק כשהערך ב־JS הוא בדיוק הבוליאני הזה).
+- **Application:** ‏`FactGatherer` הוא gatherFacts: קורא את העותק השני של הגירסה (ארכיון או חי), את התבנית שגירסה חדשה מציינת ואת תיקיות הארכיון. כישלון קריאה או רשימה משאיר את העובדה false, והפעולה נדחית. ‏`PermissionsSetup` הוא `initialize`: יוצר את `config/permissions.json` (seed, אכיפה כבויה) דרך היצירה המאושרת, ואחר כך migrate ל־settings ול־users. ‏migrate עצמו לא השתנה (כמו ב־JS, בלי authorizer).
+- **סדר הבדיקה ב־check (כמו `authorize.js`, ועוד כלל אחד של השרת):** (1) אותיות בנתיב (§11, נשאר), (2) נעילת הרכיבים: שמירה של גירסה שהסטטוס השמור שלה `released` או `cancelled` ויש בה נתיב `component:` או `cmp:` נדחית עם `locked-version` בכל מצב אכיפה, גם בלי קובץ הרשאות, (3) קובץ ההרשאות ומצב האכיפה (כבוי או חסר = מותר), (4) הדרישות: שמירה לפי requiredObjects, ופעולה על קובץ שלם לפי requiredForDocument עם העובדות. ‏`PhaseB2Boundary` נמחק, ואין יותר `not-implemented`.
+- **API:** ‏`initializePermissions` מחזיר `200 {permissions, settings, users}`. ‏501 כבר לא קיים. האזהרה בהפעלה: ההרשאות נאכפות, ואסור להריץ מול נתונים אמיתיים עד הבדיקה של בעל המוצר בשלב ד.
+- **בדיקות זהות:** ‏`permissionCases.js` מריץ עכשיו 27 קובצי בדיקה של ה־JS (484 בדיקות): נוספו `archive`, ‏`componentModel`, ‏`componentFormModel`, ‏`componentPlanCopy`, ‏`sideListsScope`, ‏`sideListsCore`, ‏`acceptance`. נרשמות גם הפונקציות הטהורות של רשימות צד ורכיבים (`entryOk` ... `snapshotOk`, ‏`lockedPaths`, ‏`configOk`), ‏`isListed`/`isLocked`/`visibleContent`, ‏`withoutSnapshot` ו־`archivePathFor`. ה־replay של ה־authorizer ב־C# משמיע גם את רשימות התיקיות. הכלל עכשיו: כל מקרה חייב להיות זהה, כולל מקרי ב2. תוצאות 2026-12-18:
+  - מודל: 3569 מקרים, כולם זהים (106 מהם בלוגיקה של ב2). 0 מחמירים, 0 שדולגו.
+  - דרישות: 1339 מקרים, כולם זהים (239 מהם בלוגיקה של ב2; ‏60 המקרים שב־ב1 נדחו רק ב־C# זהים עכשיו).
+  - authorizer: ‏676 מקרים, כולם זהים (172 מהם בלוגיקה של ב2).
+  - storage: ‏6 תרחישים חדשים עם ה־authorizer האמיתי (רשימות צד ונתיבי רכיב, נעילת רכיבים כשהאכיפה כבויה ובלי קובץ הרשאות, קובצי ספרייה ותבנית עם רכיבים, יצירת גירסה מתבנית, העברה לארכיון ושחזור, `initializePermissions`): אותן תוצאות ואותם קבצים בזיכרון, ו־6 התרחישים רצים גם מול קבצים אמיתיים בהשוואת בתים (19 תרחישי דיסק בסך הכול).
+- **סטיות מכוונות מה־JS (כולן מחמירות):** (1) שער השחרור של ב1 (§11) נשאר. (2) נתיב עותק הארכיון: ‏`new Date(meta.status.at).getFullYear()` מחושב ב־C# רק למחרוזת ISO בצורה המדויקת (תאריך, או תאריך ושעה עם או בלי `Z`/היסט), למספר, ל־`null` ולבוליאני. ערך אחר (הפענוח המקל של V8, יום שגולש כמו `2026-02-30`, ‏`24:00`, שנה מחוץ ל־1 עד 9999) נחשב "לא בטוח": אין נתיב, העותק נחשב לא קיים, והמחיקה של הקובץ החי נדחית (`forbidden-document`). השנה לפי אזור הזמן של מחשב השרת, כמו שה־JS משתמש באזור הזמן של הדפדפן: אם השרת והמשתמשים באזורי זמן שונים, ליד ראש השנה העותק עלול להיחפש בתיקיית שנה אחרת, והתוצאה דחייה, לא היתר. (3) שחזור (`write` של גירסה חיה) שמשנה סטטוס, כשהמסמך אינו אובייקט: נדחה (`forbidden-document`). (4) כלל האותיות בנתיב (§11).
+- **בדיקות 2026-12-18:** ‏`node tests/run.js`: ‏1832 עברו. ‏`dotnet test server/VersionTracker.sln`: ‏1559 עברו (Domain 1394, ‏Application 79, ‏Infrastructure 72, ‏Api 14). ‏`server/test-runtimes.ps1 -Runtime all`: כולן עברו על 8, 9 ו־10. בדיקות ה־Api לא רצו על 10, כי ASP.NET Core 10 לא מותקן. ‏‎.NET 6 לא מותקן ועוד לא נבדק.

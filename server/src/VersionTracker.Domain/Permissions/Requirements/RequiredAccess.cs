@@ -1,4 +1,4 @@
-// Layer B requirement helpers (port of js/model/permissionsRequiredAccess.js): the performers, team, manager and whole-add checks of a version or template save. createVersion (the new-version rule) needs the archive/template facts and the component list and is left to phase B2.
+// Layer B requirement helpers (port of js/model/permissionsRequiredAccess.js): the performers, team, manager and whole-add checks of a version or template save (the new-version rule, createVersion, is in CreateVersionRule.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,4 +1,4 @@
-// Permission parity recorder (docs/SERVER_PLAN.md §6, §11): wraps the JS permission rules (users, team, managerGrants, permissions, versionAccess, permissionsRequired*, the release gate, the risk rule, the authorizer hooks), runs the permission test files, and returns every distinct call with its JSON input, its result re-computed from that JSON input, and whether it reached phase-B2 logic (side lists, component library, archive facts).
+// Permission parity recorder (docs/SERVER_PLAN.md §6, §11, §12): wraps the JS permission rules (users, team, managerGrants, permissions, versionAccess, permissionsRequired* incl. the side-list and component content checks, the component list and lock, the archive path, the release gate, the risk rule, the authorizer hooks), runs the permission test files, and returns every distinct call with its JSON input, its result re-computed from that JSON input, and whether it reached phase-B2 logic (side lists, component library, archive facts).
 'use strict';
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -6,11 +6,12 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const ROOT = path.join(__dirname, '..', '..');
 const load = (p) => require(path.join(ROOT, p));
 
-/** The test files whose calls become fixtures: the B1 suites, plus side-list/component suites that probe the B2 boundary. */
+/** The test files whose calls become fixtures: the B1 suites, the B2 suites (side lists, components, archive moves, version creation) and the acceptance suites. */
 const TEST_FILES = [
   'permissions', 'requiredObjects', 'requiredObjectsTeam', 'versionAccess', 'team', 'managerGrants', 'managerGrantsAuthorizer', 'users', 'authorize', 'authorizeBypass',
   'authorizeOwners', 'storageAuthorizer', 'pathsAccess', 'acceptancePermissions', 'acceptanceVersionTeam',
-  'componentAuthorize', 'componentFormAuthorize', 'sideListsPermissions', 'riskRuleTemplate', 'templateDelete'
+  'componentAuthorize', 'componentFormAuthorize', 'sideListsPermissions', 'riskRuleTemplate', 'templateDelete',
+  'archive', 'componentModel', 'componentFormModel', 'componentPlanCopy', 'sideListsScope', 'sideListsCore', 'acceptance'
 ];
 
 /** module key -> [file, recorded function names, fixture group] */
@@ -24,6 +25,12 @@ const RECORDED = {
   access: ['js/model/permissionsRequiredAccess.js', ['legacyKeyViolation', 'modeOfDef', 'itemNode', 'effectiveDef', 'effectivePerformers', 'comboViolation', 'addAccessOk'], 'model'],
   rules: ['js/model/rules.js', ['checkStatusChange'], 'model'],
   compute: ['js/model/compute.js', ['isRiskRule'], 'model'],
+  components: ['js/model/permissionsRequiredComponents.js', ['libraryFileKind', 'entryOk', 'recordOk', 'fieldValueOk', 'fieldRowOk', 'defOk', 'fieldOk', 'sectionOk', 'statusesOk', 'envOk',
+    'lockedPaths', 'templateDocOk', 'newVersionOk', 'snapshotOk'], 'model'],
+  sideLists: ['js/model/permissionsRequiredSideLists.js', ['startsEmpty', 'configOk', 'columnOk', 'optionsOk'], 'model'],
+  versionComponents: ['js/model/versionComponents.js', ['isListed', 'isLocked', 'visibleContent'], 'model'],
+  componentLibrary: ['js/model/componentLibrary.js', ['withoutSnapshot'], 'model'],
+  archive: ['js/model/archive.js', ['archivePathFor'], 'model'],
   required: ['js/model/permissionsRequired.js', ['fileKind', 'requiredObjects', 'requiredForDocument', 'evaluate'], 'required']
 };
 

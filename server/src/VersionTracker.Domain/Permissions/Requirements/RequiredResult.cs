@@ -1,4 +1,4 @@
-// What a write needs (the RequiredResult of js/model/permissionsRequired.js): requirements (ANDed) of alternatives (ORed) that are catalog objects in a scope or access tiers, exempt and invalid paths, plus the server-only list of paths left to phase B2 (refused).
+// What a write needs (the RequiredResult of js/model/permissionsRequired.js): requirements (ANDed) of alternatives (ORed) that are catalog objects in a scope or access tiers, exempt and invalid paths.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
@@ -84,10 +84,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         public JsObject ToJs() => Js.Obj(("path", Path), ("reason", Reason), ("cause", Cause is null ? null : new JsString(Cause)));
     }
 
-    /// <summary>
-    /// The requirements of a write. Requirements are ANDed; Exempt paths need nothing; Invalid paths are never allowed.
-    /// NotImplemented (server only, not in the JS shape): paths whose rules belong to phase B2 (Reason = 'side-lists' | 'components' | 'archive'); always refused.
-    /// </summary>
+    /// <summary>The requirements of a write. Requirements are ANDed; Exempt paths need nothing; Invalid paths are never allowed.</summary>
     public sealed class RequiredResult
     {
         /// <summary>ANDed requirements.</summary>
@@ -96,16 +93,13 @@ namespace VersionTracker.Domain.Permissions.Requirements
         public List<PathReason> Exempt { get; } = new List<PathReason>();
         /// <summary>Paths no one may write through this route.</summary>
         public List<PathReason> Invalid { get; } = new List<PathReason>();
-        /// <summary>Paths left to phase B2 (Reason = the area).</summary>
-        public List<PathReason> NotImplemented { get; } = new List<PathReason>();
-
         /// <summary>Adds a requirement with one alternative.</summary>
         public void Need(string path, Alternative alt) => Requirements.Add(new Requirement(path, new[] { alt }));
 
         /// <summary>Adds an invalid path.</summary>
         public void Refuse(string path, string reason, string? cause = null) => Invalid.Add(new PathReason(path, reason, cause));
 
-        /// <summary>{requirements, exempt, invalid} (the JS shape; NotImplemented is not part of it).</summary>
+        /// <summary>{requirements, exempt, invalid}.</summary>
         public JsObject ToJs() => Js.Obj(
             ("requirements", new JsArray(Requirements.Select(r => (JsValue)r.ToJs()))),
             ("exempt", new JsArray(Exempt.Select(e => (JsValue)e.ToJs()))),

@@ -1,4 +1,4 @@
-// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw (authorizer "real" = PermissionAuthorizer, like AUTH.createAuthorizer() in generate.js), in the same shape tools/parity/generate.js records for the JS storage.
+// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw (authorizer "real" = PermissionAuthorizer, like AUTH.createAuthorizer() in generate.js; op "initialize" = PermissionsSetup, like AUTH.initialize), in the same shape tools/parity/generate.js records for the JS storage.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -114,7 +114,9 @@ namespace VersionTracker.Tests.Shared.Storage
             if (scenario.Get("files") is JsArray initial) foreach (JsValue f in initial.Items) store.Put(Js.AsString(((JsArray)f)[0])!, Js.AsString(((JsArray)f)[1])!);
             JsValue? spec = scenario.Get("authorizer");
             IAuthorizer authorizer = Js.IsString(spec, "real") ? new PermissionAuthorizer() : spec is not null ? new ScriptedAuthorizer(spec) : new AllowAllAuthorizer();
-            var storage = new StorageService(store, authorizer, new NoLocks(), new StepClock(T2));
+            var clock = new StepClock(T2);
+            var storage = new StorageService(store, authorizer, new NoLocks(), clock);
+            var setup = new PermissionsSetup(storage, clock);
             var bootstrap = new FolderBootstrap(store, storage);
             store.SetFaults(scenario.Get("faults"));
 
@@ -148,6 +150,7 @@ namespace VersionTracker.Tests.Shared.Storage
                         case "put": store.Put(path, Js.AsString(op.Get("text"))!); result = JsNull.Instance; break;
                         case "fsRemove": store.RemoveDirect(path); result = JsNull.Instance; break;
                         case "faults": store.SetFaults(op.Get("faults")); result = JsNull.Instance; break;
+                        case "initialize": result = (await setup.InitializeAsync(actor!, Js.AsString(op.Get("now"))!)).ToJs(); break;
                         case "ensureConfig": result = (await bootstrap.EnsureConfigAsync(Js.AsString(op.Get("now"))!)).ToJs(); break;
                         case "loadDir":
                         {

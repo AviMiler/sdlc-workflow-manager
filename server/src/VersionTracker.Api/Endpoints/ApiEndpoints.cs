@@ -57,7 +57,7 @@ namespace VersionTracker.Api.Endpoints
             catch (Exception e)
             {
                 ApiError err = ApiError.From(e);
-                if (err.Status >= 500 && err.Status != 501)
+                if (err.Status >= 500)
                 {
                     ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VersionTracker.Api").LogError(e, "POST /api/{Method} failed", method);
                 }

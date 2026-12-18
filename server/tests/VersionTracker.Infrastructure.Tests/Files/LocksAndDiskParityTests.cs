@@ -124,7 +124,10 @@ namespace VersionTracker.Infrastructure.Tests.Files
             {
                 "save applies, writes, verifies", "two clients, different elements", "conflict, then mine, theirs and edit resolutions", "override notes",
                 "unknown fields, key order and Hebrew survive a save", "registration adds a user", "template root rev", "createDocument", "remove", "migrate",
-                "ensureConfig on an empty folder, then again", "ensureConfig keeps a corrupt settings file", "nothing new to write"
+                "ensureConfig on an empty folder, then again", "ensureConfig keeps a corrupt settings file", "nothing new to write",
+                "real authorizer: side lists and component paths of a version", "real authorizer: the component lock of a released version holds in every mode",
+                "real authorizer: library files and templates with a component list", "real authorizer: version creation from a template",
+                "real authorizer: archive and restore moves", "real authorizer: initializePermissions"
             };
             JsArray cases = Parity.CasesOf("storage");
             for (int i = 0; i < cases.Count; i++)

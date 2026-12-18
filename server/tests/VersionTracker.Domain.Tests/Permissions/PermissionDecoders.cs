@@ -121,6 +121,27 @@ namespace VersionTracker.Domain.Tests.Permissions
             return res;
         }
 
+        /// <summary>The facts of a requiredForDocument ctx (undefined/null = none): flags as true/false/other, archiveScope as a scope when truthy, the rest as JSON.</summary>
+        public static DocumentFacts Facts(JsValue? v)
+        {
+            if (v is null || v is JsNull) return new DocumentFacts();
+            if (v is not JsObject o) throw new UnrepresentableException("facts is not an object");
+            return new DocumentFacts
+            {
+                ArchiveCopyEqual = DocumentFacts.Flag(o.Get("archiveCopyEqual")),
+                LiveCopyMatchesArchive = DocumentFacts.Flag(o.Get("liveCopyMatchesArchive")),
+                TemplateExists = DocumentFacts.Flag(o.Get("templateExists")),
+                TemplatePerformers = o.Get("templatePerformers"),
+                ArchiveNameTaken = DocumentFacts.Flag(o.Get("archiveNameTaken")),
+                LiveCopyEqual = DocumentFacts.Flag(o.Get("liveCopyEqual")),
+                ArchiveCopySameId = DocumentFacts.Flag(o.Get("archiveCopySameId")),
+                ArchiveContentMatches = DocumentFacts.Flag(o.Get("archiveContentMatches")),
+                LiveExists = DocumentFacts.Flag(o.Get("liveExists")),
+                ArchiveScope = Js.Truthy(o.Get("archiveScope")) ? Scope(o.Get("archiveScope")) : null,
+                ArchiveStatus = o.Get("archiveStatus")
+            };
+        }
+
         /// <summary>The actor of a ctx ({id, name}); undefined/null = no actor.</summary>
         public static Actor? ActorOf(JsValue? v)
         {

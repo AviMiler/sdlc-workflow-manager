@@ -1,4 +1,4 @@
-// Parity: PermissionAuthorizer check/finalize give the JS verdicts (ok, reason, denied with paths/objects/reasons/cause, error text) for every authorizer call the JS permission tests made (perm-authorizer.json), replaying the files the JS hook read. Phase-B2 cases must be refused with 'not-implemented'; C# may refuse more (counted), never less.
+// Parity: PermissionAuthorizer check/finalize give the JS verdicts (ok, reason, denied with paths/objects/reasons/cause, error text) for every authorizer call the JS permission tests made (perm-authorizer.json), the phase-B2 ones included, replaying the files the JS hook read and the folders it listed.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,12 +15,17 @@ using Xunit.Sdk;
 
 namespace VersionTracker.Application.Tests.Authorization
 {
-    /// <summary>Answers reads from what the JS hook read (anything else is missing); the B1 authorizer never lists.</summary>
+    /// <summary>Answers reads and listings from what the JS hook read and listed (any other file is missing, any other folder not found).</summary>
     internal sealed class ReplayIo : IAuthorizerIo
     {
         private readonly JsObject reads;
+        private readonly JsObject lists;
 
-        public ReplayIo(JsObject reads) { this.reads = reads; }
+        public ReplayIo(JsObject reads, JsObject? lists)
+        {
+            this.reads = reads;
+            this.lists = lists ?? new JsObject();
+        }
 
         public Task<ReadOutcome> ReadJsonAsync(string path)
         {
@@ -29,7 +34,16 @@ namespace VersionTracker.Application.Tests.Authorization
             return Task.FromResult(new ReadOutcome(Js.AsString(Js.Get(r, "state"))!, Js.Get(r, "doc") as JsObject, Js.AsString(Js.Get(r, "error"))));
         }
 
-        public Task<IReadOnlyList<DirectoryEntry>> ListAsync(string dir) => throw new InvalidOperationException("the phase B1 authorizer must not list folders (" + dir + ")");
+        public Task<IReadOnlyList<DirectoryEntry>> ListAsync(string dir)
+        {
+            JsValue? l = lists.Get(dir);
+            if (l is null) throw new DocumentNotFoundException(dir);
+            JsValue? thrown = Js.Get(l, "throws");
+            if (thrown is not null) throw Js.IsString(Js.Get(thrown, "name"), "NotFoundError") ? new DocumentNotFoundException(dir) : new InvalidOperationException(Js.AsString(Js.Get(thrown, "message")));
+            IReadOnlyList<DirectoryEntry> entries = JsProps.Items(Js.Get(l, "value")).Select(e => new DirectoryEntry(Js.AsString(Js.Get(e, "name"))!, Js.AsString(Js.Get(e, "kind"))!,
+                (long)Js.ToNumber(Js.Get(e, "lastModified")), (long)Js.ToNumber(Js.Get(e, "size")))).ToList();
+            return Task.FromResult(entries);
+        }
     }
 
     public sealed class AuthorizerParityTests
@@ -47,13 +61,13 @@ namespace VersionTracker.Application.Tests.Authorization
             var authorizer = new PermissionAuthorizer();
             JsArray cases = Parity.CasesOf(File);
             var failures = new List<string>();
-            int compared = 0, b2 = 0, stricter = 0;
+            int compared = 0, b2 = 0;
             for (int i = 0; i < cases.Count; i++)
             {
                 var c = (JsObject)Parity.Resolve(File, cases[i])!;
                 string fn = Js.AsString(c.Get("fn"))!;
                 var req = (JsObject)c.Get("req")!;
-                var io = new ReplayIo((JsObject)c.Get("reads")!);
+                var io = new ReplayIo((JsObject)c.Get("reads")!, c.Get("lists") as JsObject);
                 string op = Js.AsString(req.Get("op"))!, path = Js.AsString(req.Get("path"))!;
                 Verdict? verdict = null;
                 Exception? thrown = null;
@@ -64,22 +78,15 @@ namespace VersionTracker.Application.Tests.Authorization
                         : await authorizer.FinalizeAsync(new FinalizeRequest(op, path, ActorOf(req.Get("actor")), (JsObject)req.Get("fresh")!, (JsObject)req.Get("merged")!, io));
                 }
                 catch (Exception e) { thrown = e; }
-                bool refusedB2 = verdict is not null && verdict.Reason == "not-implemented";
-                if (Js.Truthy(c.Get("b2")))
-                {
-                    b2++;
-                    if (!refusedB2) failures.Add("#" + i + " " + fn + " " + op + " " + path + ": phase-B2 case not refused (" + (thrown?.Message ?? Parity.Pretty(verdict!.ToJs())) + ")");
-                    continue;
-                }
-                if (refusedB2) { stricter++; continue; }
                 try
                 {
                     Parity.Check(c, () => thrown is not null ? throw thrown : verdict!.ToJs(), "#" + i + " " + fn + " " + op + " " + path);
                     compared++;
+                    if (Js.Truthy(c.Get("b2"))) b2++;
                 }
                 catch (XunitException e) { failures.Add(e.Message); }
             }
-            output.WriteLine(File + ": " + cases.Count + " cases, " + compared + " identical, " + b2 + " phase-B2 refused, " + stricter + " refused by C# only (stricter)");
+            output.WriteLine(File + ": " + cases.Count + " cases, " + compared + " identical (" + b2 + " of them phase-B2 logic)");
             if (failures.Count > 0) throw new XunitException(failures.Count + " mismatch(es):\n" + string.Join("\n\n", failures.Take(15)));
         }
     }

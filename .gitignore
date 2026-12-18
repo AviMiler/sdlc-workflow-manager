@@ -9,3 +9,7 @@ archive/
 templates/
 
 graphify-out/
+
+# Source folders under server/ whose names match the runtime-data patterns above
+!server/**/Config/
+!server/**/config/

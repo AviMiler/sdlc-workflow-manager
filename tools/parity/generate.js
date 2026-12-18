@@ -639,6 +639,7 @@ async function runScenario(sc) {
         case 'fsRemove': await fsx.remove(op.path); res = null; break;
         case 'faults': applyFaults(fsx, op.faults); res = null; break;
         case 'ensureConfig': res = await CONFIG.ensureConfig(store, op.now); break;
+        case 'initialize': res = await AUTH.initialize(store, op.actor, op.now); break;
         case 'loadDir': {
           const prev = op.cacheFrom !== undefined ? raw[op.cacheFrom].cache : undefined;
           keep = await store.loadDir(op.dir, prev);
@@ -659,7 +660,7 @@ async function runScenario(sc) {
 }
 
 /**
- * Storage scenarios run with the real authorizer on both sides (phase B1 areas only: no side lists, components or version-file moves, which C# refuses until phase B2).
+ * Storage scenarios run with the real authorizer on both sides for the phase-B1 areas (the phase-B2 areas are in b2Scenarios).
  * Enforcement on: DANA holds every object (admin role), YOSI is active with no role; OWNER owns the product in settings.
  */
 function realAuthorizerScenarios() {
@@ -707,6 +708,102 @@ function realAuthorizerScenarios() {
   ];
 }
 
+/**
+ * Storage scenarios with the real authorizer for the phase-B2 areas (docs/SERVER_PLAN.md §12): side lists, component paths and the released/cancelled lock (also with enforcement off
+ * and with no permissions file), library files, templates with a component list, version creation from a template, archive and restore moves, and initializePermissions.
+ * Enforcement on: DANA holds every object (admin role), YOSI is active on position qa with no role, OWNER owns the product in settings.
+ */
+function b2Scenarios() {
+  const VP = 'versions/p__4.2__abcd.json';
+  const OWNER = { id: 'usr_owner001', name: 'owner' };
+  const CMP = 'cmp_abcdefgh';
+  const ALL = ['permissions.manage', 'settings.manage', 'products.manage', 'members.manage', 'template.create', 'template.edit', 'version.meta.edit', 'version.status.set',
+    'version.structure.edit', 'version.rules.edit', 'version.screens.edit', 'version.release', 'version.gate.override', 'version.archive', 'scope.all', 'components.manage'];
+  const perms = (o) => JSON.stringify(PF.makePerms(Object.assign({ roles: { admin: ALL }, positionRoles: {} }, o || {})));
+  const users = () => JSON.stringify(PF.makeUsers({ [DANA.id]: { directRoles: ['admin'] }, [YOSI.id]: { positions: ['qa'] }, [OWNER.id]: {} }));
+  const settings = () => JSON.stringify({ schemaVersion: 2, products: PF.el({ list: [] }), positions: PF.el({ list: [] }), roles: PF.el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30,
+    owners: { [PF.PRD + ':' + OWNER.id]: PF.el({ hidden: false }) } });
+  const versionDoc = (status, at) => {
+    const d = PF.makeVersion(['qa:' + YOSI.id]);
+    if (status) d.meta.status = Object.assign(PF.el({ value: status }), at ? { at } : {});
+    return d;
+  };
+  const config = (permsText) => [['config/users.json', users()], ['config/settings.json', settings()]].concat(permsText === null ? [] : [['config/permissions.json', permsText || perms()]]);
+  const put = (dirtyPath, newContent, baseRev) => ({ [dirtyPath]: { baseRev: baseRev === undefined ? null : baseRev, newContent, note: '' } });
+  const save = (p, base, dirty, actor) => ({ op: 'save', path: p, req: { base, dirty, actor } });
+  const listed = versionDoc();
+  listed.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
+  const record = { sectionId: 'sec_abcdefgh', cells: { col_abcdefgh: 'שלב' }, responsible: null, status: { env_abcdefgh: 'sts_abcdefgh' }, order: 10, hidden: false };
+  const released = versionDoc('released', '2026-06-01T10:00:00.000Z');
+  released.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
+  const componentDoc = { schemaVersion: 1, id: CMP, rev: 1, def: PF.el({ kind: 'plan', name: 'תוכנית', description: '', hidden: false }), sections: {},
+    statuses: PF.el({ list: [{ id: 'sts_abcdefgh', label: 'לא בוצע', done: false, hidden: false }, { id: 'sts_bbbbbbbb', label: 'בוצע', done: true, hidden: false }] }) };
+  const tplDoc = (components) => Object.assign({ schemaVersion: 3, id: 'tpl_test0001', rev: 1, def: PF.el({ name: 'תבנית', hidden: false }), rules: PF.el({ releaseGate: 'warn' }), stages: [] },
+    components === undefined ? {} : { components });
+  const newVersion = (by, over) => Object.assign({
+    schemaVersion: 3, id: 'ver_new00001', rev: 1, origin: { templateId: 'tpl_test0001', templateRev: 1, createdAt: T0, createdBy: by },
+    meta: { productId: PF.el({ value: PF.PRD }), name: PF.el({ value: 'חדשה' }), status: PF.el({ value: 'planning' }) }, rules: PF.el({ releaseGate: 'warn' }), stages: [],
+    managers: { [by.id]: PF.el({ hidden: false }) }, team: {}, components: { [CMP]: PF.el({ order: 10, hidden: false }, by) }
+  }, over || {});
+  const live = versionDoc('released', '2026-06-01T10:00:00.000Z');
+  const snapshot = { at: T2, environments: [], components: {} };
+  const AV = 'archive/2026/p__4.2__abcd.json';
+  return [
+    { name: 'real authorizer: side lists and component paths of a version', files: config().concat([[VP, JSON.stringify(versionDoc())]]), authorizer: 'real', ops: [
+      save(VP, versionDoc(), put('sidelist:lst_abcdefgh', { name: 'רשימה', type: 'list_text' }), YOSI),
+      save(VP, versionDoc(), put('sidelist:lst_abcdefgh.entries.row_abcdefgh', { data: { text: 'שורה' } }), OWNER),
+      save(VP, versionDoc(), put('sidelist:lst_zzzzzzzz', { name: 'רעה', type: 'bogus' }), DANA),
+      save(VP, versionDoc(), put('sidelist:lst_yyyyyyyy.entries.row_abcdefgh', { data: {} }), DANA),
+      save(VP, versionDoc(), put('component:' + CMP, { order: 10, hidden: false }), YOSI),
+      save(VP, listed, put('cmp:' + CMP + '.rec:rec_abcdefgh', record), YOSI),
+      save(VP, listed, put('cmp:cmp_qqqqqqqq.field:fld_basepurp', { data: { text: 'x' } }), YOSI),
+      save(VP, listed, put('cmp:' + CMP + '.field:fld_basepurp', { data: { text: 'מטרה' } }), { id: 'usr_new00001', name: 'זר' })] },
+    { name: 'real authorizer: the component lock of a released version holds in every mode', files: config(perms({ enforcement: 'off' })).concat([[VP, JSON.stringify(released)]]), authorizer: 'real', ops: [
+      save(VP, released, put('cmp:' + CMP + '.rec:rec_abcdefgh', record), DANA),
+      save(VP, released, put('meta.name', { value: 'כבוי' }, 1), YOSI),
+      { op: 'fsRemove', path: 'config/permissions.json' },
+      save(VP, released, Object.assign(put('component:' + CMP, { order: 20, hidden: true }, 1), put('meta.notes', { value: 'x' }, 1)), YOSI),
+      { op: 'put', path: 'config/permissions.json', text: perms() },
+      save(VP, released, put('component:' + CMP, { order: 20, hidden: true }, 1), DANA)] },
+    { name: 'real authorizer: library files and templates with a component list', files: config(), authorizer: 'real', ops: [
+      { op: 'createDocument', path: 'components/' + CMP + '.json', doc: componentDoc, actor: YOSI },
+      { op: 'createDocument', path: 'components/' + CMP + '.json', doc: componentDoc, actor: DANA },
+      { op: 'createDocument', path: 'components/cmp_bbbbbbbb.json', doc: componentDoc, actor: DANA },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { kind: 'plan', name: 'שם חדש', description: 'ת', hidden: false }, 1), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { kind: 'form', name: 'סוג אחר', description: '', hidden: false }, 2), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('section:sec_abcdefgh', { label: 'חלק', order: 10, hidden: false, columns: [{ id: 'col_abcdefgh', label: 'שלב', kind: 'text' }] }), actor: YOSI } },
+      { op: 'createDocument', path: 'components/environments.json', doc: { schemaVersion: 1, id: 'environments', rev: 1, environments: { env_abcdefgh: PF.el({ label: 'בדיקות', order: 10, hidden: false }) } }, actor: DANA },
+      { op: 'save', path: 'components/environments.json', req: { base: null, dirty: put('env:env_bbbbbbbb', { label: 'ייצור', order: 20, hidden: false }), actor: DANA } },
+      { op: 'createDocument', path: 'templates/tpl_test0001.json', doc: tplDoc({ [CMP]: PF.el({ order: 10, hidden: false }) }), actor: DANA },
+      { op: 'createDocument', path: 'templates/tpl_bad00001.json', doc: Object.assign(tplDoc({ bogus: PF.el({ order: 10 }) }), { id: 'tpl_bad00001' }), actor: DANA },
+      { op: 'save', path: 'templates/tpl_test0001.json', req: { base: null, dirty: put('component:cmp_bbbbbbbb', { order: 20, hidden: false }), actor: DANA } }] },
+    { name: 'real authorizer: version creation from a template', files: config().concat([['templates/tpl_test0001.json', JSON.stringify(tplDoc({ [CMP]: PF.el({ order: 10, hidden: false }) }))],
+      ['archive/2026/taken.json', JSON.stringify(versionDoc('released'))]]), authorizer: 'real', ops: [
+      { op: 'createDocument', path: 'versions/new__1.json', doc: newVersion(OWNER), actor: OWNER },
+      { op: 'createDocument', path: 'versions/new__2.json', doc: newVersion(YOSI), actor: YOSI },
+      { op: 'createDocument', path: 'versions/new__3.json', doc: newVersion(OWNER, { components: {} }), actor: OWNER },
+      { op: 'createDocument', path: 'versions/new__4.json', doc: newVersion(OWNER, { origin: { templateId: 'tpl_nonexist', templateRev: 1, createdAt: T0, createdBy: OWNER } }), actor: OWNER },
+      { op: 'createDocument', path: 'versions/taken.json', doc: newVersion(OWNER), actor: OWNER },
+      { op: 'createDocument', path: 'versions/new__5.json', doc: newVersion(DANA, { sideLists: { lst_abcdefgh: PF.el({ name: 'x', type: 'list_text' }) } }), actor: DANA }] },
+    { name: 'real authorizer: archive and restore moves', files: config().concat([[VP, JSON.stringify(live)]]), authorizer: 'real', ops: [
+      { op: 'writeVerified', path: AV, doc: Object.assign({}, live, { componentSnapshot: { bad: true } }), actor: YOSI },
+      { op: 'writeVerified', path: AV, doc: Object.assign({}, live, { componentSnapshot: snapshot }), actor: YOSI },
+      { op: 'remove', path: VP, actor: YOSI },
+      { op: 'writeVerified', path: VP, doc: live, actor: YOSI },
+      { op: 'writeVerified', path: VP, doc: Object.assign({}, live, { meta: Object.assign({}, live.meta, { status: PF.el({ value: 'development' }) }) }), actor: DANA },
+      { op: 'writeVerified', path: VP, doc: live, actor: DANA },
+      { op: 'remove', path: AV, actor: DANA },
+      { op: 'remove', path: VP, actor: DANA },
+      { op: 'writeVerified', path: 'versions/other.json', doc: live, actor: DANA },
+      { op: 'list', dir: 'archive/2026' }] },
+    { name: 'real authorizer: initializePermissions', files: [['config/settings.json', JSON.stringify({ schemaVersion: 1, products: E.newElement({ list: [] }, D.SYSTEM_ACTOR, T0), roles: E.newElement({ list: [] }, DANA, T0) }, null, 2)],
+      ['config/users.json', JSON.stringify({ schemaVersion: 1, users: { [DANA.id]: E.newElement({ name: DANA.name, roles: [] }, DANA, T0) } }, null, 2)]], authorizer: 'real', ops: [
+      { op: 'initialize', actor: DANA, now: T2 },
+      { op: 'initialize', actor: YOSI, now: T2 },
+      { op: 'createDocument', path: 'versions/x.json', doc: { schemaVersion: 3, id: 'x' }, actor: YOSI }] }
+  ];
+}
+
 /** @param {Object} cases @returns {{cases:Object[], docs:Object}} objects whose JSON is 300+ characters moved to `docs` (keyed by a hash) and referenced as {"$doc": key}, bottom-up */
 function intern(cases) {
   const docs = {};
@@ -727,7 +824,7 @@ function intern(cases) {
 
 async function storageCases() {
   const cases = [];
-  for (const sc of storageScenarios().concat(realAuthorizerScenarios())) {
+  for (const sc of storageScenarios().concat(realAuthorizerScenarios(), b2Scenarios())) {
     const expect = await runScenario(sc);
     cases.push(Object.assign({}, clone(sc), { expect }));
   }

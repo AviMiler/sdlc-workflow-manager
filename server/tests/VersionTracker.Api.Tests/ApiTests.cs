@@ -1,4 +1,4 @@
-// End-to-end API tests: health, startup bootstrap and refusals, a version created and saved against a temp folder (phase A done criterion), identity from X-VT-User, error mapping (400/401/403-shape/404/501), loadDir/list/exists/migrate, CORS allow-list, the permission authorizer installed (phase B1).
+// End-to-end API tests: health, startup bootstrap and refusals, a version created and saved against a temp folder (phase A done criterion), identity from X-VT-User, error mapping (400/401/403-shape/404), loadDir/list/exists/migrate, CORS allow-list, the permission authorizer installed and initializePermissions (phase B).
 using System;
 using System.IO;
 using System.Linq;
@@ -149,9 +149,6 @@ namespace VersionTracker.Api.Tests
             var (s1, e1) = await s.PostAsync("remove", Body(("path", "versions/none.json")), Dana.Id);
             Assert.Equal(404, s1);
             Assert.Equal("{\"error\":{\"name\":\"NotFoundError\",\"message\":\"Not found: versions/none.json\"}}", JsonWriter.Stringify(e1));
-            var (s2, e2) = await s.PostAsync("initializePermissions", new JsObject(), Dana.Id);
-            Assert.Equal(501, s2);
-            Assert.Equal("NotImplementedError", Js.AsString(At(e2, "error", "name")));
             var (s3, e3) = await s.PostAsync("nope", new JsObject());
             Assert.Equal(404, s3);
             Assert.Equal("UnknownMethodError", Js.AsString(At(e3, "error", "name")));
@@ -234,8 +231,25 @@ namespace VersionTracker.Api.Tests
             Assert.Equal("Permission denied: templates/tpl_x0000001.json (needs template.create)", Js.AsString(At(created, "error")));
             var (rs, removed) = await s.PostAsync("remove", Body(("path", "versions/a.json")), Dana.Id);
             Assert.Equal(403, rs);
-            Assert.Equal("not-implemented", Js.AsString(At(removed, "error", "verdict", "reason")));
+            Assert.Equal("forbidden", Js.AsString(At(removed, "error", "verdict", "reason")));
+            Assert.Equal("forbidden-document", Js.AsString(At(removed, "error", "verdict", "denied", "0", "reason")));
             Assert.True(File.Exists(Path.Combine(s.Data, "versions", "a.json")));
+        }
+
+        [Fact]
+        public async Task InitializePermissionsCreatesTheSeededFileOnce()
+        {
+            await using ServerFixture s = await WithDanaAsync();
+            var (st, first) = await s.PostAsync("initializePermissions", new JsObject(), Dana.Id);
+            Assert.Equal(200, st);
+            Assert.Equal("created", Js.AsString(At(first, "permissions")));
+            var perms = (JsObject)JsonReader.Parse(File.ReadAllText(Path.Combine(s.Data, "config", "permissions.json")));
+            Assert.Equal("off", Js.AsString(perms.Get("enforcement")));
+            var (st2, again) = await s.PostAsync("initializePermissions", new JsObject(), Dana.Id);
+            Assert.Equal(200, st2);
+            Assert.Equal("{\"permissions\":\"exists\",\"settings\":\"current\",\"users\":\"current\"}", JsonWriter.Stringify(again));
+            var (st3, _) = await s.PostAsync("initializePermissions", new JsObject());
+            Assert.Equal(401, st3);
         }
     }
 }

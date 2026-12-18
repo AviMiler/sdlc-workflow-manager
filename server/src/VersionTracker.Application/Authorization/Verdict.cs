@@ -5,14 +5,14 @@ using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Application.Authorization
 {
-    /// <summary>One refused path: {path, objects, reason, cause?} (cause: why, when it is not the user, e.g. 'settings-unreadable', or the phase-B2 area of a 'not-implemented' refusal).</summary>
+    /// <summary>One refused path: {path, objects, reason, cause?} (cause: why, when it is not the user, e.g. 'settings-unreadable' or 'template-missing').</summary>
     public sealed record DeniedItem(string Path, IReadOnlyList<string> Objects, string Reason, string? Cause = null)
     {
         /// <summary>{path, objects, reason, cause?}.</summary>
         public JsObject ToJs() => Js.Obj(("path", Path), ("objects", Js.StringArray(Objects)), ("reason", Reason), ("cause", Cause is null ? null : new JsString(Cause)));
     }
 
-    /// <summary>An authorizer verdict. Reason: 'forbidden' | 'lockout' | 'locked' | 'unknown-path' | 'path-case' | 'not-implemented' (phase B1 only).</summary>
+    /// <summary>An authorizer verdict. Reason: 'forbidden' | 'lockout' | 'locked' | 'locked-version' | 'unknown-path' | 'path-case' (server only).</summary>
     public sealed record Verdict(bool Ok, string? Reason = null, IReadOnlyList<DeniedItem>? Denied = null, string? Error = null)
     {
         /// <summary>{ok:true}.</summary>
