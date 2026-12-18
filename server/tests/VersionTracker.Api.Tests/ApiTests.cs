@@ -1,4 +1,4 @@
-// End-to-end API tests: health, startup bootstrap and refusals, a version created and saved against a temp folder (phase A done criterion), identity from X-VT-User, error mapping (400/401/403-shape/404/501), loadDir/list/exists/migrate, CORS allow-list.
+// End-to-end API tests: health, startup bootstrap and refusals, a version created and saved against a temp folder (phase A done criterion), identity from X-VT-User, error mapping (400/401/403-shape/404/501), loadDir/list/exists/migrate, CORS allow-list, the permission authorizer installed (phase B1).
 using System;
 using System.IO;
 using System.Linq;
@@ -218,6 +218,24 @@ namespace VersionTracker.Api.Tests
             Assert.Equal("http://intranet.example", ok.Headers.GetValues("Access-Control-Allow-Origin").Single());
             using HttpResponseMessage no = await Preflight("http://evil.example");
             Assert.False(no.Headers.Contains("Access-Control-Allow-Origin"));
+        }
+
+        [Fact]
+        public async Task ThePermissionAuthorizerIsInstalled()
+        {
+            await using ServerFixture s = await WithDanaAsync();
+            var perms = Js.Obj(("schemaVersion", 1), ("enforcement", "on"), ("roles", ElementModel.NewElement(Js.Obj(("list", new JsArray())), Dana, T0)), ("positionRoles", new JsObject()), ("memberships", new JsObject()));
+            File.WriteAllText(Path.Combine(s.Data, "config", "permissions.json"), JsonWriter.ToFileText(perms));
+            File.WriteAllText(Path.Combine(s.Data, "versions", "a.json"), JsonWriter.ToFileText(VersionDoc()));
+            var tpl = Js.Obj(("schemaVersion", 3), ("id", "tpl_x0000001"), ("def", ElementModel.NewElement(Js.Obj(("name", "t")), Dana, T0)), ("stages", new JsArray()));
+            var (st, created) = await s.PostAsync("createDocument", Body(("path", "templates/tpl_x0000001.json"), ("doc", tpl)), Dana.Id);
+            Assert.Equal(200, st);
+            Assert.Equal("forbidden", Js.AsString(At(created, "status")));
+            Assert.Equal("Permission denied: templates/tpl_x0000001.json (needs template.create)", Js.AsString(At(created, "error")));
+            var (rs, removed) = await s.PostAsync("remove", Body(("path", "versions/a.json")), Dana.Id);
+            Assert.Equal(403, rs);
+            Assert.Equal("not-implemented", Js.AsString(At(removed, "error", "verdict", "reason")));
+            Assert.True(File.Exists(Path.Combine(s.Data, "versions", "a.json")));
         }
     }
 }

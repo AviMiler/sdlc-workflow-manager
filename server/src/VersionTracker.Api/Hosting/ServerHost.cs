@@ -1,4 +1,4 @@
-// Composition root: loads ServerOptions, wires the layers (FileDocumentStore, PathLocks, AllowAllAuthorizer, StorageService, ActorResolver), configures Kestrel and the optional CORS allow-list, bootstraps the data folder and logs the phase A "permissions not enforced" warning.
+// Composition root: loads ServerOptions, wires the layers (FileDocumentStore, PathLocks, PermissionAuthorizer, StorageService, ActorResolver), configures Kestrel and the optional CORS allow-list, bootstraps the data folder and logs the phase B1 warning (permissions enforced, phase-B2 areas refused).
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -31,7 +31,7 @@ namespace VersionTracker.Api.Hosting
             builder.Services.AddSingleton<IClock, SystemClock>();
             builder.Services.AddSingleton<IDocumentStore>(_ => new FileDocumentStore(options.DataFolder!));
             builder.Services.AddSingleton<IPathLocks, PathLocks>();
-            builder.Services.AddSingleton<IAuthorizer, AllowAllAuthorizer>();
+            builder.Services.AddSingleton<IAuthorizer, PermissionAuthorizer>();
             builder.Services.AddSingleton(sp => new StorageService(sp.GetRequiredService<IDocumentStore>(), sp.GetRequiredService<IAuthorizer>(), sp.GetRequiredService<IPathLocks>(), sp.GetRequiredService<IClock>()));
             builder.Services.AddSingleton<ActorResolver>();
             builder.Services.AddSingleton<FolderBootstrap>();
@@ -51,7 +51,7 @@ namespace VersionTracker.Api.Hosting
             EnsureConfigResult ensured = await bootstrap.EnsureConfigAsync(app.Services.GetRequiredService<IClock>().NowIso());
             if (ensured.Errors.Count > 0) throw new ServerStartupException("Could not prepare the data folder: " + string.Join("; ", ensured.Errors));
             log.LogInformation("Data folder {Folder}: settings.json {Settings}, users.json {Users}", ((FileDocumentStore)app.Services.GetRequiredService<IDocumentStore>()).Root, ensured.Settings, ensured.Users);
-            log.LogWarning("PERMISSIONS ARE NOT ENFORCED (server phase A): every write is allowed. Do not run this server against real data before phase B.");
+            log.LogWarning("Server phase B1: permissions are enforced, but side lists, components and archive moves are refused (not-implemented) until phase B2. Do not run this server against real data before phase B2.");
             if (options.AllowedOrigins.Count > 0) log.LogInformation("CORS allowed origins: {Origins}", string.Join(", ", options.AllowedOrigins));
             return app;
         }

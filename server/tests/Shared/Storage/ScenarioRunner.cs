@@ -1,4 +1,4 @@
-// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw, in the same shape tools/parity/generate.js records for the JS storage.
+// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw (authorizer "real" = PermissionAuthorizer, like AUTH.createAuthorizer() in generate.js), in the same shape tools/parity/generate.js records for the JS storage.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -112,8 +112,9 @@ namespace VersionTracker.Tests.Shared.Storage
         public static async Task<ScenarioOutcome> RunAsync(JsObject scenario, IScenarioStore store)
         {
             if (scenario.Get("files") is JsArray initial) foreach (JsValue f in initial.Items) store.Put(Js.AsString(((JsArray)f)[0])!, Js.AsString(((JsArray)f)[1])!);
-            ScriptedAuthorizer? scripted = scenario.Get("authorizer") is JsValue spec ? new ScriptedAuthorizer(spec) : null;
-            var storage = new StorageService(store, scripted ?? (IAuthorizer)new AllowAllAuthorizer(), new NoLocks(), new StepClock(T2));
+            JsValue? spec = scenario.Get("authorizer");
+            IAuthorizer authorizer = Js.IsString(spec, "real") ? new PermissionAuthorizer() : spec is not null ? new ScriptedAuthorizer(spec) : new AllowAllAuthorizer();
+            var storage = new StorageService(store, authorizer, new NoLocks(), new StepClock(T2));
             var bootstrap = new FolderBootstrap(store, storage);
             store.SetFaults(scenario.Get("faults"));
 
@@ -171,7 +172,7 @@ namespace VersionTracker.Tests.Shared.Storage
                 results.Add(result);
             }
             var files = new JsArray(store.Files().Select(f => (JsValue)new JsArray(new JsValue[] { f.Path, f.Text })));
-            return new ScenarioOutcome(results, files, scripted?.Seen ?? new JsArray());
+            return new ScenarioOutcome(results, files, (authorizer as ScriptedAuthorizer)?.Seen ?? new JsArray());
         }
     }
 }

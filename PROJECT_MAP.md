@@ -194,10 +194,11 @@ Version Tracker: single-HTML dashboard + dynamic version forms on shared drive M
 |------|---------|
 | `server/VersionTracker.sln`, `server/Directory.Build.props` | Solution; net6.0, RollForward=LatestMajor, C# 10, warnings as errors. |
 | `server/test-runtimes.ps1` | Runs the test projects on a chosen installed runtime (`-Runtime 6\|8\|9\|10\|all`). |
-| `server/src/VersionTracker.Domain/` | Pure rules, no deps: `Json/` (JS-exact JSON DOM, reader, writer, `Js` semantics), `Elements/`, `Ids/`, `Paths/`, `Schema/`, `Merge/`, `Config/` (default settings/users). |
-| `server/src/VersionTracker.Application/` | `Storage/` (IDocumentStore, StorageService = storage.js), `Authorization/` (IAuthorizer hooks, AllowAllAuthorizer), `Bootstrap/` (folders + config), `Identity/` (X-VT-User → actor), `Time/`. |
+| `server/src/VersionTracker.Domain/` | Pure rules, no deps: `Json/` (JS-exact JSON DOM, reader, writer, `Js` semantics, `JsProps` property-key helpers), `Elements/`, `Ids/`, `Paths/`, `Schema/`, `Merge/`, `Config/` (default settings/users), `Users/`, `Team/` (team.js), `Permissions/` (catalog, permissions.js, managerGrants, versionAccess), `Permissions/Requirements/` (fileKind, requiredObjects, requiredForDocument, evaluate, `PhaseB2Boundary`), `Rules/` (release gate, field/list completeness, JS-safe pattern, risk rule). |
+| `server/src/VersionTracker.Application/` | `Storage/` (IDocumentStore, StorageService = storage.js), `Authorization/` (IAuthorizer hooks, `PermissionAuthorizer` = authorize.js check/finalize + B1 path-case/B2 refusals; AllowAllAuthorizer for tests only), `Bootstrap/` (folders + config), `Identity/` (X-VT-User → actor), `Time/`. |
 | `server/src/VersionTracker.Infrastructure/Files/` | FileDocumentStore (atomic write, create-if-absent), PathGuard, PathLocks. |
 | `server/src/VersionTracker.Api/` | `Hosting/` (ServerHost, ServerOptions), `Endpoints/` (health, POST /api/<method>, error envelope), `appsettings.json`. |
 | `server/tests/VersionTracker.*.Tests/`, `server/tests/Shared/` | xUnit tests per layer; Shared = parity loader, runtime check, storage scenario runner + fakeFs twin. |
 | `server/tests/parity/*.json` | Generated JS results (do not edit; regenerate with `node tools/parity/generate.js`). |
-| `tools/parity/generate.js` | Runs the JS core over fixed cases and storage scenarios and writes the parity files. |
+| `tools/parity/generate.js` | Runs the JS core over fixed cases and storage scenarios (incl. real-authorizer ones) and writes the parity files. |
+| `tools/parity/permissionCases.js` | Records every permission rule / authorizer call the JS permission tests make (input, re-computed result, phase-B2 flag) for perm-*.json. |

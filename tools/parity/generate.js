@@ -16,6 +16,10 @@ const SET = require(path.join(ROOT, 'js/model/settings.js'));
 const D = require(path.join(ROOT, 'js/model/defaults.js'));
 const { createFakeFs } = require(path.join(ROOT, 'tests/helpers/fakeFs.js'));
 const { DANA, YOSI, T0, T1, T2, item, stage, makeVersionDoc } = require(path.join(ROOT, 'tests/helpers/fixtures.js'));
+const AUTH = require(path.join(ROOT, 'js/model/authorize.js'));
+const PF = require(path.join(ROOT, 'tests/helpers/permFixtures.js'));
+const { permissionCases } = require('./permissionCases.js');
+const crypto = require('node:crypto');
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -613,7 +617,8 @@ async function runScenario(sc) {
   let tick = 0;
   const now = () => new Date(Date.parse(T2) + ++tick * 1000).toISOString();
   const seen = [];
-  const store = createStorage(fsx, { now, authorizer: sc.authorizer ? scriptedAuthorizer(sc.authorizer, seen) : undefined });
+  const authorizer = sc.authorizer === 'real' ? AUTH.createAuthorizer() : sc.authorizer ? scriptedAuthorizer(sc.authorizer, seen) : undefined;
+  const store = createStorage(fsx, { now, authorizer });
   applyFaults(fsx, sc.faults);
   const raw = [];
   const results = [];
@@ -653,9 +658,76 @@ async function runScenario(sc) {
   return { results, files: Array.from(fsx.files.entries()).map(([p, f]) => [p, f.text]), seen };
 }
 
+/**
+ * Storage scenarios run with the real authorizer on both sides (phase B1 areas only: no side lists, components or version-file moves, which C# refuses until phase B2).
+ * Enforcement on: DANA holds every object (admin role), YOSI is active with no role; OWNER owns the product in settings.
+ */
+function realAuthorizerScenarios() {
+  const VP = 'versions/p__4.2__abcd.json';
+  const OWNER = { id: 'usr_owner001', name: 'owner' };
+  const NEWU = { id: 'usr_new00001', name: 'חדש' };
+  const ALL = ['permissions.manage', 'settings.manage', 'products.manage', 'members.manage', 'template.create', 'template.edit', 'version.meta.edit', 'version.status.set',
+    'version.structure.edit', 'version.rules.edit', 'version.screens.edit', 'version.release', 'version.gate.override', 'version.archive', 'scope.all'];
+  const perms = (o) => JSON.stringify(PF.makePerms(Object.assign({ roles: { admin: ALL }, positionRoles: {} }, o || {})));
+  const users = () => JSON.stringify(PF.makeUsers({ [DANA.id]: { directRoles: ['admin'] }, [YOSI.id]: { positions: ['qa'] }, [OWNER.id]: {} }));
+  const settings = () => JSON.stringify({ schemaVersion: 2, products: PF.el({ list: [] }), positions: PF.el({ list: [] }), roles: PF.el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30,
+    owners: { [PF.PRD + ':' + OWNER.id]: PF.el({ hidden: false }) } });
+  const version = () => JSON.stringify(PF.makeVersion(['qa:' + YOSI.id]));
+  const base = () => [['config/permissions.json', perms()], ['config/users.json', users()], ['config/settings.json', settings()], [VP, version()]];
+  const fresh = (files, p) => JSON.parse(files.find((f) => f[0] === p)[1]);
+  const metaName = (value) => ({ 'meta.name': { baseRev: 1, newContent: { value }, note: '' } });
+  const files = base();
+  const tplDoc = { schemaVersion: 3, id: 'tpl_new00001', rev: 1, def: E.newElement({ name: 'חדשה', hidden: false }, DANA, T0), rules: E.newElement({ releaseGate: 'warn' }, DANA, T0), stages: [] };
+  const usersDoc = fresh(files, 'config/users.json');
+  const selfReg = { ['user:' + NEWU.id]: { baseRev: null, newContent: { name: NEWU.name, nationalId: '123456782', positions: [], status: 'pending', hidden: false } } };
+  const hideDanaRole = { ['user:' + DANA.id]: { baseRev: 1, newContent: Object.assign(E.contentOf(usersDoc.users[DANA.id]), { directRoles: [] }) } };
+  return [
+    { name: 'real authorizer: version meta by an admin and by a user without objects', files, authorizer: 'real', ops: [
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: metaName('בעל הרשאה'), actor: DANA } },
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: metaName('בלי הרשאה'), actor: YOSI } },
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: { ['team:qa:' + OWNER.id]: { baseRev: null, newContent: { hidden: false } } }, actor: OWNER } },
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: { 'bogus.path': { baseRev: 1, newContent: {} } }, actor: DANA } }] },
+    { name: 'real authorizer: users file (self-registration, last holder lockout)', files: base(), authorizer: 'real', ops: [
+      { op: 'save', path: 'config/users.json', req: { base: usersDoc, dirty: selfReg, actor: NEWU } },
+      { op: 'save', path: 'config/users.json', req: { base: usersDoc, dirty: hideDanaRole, actor: DANA } }] },
+    { name: 'real authorizer: template creation and settings', files: base(), authorizer: 'real', ops: [
+      { op: 'createDocument', path: 'templates/tpl_new00001.json', doc: tplDoc, actor: YOSI },
+      { op: 'createDocument', path: 'templates/tpl_new00001.json', doc: tplDoc, actor: DANA },
+      { op: 'createDocument', path: 'config/other.json', doc: { schemaVersion: 1 }, actor: DANA },
+      { op: 'save', path: 'config/settings.json', req: { base: fresh(files, 'config/settings.json'), dirty: { archiveAfterDays: { baseRev: null, newContent: 10 } }, actor: YOSI } }] },
+    { name: 'real authorizer: locked and unreadable settings', files: [['config/permissions.json', '{"schemaVersion":1,"enforcement":'], ['config/users.json', users()], ['config/settings.json', settings()], [VP, version()]], authorizer: 'real', ops: [
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: metaName('נעול'), actor: DANA } },
+      { op: 'put', path: 'config/permissions.json', text: perms() },
+      { op: 'put', path: 'config/settings.json', text: '{broken' },
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: { ['team:qa:' + OWNER.id]: { baseRev: null, newContent: { hidden: false } } }, actor: OWNER } },
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: metaName('בלי הגדרות'), actor: DANA } }] },
+    { name: 'real authorizer: enforcement off allows everything B1 judges', files: [['config/permissions.json', perms({ enforcement: 'off' })], ['config/users.json', users()], [VP, version()]], authorizer: 'real', ops: [
+      { op: 'save', path: VP, req: { base: fresh(files, VP), dirty: metaName('כבוי'), actor: YOSI } },
+      { op: 'createDocument', path: 'templates/t.json', doc: tplDoc, actor: YOSI }] }
+  ];
+}
+
+/** @param {Object} cases @returns {{cases:Object[], docs:Object}} objects whose JSON is 300+ characters moved to `docs` (keyed by a hash) and referenced as {"$doc": key}, bottom-up */
+function intern(cases) {
+  const docs = {};
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== 'object') return v;
+    const o = {};
+    // defineProperty keeps an own "__proto__" key (hostile-key cases) that plain assignment would turn into a prototype change
+    Object.keys(v).forEach((k) => { Object.defineProperty(o, k, { value: walk(v[k]), enumerable: true, writable: true, configurable: true }); });
+    const text = JSON.stringify(o);
+    if (text.length < 300) return o;
+    const h = crypto.createHash('sha1').update(text).digest('hex').slice(0, 16);
+    docs[h] = o;
+    return { $doc: h };
+  };
+  return { cases: cases.map((c) => { const o = {}; Object.keys(c).forEach((k) => { o[k] = walk(c[k]); }); return o; }), docs }; // case keys are fixed names (fn, args, value, ...)
+}
+
 async function storageCases() {
   const cases = [];
-  for (const sc of storageScenarios()) {
+  for (const sc of storageScenarios().concat(realAuthorizerScenarios())) {
     const expect = await runScenario(sc);
     cases.push(Object.assign({}, clone(sc), { expect }));
   }
@@ -683,6 +755,12 @@ async function main() {
   write('merge', mergeCases());
   write('config', configCases());
   write('storage', await storageCases());
+  const perm = await permissionCases();
+  console.log('permission tests run for the fixtures: ' + perm.tests.passed + ' passed');
+  for (const [name, group] of [['perm-model', perm.model], ['perm-required', perm.required], ['perm-authorizer', perm.authorizer]]) {
+    const r = intern(group);
+    write(name, r.cases, r.docs);
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

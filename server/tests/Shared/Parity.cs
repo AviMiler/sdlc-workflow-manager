@@ -1,4 +1,4 @@
-// Shared test helper: loads the parity fixtures written by tools/parity/generate.js, enumerates their cases for xUnit theories, and compares C# results with the JS ones as JSON.stringify(x, null, 2) text.
+// Shared test helper: loads the parity fixtures written by tools/parity/generate.js (resolving interned {"$doc"} references), enumerates their cases for xUnit theories, and compares C# results with the JS ones as JSON.stringify(x, null, 2) text.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -117,6 +117,22 @@ namespace VersionTracker.Tests.Shared
             }
             if (throws is not null) throw new XunitException("JS threw " + Pretty(throws) + " but C# returned " + Pretty(actual));
             Same(c.Get("value"), actual, what);
+        }
+
+        /// <summary>A copy of v with every {"$doc": key} reference replaced (recursively) by the fixture's docs[key] (generate.js interns large objects that way).</summary>
+        public static JsValue? Resolve(string name, JsValue? v)
+        {
+            switch (v)
+            {
+                case JsObject o when o.Count == 1 && o.Get("$doc") is JsString key:
+                    return Resolve(name, ((JsObject)Load(name).Get("docs")!).Get(key.Value));
+                case JsObject o:
+                    var copy = new JsObject();
+                    foreach (string k in o.Keys) copy.Set(k, Resolve(name, o.Get(k)));
+                    return copy;
+                case JsArray a: return new JsArray(a.Items.Select(x => Resolve(name, x)!));
+                default: return v;
+            }
         }
 
         /// <summary>An actor from a JS {id, name} object.</summary>

@@ -24,7 +24,7 @@ namespace VersionTracker.Application.Authorization
     /// <summary>What finalize is shown (op 'save'): the fresh and the merged document.</summary>
     public sealed record FinalizeRequest(string Op, string Path, Actor? Actor, JsObject Fresh, JsObject Merged, IAuthorizerIo Io);
 
-    /// <summary>The single permission enforcement point. Phase A installs <see cref="AllowAllAuthorizer"/>; phase B plugs the real one in here, StorageService unchanged.</summary>
+    /// <summary>The single permission enforcement point. The server installs <see cref="PermissionAuthorizer"/>; StorageService is unchanged.</summary>
     public interface IAuthorizer
     {
         /// <summary>Runs after the fresh read and before the merge (save), or before a create/write/remove.</summary>

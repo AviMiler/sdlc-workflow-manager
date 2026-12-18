@@ -1,9 +1,9 @@
-// Phase A authorizer: permits every operation (permissions are NOT enforced until phase B plugs the real authorizer in).
+// An authorizer that permits every operation: used only by tests and the storage parity runs (the server installs PermissionAuthorizer).
 using System.Threading.Tasks;
 
 namespace VersionTracker.Application.Authorization
 {
-    /// <summary>Phase A: permits everything (permissions are NOT enforced until phase B).</summary>
+    /// <summary>Permits everything (tests and storage parity only; never installed by the server).</summary>
     public sealed class AllowAllAuthorizer : IAuthorizer
     {
         /// <inheritdoc />

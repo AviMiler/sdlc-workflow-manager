@@ -10,7 +10,7 @@ using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Api.Endpoints
 {
-    /// <summary>initializePermissions before phase B (HTTP 501, error name 'NotImplementedError').</summary>
+    /// <summary>initializePermissions before phase B2 (HTTP 501, error name 'NotImplementedError').</summary>
     public sealed class NotAvailableYetException : Exception
     {
         /// <summary>Creates the exception.</summary>
@@ -124,6 +124,6 @@ namespace VersionTracker.Api.Endpoints
         }
 
         private Task<JsValue> InitializePermissions(RequestBody b, string? userId) =>
-            throw new NotAvailableYetException("initializePermissions is not available until phase B (permissions are not enforced by this server yet)");
+            throw new NotAvailableYetException("initializePermissions is not available until server phase B2");
     }
 }
