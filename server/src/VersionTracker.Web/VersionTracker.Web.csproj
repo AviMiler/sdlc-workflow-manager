@@ -1,0 +1,7 @@
+<!-- Web host: serves the static app (tracker.html, js/, css/, assets/) on localhost for server mode. No reference to the data layers: it never reads, serves or proxies data. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>VersionTracker.Web</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

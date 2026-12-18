@@ -16,8 +16,9 @@ const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) =
 
 /**
  * Loads tracker.html's scripts into a fresh fake browser. The folder gate and fs adapter are replaced so the app runs over an in-memory fs.
- * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string, clean?:boolean}} [opts] hash = initial location.hash; clean = start from a truly empty folder (no fixture roles/templates)
- * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object}>}
+ * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string, clean?:boolean, protocol?:string, fetch?:Function}} [opts] hash = initial location.hash; clean = start from a truly empty folder (no fixture roles/templates);
+ *   protocol = location.protocol (none = like file://, no server probe); fetch = window.fetch (server mode tests)
+ * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object, picks:{count:number}}>} picks.count = how often the folder gate was asked for a folder
  */
 async function boot(opts) {
   const o = opts || {};
@@ -27,7 +28,8 @@ async function boot(opts) {
   const store = new Map(Object.entries(o.storage || {}));
   const handlers = {};
   const logged = [];
-  const location = { reload() {}, hash: o.hash || '' };
+  const location = { reload() { location.reloads++; }, reloads: 0, hash: o.hash || '', protocol: o.protocol };
+  const picks = { count: 0 };
   const win = {
     document: doc, setTimeout: () => 0, location,
     // pushState/replaceState only change location.hash and are logged (like a browser, they fire no hashchange)
@@ -37,6 +39,7 @@ async function boot(opts) {
     addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); }
   };
   if (o.supportsPicker !== false) win.showDirectoryPicker = () => { throw new Error('not used in tests'); };
+  if (o.fetch) win.fetch = o.fetch;
   win.window = win;
   const ctx = vm.createContext(win);
   const mem = o.fakeFs || createFakeFs();
@@ -44,7 +47,7 @@ async function boot(opts) {
   if (!o.clean) seedLegacyStart(mem);
   for (const src of scriptList()) {
     if (src === 'js/ui/app.js' && o.supportsPicker !== false) {
-      win.VT.ui.folderGate.acquire = async () => ({});
+      win.VT.ui.folderGate.acquire = async () => { picks.count++; return {}; };
       win.VT.fsAccess.createFs = () => mem;
     }
     const file = path.join(ROOT, src);
@@ -53,7 +56,7 @@ async function boot(opts) {
   await flush();
   const $ = (id) => doc.getElementById(id);
   const errorToasts = () => findAll($('toast-root'), (n) => String(n.className).indexOf('toast-error') !== -1).map(textOf);
-  return { win, doc, mem, store, handlers, logged, $, errorToasts, VT: win.VT };
+  return { win, doc, mem, store, handlers, logged, $, errorToasts, VT: win.VT, picks };
 }
 
 /** Simulates the user changing the address-bar hash / pressing back or forward: sets location.hash and fires hashchange. */
