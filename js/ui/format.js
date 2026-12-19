@@ -6,6 +6,7 @@
   const C = isNode ? require('../model/compute.js') : root.VT.compute;
   const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('../model/sideLists.js') : root.VT.sideLists;
+  const FT = isNode ? require('../model/fieldTypes.js') : root.VT.fieldTypes;
   const CF = isNode ? require('../model/componentForm.js') : root.VT.componentForm;
 
   const BASE_LABELS = {};
@@ -92,7 +93,36 @@
     return String(v);
   }
 
-  function linesOf(content) {
+  const CODE_TABLES = { status: FT.STATUS_TEXT, decision: FT.DECISION_TEXT, vote: FT.VOTE_TEXT };
+  const CODED_KINDS = ['select', 'enum', 'person'];
+  const optionLabel = (options, id) => { const o = (options || []).find((x) => x.id === id); return o ? o.label : id; };
+
+  /**
+   * Display text of one stored value under its data key: option ids by the field's options, user ids by name, status / decision / vote codes by the same labels the form shows, list-row enum / person cells by their column.
+   * Anything without a known label (unknown or legacy code, no context) falls back to the plain formatValue text, never blank.
+   * @param {string} k data key @param {*} v @param {Object} [ctx] see contentContext @returns {string}
+   */
+  function valueText(k, v, ctx) {
+    const c = ctx || {};
+    const col = c.columns && c.columns[k];
+    if (col && CODED_KINDS.indexOf(col.kind) !== -1 && typeof v === 'string') return L.cellText(col, v, c) || v;
+    if (Array.isArray(v) && k === 'selected') return v.map((x) => valueText(k, x, c)).join(', ');
+    if (typeof v !== 'string') return formatValue(v);
+    if (k === 'selected' && c.cfg) return optionLabel(c.cfg.options, v);
+    if (k === 'userId' && c.userName) return c.userName(v) || v;
+    const table = !col && CODE_TABLES[k];
+    return table && Object.prototype.hasOwnProperty.call(table, v) ? table[v] : formatValue(v);
+  }
+
+  /** A table row's cells as "column: value; …" by column label (cells of an unknown column keep their id). */
+  function cellsText(cells, ctx) {
+    return Object.keys(cells).filter((id) => !isEmpty(cells[id])).map((id) => {
+      const col = ctx.columns[id];
+      return (col ? col.label : id) + ': ' + (col && CODED_KINDS.indexOf(col.kind) !== -1 && typeof cells[id] === 'string' ? L.cellText(col, cells[id], ctx) || cells[id] : formatValue(cells[id], 1));
+    }).join('; ');
+  }
+
+  function linesOf(content, ctx) {
     const lines = [];
     const isScreen = 'hidden' in content && 'order' in content && 'name' in content && ('url' in content || ('type' in content && 'config' in content)); // a linked screen or a side list: hidden/order are bookkeeping
     const isRow = isScreen || ('hidden' in content && 'order' in content && 'data' in content); // a dynamic list row: hidden/order are bookkeeping, not content
@@ -103,24 +133,50 @@
       if (isRow && k === 'order') return;
       if (isScreen && 'type' in content && k === 'owner') return; // the owner of a personal side list is a raw user id: not content to compare
       if (isRow && k === 'hidden') { if (v === true) lines.push(isScreen ? 'הוסתר' : 'הוסרה'); return; }
-      if (k === 'data' && v && typeof v === 'object') { lines.push.apply(lines, linesOf(v)); return; }
-      if (!isEmpty(v)) lines.push((KEY_LABELS[k] || k) + ': ' + formatValue(v));
+      if (k === 'data' && v && typeof v === 'object') { lines.push.apply(lines, linesOf(v, ctx)); return; }
+      if (k === 'cells' && ctx && ctx.columns && v && typeof v === 'object' && !Array.isArray(v) && !isEmpty(v)) { lines.push('תאים: ' + cellsText(v, ctx)); return; }
+      if (!isEmpty(v)) lines.push((KEY_LABELS[k] || k) + ': ' + (isScreen ? formatValue(v) : valueText(k, v, ctx)));
     });
     return lines;
   }
 
   /**
+   * Lookups that let describeContent show labels instead of stored codes for the element at a dirty path.
+   * @param {Object} doc the document the path belongs to @param {string} path
+   * @returns {{cfg?:Object, columns?:Object, userName:(id:string)=>string, loneValue?:(v:string)=>string}} cfg = the field's config (option labels), columns = a list field's columns by key, userName = user id to name (the app's user list, else the id), loneValue = label of a lone {value} (the version status)
+   */
+  function contentContext(doc, path) {
+    const ui = (root.VT && root.VT.ui) || {};
+    const vo = ui.versionOptions;
+    const ctx = { userName: ui.app && vo ? (id) => vo.userName(ui.app.ctx, id) : (id) => id };
+    let p;
+    try { p = P.parsePath(path); } catch (e) { return ctx; }
+    if (p.kind === 'meta' && p.field === 'status' && vo) ctx.loneValue = vo.statusLabel;
+    if (p.kind === 'itemValue' || p.kind === 'entry') {
+      const f = doc && doc.stages ? P.findItem(doc, p.itemId) : null;
+      if (f) {
+        ctx.cfg = f.item.def.config || {};
+        if (L.isList(f.item.def.type)) { ctx.columns = {}; L.columnsFor(f.item.def.type, ctx.cfg, { includeHidden: true }).forEach((c) => { ctx.columns[c.key] = c; }); }
+      }
+    }
+    return ctx;
+  }
+
+  /**
    * Readable text for an element's content (what a conflict dialog shows as "mine" / "theirs").
-   * @param {Object|undefined} content element content without metadata
+   * @param {Object|undefined} content element content without metadata @param {Object} [ctx] from contentContext: lets stored codes show as the labels the form uses
    * @returns {string} one "label: value" line per non-empty field; a lone {value} is shown plainly
    */
-  function describeContent(content) {
+  function describeContent(content, ctx) {
     if (content === undefined) return '(לא קיים)';
     if (content === null) return '(נמחק)'; // "mine" of a template deletion
     if (typeof content !== 'object') return String(content);
     const keys = Object.keys(content);
-    if (keys.length === 1 && keys[0] === 'value') return isEmpty(content.value) ? '(ריק)' : formatValue(content.value);
-    const lines = linesOf(content);
+    if (keys.length === 1 && keys[0] === 'value') {
+      if (isEmpty(content.value)) return '(ריק)';
+      return ctx && ctx.loneValue && typeof content.value === 'string' ? ctx.loneValue(content.value) : formatValue(content.value);
+    }
+    const lines = linesOf(content, ctx);
     return lines.length ? lines.join('\n') : '(ריק)';
   }
 
@@ -239,7 +295,7 @@
     return y === 1 ? 'לפני שנה' : 'לפני ' + y + ' שנים';
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, pathLabel, toneIndex, dayDiff, shortDate, dueText, agoText };
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

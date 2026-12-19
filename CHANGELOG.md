@@ -1,5 +1,9 @@
 # CHANGELOG
 
+- 2026-12-19: Server phase D approved (docs/SERVER_PLAN.md §14, SPEC §5.14): the start-up warning that the server is not approved for real data is now an information line (`ServerHost.cs`), `start-local.ps1` comment names the one-server-per-shared-folder limit, SPEC criterion 50 updated to what was checked in the browser. `dotnet test server/VersionTracker.sln -c Release`: 1656 pass (.NET 6).
+
+- 2026-12-19: Conflict dialog and field history show the form's labels instead of stored codes (status, approval decision, go/no-go vote, select option ids, user ids, version status, list-row enum/person cells and table cells by column name; an unlabelled code stays raw); the "theirs" heading no longer nests parentheses ("הערך הנוכחי, של אבי, הרגע (תאריך)"). `VT.format.describeContent(content, ctx)` + `contentContext(doc, path)` (js/ui/format.js); status / decision / vote label tables are now exported from `fieldTypes.js` and reused by `fieldRenderers.js`. Suite 1855 passes. Not browser-tested.
+
 - 2026-12-17: Component library phase 2: "מידע כללי" component (fixed base from the version's details, extra fields, editable purpose/links/risks) and the fixed first "סיכום" notebook tab (SPEC §5.13, criterion 49; `js/model/componentForm.js`, `componentSummary.js`, `js/ui/formPanel.js`, `summaryPanel.js`, `componentFormEditor.js`). Notebook now opens on the summary.
 - 2026-12-17: Component library phase 1ב: copy a plan from another version (SPEC §5.13, criterion 48; `js/model/componentPlanCopy.js`, `js/ui/planCopyDialog.js`, entry in `planPanel.js` "⋯" and an empty-plan callout; `tests/componentPlanCopy.test.js`). No data shape change. Not browser-tested.
 

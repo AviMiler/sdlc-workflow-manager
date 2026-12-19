@@ -1,4 +1,4 @@
-// Composition root: loads ServerOptions, wires the layers (FileDocumentStore, PathLocks, PermissionAuthorizer, StorageService, ActorResolver), configures Kestrel and the optional CORS allow-list, bootstraps the data folder and logs the warning that the server is not yet approved for real data (until the owner's phase-D check).
+// Composition root: loads ServerOptions, wires the layers (FileDocumentStore, PathLocks, PermissionAuthorizer, StorageService, ActorResolver), configures Kestrel and the optional CORS allow-list, bootstraps the data folder and logs that permissions are enforced by the server rules.
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -52,7 +52,7 @@ namespace VersionTracker.Api.Hosting
             EnsureConfigResult ensured = await bootstrap.EnsureConfigAsync(app.Services.GetRequiredService<IClock>().NowIso());
             if (ensured.Errors.Count > 0) throw new ServerStartupException("Could not prepare the data folder: " + string.Join("; ", ensured.Errors));
             log.LogInformation("Data folder {Folder}: settings.json {Settings}, users.json {Users}", ((FileDocumentStore)app.Services.GetRequiredService<IDocumentStore>()).Root, ensured.Settings, ensured.Users);
-            log.LogWarning("Permissions are enforced by the server rules. The server is not yet approved for real data: do not run it against real data until the owner's phase-D check.");
+            log.LogInformation("Permissions are enforced by the server rules.");
             if (options.AllowedOrigins.Count > 0) log.LogInformation("CORS allowed origins: {Origins}", string.Join(", ", options.AllowedOrigins));
             return app;
         }

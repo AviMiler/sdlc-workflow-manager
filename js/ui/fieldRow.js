@@ -39,13 +39,14 @@
     return slotted && /^[a-z][a-z0-9_]*$/.test(key) ? SET.roleName(ctx.settings, key) : key;
   }
 
-  /** History popup: the current content and up to 10 previous ones for the value and each of its entries. */
-  function showHistory(item, ctx) {
+  /** History popup: the current content and up to 10 previous ones for the value and each of its entries (stored codes shown as the form's labels; doc = the version document). */
+  function showHistory(item, ctx, doc) {
+    const content = FMT.contentContext(doc, 'item:' + item.id + '.value');
     const sections = VE.historySources(item).map((s) => h('div', { class: 'history-section' },
       h('h4', null, sourceLabel(item, s.key, ctx)),
       VE.historyRows(s.el).map((r) => h('div', { class: 'conflict' },
         h('div', { class: 'conflict-title' }, (r.current ? 'נוכחי' : 'גרסה ' + r.rev) + ' · ' + r.by.name + ' · ' + FMT.formatDateTime(r.at)),
-        h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
+        h('div', { class: 'conflict-col' }, h('div', { class: 'conflict-value' }, FMT.describeContent(r.content, content)), r.note ? h('div', { class: 'muted' }, 'הערה: ' + r.note) : null)))));
     return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגירה', value: true }], width: '700px' });
   }
 
@@ -150,7 +151,7 @@
     paintValue();
     paintDetails();
     const updated = h('span', { class: 'field-updated' });
-    const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
+    const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx, env.doc()).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
     const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'לא נשמר');
     const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');

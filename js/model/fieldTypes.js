@@ -30,6 +30,7 @@
 
   const STATUS_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
   const DECISION_TEXT = { pending: 'ממתין', approved: 'אושר', rejected: 'נדחה' };
+  const VOTE_TEXT = { pending: 'ממתין', go: 'Go', no_go: 'No-Go' };
   const decisionOf = (entries, key) => entryData(entries, key).decision;
 
   /** Approval kind "any" keeps one decision in value.data; kind "all" keeps one entry per position (TEAM.slotKeys) in value.entries. */
@@ -191,7 +192,7 @@
   /** @param {Item} item @returns {{closed:number,total:number}|null} closed/total counted rows of a list field with row status; null otherwise */
   const rowProgress = (item) => (item && item.def && L.isList(item.def.type) ? L.rowProgress(item) : null);
 
-  const api = { REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, valueProblem, isBlocked, isFilled, csvValue, defaultConfig, validateDef, catalog };
+  const api = { STATUS_TEXT, DECISION_TEXT, VOTE_TEXT, REQUIREMENTS, isList, rowProgress, isKnown, isDisplayOnly, hasEntries, isComplete, valueProblem, isBlocked, isFilled, csvValue, defaultConfig, validateDef, catalog };
   const VT = (root.VT = root.VT || {});
   VT.fieldTypes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

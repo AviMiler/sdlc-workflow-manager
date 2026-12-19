@@ -301,3 +301,21 @@ test('switching user or folder with unsaved edits is refused with a visible warn
   assert.ok(app.store.has('vt.userId'));
   assert.match(viewText(app), /עריכת תבנית/);
 });
+
+test('conflict dialog: the heading has no nested parentheses and values show the form labels', async () => {
+  const app = await bootSignedIn();
+  const doc = { meta: {}, stages: [] };
+  const at = new Date(Date.now() - 5000).toISOString();
+  const pending = app.VT.ui.conflictDialog.resolveConflicts([
+    { path: 'meta.status', mine: { value: 'released' }, theirs: { value: 'on_hold' }, by: { name: 'אבי' }, at },
+    { path: 'meta.notes', mine: { value: 'א' }, theirs: { value: 'ב' }, at }
+  ], { session: { working: doc } });
+  const text = textOf(app.$('modal-root'));
+  assert.match(text, /הערך הנוכחי, של אבי, הרגע \(\d\d\/\d\d\/\d{4} \d\d:\d\d\)/);
+  assert.match(text, /הערך הנוכחי, של משתמש לא ידוע, הרגע/);
+  assert.ok(!/\(של /.test(text));
+  assert.match(text, /מושהה/);
+  assert.match(text, /שוחרר/);
+  click(modalBtn(app, 'ביטול (לא לשמור עכשיו)'));
+  await pending;
+});

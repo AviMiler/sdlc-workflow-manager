@@ -31,8 +31,8 @@
     { id: 'not_started', label: 'לא התחיל', tone: 'muted' }, { id: 'in_progress', label: 'בתהליך', tone: 'primary' },
     { id: 'blocked', label: 'חסום', tone: 'danger' }, { id: 'done', label: 'הושלם', tone: 'ok' }
   ];
-  const DECISION_TEXT = { pending: 'ממתין', approved: 'אושר', rejected: 'נדחה' };
-  const VOTE_TEXT = { pending: 'ממתין', go: 'Go', no_go: 'No-Go' };
+  const DECISION_TEXT = root.VT.fieldTypes.DECISION_TEXT;
+  const VOTE_TEXT = root.VT.fieldTypes.VOTE_TEXT;
 
   const dataOf = (item) => (item.value && item.value.data) || {};
   const entryData = (item, key) => ((item.value && item.value.entries && item.value.entries[key]) || {}).data || {};

@@ -169,3 +169,32 @@ test('agoText: how long ago a past date was ("היום", "אתמול", N days, w
   assert.strictEqual(t(''), '');
   assert.strictEqual(F.agoText('2026-12-09', 'x'), '');
 });
+
+test('describeContent shows the form labels for stored codes, with the raw value when a code has no label', () => {
+  const doc = makeVersionDoc();
+  const it = doc.stages[0].items[0];
+  it.def.type = 'select';
+  it.def.config = { options: [{ id: 'opt_1', label: 'ירוק' }] };
+  const ctx = F.contentContext(doc, 'item:' + it.id + '.value');
+  assert.strictEqual(F.describeContent({ data: { selected: 'opt_1' } }, ctx), 'נבחר: ירוק');
+  assert.strictEqual(F.describeContent({ data: { selected: ['opt_1', 'opt_x'] } }, ctx), 'נבחר: ירוק, opt_x');
+  assert.strictEqual(F.describeContent({ data: { status: 'done' } }, ctx), 'סטטוס: הושלם');
+  assert.strictEqual(F.describeContent({ data: { status: 'not_started' } }), 'סטטוס: לא התחיל');
+  assert.strictEqual(F.describeContent({ data: { status: 'legacy_x' } }), 'סטטוס: legacy_x');
+  assert.strictEqual(F.describeContent({ data: { decision: 'approved', comment: 'ok' } }), 'החלטה: אושר\nהערה: ok');
+  assert.strictEqual(F.describeContent({ data: { vote: 'no_go' } }), 'הצבעה: No-Go');
+  assert.strictEqual(F.describeContent({ data: { userId: 'usr_zz' } }), 'משתמש: usr_zz');
+});
+
+test('describeContent labels list-row enum cells and table cells by their column', () => {
+  const doc = makeVersionDoc();
+  const it = doc.stages[0].items[0];
+  it.def.type = 'list_table';
+  it.def.config = { columns: [{ id: 'col_a', label: 'חומרה', kind: 'select', options: [{ id: 'o1', label: 'גבוהה' }] }, { id: 'col_b', label: 'שם', kind: 'text' }] };
+  const ctx = F.contentContext(doc, 'item:' + it.id + '.value.entries.row_aaaaaaaa');
+  const row = F.describeContent({ hidden: false, order: 1, data: { cells: { col_a: 'o1', col_b: 'שרת' } } }, ctx);
+  assert.strictEqual(row, 'תאים: חומרה: גבוהה; שם: שרת');
+  it.def.type = 'list_tasks';
+  const tasks = F.contentContext(doc, 'item:' + it.id + '.value.entries.row_aaaaaaaa');
+  assert.strictEqual(F.describeContent({ hidden: false, order: 1, data: { status: 'in_progress', title: 'x' } }, tasks), 'סטטוס: בתהליך\nכותרת: x');
+});

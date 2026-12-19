@@ -19,13 +19,14 @@
   /** One conflict block; returns {el, read()} where read() gives {choice, note}|null (null = nothing chosen yet). */
   function conflictBlock(c, index, doc, viewer) {
     const name = 'conflict-' + index;
+    const ctx = F.contentContext(doc, c.path);
     const radios = CHOICES.map((ch) => h('label', { style: { display: 'block' } }, h('input', { type: 'radio', name, value: ch.id }), ' ' + ch.label));
     const note = h('textarea', { placeholder: 'הערה (למה הערך שלי נכון) - נדרשת בדריסה של ערך של אחר' });
     const theirs = h('div', { class: 'conflict-col' },
-      h('h4', null, 'הערך הנוכחי (של ' + byline(c) + ')'),
-      h('div', { class: 'conflict-value' }, F.describeContent(c.theirs)),
+      h('h4', null, 'הערך הנוכחי, של ' + byline(c)),
+      h('div', { class: 'conflict-value' }, F.describeContent(c.theirs, ctx)),
       c.note ? h('div', { class: 'muted' }, 'הערה: ' + c.note) : null);
-    const mine = h('div', { class: 'conflict-col' }, h('h4', null, 'הערך שלי'), h('div', { class: 'conflict-value' }, F.describeContent(c.mine)));
+    const mine = h('div', { class: 'conflict-col' }, h('h4', null, 'הערך שלי'), h('div', { class: 'conflict-value' }, F.describeContent(c.mine, ctx)));
     const el = h('div', { class: 'conflict' },
       h('div', { class: 'conflict-title' }, F.pathLabel(doc, c.path, viewer)),
       h('div', { class: 'conflict-cols' }, theirs, mine),

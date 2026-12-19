@@ -1,6 +1,6 @@
 # Starts server mode on this computer in one console: the data API (VersionTracker.Api) and the page's web host (VersionTracker.Web), with the web host's two origins in the API's AllowedOrigins; opens the page in Chrome once both answer. Ctrl+C stops both.
 # Usage:  powershell -ExecutionPolicy Bypass -File server/start-local.ps1 -DataFolder <folder> [-ApiPort 5080] [-WebPort 5081] [-NoBrowser]
-# The data folder is required (no default). Do not point it at real data before the owner's phase-D check (docs/SERVER_PLAN.md section 7).
+# The data folder is required (no default). Run one server per shared data folder: several local servers on the same folder do not lock each other (docs/SERVER_PLAN.md section 13).
 param(
     [string]$DataFolder = '',
     [int]$ApiPort = 5080,
