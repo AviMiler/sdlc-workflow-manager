@@ -13,6 +13,7 @@ using VersionTracker.Mcp.Protocol;
 using VersionTracker.Mcp.Tools;
 using VersionTracker.Mcp.Tools.Read;
 using VersionTracker.Mcp.Tools.Templates;
+using VersionTracker.Mcp.Tools.Versions;
 
 namespace VersionTracker.Mcp
 {
@@ -30,7 +31,7 @@ namespace VersionTracker.Mcp
         }
 
         /// <summary>Every tool in listing order (static list, docs/MCP_PLAN.md §14 ד).</summary>
-        public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).ToArray();
+        public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).Concat(VersionCreateTools.All()).Concat(TeamTools.All()).Concat(PullTools.All()).ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>
         public static double SecureRandom()

@@ -133,7 +133,7 @@ namespace VersionTracker.Mcp.Tools.Read
             return Task.FromResult(Ok(("users", users)));
         }
 
-        private static int CompareHebrew(string a, string b)
+        internal static int CompareHebrew(string a, string b)
         {
             try
             {

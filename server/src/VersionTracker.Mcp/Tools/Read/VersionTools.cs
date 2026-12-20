@@ -71,7 +71,8 @@ namespace VersionTracker.Mcp.Tools.Read
             ("needsAttention", DashboardRows.NeedsAttention(r, now)), ("alerts", r.Get("alertList")), ("unstaffedPositions", r.Get("unstaffedPositions")),
             ("teamDamaged", r.Get("teamDamaged")), ("mine", r.Get("isMine")));
 
-        private static string VersionFile(ToolContext ctx)
+        /// <summary>The 'file' argument of a live version tool: a version file name (a leading 'versions/' is accepted).</summary>
+        internal static string VersionFile(ToolContext ctx)
         {
             string file = ctx.Args.String("file").Trim();
             if (file.StartsWith("versions/", StringComparison.Ordinal)) file = file.Substring("versions/".Length);
@@ -79,7 +80,8 @@ namespace VersionTracker.Mcp.Tools.Read
             return file;
         }
 
-        private static JsObject RequireVersion(JsObject doc, string path)
+        /// <summary>The document when it has the shape of a version, else a 'failed' result (the file is not changed).</summary>
+        internal static JsObject RequireVersion(JsObject doc, string path)
         {
             if (!DashboardRows.IsVersionDoc(doc)) throw new ToolFailure("failed", "The file is not a version document of the expected shape; it is not changed.", Js.Obj(("path", path)));
             return doc;

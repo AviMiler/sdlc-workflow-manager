@@ -106,7 +106,8 @@ namespace VersionTracker.Mcp.Tools.Templates
             }
         }
 
-        private static JsArray Conflicts(JsValue? list) => new JsArray((list as JsArray ?? new JsArray()).Items.Select(c => (JsValue)Js.Obj(
+        /// <summary>The save result's conflicts in the tool shape (path, yours, current, by, at, note).</summary>
+        internal static JsArray Conflicts(JsValue? list) => new JsArray((list as JsArray ?? new JsArray()).Items.Select(c => (JsValue)Js.Obj(
             ("path", Js.Get(c, "path")), ("yours", Js.Get(c, "mine")), ("yourRev", Js.Get(c, "baseRev")), ("current", Js.Get(c, "theirs")), ("currentRev", Js.Get(c, "theirRev")),
             ("by", Js.Get(c, "by")), ("at", Js.Get(c, "at")), ("note", Js.Get(c, "note")), ("containerGone", Js.Get(c, "orphan")))));
     }

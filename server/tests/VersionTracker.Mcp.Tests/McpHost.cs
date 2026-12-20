@@ -64,6 +64,35 @@ namespace VersionTracker.Mcp.Tests
             Dispatcher = Program.BuildDispatcher(new McpOptions { ApiUrl = apiUrl ?? BaseUrl, User = user }, client, _ => { }, () => T0, seeded.NextDouble);
         }
 
+        /// <summary>Acts as another user through an API that runs beforeCall(method, body) before each call (a competing writer in the gap between a tool's read and its save).</summary>
+        public void ActAsRacing(string user, Func<string, JsObject, Task> beforeCall)
+        {
+            client?.Dispose();
+            client = new ApiClient(BaseUrl, user);
+            var seeded = new Random(seed);
+            Dispatcher = Program.BuildDispatcher(new McpOptions { ApiUrl = BaseUrl, User = user }, new RacingApi(client, beforeCall), _ => { }, () => T0, seeded.NextDouble);
+        }
+
+        private sealed class RacingApi : IApi
+        {
+            private readonly IApi inner;
+            private readonly Func<string, JsObject, Task> before;
+
+            public RacingApi(IApi inner, Func<string, JsObject, Task> before)
+            {
+                this.inner = inner;
+                this.before = before;
+            }
+
+            public string BaseUrl => inner.BaseUrl;
+
+            public async Task<JsValue> CallAsync(string method, JsObject body)
+            {
+                await before(method, body);
+                return await inner.CallAsync(method, body);
+            }
+        }
+
         public void WriteFile(string relative, JsValue doc)
         {
             string path = Path.Combine(Data, relative);

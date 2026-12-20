@@ -14,8 +14,9 @@ namespace VersionTracker.Mcp.Tools.Read
     {
         private readonly Dictionary<string, JsObject> riskRules;
 
-        private VersionWorld(JsObject? settings, JsObject usersDoc, JsObject user, string enforcement, Dictionary<string, JsObject> riskRules)
+        private VersionWorld(JsObject? settings, JsObject usersDoc, JsObject user, string enforcement, Dictionary<string, JsObject> riskRules, JsObject? permissions)
         {
+            Permissions = permissions;
             Settings = settings;
             UsersDoc = usersDoc;
             User = user;
@@ -35,8 +36,19 @@ namespace VersionTracker.Mcp.Tools.Read
         /// <summary>The acting user's id.</summary>
         public string UserId => Js.AsString(User.Get("id"))!;
 
+        /// <summary>config/permissions.json when readable (else null).</summary>
+        public JsObject? Permissions { get; }
+
         /// <summary>on / off / locked.</summary>
         public string Enforcement { get; }
+
+        /// <summary>Settings, users and the enforcement mode only (no templates read: names and owners, not risk rules).</summary>
+        public static async Task<VersionWorld> LoadBasicAsync(ToolContext ctx)
+        {
+            JsObject? settings = await DataReader.SettingsAsync(ctx.Api).ConfigureAwait(false);
+            ReadDoc perms = await DataReader.ReadAsync(ctx.Api, DataReader.PermissionsPath).ConfigureAwait(false);
+            return new VersionWorld(settings, ctx.Gate.UsersDoc!, ctx.Gate.User!, PermissionRules.EnforcementOf(perms.Doc, perms.State), new Dictionary<string, JsObject>(System.StringComparer.Ordinal), perms.Doc);
+        }
 
         /// <summary>Reads settings, the templates' risk rules and the enforcement mode.</summary>
         public static async Task<VersionWorld> LoadAsync(ToolContext ctx)
@@ -48,7 +60,7 @@ namespace VersionTracker.Mcp.Tools.Read
             {
                 if (e.State == "ok" && e.Doc?.Get("id") is JsString id && e.File == id.Value + ".json") rules[id.Value] = RiskRules.OfTemplate(e.Doc);
             }
-            return new VersionWorld(settings, ctx.Gate.UsersDoc!, ctx.Gate.User!, PermissionRules.EnforcementOf(perms.Doc, perms.State), rules);
+            return new VersionWorld(settings, ctx.Gate.UsersDoc!, ctx.Gate.User!, PermissionRules.EnforcementOf(perms.Doc, perms.State), rules, perms.Doc);
         }
 
         private static JsValue? NameIn(JsValue? listHolder, JsValue? id)

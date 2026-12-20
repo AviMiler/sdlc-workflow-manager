@@ -19,5 +19,6 @@
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <None Include="..\parity\*.json" LinkBase="parity" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\parity\mcp-golden\*.json" LinkBase="parity\mcp-golden" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\parity\mcp-golden\versions\*.json" LinkBase="parity\mcp-golden\versions" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

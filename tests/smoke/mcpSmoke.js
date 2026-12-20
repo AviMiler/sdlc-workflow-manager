@@ -1,4 +1,4 @@
-// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks. Usage: node tests/smoke/mcpSmoke.js
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template. Usage: node tests/smoke/mcpSmoke.js
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -12,6 +12,7 @@ const TEAM = require('../../js/core/team.js');
 const VERSIONS = require('../../js/model/versions.js');
 const DASH = require('../../js/model/dashboard.js');
 const TEMPLATES = require('../../js/model/templates.js');
+const VA = require('../../js/model/versionAccess.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = path.join(ROOT, 'server');
@@ -58,7 +59,7 @@ async function main() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'vt-mcp-smoke-'));
   fs.mkdirSync(path.join(data, 'config'));
   fs.writeFileSync(path.join(data, 'config', 'users.json'), JSON.stringify({ schemaVersion: 1, users: { usr_smoke001: el({ name: 'בדיקה', nationalId: '123456782', roles: ['qa'], hidden: false }) } }, null, 2));
-  fs.writeFileSync(path.join(data, 'config', 'settings.json'), JSON.stringify({ schemaVersion: 1, products: el({ list: [] }), tags: el({ list: [] }), roles: el({ list: [{ id: 'qa', name: 'QA' }, { id: 'dev', name: 'פיתוח' }] }), archiveAfterDays: 30, refreshSeconds: 30 }, null, 2));
+  fs.writeFileSync(path.join(data, 'config', 'settings.json'), JSON.stringify({ schemaVersion: 1, products: el({ list: [{ id: 'prd_smoke001', name: 'עשן' }] }), tags: el({ list: [] }), roles: el({ list: [{ id: 'qa', name: 'QA' }, { id: 'dev', name: 'פיתוח' }] }), archiveAfterDays: 30, refreshSeconds: 30 }, null, 2));
   const port = await freePort();
   const apiUrl = 'http://127.0.0.1:' + port;
   let apiLog = '';
@@ -86,7 +87,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 33);
+      assert.strictEqual(list.result.tools.length, 41);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -142,9 +143,66 @@ async function main() {
       assert.strictEqual(tasks.count, expected.length, JSON.stringify(tasks));
     });
 
+    let newFile;
+    await check('create_version with a team writes a version the page model reads and builds the same', async () => {
+      const opts = (await rpc.tool('get_version_create_options', { templateId })).structuredContent;
+      assert.deepStrictEqual(opts.systems.map((x) => x.id), ['prd_smoke001']);
+      assert.deepStrictEqual(opts.template.positions.map((x) => x.id).sort(), ['dev', 'qa']);
+      const dry = await rpc.tool('create_version', { productId: 'prd_smoke001', templateId, name: 'מ-MCP', versionNumber: '2.0', plannedRelease: '2026-12-30', team: { qa: ['usr_smoke001'] }, dry_run: true });
+      assert.strictEqual(dry.structuredContent.status, 'dry-run', JSON.stringify(dry.structuredContent));
+      assert.ok(!fs.existsSync(path.join(data, 'versions', dry.structuredContent.file)));
+      const r = await rpc.tool('create_version', { productId: 'prd_smoke001', templateId, name: 'מ-MCP', versionNumber: '2.0', plannedRelease: '2026-12-30', team: { qa: ['usr_smoke001'] } });
+      assert.strictEqual(r.structuredContent.status, 'created', JSON.stringify(r.structuredContent));
+      newFile = r.structuredContent.file;
+      const doc = JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      assert.deepStrictEqual(TEAM.unstaffedPositions(doc), ['dev']);
+      const tpl = JSON.parse(fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8'));
+      const page = VERSIONS.createVersionFromTemplate(tpl, { name: 'מ-MCP', versionNumber: '2.0', productId: 'prd_smoke001', tags: [], plannedRelease: '2026-12-30', jiraLink: '', notes: '' }, { id: 'usr_smoke001', name: 'בדיקה' }, doc.origin.createdAt, { picks: { qa: ['usr_smoke001'] } });
+      page.id = doc.id;
+      assert.deepStrictEqual(doc, page);
+      const dup = await rpc.tool('create_version', { productId: 'prd_smoke001', templateId, name: 'שוב', versionNumber: '2.0' });
+      assert.strictEqual(dup.structuredContent.status, 'duplicate');
+      assert.strictEqual(dup.structuredContent.file, newFile);
+    });
+
+    await check('team tools: unassign, assign (own id) and a manager, as the page reads them', async () => {
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, Object.assign({ file: newFile }, args))).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      await call('unassign_team', { positionId: 'qa', userId: 'usr_smoke001' }, 'saved');
+      assert.deepStrictEqual(TEAM.unstaffedPositions(JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'))).sort(), ['dev', 'qa']);
+      await call('assign_team', { positionId: 'qa', userIds: ['usr_smoke001'] }, 'saved');
+      await call('assign_team', { positionId: 'qa', userIds: ['usr_smoke001'] }, 'unchanged');
+      await call('assign_team', { positionId: 'dev', userIds: ['usr_smoke001'] }, 'invalid');
+      await call('remove_version_manager', { userId: 'usr_smoke001' }, 'saved');
+      await call('add_version_manager', { userId: 'usr_smoke001' }, 'saved');
+      const doc = JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      assert.deepStrictEqual(TEAM.teamIndex(doc).byPosition, { qa: ['usr_smoke001'] });
+      assert.deepStrictEqual(VA.managersOf(doc), ['usr_smoke001']);
+    });
+
+    await check('pull_from_template after a field is added to the template', async () => {
+      const t = (await rpc.tool('get_template', { templateId })).structuredContent.template;
+      const added = await rpc.tool('add_field', { templateId, stageId: t.stages[0].id, type: 'text', label: 'שדה חדש', performers: ['dev'] });
+      assert.strictEqual(added.structuredContent.status, 'saved', JSON.stringify(added.structuredContent));
+      const diff = (await rpc.tool('get_pull_diff', { file: newFile })).structuredContent;
+      assert.deepStrictEqual(diff.newFields.map((f) => f.id), [added.structuredContent.fieldId]);
+      assert.strictEqual((await rpc.tool('pull_from_template', { file: newFile })).structuredContent.status, 'invalid');
+      const dry = await rpc.tool('pull_from_template', { file: newFile, itemIds: [added.structuredContent.fieldId], dry_run: true });
+      assert.strictEqual(dry.structuredContent.status, 'dry-run');
+      const before = fs.readFileSync(path.join(data, 'versions', newFile), 'utf8');
+      assert.strictEqual((await rpc.tool('pull_from_template', { file: newFile, itemIds: [added.structuredContent.fieldId] })).structuredContent.status, 'saved');
+      assert.notStrictEqual(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'), before);
+      const doc = JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const tpl = JSON.parse(fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8'));
+      assert.strictEqual(VERSIONS.pullDiff(doc, tpl).isEmpty, true);
+      assert.deepStrictEqual(TEAM.itemsWithoutPerformers(doc), []);
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+    });
+
     await check('the API logged the MCP write', async () => {
       await sleep(300);
       assert.match(apiLog, /mcp write: user=usr_smoke001 method=createDocument path=templates\/tpl_[a-z0-9]{8}\.json outcome=created/);
+      assert.match(apiLog, /mcp write: user=usr_smoke001 method=createDocument path=versions\/prd_smoke001__2\.0__[a-z0-9]{4}\.json outcome=created/);
     });
   } finally {
     if (mcp) { mcp.stdin.end(); mcp.kill(); }

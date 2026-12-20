@@ -44,10 +44,13 @@ namespace VersionTracker.Mcp.Tests
             "create_template", "clone_template",
             "update_template", "set_template_hidden", "set_template_rules", "set_template_risk_rule", "set_template_components",
             "add_stage", "update_stage", "set_stage_hidden", "move_stage", "duplicate_stage",
-            "add_field", "update_field", "set_field_hidden", "move_field", "duplicate_field", "delete_template_stage", "delete_template_field"
+            "add_field", "update_field", "set_field_hidden", "move_field", "duplicate_field", "delete_template_stage", "delete_template_field",
+            "get_version_create_options", "create_version", "assign_team", "unassign_team", "add_version_manager", "remove_version_manager", "get_pull_diff", "pull_from_template"
         };
 
         private const int ReadToolCount = 14;
+
+        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff" }).ToArray();
 
         private static McpDispatcher Dispatcher(FakeApi api, string user = "usr_test0001") =>
             Program.BuildDispatcher(new McpOptions { User = user }, api, _ => { }, () => McpHost.T0, null);
@@ -80,10 +83,10 @@ namespace VersionTracker.Mcp.Tests
             {
                 string name = Js.AsString(Js.Get(t, "name"))!;
                 JsValue? ann = Js.Get(t, "annotations");
-                Assert.Equal(ExpectedTools.Take(ReadToolCount).Contains(name), Js.Truthy(Js.Get(ann, "readOnlyHint")));
+                Assert.Equal(ReadOnlyTools.Contains(name), Js.Truthy(Js.Get(ann, "readOnlyHint")));
                 Assert.Equal(name.StartsWith("delete_", StringComparison.Ordinal), Js.Truthy(Js.Get(ann, "destructiveHint")));
                 Assert.Equal("object", Js.AsString(Js.Get(Js.Get(t, "inputSchema"), "type")));
-                if (!ExpectedTools.Take(ReadToolCount).Contains(name)) Assert.True(Js.HasOwn(Js.Get(Js.Get(t, "inputSchema"), "properties"), "dry_run"), name + " has no dry_run");
+                if (!ReadOnlyTools.Contains(name)) Assert.True(Js.HasOwn(Js.Get(Js.Get(t, "inputSchema"), "properties"), "dry_run"), name + " has no dry_run");
             }
             Assert.DoesNotContain(tools, t => (Js.AsString(Js.Get(t, "name")) ?? "").Contains("permission"));
         }
