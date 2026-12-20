@@ -1,4 +1,4 @@
-// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template; stage 3: get_field, set_field_value (dry_run, saved, stale rev), the dependency lock, set_approval, set_vote and add_list_row, read back by the page model. Usage: node tests/smoke/mcpSmoke.js
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template; stage 3: get_field, set_field_value (dry_run, saved, stale rev), the dependency lock, set_approval, set_vote and add_list_row, read back by the page model. stage 4b: the structure tools (add a stage and fields, edit, hide, move, duplicate; a removed saved option stays hidden), checked on the file with the page's schema and team rules. Usage: node tests/smoke/mcpSmoke.js
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -90,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 59);
+      assert.strictEqual(list.result.tools.length, 70);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -288,6 +288,32 @@ async function main() {
       assert.deepStrictEqual([doc.meta.name.value, doc.meta.notes.value, COMPUTE.stageTarget(doc.stages[0]), doc.rules.releaseGate], ['שם חדש', 'הערה', '2027-01-10', 'enforce']);
       const blocked = await rpc.tool('release_version', { file: newFile, confirm: true });
       assert.strictEqual(blocked.structuredContent.status, RULES.releaseGate(doc).allowed ? 'saved' : 'gate-blocked', JSON.stringify(blocked.structuredContent)); // the page's own gate says which
+    });
+
+    await check('structure tools: add a stage and fields, edit, hide, move and duplicate, as the page reads them', async () => {
+      const read = () => JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, Object.assign({ file: newFile }, args))).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const first = (await call('get_version_structure', {}, 'ok')).stages[0];
+      const dry = await call('add_version_stage', { title: 'שלב חדש', dry_run: true }, 'dry-run');
+      assert.ok(!read().stages.some((s) => s.def.title === 'שלב חדש') && dry);
+      const stage = await call('add_version_stage', { title: 'שלב חדש', dependsOn: [{ stageId: first.id, mode: 'warn' }] }, 'saved');
+      const field = await call('add_version_field', { stageId: stage.stageId, type: 'select', label: 'סביבה', performers: ['qa'], config: { options: [{ label: 'א' }, { label: 'ב' }] } }, 'saved');
+      await call('add_version_field', { stageId: stage.stageId, type: 'text', label: 'ללא מבצעים' }, 'invalid'); // performers are mandatory
+      const seen = (await call('get_version_structure', {}, 'ok')).stages.find((s) => s.id === stage.stageId).fields[0];
+      const opts = seen.config.options;
+      await call('update_version_field', { fieldId: field.fieldId, defRev: seen.defRev, config: { options: [opts[0]] } }, 'saved'); // a saved option is kept hidden, never removed
+      const copy = await call('duplicate_version_field', { fieldId: field.fieldId }, 'saved');
+      await call('set_version_field_hidden', { fieldId: copy.fieldId, rev: 1, hidden: true }, 'saved');
+      await call('move_version_field', { fieldId: field.fieldId, rev: seen.defRev + 1, toStageId: first.id, toIndex: 0 }, 'saved');
+      await call('duplicate_version_stage', { stageId: stage.stageId }, 'saved');
+      const doc = read();
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      assert.deepStrictEqual(TEAM.itemsWithoutPerformers(doc), []);
+      const moved = doc.stages.find((s) => s.id === first.id).items.find((i) => i.id === field.fieldId);
+      assert.ok(moved && moved.value, 'the moved field keeps its value element in the first stage');
+      assert.deepStrictEqual(moved.def.config.options.map((o) => !!o.hidden), [false, true]);
+      assert.ok(doc.stages.find((s) => s.id === stage.stageId).items.find((i) => i.id === copy.fieldId).def.hidden);
+      assert.ok(doc.stages.some((s) => s.def.title === 'שלב חדש (עותק)'));
     });
 
     await check('the API logged the MCP write', async () => {

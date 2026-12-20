@@ -26,6 +26,7 @@ namespace VersionTracker.Mcp.Tests
         private ApiClient? client;
         private int nextId;
         private int seed;
+        private string actingUser = "usr_dana0001";
 
         public string Data { get; } = Path.Combine(Path.GetTempPath(), "vt-mcp-" + Guid.NewGuid().ToString("N"));
 
@@ -58,10 +59,18 @@ namespace VersionTracker.Mcp.Tests
         /// <summary>Points the dispatcher at another user (a fresh client, same API).</summary>
         public void ActAs(string user, string? apiUrl = null)
         {
+            actingUser = user;
             client?.Dispose();
             client = new ApiClient(apiUrl ?? BaseUrl, user);
             var seeded = new Random(seed); // fixed ids for the golden files
             Dispatcher = Program.BuildDispatcher(new McpOptions { ApiUrl = apiUrl ?? BaseUrl, User = user }, client, _ => { }, () => T0, seeded.NextDouble);
+        }
+
+        /// <summary>A new id seed for the same user (a world built with one seed would hand out the same ids again after ActAs).</summary>
+        public void Reseed(int newSeed)
+        {
+            seed = newSeed;
+            ActAs(actingUser);
         }
 
         /// <summary>Acts as another user through an API that runs beforeCall(method, body) before each call (a competing writer in the gap between a tool's read and its save).</summary>

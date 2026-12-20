@@ -64,7 +64,7 @@ namespace VersionTracker.Mcp.Presentation
                 ("fields", new JsArray(StructureOps.ItemsOf(s).Select(i => (JsValue)Field(i)))));
         }
 
-        private static JsObject Field(JsValue i)
+        internal static JsObject Field(JsValue i)
         {
             JsValue? def = Js.Get(i, "def");
             JsValue? access = Js.Get(i, "access");

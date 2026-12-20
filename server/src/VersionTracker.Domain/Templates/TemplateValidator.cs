@@ -1,4 +1,4 @@
-// Whole-template validation before an agent save (docs/MCP_PLAN.md §7): shape and ids, name, rules, risk rule, stages, field definitions and configs, mandatory performers on existing visible positions, dependencies (no hidden target, no cycle) and the component list. Each problem names the element it belongs to so the caller can block only on the elements it changed.
+// Whole-template (and, through ValidateIds / ValidateStages with exempt positions, version-structure) validation before an agent save (docs/MCP_PLAN.md §7): shape and ids, name, rules, risk rule, stages, field definitions and configs, mandatory performers on existing visible positions, dependencies (no hidden target, no cycle) and the component list. Each problem names the element it belongs to so the caller can block only on the elements it changed.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;
@@ -50,25 +50,7 @@ namespace VersionTracker.Domain.Templates
             if (!Js.IsPlain(doc.Get("rules"))) Add("rules", "rules", "rules element is missing");
             else foreach (string e in FieldConfigRules.ValidateRules(ElementModel.ContentOf(doc.Get("rules")))) Add("rules", "rules", e);
 
-            JsArray stages = doc.Get("stages") as JsArray ?? new JsArray();
-            var stageIds = new HashSet<string>(System.StringComparer.Ordinal);
-            var itemIds = new HashSet<string>(System.StringComparer.Ordinal);
-            foreach (JsValue s in stages.Items)
-            {
-                string sid = Js.ToJsString(Js.Get(s, "id"));
-                string sel = "stage:" + sid + ".def";
-                if (!IdFactory.IsId(sid, "stg")) Add(sel, "stage-id", "stage id must look like stg_xxxxxxxx: " + sid);
-                if (!stageIds.Add(sid)) Add(sel, "duplicate-id", "duplicate stage id: " + sid);
-                JsValue? def = Js.Get(s, "def");
-                if (Js.Trim(Js.ToJsString(Js.Or(Js.Get(def, "title"), ""))) == "") Add(sel, "stage-title", "יש להזין שם לשלב");
-                if (Js.Get(def, "order") is not JsNumber) Add(sel, "order", "order must be a number");
-                foreach (JsValue i in Js.Get(s, "items") is JsArray items ? items.Items : Enumerable.Empty<JsValue>())
-                {
-                    string iid = Js.ToJsString(Js.Get(i, "id"));
-                    if (!IdFactory.IsId(iid, "itm")) Add("item:" + iid + ".def", "field-id", "field id must look like itm_xxxxxxxx: " + iid);
-                    if (!itemIds.Add(iid)) Add("item:" + iid + ".def", "duplicate-id", "duplicate field id: " + iid);
-                }
-            }
+            HashSet<string> stageIds = ValidateIds(doc, Add);
 
             JsValue? risk = doc.Get("riskRule");
             if (risk is not null)
@@ -82,24 +64,7 @@ namespace VersionTracker.Domain.Templates
                 }
             }
 
-            foreach (JsValue s in stages.Items)
-            {
-                string sid = Js.ToJsString(Js.Get(s, "id"));
-                string sel = "stage:" + sid + ".def";
-                JsValue? def = Js.Get(s, "def");
-                if (Js.Get(def, "dependsOn") is not JsArray sdeps) Add(sel, "dependency", "dependsOn must be an array");
-                else
-                {
-                    HashSet<string> allowed = new HashSet<string>(StructureOps.StageCandidates(doc, sid).Select(c => c.Id), System.StringComparer.Ordinal);
-                    foreach (JsValue d in sdeps.Items)
-                    {
-                        string target = Js.ToJsString(Js.Get(d, "stageId"));
-                        if (!(Js.Get(d, "mode") is JsString m && FieldConfigRules.DependencyModes.Contains(m.Value))) Add(sel, "dependency-mode", "dependency mode must be block or warn");
-                        if (!allowed.Contains(target)) Add(sel, "dependency", "stage dependency must name another visible stage without a cycle: " + target);
-                    }
-                }
-                foreach (JsValue i in Js.Get(s, "items") is JsArray items ? items.Items : Enumerable.Empty<JsValue>()) ValidateItem(doc, i, positions, Add);
-            }
+            ValidateStages(doc, positions, null, Add);
 
             JsObject visibleComponents = Components.VersionComponents.VisibleContent(doc);
             int forms = 0;
@@ -113,7 +78,55 @@ namespace VersionTracker.Domain.Templates
             return problems;
         }
 
-        private static void ValidateItem(JsObject doc, JsValue item, IReadOnlyDictionary<string, bool> positions, System.Action<string, string, string> add)
+
+        /// <summary>The ids of every stage and field: right shape and unique. Returns the stage ids.</summary>
+        internal static HashSet<string> ValidateIds(JsObject doc, System.Action<string, string, string> add)
+        {
+            var stageIds = new HashSet<string>(System.StringComparer.Ordinal);
+            var itemIds = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (JsValue s in doc.Get("stages") is JsArray stages ? stages.Items : Enumerable.Empty<JsValue>())
+            {
+                string sid = Js.ToJsString(Js.Get(s, "id"));
+                string sel = "stage:" + sid + ".def";
+                if (!IdFactory.IsId(sid, "stg")) add(sel, "stage-id", "stage id must look like stg_xxxxxxxx: " + sid);
+                if (!stageIds.Add(sid)) add(sel, "duplicate-id", "duplicate stage id: " + sid);
+                JsValue? def = Js.Get(s, "def");
+                if (Js.Trim(Js.ToJsString(Js.Or(Js.Get(def, "title"), ""))) == "") add(sel, "stage-title", "יש להזין שם לשלב");
+                if (Js.Get(def, "order") is not JsNumber) add(sel, "order", "order must be a number");
+                foreach (JsValue i in Js.Get(s, "items") is JsArray items ? items.Items : Enumerable.Empty<JsValue>())
+                {
+                    string iid = Js.ToJsString(Js.Get(i, "id"));
+                    if (!IdFactory.IsId(iid, "itm")) add("item:" + iid + ".def", "field-id", "field id must look like itm_xxxxxxxx: " + iid);
+                    if (!itemIds.Add(iid)) add("item:" + iid + ".def", "duplicate-id", "duplicate field id: " + iid);
+                }
+            }
+            return stageIds;
+        }
+
+        /// <summary>Stage dependencies and every field of every stage. exempt(itemId) = positions already on the saved field (exempt from the existence check), or null.</summary>
+        internal static void ValidateStages(JsObject doc, IReadOnlyDictionary<string, bool> positions, System.Func<string, ISet<string>?>? exempt, System.Action<string, string, string> add)
+        {
+            foreach (JsValue s in doc.Get("stages") is JsArray stages ? stages.Items : Enumerable.Empty<JsValue>())
+            {
+                string sid = Js.ToJsString(Js.Get(s, "id"));
+                string sel = "stage:" + sid + ".def";
+                JsValue? def = Js.Get(s, "def");
+                if (Js.Get(def, "dependsOn") is not JsArray sdeps) add(sel, "dependency", "dependsOn must be an array");
+                else
+                {
+                    HashSet<string> allowed = new HashSet<string>(StructureOps.StageCandidates(doc, sid).Select(c => c.Id), System.StringComparer.Ordinal);
+                    foreach (JsValue d in sdeps.Items)
+                    {
+                        string target = Js.ToJsString(Js.Get(d, "stageId"));
+                        if (!(Js.Get(d, "mode") is JsString m && FieldConfigRules.DependencyModes.Contains(m.Value))) add(sel, "dependency-mode", "dependency mode must be block or warn");
+                        if (!allowed.Contains(target)) add(sel, "dependency", "stage dependency must name another visible stage without a cycle: " + target);
+                    }
+                }
+                foreach (JsValue i in Js.Get(s, "items") is JsArray items ? items.Items : Enumerable.Empty<JsValue>()) ValidateItem(doc, i, positions, exempt?.Invoke(Js.ToJsString(Js.Get(i, "id"))), add);
+            }
+        }
+
+        private static void ValidateItem(JsObject doc, JsValue item, IReadOnlyDictionary<string, bool> positions, ISet<string>? exempt, System.Action<string, string, string> add)
         {
             string iid = Js.ToJsString(Js.Get(item, "id"));
             string del = "item:" + iid + ".def";
@@ -144,6 +157,7 @@ namespace VersionTracker.Domain.Templates
                         foreach (JsValue p in list.Items)
                         {
                             string pid = Js.ToJsString(p);
+                            if (exempt is not null && exempt.Contains(pid)) continue;
                             if (!positions.TryGetValue(pid, out bool hidden)) add(ael, "unknown-position", "position does not exist in the settings: " + pid);
                             else if (hidden) add(ael, "hidden-position", "position is hidden in the settings: " + pid);
                         }

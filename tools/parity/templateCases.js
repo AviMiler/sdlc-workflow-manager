@@ -13,6 +13,7 @@ const ST = require(path.join(ROOT, 'js/model/structure.js'));
 const S = require(path.join(ROOT, 'js/core/session.js'));
 const E = require(path.join(ROOT, 'js/core/elements.js'));
 const C = require(path.join(ROOT, 'js/model/compute.js'));
+const V = require(path.join(ROOT, 'js/model/versions.js'));
 const { DANA, T0, T1, makeVersionDoc } = require(path.join(ROOT, 'tests/helpers/fixtures.js'));
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -138,6 +139,19 @@ function sampleTemplate() {
   return tpl;
 }
 
+
+/** A live version made by the JS builder from the sample template (origins, empty values, rules), then lived in: a value, a target date, a hidden stage and a hidden field, a team entry. */
+function richVersion(sample) {
+  const doc = V.createVersionFromTemplate(clone(sample), { name: 'גבייה 4.2', versionNumber: '4.2.0', productId: 'prd_a1b2c3d4', plannedRelease: '2026-12-20' }, DANA, T0, { rng: () => 0.123456, picks: { dev: ['usr_eli00001'], qa: ['usr_dana0001'] } });
+  doc.id = 'ver_rich0001';
+  const stages = doc.stages.slice().sort((a, b) => a.def.order - b.def.order);
+  stages[0].def.targetDate = '2026-12-30';
+  const withValue = stages.reduce((all, st) => all.concat(st.items), []).filter((i) => i.value);
+  withValue[0].value.data = { text: 'main' };
+  withValue[0].value.rev = 3;
+  return doc;
+}
+
 function builderCases(docs) {
   const out = [];
   [{ name: 'x' }, { name: 'y', description: 'd' }, {}].forEach((props, k) => out.push(Object.assign({ fn: 'newTemplate', props }, seeded(100 + k, (rng) => T.newTemplate(props, DANA, T0, { rng })))));
@@ -232,11 +246,38 @@ function opCases(docs) {
   const vsteps = [{ op: 'addField', args: { stageId: vs.id, type: 'text', props: { label: 'x', access: { performers: ['qa'] } } } }, { op: 'deleteField', args: { id: vs.items[0].id } },
     { op: 'remove', args: { path: 'stage:' + vs.id } }, { op: 'duplicateStage', args: { id: vs.id } }];
   out.push(Object.assign({ fn: 'ops', docName: 'version', steps: vsteps }, runOps(clone(v), vsteps, 950)));
+
+  // a lived-in version: the same operations (new fields get a value, copies carry no origin or value, deletion is refused, hidden things stay)
+  const rv = docs.versionRich;
+  const byTitle = (t) => rv.stages.find((x) => x.def.title === t);
+  const plan = byTitle('תכנון');
+  const dev = byTitle('פיתוח');
+  const hid = byTitle('מוסתר');
+  const itemOf = (st, label) => st.items.find((x) => x.def.label === label);
+  const branch = itemOf(plan, 'ענף');
+  const approve = itemOf(plan, 'אישור');
+  const table = itemOf(dev, 'טבלה');
+  const select = itemOf(dev, 'בחירה');
+  const rvScripts = [
+    [{ op: 'addStage', args: { props: { title: 'שלב חדש בגירסה', dependsOn: [{ stageId: plan.id, mode: 'block' }] } } }],
+    [{ op: 'addField', args: { stageId: plan.id, type: 'text', props: { label: 'שדה חדש', access: { performers: ['qa'] } } } }, { op: 'addField', args: { stageId: plan.id, type: 'heading', props: { label: '', config: { text: 't' } } } }],
+    [{ op: 'patchDef', args: { kind: 'item', id: branch.id, partial: { label: 'ענף ראשי', requirement: 'block' } } }, { op: 'patchDef', args: { kind: 'stage', id: plan.id, partial: { title: 'תכנון מעודכן' } } }],
+    [{ op: 'set', args: { path: 'item:' + branch.id + '.access', content: { performers: 'all' } } }],
+    [{ op: 'setHidden', args: { kind: 'item', id: branch.id, hidden: true } }, { op: 'setHidden', args: { kind: 'stage', id: dev.id, hidden: true } }, { op: 'setHidden', args: { kind: 'stage', id: hid.id, hidden: false } }],
+    [{ op: 'moveFieldToStage', args: { id: branch.id, stageId: dev.id, index: 1 } }, { op: 'moveFieldToStage', args: { id: select.id, stageId: plan.id, index: 0 } }],
+    [{ op: 'moveStageTo', args: { id: dev.id, index: 0 } }, { op: 'moveStageTo', args: { id: hid.id, index: 1 } }],
+    [{ op: 'duplicateField', args: { id: branch.id } }, { op: 'duplicateField', args: { id: approve.id } }, { op: 'duplicateField', args: { id: table.id } }],
+    [{ op: 'duplicateStage', args: { id: plan.id } }, { op: 'duplicateStage', args: { id: dev.id } }],
+    [{ op: 'deleteField', args: { id: branch.id } }, { op: 'deleteStage', args: { id: plan.id } }, { op: 'remove', args: { path: 'item:' + branch.id } }, { op: 'remove', args: { path: 'stage:' + plan.id } }],
+    [{ op: 'stageCandidates', args: { id: plan.id } }, { op: 'stageCandidates', args: { id: dev.id } }, { op: 'itemCandidates', args: { id: branch.id } }, { op: 'itemCandidates', args: { id: select.id } }, { op: 'itemCandidates', args: { id: table.id } }]
+  ];
+  rvScripts.forEach((steps, k) => out.push(Object.assign({ fn: 'ops', docName: 'versionRich', steps }, runOps(clone(rv), steps, 1000 + k))));
   return out;
 }
 
 function main() {
-  const docs = { env: { actor: DANA, t0: T0, t1: T1 }, sample: sampleTemplate(), version: makeVersionDoc() };
+  const sample = sampleTemplate();
+  const docs = { env: { actor: DANA, t0: T0, t1: T1 }, sample, version: makeVersionDoc(), versionRich: richVersion(sample) };
   const cases = [].concat(catalogCases(), configCases(), builderCases(docs), opCases(docs));
   const head = '{"generatedBy":' + JSON.stringify('tools/parity/templateCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to fieldTypes/fieldConfig/listTypes/rules/templates/structure/session/compute.riskRuleOrDefault)') + ',\n"docs":' + JSON.stringify(docs);
   fs.writeFileSync(OUT, head + ',\n"cases":[\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]}\n');

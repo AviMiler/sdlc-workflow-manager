@@ -1,4 +1,4 @@
-// Turns agent input into template content: a field's config (defaults or the current config, the given keys over it, missing opt_/ent_/col_ ids assigned, doneOptions by label resolved, then fieldConfig.clean), performers, approval mode, dependencies, rules and risk rules.
+// Turns agent input into template content: a field's config (defaults or the current config, the given keys over it, missing opt_/ent_/col_ ids assigned, doneOptions by label resolved, an optional prepare step such as the version ConfigKeep, then fieldConfig.clean), performers, approval mode, dependencies, rules and risk rules.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,8 +20,8 @@ namespace VersionTracker.Mcp.Tools.Templates
             }
         }
 
-        /// <summary>The config to store: base (current config, or the type's defaults) with the given keys over it, ids completed, cleaned.</summary>
-        public static JsObject Config(string type, JsObject? given, JsValue? current, Func<double> rng)
+        /// <summary>The config to store: base (current config, or the type's defaults) with the given keys over it, ids completed, prepare (when given) applied to the merged config, then cleaned.</summary>
+        public static JsObject Config(string type, JsObject? given, JsValue? current, Func<double> rng, Func<JsObject, JsObject>? prepare = null)
         {
             JsObject cfg = Js.DeepClone(current) as JsObject ?? FieldTypeCatalog.DefaultConfig(type);
             if (given is not null) Js.AssignInto(cfg, Js.DeepClone(given));
@@ -44,7 +44,7 @@ namespace VersionTracker.Mcp.Tools.Templates
                 EnsureIds(columns, "col", rng);
                 foreach (JsValue c in columns.Items) if (Js.IsString(Js.Get(c, "kind"), "select")) EnsureIds(Js.Get(c, "options"), "opt", rng);
             }
-            return FieldConfigRules.Clean(type, cfg);
+            return FieldConfigRules.Clean(type, prepare is null ? cfg : prepare(cfg));
         }
 
         /// <summary>The performers argument as access content {performers}: "all" or a list of strings.</summary>

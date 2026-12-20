@@ -17,11 +17,11 @@ namespace VersionTracker.Mcp.Tools.Templates
         private static readonly (string, JsObject) RevArg = ("rev", Schema.Int("The element's rev from get_template; a different current value returns 'conflict'", 1));
         private static readonly (string, JsObject) ConfirmArg = ("confirm", Schema.Bool("Must be true to delete (permanent); ask the user first. Not needed with dry_run"));
 
-        private static JsObject StageDeps() => Schema.Array("Stages that must be done first: [{stageId, mode: block|warn}] (visible stages, no cycles)", Schema.Object(new[] { ("stageId", Schema.Str("Stage id")), ("mode", Schema.Enum("block or warn", "block", "warn")) }, "stageId", "mode"));
+        internal static JsObject StageDeps() => Schema.Array("Stages that must be done first: [{stageId, mode: block|warn}] (visible stages, no cycles)", Schema.Object(new[] { ("stageId", Schema.Str("Stage id")), ("mode", Schema.Enum("block or warn", "block", "warn")) }, "stageId", "mode"));
 
-        private static JsObject FieldDeps() => Schema.Array("Fields that must be done first: [{itemId, mode: block|warn}] (visible value fields, no cycles)", Schema.Object(new[] { ("itemId", Schema.Str("Field id")), ("mode", Schema.Enum("block or warn", "block", "warn")) }, "itemId", "mode"));
+        internal static JsObject FieldDeps() => Schema.Array("Fields that must be done first: [{itemId, mode: block|warn}] (visible value fields, no cycles)", Schema.Object(new[] { ("itemId", Schema.Str("Field id")), ("mode", Schema.Enum("block or warn", "block", "warn")) }, "itemId", "mode"));
 
-        private static IEnumerable<(string, JsObject)> FieldProps() => new[]
+        internal static IEnumerable<(string, JsObject)> FieldProps() => new[]
         {
             ("label", Schema.Str("Field label (required except heading/info)")),
             ("help", Schema.Str("Help text")),
@@ -59,7 +59,7 @@ namespace VersionTracker.Mcp.Tools.Templates
 
         private static string Tpl(ToolContext c) => c.Args.Id("templateId", "tpl");
 
-        private static void Patch(EditSession s, string path, JsObject partial, string? note)
+        internal static void Patch(EditSession s, string path, JsObject partial, string? note)
         {
             JsObject current = ElementModel.ContentOf(DocumentPaths.GetAt(s.Working, path));
             JsObject next = (JsObject)Js.DeepClone(current)!;

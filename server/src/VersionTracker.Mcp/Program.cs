@@ -31,7 +31,7 @@ namespace VersionTracker.Mcp
         }
 
         /// <summary>Every tool in listing order (static list, docs/MCP_PLAN.md §14 ד).</summary>
-        public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).Concat(VersionCreateTools.All()).Concat(TeamTools.All()).Concat(PullTools.All()).Concat(FieldReadTools.All()).Concat(FieldValueTools.All()).Concat(ListRowTools.All()).Concat(DecisionTools.All()).Concat(LifecycleTools.All()).Concat(DetailsTools.All()).ToArray();
+        public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).Concat(VersionCreateTools.All()).Concat(TeamTools.All()).Concat(PullTools.All()).Concat(FieldReadTools.All()).Concat(FieldValueTools.All()).Concat(ListRowTools.All()).Concat(DecisionTools.All()).Concat(LifecycleTools.All()).Concat(DetailsTools.All()).Concat(StructureReadTools.All()).Concat(StructureStageTools.All()).Concat(StructureFieldTools.All()).ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>
         public static double SecureRandom()
