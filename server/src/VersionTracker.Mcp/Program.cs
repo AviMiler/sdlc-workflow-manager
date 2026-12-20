@@ -30,7 +30,7 @@ namespace VersionTracker.Mcp
         }
 
         /// <summary>Every tool in listing order (static list, docs/MCP_PLAN.md §14 ד).</summary>
-        public static ToolSpec[] AllTools() => ReadTools.All().Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).ToArray();
+        public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>
         public static double SecureRandom()

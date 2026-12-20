@@ -1,4 +1,4 @@
-// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it. Usage: node tests/smoke/mcpSmoke.js
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks. Usage: node tests/smoke/mcpSmoke.js
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -9,6 +9,9 @@ const readline = require('node:readline');
 const { spawn, execFileSync } = require('node:child_process');
 const SCHEMA = require('../../js/core/schema.js');
 const TEAM = require('../../js/core/team.js');
+const VERSIONS = require('../../js/model/versions.js');
+const DASH = require('../../js/model/dashboard.js');
+const TEMPLATES = require('../../js/model/templates.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = path.join(ROOT, 'server');
@@ -83,7 +86,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 28);
+      assert.strictEqual(list.result.tools.length, 33);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -117,6 +120,26 @@ async function main() {
       const dry = await rpc.tool('update_template', { templateId, rev: t.def.rev, name: 'אחר', dry_run: true });
       assert.strictEqual(dry.structuredContent.status, 'dry-run');
       assert.strictEqual(fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8'), before);
+    });
+
+    await check('a version made by the page reads the same through list_versions, get_version and get_my_tasks', async () => {
+      const tpl = JSON.parse(fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8'));
+      const now = new Date().toISOString();
+      const doc = VERSIONS.createVersionFromTemplate(tpl, { name: 'עשן', versionNumber: '1.0', productId: 'prd_smoke001', plannedRelease: now.slice(0, 10) }, { id: 'usr_smoke001', name: 'בדיקה' }, now, { picks: { qa: ['usr_smoke001'] } });
+      const file = 'prd_smoke001__1.0__smk1.json';
+      fs.mkdirSync(path.join(data, 'versions'), { recursive: true });
+      fs.writeFileSync(path.join(data, 'versions', file), JSON.stringify(doc, null, 2));
+      const rule = TEMPLATES.riskRuleOf(tpl);
+      const js = DASH.buildDashboard([{ file, state: 'ok', doc }], { productName: (id) => id, userName: (id) => id, tagName: () => '', riskRule: () => rule }, now).rows[0];
+      const list = (await rpc.tool('list_versions')).structuredContent;
+      assert.strictEqual(list.count, 1, JSON.stringify(list));
+      const row = list.versions[0];
+      assert.deepStrictEqual([row.health, row.progressPercent, row.currentStage, row.unstaffedPositions], [js.health, js.progressPercent, js.currentStage, js.unstaffedPositions]);
+      const v = (await rpc.tool('get_version', { file })).structuredContent.version;
+      assert.strictEqual(v.stages.length, 2);
+      const tasks = (await rpc.tool('get_my_tasks', { scope: 'all' })).structuredContent;
+      const expected = DASH.myTasks([doc], { id: 'usr_smoke001' }, now, { scope: 'all' });
+      assert.strictEqual(tasks.count, expected.length, JSON.stringify(tasks));
     });
 
     await check('the API logged the MCP write', async () => {

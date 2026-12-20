@@ -1,4 +1,4 @@
-// Reads through the API for the tools: one document (classified: ok / missing / corrupt / newer / unreadable), a folder (loadDir entries), and the shared lookups the template tools need (settings positions, the component library).
+// Reads through the API for the tools: one document (classified: ok / missing / corrupt / newer / unreadable), a folder (loadDir entries, list of sub-folders), and the shared lookups the template tools need (settings positions, the component library).
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,8 +14,8 @@ namespace VersionTracker.Mcp.Tools
     /// <summary>A read document: State ('ok', 'missing', 'corrupt', 'newer', 'unreadable') and Doc when ok.</summary>
     public sealed record ReadDoc(string State, JsObject? Doc, string? Error);
 
-    /// <summary>One file of a folder listing.</summary>
-    public sealed record DirEntry(string File, string State, JsObject? Doc);
+    /// <summary>One file of a folder listing (Error: the reason a file could not be read, when given).</summary>
+    public sealed record DirEntry(string File, string State, JsObject? Doc, string? Error = null);
 
     /// <summary>API reads.</summary>
     public static class DataReader
@@ -47,8 +47,23 @@ namespace VersionTracker.Mcp.Tools
         {
             JsValue r = await api.CallAsync("loadDir", Js.Obj(("dir", dir))).ConfigureAwait(false);
             return (Js.Get(r, "entries") as JsArray ?? new JsArray()).Items
-                .Select(e => new DirEntry(Js.AsString(Js.Get(e, "file")) ?? "", Js.AsString(Js.Get(e, "state")) ?? "unreadable", Js.Get(e, "doc") as JsObject))
+                .Select(e => new DirEntry(Js.AsString(Js.Get(e, "file")) ?? "", Js.AsString(Js.Get(e, "state")) ?? "unreadable", Js.Get(e, "doc") as JsObject, Js.AsString(Js.Get(e, "error"))))
                 .ToList();
+        }
+
+        /// <summary>list: the entries of a folder ({name, kind}); a missing folder is empty.</summary>
+        public static async Task<List<(string Name, string Kind)>> ListAsync(IApi api, string dir)
+        {
+            JsValue r;
+            try
+            {
+                r = await api.CallAsync("list", Js.Obj(("dir", dir))).ConfigureAwait(false);
+            }
+            catch (ApiCallException e) when (e.Status == 404)
+            {
+                return new List<(string, string)>();
+            }
+            return (r as JsArray ?? new JsArray()).Items.Select(e => (Js.AsString(Js.Get(e, "name")) ?? "", Js.AsString(Js.Get(e, "kind")) ?? "")).ToList();
         }
 
         /// <summary>The template file of an id.</summary>

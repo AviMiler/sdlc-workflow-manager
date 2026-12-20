@@ -1,11 +1,14 @@
-// Dynamic list fields (port of parts of js/model/listTypes.js): the list types and table column kinds the side-list and component rules check, and for the release gate which rows count (visible, main content filled), when a list field is complete (minRows, every counted row closed for status types) and when its "no content" mark is valid.
+// Dynamic list fields (port of parts of js/model/listTypes.js): the list types and table column kinds the side-list and component rules check, which rows count (visible, main content filled) and their display order, when a list field is complete (minRows, every counted row closed for status types), blocked (an open high risk) or filled, and when its "no content" mark is valid.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Domain.Rules
 {
-    /// <summary>listTypes.complete / noContentValid / countedRows (row order is not needed for counting and is not ported).</summary>
+    /// <summary>One counted row: its id in value.entries, the row element and its data (`el.data || {}`).</summary>
+    public sealed record ListRow(string Id, JsValue Element, JsValue Data);
+
+    /// <summary>listTypes.complete / noContentValid / countedRows (in key order for counting; CountedRows in display order) / blocked / filled / isClosed.</summary>
     public static class ListRows
     {
         private sealed record RowType(string? Main, string? ClosedKey, JsValue? ClosedValue);
@@ -94,6 +97,51 @@ namespace VersionTracker.Domain.Rules
             }
             if (!Types.ContainsKey(type)) return new List<JsValue>();
             return rows.Where(r => HasMain(type, cfg, r)).ToList();
+        }
+
+        /// <summary>countedRows with ids, in display order (rowsOf: a runbook by seq first, then order, then the element's `at`, then id).</summary>
+        public static List<ListRow> CountedRows(JsValue item)
+        {
+            var (type, cfg, entries) = Parts(item);
+            if (!Types.ContainsKey(type)) return new List<ListRow>();
+            var rows = new List<ListRow>();
+            foreach (string id in Js.OwnKeys(entries))
+            {
+                JsValue? el = Js.Get(entries, id);
+                if (!(el is JsObject || el is JsArray)) continue;
+                if (Js.StrictEquals(Js.Get(el, "hidden"), JsBoolean.True)) continue;
+                JsValue data = Js.Or(Js.Get(el, "data"), new JsObject())!;
+                if (HasMain(type, cfg, data)) rows.Add(new ListRow(id, el!, data));
+            }
+            double Seq(ListRow r) => Js.Get(r.Data, "seq") is JsNumber n && !double.IsNaN(n.Value) && !double.IsInfinity(n.Value) ? n.Value : double.PositiveInfinity;
+            double Order(ListRow r) => Js.Get(r.Element, "order") is JsNumber n ? n.Value : 0;
+            JsValue At(ListRow r) => Js.Or(Js.Get(r.Element, "at"), new JsString(""))!;
+            int Compare(ListRow a, ListRow b)
+            {
+                int c = type == "list_runbook" ? JsCompare.Cmp(new JsNumber(Seq(a)), new JsNumber(Seq(b))) : 0;
+                if (c == 0) c = JsCompare.Cmp(new JsNumber(Order(a)), new JsNumber(Order(b)));
+                if (c == 0) c = JsCompare.Cmp(At(a), At(b));
+                if (c == 0) c = string.CompareOrdinal(a.Id, b.Id) < 0 ? -1 : string.CompareOrdinal(a.Id, b.Id) > 0 ? 1 : 0;
+                return c;
+            }
+            return rows.Select((r, i) => (r, i)).OrderBy(x => x.r, Comparer<ListRow>.Create(Compare)).ThenBy(x => x.i).Select(x => x.r).ToList();
+        }
+
+        /// <summary>blocked: a counted row blocks the field (list_risks: open and high).</summary>
+        public static bool Blocked(JsValue item)
+        {
+            if (Parts(item).Type != "list_risks") return false;
+            return CountedRowData(item).Any(d => Js.IsString(Js.Get(d, "status"), "open") && Js.IsString(Js.Get(d, "severity"), "high"));
+        }
+
+        /// <summary>filled: any row is counted.</summary>
+        public static bool Filled(JsValue item) => CountedRowData(item).Count > 0;
+
+        /// <summary>isClosed: the row is closed (checked / done / closed); false for types without a row status.</summary>
+        public static bool IsClosedRow(JsValue? type, JsValue? data)
+        {
+            string t = JsProps.Key(type);
+            return Types.ContainsKey(t) && HasStatus(t) && IsClosed(t, Js.Or(data, new JsObject())!);
         }
 
         private static bool IsClosed(string type, JsValue data)
