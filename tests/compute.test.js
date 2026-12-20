@@ -206,3 +206,11 @@ test('visibleStages is stable for equal or missing order', () => {
   assert.ok(ids.indexOf('s4') < ids.indexOf('s1'));
   assert.deepStrictEqual(ids, ['s4', 's1', 's3', 's2'], 'equal keeps stored order, missing last');
 });
+
+test('lifecycleMoves: the "⋯" menu moves by stored status (SPEC 5.4), old and unknown values are active', () => {
+  const ids = (s) => C.lifecycleMoves(s).map((m) => m.id + '>' + m.to + ':' + m.perm);
+  ['planning', 'development', 'testing', 'ready', 'whatever', undefined].forEach((s) => assert.deepStrictEqual(ids(s), ['release>released:release', 'hold>on_hold:status', 'cancel>cancelled:status'], String(s)));
+  assert.deepStrictEqual(ids('on_hold'), ['resume>planning:status', 'cancel>cancelled:status']);
+  assert.deepStrictEqual(ids('released'), ['reactivate>planning:status']);
+  assert.deepStrictEqual(ids('cancelled'), ['reactivate>planning:status']);
+});

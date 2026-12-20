@@ -44,6 +44,21 @@
     return status === 'on_hold' || status === 'released' || status === 'cancelled' ? status : 'active';
   }
 
+  /**
+   * The lifecycle moves the version page's "⋯" menu offers from a stored status, in menu order (SPEC 5.4): active = release, hold, cancel; on hold = resume, cancel; released or cancelled = back to active.
+   * @param {string} status stored meta.status value
+   * @returns {{id:'release'|'hold'|'resume'|'reactivate'|'cancel', to:string, perm:'release'|'status'}[]} to = the status value the move stores; perm = the permission it needs (version.release / version.status.set)
+   */
+  function lifecycleMoves(status) {
+    const life = lifecycleOf(status);
+    const moves = [];
+    if (life === 'active') {
+      moves.push({ id: 'release', to: 'released', perm: 'release' }, { id: 'hold', to: 'on_hold', perm: 'status' });
+    } else moves.push({ id: life === 'on_hold' ? 'resume' : 'reactivate', to: ACTIVE_VALUE, perm: 'status' });
+    if (life === 'active' || life === 'on_hold') moves.push({ id: 'cancel', to: 'cancelled', perm: 'status' });
+    return moves;
+  }
+
   /** @param {Item} item @returns {boolean} true if the item has a not-relevant mark with a non-blank reason that its def allows; never for a decision counted per position (go/no-go, approval of kind "all"): one position cannot clear the others */
   function hasValidNA(item) {
     if (TEAM.isSlotted(item)) return false;
@@ -262,7 +277,7 @@
   }
 
   const api = {
-    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, stageTarget, isStageOverdue, isCounted,
+    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lifecycleMoves, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, stageTarget, isStageOverdue, isCounted,
     visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
     DEFAULT_RISK_RULE, MAX_SOON_DAYS, MAX_SOON_RULES, isRiskRule, riskRuleOrDefault
   };

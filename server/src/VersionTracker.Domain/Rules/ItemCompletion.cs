@@ -46,7 +46,8 @@ namespace VersionTracker.Domain.Rules
 
         private static bool IsNum(JsValue? n) => n is JsNumber x && !double.IsNaN(x.Value) && !double.IsInfinity(x.Value);
 
-        private static bool HasValidNA(JsValue item)
+        /// <summary>compute.hasValidNA: a not-relevant mark with a non-blank reason that the def allows; never for a field counted per position.</summary>
+        public static bool HasValidNA(JsValue item)
         {
             if (TeamRules.IsSlotted(item)) return false;
             JsValue? value = Js.Get(item, "value");
@@ -55,7 +56,8 @@ namespace VersionTracker.Domain.Rules
             return Js.Truthy(Js.Get(Js.Get(item, "def"), "allowNA"));
         }
 
-        private static bool HasValidNoContent(JsValue item) => ListRows.IsList(Js.Get(Js.Get(item, "def"), "type")) && ListRows.NoContentValid(item);
+        /// <summary>compute.hasValidNoContent: a list field with a valid "no content" mark.</summary>
+        public static bool HasValidNoContent(JsValue item) => ListRows.IsList(Js.Get(Js.Get(item, "def"), "type")) && ListRows.NoContentValid(item);
 
         private static JsValue EntryData(JsValue entries, JsValue? key)
         {

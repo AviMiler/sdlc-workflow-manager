@@ -13,3 +13,6 @@ graphify-out/
 # Source folders under server/ whose names match the runtime-data patterns above
 !server/**/Config/
 !server/**/config/
+
+# The MCP golden versions are test fixtures, not runtime data
+!server/tests/parity/mcp-golden/versions/

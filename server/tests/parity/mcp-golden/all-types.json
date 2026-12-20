@@ -1,0 +1,1068 @@
+{
+  "schemaVersion": 3,
+  "id": "tpl_re5z3bsg",
+  "rev": 1,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_dana0001",
+      "name": "דנה כהן"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "name": "כל סוגי השדות",
+    "description": "תבנית שנבנתה דרך שרת ה-MCP עם כל 25 הסוגים",
+    "hidden": false
+  },
+  "rules": {
+    "rev": 1,
+    "by": {
+      "id": "usr_dana0001",
+      "name": "דנה כהן"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "releaseGate": "warn",
+    "requireNoteOnOverride": true
+  },
+  "stages": [
+    {
+      "id": "stg_80r10ida",
+      "def": {
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": "",
+        "history": [],
+        "title": "tracking",
+        "order": 10,
+        "description": "",
+        "dependsOn": [],
+        "hidden": false
+      },
+      "items": [
+        {
+          "id": "itm_p8q32cbq",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "task",
+            "label": "משימה",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 10,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_wtnx3oxz",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "status",
+            "label": "סטטוס",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 20,
+            "config": {
+              "requireNoteOnBlocked": true
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_31cuoqo3",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "checklist",
+            "label": "צ׳קליסט",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 30,
+            "config": {
+              "entries": [
+                {
+                  "id": "ent_d0o8fjmn",
+                  "label": "גיבוי"
+                },
+                {
+                  "id": "ent_qmlgkczv",
+                  "label": "ניטור"
+                }
+              ]
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stg_199hyk0h",
+      "def": {
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": "",
+        "history": [],
+        "title": "approval",
+        "order": 20,
+        "description": "",
+        "dependsOn": [],
+        "hidden": false
+      },
+      "items": [
+        {
+          "id": "itm_chnm2wlf",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "approval",
+            "label": "אישור",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 10,
+            "config": {
+              "requireCommentOnReject": true
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_2f3anvcj",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "gonogo",
+            "label": "Go / No-Go",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 20,
+            "config": {
+              "rule": "all"
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "qa",
+              "dev"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "stg_3sxy6jly",
+      "def": {
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": "",
+        "history": [],
+        "title": "data",
+        "order": 30,
+        "description": "",
+        "dependsOn": [],
+        "hidden": false
+      },
+      "items": [
+        {
+          "id": "itm_jm1t2trc",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "text",
+            "label": "טקסט",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 10,
+            "config": {
+              "placeholder": "",
+              "pattern": "^[A-Z]{2}-[0-9]+$"
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_s5lm1aw7",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "textarea",
+            "label": "טקסט ארוך",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 20,
+            "config": {
+              "rows": 4
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_fwr9nef5",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "number",
+            "label": "מספר",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 30,
+            "config": {
+              "min": 0,
+              "max": 10,
+              "unit": "%",
+              "mustEqual": null
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_xqe6m1bt",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "date",
+            "label": "תאריך",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 40,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_wo2fusc8",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "datetime",
+            "label": "תאריך ושעה",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 50,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_nqihaqhs",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "select",
+            "label": "בחירה",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 60,
+            "config": {
+              "options": [
+                {
+                  "id": "opt_pkj6akgh",
+                  "label": "כן"
+                },
+                {
+                  "id": "opt_1aoxcdzy",
+                  "label": "לא"
+                }
+              ],
+              "doneOptions": [
+                "opt_pkj6akgh"
+              ]
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_vpi9rca5",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "multiselect",
+            "label": "בחירה מרובה",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 70,
+            "config": {
+              "options": [
+                {
+                  "id": "opt_fwh4jxij",
+                  "label": "א"
+                },
+                {
+                  "id": "opt_jvhwjh36",
+                  "label": "ב"
+                }
+              ],
+              "min": 1
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_7vvcelpq",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "person",
+            "label": "אחראי",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 80,
+            "config": {
+              "role": null
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_urpd8gcn",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "link",
+            "label": "קישור",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 90,
+            "config": {},
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_jjlwvyv6",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "testResults",
+            "label": "תוצאות בדיקות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 100,
+            "config": {
+              "maxFailed": 0
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "stg_8mawi21j",
+      "def": {
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": "",
+        "history": [],
+        "title": "lists",
+        "order": 40,
+        "description": "",
+        "dependsOn": [],
+        "hidden": false
+      },
+      "items": [
+        {
+          "id": "itm_dw8yw0t2",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_table",
+            "label": "טבלה דינמית",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 10,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false,
+              "columns": [
+                {
+                  "id": "col_ztoo09ls",
+                  "label": "שם",
+                  "kind": "text"
+                },
+                {
+                  "id": "col_k664vobd",
+                  "label": "מצב",
+                  "kind": "select",
+                  "options": [
+                    {
+                      "id": "opt_nm1ouvcs",
+                      "label": "פתוח"
+                    },
+                    {
+                      "id": "opt_1znf2jyk",
+                      "label": "סגור"
+                    }
+                  ]
+                }
+              ]
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_1rni04je",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_checklist",
+            "label": "צ׳קליסט דינמי",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 20,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_dvp8re98",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_links",
+            "label": "רשימת קישורים",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 30,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_0o3sas8s",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_text",
+            "label": "רשימת טקסט",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 40,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_p6zb8erj",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_tasks",
+            "label": "רשימת משימות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 50,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_piv4bc64",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_runbook",
+            "label": "שלבי פריסה",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 60,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        },
+        {
+          "id": "itm_3wjnctsz",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_kv",
+            "label": "מפתח וערך",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 70,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": "all"
+          }
+        },
+        {
+          "id": "itm_mzy7w1r8",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "list_risks",
+            "label": "סיכונים ובעיות",
+            "help": "",
+            "requirement": "warn",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 80,
+            "config": {
+              "minRows": 1,
+              "allowNoContent": false
+            },
+            "hidden": false
+          },
+          "access": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "performers": [
+              "dev"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "stg_jusu476y",
+      "def": {
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": "",
+        "history": [],
+        "title": "display",
+        "order": 50,
+        "description": "",
+        "dependsOn": [],
+        "hidden": false
+      },
+      "items": [
+        {
+          "id": "itm_36i8j5xn",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "heading",
+            "label": "כותרת",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 10,
+            "config": {
+              "text": "כותרת"
+            },
+            "hidden": false
+          }
+        },
+        {
+          "id": "itm_iyoe9kfw",
+          "def": {
+            "rev": 1,
+            "by": {
+              "id": "usr_dana0001",
+              "name": "דנה כהן"
+            },
+            "at": "2026-11-30T09:00:00.000Z",
+            "note": "",
+            "history": [],
+            "type": "info",
+            "label": "הנחיה",
+            "help": "",
+            "requirement": "optional",
+            "allowNA": false,
+            "dependsOn": [],
+            "order": 20,
+            "config": {
+              "text": "הנחיה",
+              "tone": "warning"
+            },
+            "hidden": false
+          }
+        }
+      ]
+    }
+  ]
+}
