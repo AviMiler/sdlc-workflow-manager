@@ -1,16 +1,15 @@
-// View 'components' (SPEC 5.13): the component library. A card per component (name, kind, description, how many templates use it, parts: sections or extra fields; open, duplicate, hide / restore), "+ רכיב חדש" (kind, then name), the system-wide environments (add, rename, reorder, hide / restore), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
+// View 'components' (SPEC 5.13): the component library. A card per component (name, description, how many templates use it, its blocks: "N בלוקים · M טבלאות"; open, duplicate, hide / restore), "+ רכיב חדש" (name and description; the component starts empty), the system-wide environments (add, rename, reorder, hide / restore), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
 (function (root) {
   'use strict';
   const VT = root.VT;
   const h = VT.dom.h;
   const C = VT.ui.controls;
   const CL = VT.componentLibrary;
-  const K = VT.componentKinds;
   const S = VT.session;
   const toast = VT.ui.toast;
   const modal = VT.ui.modal;
 
-  const STATE_TEXT = { damaged: 'קובץ רכיב פגום או לא קריא, מדולג (לא נדרס)', newer: 'רכיב שנשמר בגירסה חדשה יותר של הכלי, אינו מוצג', 'unknown-kind': 'רכיב מסוג שאינו מוכר בגירסה זו של הכלי' };
+  const STATE_TEXT = { damaged: 'קובץ רכיב פגום או לא קריא, מדולג (לא נדרס)', newer: 'רכיב שנשמר בגירסה חדשה יותר של הכלי, אינו מוצג' };
 
   /**
    * Applies one change to a library file through a session and the normal save (conflicts, refusals and errors are reported by the save flow).
@@ -33,24 +32,26 @@
     return false;
   }
 
-  /** "+ רכיב חדש": the kind (one card per known kind), then the name and an optional description. @returns {Promise<{kind:string,name:string,description:string}|null>} */
+  /** "+ רכיב חדש": the name and an optional description (the component starts empty; its blocks are added in the editor). @returns {Promise<{name:string,description:string}|null>} */
   function askNew() {
-    const kinds = K.list();
-    let kind = kinds[0].id;
-    const cards = kinds.map((k) => h('label', { class: 'cmp-kind-card' },
-      h('input', { type: 'radio', name: 'cmp-kind', value: k.id, checked: k.id === kind, onChange: () => { kind = k.id; } }),
-      h('span', { class: 'cmp-kind-icon' }, C.icon(k.icon)), h('span', { class: 'cmp-kind-text' }, h('b', null, k.label), h('span', { class: 'muted' }, k.description))));
     const name = h('input', { type: 'text', 'aria-label': 'שם הרכיב', placeholder: 'למשל: תוכנית עלייה לייצור' });
     const desc = h('textarea', { 'aria-label': 'תיאור', rows: 2, placeholder: 'אופציונלי: למה הרכיב משמש' });
     const body = h('div', { class: 'cmp-new' },
-      h('fieldset', { class: 'cmp-kind-list' }, h('legend', null, 'סוג הרכיב'), cards),
       h('div', { class: 'form-row' }, h('label', null, 'שם'), name),
-      h('div', { class: 'form-row' }, h('label', null, 'תיאור'), desc));
+      h('div', { class: 'form-row' }, h('label', null, 'תיאור'), desc),
+      h('p', { class: 'muted' }, 'הרכיב נוצר ריק. אחרי היצירה נפתח הבונה, ושם מוסיפים קבוצות שדות וטבלאות.'));
     return modal.open({
       title: 'רכיב חדש', body, buttons: [{ label: 'יצירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' && !name.value.trim() ? 'יש לתת לרכיב שם' : null),
-      result: (v) => (v === 'ok' ? { kind, name: name.value.trim(), description: desc.value.trim() } : null)
+      result: (v) => (v === 'ok' ? { name: name.value.trim(), description: desc.value.trim() } : null)
     });
+  }
+
+  /** @param {Object} def a component definition @returns {string} "N בלוקים · M טבלאות" over its visible blocks */
+  function blocksText(def) {
+    const shown = CL.visibleBlocks(def);
+    const tables = shown.filter((b) => b.type === 'table').length;
+    return (shown.length === 1 ? 'בלוק אחד' : shown.length + ' בלוקים') + ' · ' + (tables === 1 ? 'טבלה אחת' : tables + ' טבלאות');
   }
 
   function render(container, ctx) {
@@ -96,12 +97,12 @@
         def.hidden ? { label: 'שחזור', icon: 'eye', onSelect: () => setHidden(def, false) } : { label: 'הסתרה', icon: 'eye-off', danger: true, onSelect: () => setHidden(def, true) }
       ]) : null;
       return h('article', { class: 'cmp-card' + (def.hidden ? ' is-hidden' : '') },
-        h('div', { class: 'cmp-card-head' }, h('span', { class: 'cmp-card-icon' }, C.icon(K.iconOf(def.kind))),
+        h('div', { class: 'cmp-card-head' }, h('span', { class: 'cmp-card-icon' }, C.icon('components')),
           h('button', { type: 'button', class: 'cmp-card-name', onClick: open }, def.name), menu),
-        h('div', { class: 'cmp-card-meta' }, C.chip(K.labelOf(def.kind), 'primary'), def.hidden ? C.chip('מוסתר', 'neutral') : null),
+        def.hidden ? h('div', { class: 'cmp-card-meta' }, C.chip('מוסתר', 'neutral')) : null,
         def.description ? h('p', { class: 'cmp-card-desc muted' }, def.description) : null,
         h('div', { class: 'cmp-card-foot muted' }, n ? (n === 1 ? 'בשימוש בתבנית אחת' : 'בשימוש ב-' + n + ' תבניות') : 'אף תבנית עדיין לא משתמשת ברכיב',
-          ' · ', def.kind === 'form' ? def.fields.filter((f) => !f.hidden).length + ' שדות נוספים' : def.sections.filter((s) => !s.hidden).length + ' חלקים'));
+          ' · ', blocksText(def)));
     }
 
     function envCard() {
@@ -148,7 +149,7 @@
       });
       return h('section', { class: 'card env-card', 'aria-labelledby': 'env-title' },
         h('h3', { id: 'env-title' }, 'סביבות'),
-        h('p', { class: 'muted' }, 'הסביבות משותפות לכל הרכיבים: בתוכנית עלייה יש עמודת סטטוס לכל סביבה. הסתרה מסירה את העמודה בכל הגירסאות, והנתונים נשמרים.'),
+        h('p', { class: 'muted' }, 'הסביבות משותפות לכל הרכיבים: בטבלה עם סטטוסים יש עמודת סטטוס לכל סביבה. הסתרה מסירה את העמודה בכל הגירסאות, והנתונים נשמרים.'),
         rows.length ? h('ol', { class: 'env-list' }, rows) : h('p', { class: 'muted env-empty' }, 'עדיין לא הוגדרו סביבות.'),
         canManage ? h('div', { class: 'env-add' }, input, h('button', { type: 'button', class: 'btn btn-secondary', onClick: add }, C.icon('add'), 'הוספה')) : null);
     }
@@ -164,7 +165,7 @@
         h('div', { class: 'cmp-lib-grid' },
           h('section', { class: 'cmp-lib-main', 'aria-label': 'רכיבים' },
             live.length ? h('div', { class: 'cmp-grid' }, live.map(card)) : h('div', { class: 'card' }, C.emptyState({
-              icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא חלק שאפשר לצרף לתבנית, כמו תוכנית עלייה עם חלקים, אחראים וסטטוס לכל סביבה, או מידע כללי על הגירסה.',
+              icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא טופס שבונים לבד: קבוצות שדות וטבלאות. מצרפים אותו לתבנית, והוא מופיע במחברת של כל גירסה.',
               action: canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null
             })),
             hidden.length ? h('div', { class: 'cmp-hidden-toggle' }, h('button', { type: 'button', class: 'link-btn', 'aria-expanded': state.showHidden ? 'true' : 'false', onClick: () => { state.showHidden = !state.showHidden; draw(); } },
@@ -176,7 +177,7 @@
     VT.dom.mount(container,
       h('div', { class: 'view-header dash-head' },
         h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'ספריית רכיבים'),
-          h('p', { class: 'view-subtitle muted' }, 'רכיבים שתבניות מצרפות לגירסאות, כמו תוכנית עלייה ומידע כללי. שינוי כאן מופיע בכל הגירסאות שמשתמשות ברכיב.')),
+          h('p', { class: 'view-subtitle muted' }, 'טפסים וטבלאות שבונים כאן ומצרפים לתבניות. שינוי כאן מופיע בכל הגירסאות שמשתמשות ברכיב.')),
         loading, h('span', { class: 'topbar-spacer' }),
         canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null),
       body);

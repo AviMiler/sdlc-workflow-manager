@@ -24,7 +24,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
 
         /// <summary>
         /// versionRequirement: `component:&lt;cmp&gt;`, `cmp:&lt;cmp&gt;.rec:&lt;rec&gt;`, `cmp:&lt;cmp&gt;.field:&lt;fld&gt;` or `cmp:&lt;cmp&gt;.field:&lt;fld&gt;.entries.&lt;row&gt;` of a version: the member-or-manager tier on the
-        /// STORED team, after the content check. A record or value needs its component on the version's list (stored, or added in this very save).
+        /// STORED team, after the content check. A row or value needs its component on the version's list (stored, or added in this very save); a `.entries.&lt;row&gt;` path is refused (no component field has rows).
         /// </summary>
         public static void VersionRequirement(RequiredResult res, string path, ParsedPath p, JsValue? entry, JsObject fresh, JsObject dirty, PermissionScope? scope, TeamIndex? team)
         {
@@ -38,7 +38,8 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 string listPath = "component:" + p.ComponentId;
                 bool listed = VersionComponents.IsListed(fresh, p.ComponentId!) || (dirty.Has(listPath) && ComponentShapes.EntryOk(Js.Get(dirty.Get(listPath), "newContent")));
                 if (!listed) { res.Refuse(path, "unknown-path"); return; }
-                bool ok = p.Kind == "cmpRecord" ? ComponentShapes.RecordOk(c, DocumentPaths.GetAt(fresh, path)) : p.Kind == "cmpField" ? ComponentShapes.FieldValueOk(c) : ComponentShapes.FieldRowOk(c);
+                if (p.Kind == "cmpFieldEntry") { res.Refuse(path, "unknown-path"); return; } // no component field has rows
+                bool ok = p.Kind == "cmpRecord" ? ComponentShapes.RecordOk(c, DocumentPaths.GetAt(fresh, path)) : ComponentShapes.FieldValueOk(c);
                 if (!ok) { res.Refuse(path, "forbidden-content"); return; }
             }
             res.Need(path, SideListRules.MemberOrManager(scope, team));
@@ -51,17 +52,15 @@ namespace VersionTracker.Domain.Permissions.Requirements
             res.Need(path, new ObjectAlternative("template.edit", null));
         }
 
-        /// <summary>libraryRequirement: a save of a component file (def, section:&lt;sec&gt;, field:&lt;fld&gt; of a form, statuses) or of the environments file (env:&lt;env&gt;): components.manage, after the content check.</summary>
+        /// <summary>libraryRequirement: a save of a component file (def, block:&lt;blk&gt;) or of the environments file (env:&lt;env&gt;): components.manage, after the content check.</summary>
         public static void LibraryRequirement(RequiredResult res, string path, ParsedPath p, JsValue? entry, JsObject fresh, string kind)
         {
             JsValue? c = Js.Get(entry, "newContent");
             JsValue? stored = DocumentPaths.GetAt(fresh, path);
             bool? ok;
             if (kind == "environments") ok = p.Kind == "env" ? ComponentShapes.EnvOk(c) : (bool?)null;
-            else if (p.Kind == "templateDef") ok = ComponentShapes.DefOk(c, stored);
-            else if (p.Kind == "section") ok = ComponentShapes.SectionOk(c, stored);
-            else if (p.Kind == "field") ok = fresh.Get("def") is JsObject def && Js.IsString(def.Get("kind"), "form") && ComponentShapes.FieldOk(c, stored);
-            else if (p.Kind == "list" && p.Name == "statuses") ok = ComponentShapes.StatusesOk(c, stored);
+            else if (p.Kind == "templateDef") ok = ComponentShapes.DefOk(c);
+            else if (p.Kind == "block") ok = ComponentShapes.BlockOk(c, stored);
             else ok = null;
             if (ok is null) { res.Refuse(path, "unknown-path"); return; }
             if (ok == false) { res.Refuse(path, "forbidden-content"); return; }

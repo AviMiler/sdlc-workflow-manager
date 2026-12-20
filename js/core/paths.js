@@ -1,4 +1,4 @@
-// Dirty-path grammar ("meta.status", "stage:<id>.def", "item:<id>.value.entries.<key>", the component library's "component:<cmp>", "cmp:<cmp>.rec:<rec>", "section:<sec>", "env:<env>", ...) and element lookup/placement in documents.
+// Dirty-path grammar ("meta.status", "stage:<id>.def", "item:<id>.value.entries.<key>", the component library's "component:<cmp>", "cmp:<cmp>.rec:<rec>", "block:<blk>", "env:<env>", ...) and element lookup/placement in documents.
 (function (root) {
   'use strict';
 
@@ -9,8 +9,8 @@
    * kinds: meta, rules, riskRule (the template's risk rule element, template files only), templateDef, list (products|tags|roles|positions|versionManagerGrants), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
    * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), sideList (`sidelist:<lst_id>`) and sideEntry (`sidelist:<lst_id>.entries.<row_id>`, a row of a side list), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), component (`component:<cmp_id>`, a component on the list of a version or template: map `components`), cmpRecord (`cmp:<cmp_id>.rec:<rec_id>`, a record of a component in a version:
-   * `componentData.<cmp>.records.<rec>`), cmpField (`cmp:<cmp_id>.field:<fld_id>`, the value of a general-info field: `componentData.<cmp>.fields.<fld>`) and cmpFieldEntry (`cmp:<cmp_id>.field:<fld_id>.entries.<row_id>`, a row of a list field: `componentData.<cmp>.fields.<fld>.entries.<row>`),
-   * section (`section:<sec_id>`, a section of a component file: map `sections`), field (`field:<fld_id>`, an extra field of a general-info component file: map `fields`), env (`env:<env_id>`, an environment of components/environments.json: map `environments`), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
+   * `componentData.<cmp>.records.<rec>`), cmpField (`cmp:<cmp_id>.field:<fld_id>`, the value of a component field: `componentData.<cmp>.fields.<fld>`) and cmpFieldEntry (`cmp:<cmp_id>.field:<fld_id>.entries.<row_id>`, a row of a list value (no component field type has rows; the authorizer refuses it): `componentData.<cmp>.fields.<fld>.entries.<row>`),
+   * block (`block:<blk_id>`, a block of a component file: map `blocks`), env (`env:<env_id>`, an environment of components/environments.json: map `environments`), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
    */
   function parsePath(path) {
@@ -40,8 +40,7 @@
     if ((m = /^cmp:(cmp_[a-z0-9]{8})\.field:(fld_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?$/.exec(path))) {
       return m[3] ? { kind: 'cmpFieldEntry', componentId: m[1], fieldId: m[2], key: m[3], whole: false } : { kind: 'cmpField', componentId: m[1], fieldId: m[2], whole: false };
     }
-    if ((m = /^field:(fld_[a-z0-9]{8})$/.exec(path))) return { kind: 'field', map: 'fields', key: m[1], whole: false };
-    if ((m = /^section:(sec_[a-z0-9]{8})$/.exec(path))) return { kind: 'section', map: 'sections', key: m[1], whole: false };
+    if ((m = /^block:(blk_[a-z0-9]{8})$/.exec(path))) return { kind: 'block', map: 'blocks', key: m[1], whole: false };
     if ((m = /^env:(env_[a-z0-9]{8})$/.exec(path))) return { kind: 'env', map: 'environments', key: m[1], whole: false };
     if ((m = /^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?$/.exec(path))) {
       return m[2] ? { kind: 'sideEntry', listId: m[1], key: m[2], whole: false } : { kind: 'sideList', listId: m[1], whole: false };
@@ -103,7 +102,7 @@
     return c.fields;
   }
 
-  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, side list, team, manager, owner, membership, positionRole, component, section, env) lives in the document; null for any other kind (a side-list row lives inside its list) */
+  /** @param {string} path @returns {{map:string, key:string}|null} where a map-element path (screen, side list, team, manager, owner, membership, positionRole, component, block, env) lives in the document; null for any other kind (a side-list row lives inside its list) */
   function mapSlot(path) {
     const p = parsePath(path);
     return p.kind === 'screen' || p.kind === 'sideList' || p.map ? slotOf(p) : null;
@@ -136,7 +135,7 @@
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'stageAccess': { const s = findStage(doc, p.stageId); return s ? s.access : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'section': case 'field': case 'env': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'env': {
         const slot = slotOf(p);
         return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
       }
@@ -198,7 +197,7 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'section': case 'field': case 'env': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'env': {
         const slot = slotOf(p);
         if (!isPlain(doc[slot.map])) doc[slot.map] = {};
         doc[slot.map][slot.key] = el;

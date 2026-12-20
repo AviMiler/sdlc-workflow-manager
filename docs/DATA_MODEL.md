@@ -202,13 +202,12 @@ VersionTracker/
   - **`embed` בוטל (2026-12-07):** אין סוג כזה. מסך מקושר רק ב־`linkedScreens`.
 - **רכיבים (`components`, `componentData`, `componentSnapshot`; נבנה 2026-12-17, SPEC §5.13; אין שינוי ב־`schemaVersion`):**
   - `components`: מפה `cmp_id → אלמנט {order, hidden}`, הרשימה של הגירסה עצמה. גירסה חדשה מקבלת עותק של הרשומות הגלויות של התבנית (אותו `order`, `hidden: false`, אלמנטים חדשים של היוצר; בלי רכיבים אין מפתח). הסרה = `hidden: true` והנתונים נשמרים. נתיב: `component:<cmpId>`.
-  - `componentData.<cmpId>.records.<recId>`: רשומה של תוכנית עלייה, אלמנט עם בדיוק `{sectionId: sec_, cells: {col_ → ערך}, responsible: usr_|null, status: {env_ → sts_}, order: number, hidden: boolean}`. `sectionId` לא משתנה אחרי השמירה. נתיב: `cmp:<cmpId>.rec:<recId>`; הרשומה הראשונה יוצרת את המיכלים. סידור כותב רק את `order` של הרשומה שהוזזה (באמצע בין השכנות).
-  - `componentData.<cmpId>.fields.<fldId>`: ערך של שדה ב"מידע כללי" (שלב 2), אלמנט עם בדיוק `{data: {...}}` (אותה צורה כמו `value.data` של שדה בגירסה: `text`, `date`, `userId`, `url`/`label`, `selected`), עד 40,000 תווים. נתיב: `cmp:<cmpId>.field:<fldId>`. **שדה רשימה** (`list_links`, `list_risks`) אין לו אלמנט: `fields.<fldId>.entries.<row_id>` הוא אלמנט שורה `{hidden, order, data}` (כמו שורות רשימת צד), נתיב `cmp:<cmpId>.field:<fldId>.entries.<rowId>`, כך ששתי הוספות מקבילות לא מתנגשות; המיכל `{entries}` נוצר בשורה הראשונה. שלושת שדות הבסיס הערוכים: `fld_basepurp` (`textarea`), `fld_baselnks` (`list_links`), `fld_baserisk` (`list_risks`), אותם מזהים בכל רכיב. המאשר לא בודק את סוג השדה מול הספרייה (רק צורה וגודל).
-  - **קובץ רכיב `form`:** `fields.<fld_id>` = אלמנט `{label, type, config, order, hidden}`; `type` אחד מ־`text, textarea, date, person, link, select, list_links, list_risks` ואינו משתנה; `config` ריק, ובבחירה `{options: [{id: opt_, label, hidden?}]}`; נתיב `field:<fldId>` (`components.manage`, רק בקובץ `form`). שדה שמור לא נמחק (`hidden`). קובץ `plan` אינו נושא `fields`. תמונת מצב ארכיון שנכתבה לפני שלב 2 (בלי `fields`) תקפה.
+  - `componentData.<cmpId>.records.<recId>`: שורה של בלוק טבלה (בונה חופשי, 2026-12-20), אלמנט עם בדיוק `{blockId: blk_, cells: {col_ → ערך: null, בוליאני, מספר, מחרוזת או {url, label}}, status: {env_ → sts_}, order: number, hidden: boolean}`. `blockId` לא משתנה אחרי השמירה. נתיב: `cmp:<cmpId>.rec:<recId>`; השורה הראשונה יוצרת את המיכלים. שורה חדשה נוספת בסוף (`order` = המקסימום + 10); אין סידור.
+  - `componentData.<cmpId>.fields.<fldId>`: ערך של שדה בקבוצת שדות, אלמנט עם בדיוק `{data: {...}}` (אותה צורה כמו `value.data` של שדה בגירסה), עד 40,000 תווים. נתיב: `cmp:<cmpId>.field:<fldId>`. הנתיב `cmp:<cmpId>.field:<fldId>.entries.<row>` נדחה (`unknown-path`).
   - **אכיפה:** הנתיבים בדרגת `member-or-manager` (כמו רשימות צד, על הצוות השמור). רשומה דורשת שהרכיב ברשימת הגירסה (שמור, או נוסף באותה שמירה). **נעילה:** כשהסטטוס השמור `released` או `cancelled`, כל נתיב `component:` / `cmp:` נדחה (`reason: 'locked-version'`), גם כשהאכיפה כבויה או בלי `permissions.json` (בדיקה ב־`authorize.check` לפני היציאה המוקדמת).
   - **גירסה חדשה:** `components` חייב להיות שווה בדיוק לרשומות הגלויות של התבנית; `componentData` חסר או ריק; בלי `componentSnapshot`.
   - `componentSnapshot` (רק בעותק ארכיון, §9): `{at, environments: [...], components: {cmp_id → הגדרה}}`.
-  - **פגום:** רשומה שאינה אובייקט, מפתח לא חוקי או `sectionId` לא חוקי מדולגת ולא נדרסת.
+  - **פגום:** שורה שאינה אובייקט, מפתח לא חוקי או `blockId` לא חוקי מדולגת ולא נדרסת.
 - **העברת שדה בין שלבים:** `item.def.stageId` הוא השלב האב הקובע של השדה, והוא חלק מאלמנט `item:<id>.def` (עריכה רגילה: `rev`, `history`, התנגשות). בעת מיזוג, אם `def.stageId` שונה מהשלב שמכיל את השדה ב־`fresh`, השדה (כולל `value`) מועבר פיזית לשלב היעד. `paths.setAt` לנתיב `itemDef` מבצע זאת. שדות קיימים בלי `stageId` נחשבים שייכים לשלב שמכיל אותם. העברה לא משפיעה על `origin` או על `dependsOn`.
 - **הוסרה קבוצת "פרטי גירסה" (2026-12-12):** אין יותר `def.kind` על שלב ואין מזהה קבוע `stg_vdetails`. כל שלב הוא שלב רגיל (id אקראי `stg_` + 8 תווים), נספר בהתקדמות ובשלב הנוכחי, ו־`cloneTemplate` נותן לכל שלב מזהה חדש. אין מיגרציה: קובץ ישן עם שלב כזה יוצג כשלב רגיל. אין שינוי ב־`schemaVersion`.
 - **שכפול:** שדה/שלב משוכפל הוא אלמנט חדש (`rev: 1`, מזהים חדשים, בלי `origin`); `value` לא מועתק.
@@ -300,17 +299,19 @@ VersionTracker/
 - **משיכה משדה ושכפול:** שדה שנמשך מהתבנית או משוכפל מקבל את `performers` שלו; `performers` פגום מדולג.
 - **הוסרו:** `members` (ו־`via`), `requests`, `stage:<id>.access`, `responsible`, `approvers`, `restrict`, `suggested`, `meta.releaseManager`, והאובייקטים `version.view` / `version.export` / `version.create` / `version.fill`.
 
-## 12. ספריית רכיבים (נבנה 2026-12-17; SPEC §5.13)
+## 12. ספריית רכיבים (נבנה 2026-12-17; בונה חופשי מ־2026-12-20; SPEC §5.13)
 - **`components/<cmpId>.json`** (`schemaVersion` 1, `id` = שם הקובץ):
   ```json
   { "schemaVersion": 1, "id": "cmp_xxxxxxxx", "rev": 1,
-    "def": { "rev": 1, "by": {}, "at": "", "history": [], "kind": "plan", "name": "תוכנית עלייה", "description": "", "hidden": false },
-    "sections": { "sec_xxxxxxxx": { "rev": 1, "by": {}, "at": "", "history": [], "label": "הכנות", "order": 10, "hidden": false,
-                                    "columns": [ { "id": "col_xxxxxxxx", "label": "פעולה", "kind": "text" } ] } },
-    "statuses": { "rev": 1, "by": {}, "at": "", "history": [], "list": [ { "id": "sts_xxxxxxxx", "label": "לא בוצע", "done": false, "hidden": false },
-                                          { "id": "sts_yyyyyyyy", "label": "בוצע", "done": true, "hidden": false } ] } }
+    "def": { "rev": 1, "by": {}, "at": "", "history": [], "name": "רכיב", "description": "", "hidden": false },
+    "blocks": {
+      "blk_aaaaaaaa": { "rev": 1, "by": {}, "at": "", "history": [], "type": "fields", "title": "פרטים", "order": 10, "hidden": false,
+                        "config": { "layout": 2, "fields": [ { "id": "fld_xxxxxxxx", "label": "מטרה", "type": "textarea", "wide": true } ] } },
+      "blk_bbbbbbbb": { "rev": 1, "by": {}, "at": "", "history": [], "type": "table", "title": "שלבים", "order": 20, "hidden": false,
+                        "config": { "columns": [ { "id": "col_xxxxxxxx", "label": "פעולה", "kind": "text" } ], "numbered": true,
+                                    "statuses": [ { "id": "sts_xxxxxxxx", "label": "לא בוצע" }, { "id": "sts_yyyyyyyy", "label": "בוצע" } ] } } } }
   ```
-  - נתיבים: `def` (שם, תיאור, הסתרה; `kind` לא משתנה), `section:<secId>` (עמודות לפי כללי `list_table`: עמודה שמורה לא נמחקת ו־`kind` שלה לא משתנה), `statuses` (מזהים ייחודיים, סטטוס שמור לא נמחק, לפחות אחד גלוי; הראשון הגלוי = ברירת המחדל).
-  - `kind` מוכר בקוד בלבד (`componentKinds.js`; היום `plan`). קובץ פגום, מ־`schemaVersion` חדש יותר, עם `id` שלא תואם לשם או מסוג לא מוכר: מוצג כהודעה, לא נדרס, וטאב הרכיב בגירסאות מציג "הגדרת הרכיב אינה זמינה".
+  - נתיבים: `def` (בדיוק `{name, description, hidden}`) ו־`block:<blkId>` (בדיוק `{type, title, order, hidden, config}`). `type` הוא `fields` או `table` ולא משתנה. שדה: `{id, label, type, wide?, hidden?, options?}`, `type` אחד מ־`text, textarea, number, date, person, select, link, checkbox` (‏`options` רק ותמיד בבחירה); `layout` 1, 2 או 3. עמודה: `{id, label, kind, hidden?, options?}`, `kind` מסוגי `list_table` או `bool`. סטטוס: `{id, label, hidden?}`. מזהים ייחודיים; שדה, עמודה וסטטוס שמורים לא נמחקים, ושדה/עמודה שמורים שומרים את הסוג. עד 100 שדות, 50 עמודות, 50 סטטוסים, 100 בלוקים.
+  - קובץ פגום, מ־`schemaVersion` חדש יותר או עם `id` שלא תואם לשם: מוצג כהודעה, לא נדרס, וטאב הרכיב בגירסאות מציג "הגדרת הרכיב אינה זמינה". בלוק מסוג לא מוכר לא נקרא. אין מעבר מהמודל הקודם (`kind`, `sections`, `statuses`, `fields`).
 - **`components/environments.json`** (`schemaVersion` 1): `{ "environments": { "env_xxxxxxxx": אלמנט {label, order, hidden} } }`; נתיב `env:<envId>`. נוצר בהוספת הסביבה הראשונה.
 - **הרשאה:** יצירה ושמירה של שני סוגי הקבצים דורשות `components.manage` (G).

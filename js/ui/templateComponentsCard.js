@@ -1,11 +1,10 @@
-// The "רכיבים" card of the template builder's process settings (SPEC 5.13): the library components the template attaches to its new versions (their order = the notebook's tab order), "+ הוספת רכיב" from the visible library components (at most one "מידע כללי"), reorder, and removal (a saved entry is hidden, never deleted). Edits go into the template's session at once.
+// The "רכיבים" card of the template builder's process settings (SPEC 5.13): the library components the template attaches to its new versions (their order = the notebook's tab order), "+ הוספת רכיב" from the visible library components, reorder, and removal (a saved entry is hidden, never deleted). Edits go into the template's session at once.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
   const C = root.VT.ui.controls;
   const VC = root.VT.versionComponents;
   const CL = root.VT.componentLibrary;
-  const K = root.VT.componentKinds;
 
   /**
    * @param {{session:Object, ctx:Object, readOnly:boolean, onChange?:()=>void}} o the template's builder session
@@ -42,7 +41,6 @@
         return h('li', { class: 'tpl-cmp-row' },
           h('span', { class: 'tpl-cmp-n tabular' }, String(i + 1)),
           h('span', { class: 'tpl-cmp-name' }, nameOf(x.id)),
-          e && e.state === 'ok' ? C.chip(K.labelOf(e.def.kind), 'neutral') : null,
           hiddenInLib ? C.chip('מוסתר בספרייה', 'warn') : null,
           ro ? null : h('span', { class: 'tpl-cmp-actions' },
             h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת ' + nameOf(x.id) + ' למעלה', disabled: i === 0, onClick: () => move(i, i - 1) }, '↑'),
@@ -51,9 +49,7 @@
       });
       const shown = {};
       list.forEach((x) => { shown[x.id] = true; });
-      const hasForm = list.some((x) => { const e = CL.entryOf(lib, x.id); return !!e && e.state === 'ok' && e.def.kind === 'form'; });
-      const notShown = CL.definitions(lib).filter((d) => !shown[d.id]);
-      const candidates = notShown.filter((d) => !(hasForm && d.kind === 'form')); // a template carries at most one general-info component (owner decision מ3)
+      const candidates = CL.definitions(lib).filter((d) => !shown[d.id]);
       const add = ro || !candidates.length ? null : C.menu({ label: 'הוספת רכיב', icon: 'add' }, candidates.map((d) => ({
         label: d.name, onSelect: () => {
           const cur = VC.isListed(session.working, d.id) ? session.working.components[d.id] : null;
@@ -64,7 +60,6 @@
       root.VT.dom.mount(body,
         rows.length ? h('ol', { class: 'tpl-cmp-list' }, rows) : h('p', { class: 'muted tpl-cmp-empty' }, 'לא נבחרו רכיבים.'),
         add,
-        !ro && hasForm && candidates.length < notShown.length ? h('p', { class: 'muted tpl-cmp-note' }, 'בתבנית אפשר לצרף רכיב "מידע כללי" אחד בלבד.') : null,
         !ro && !candidates.length && !CL.definitions(lib).length ? h('p', { class: 'muted' }, 'אין עדיין רכיבים בספרייה.', ' ',
           h('button', { type: 'button', class: 'link-btn', onClick: () => ctx.nav('components') }, 'לספריית הרכיבים')) : null);
     }

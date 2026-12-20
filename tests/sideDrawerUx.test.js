@@ -49,7 +49,7 @@ test('the handle is titled "מחברת צוות" with an icon and carries no cou
   assert.strictEqual(handle(app).attrs['aria-label'], 'מחברת צוות');
   assert.doesNotMatch(textOf(handle(app)), /\d/);
   const labels = findAll(drawer(app), (n) => n.attrs.role === 'tab').map((t) => textOf(t).trim());
-  assert.deepStrictEqual(labels, ['סיכום', 'רשימות', 'מסכים'], 'tab labels without counts');
+  assert.deepStrictEqual(labels, ['רשימות', 'מסכים'], 'tab labels without counts');
 });
 
 test('nothing the user reads or hears calls the notebook a "מגירה": it is a "חלונית" / "פאנל"', async () => {
@@ -235,7 +235,8 @@ test('the header shows the version name and a close button; the tabs are a segme
   const tabs = ofClass(drawer(app), 'sidedrawer-tabs')[0];
   assert.ok(cls(tabs, 'seg') && tabs.attrs.role === 'tablist');
   assert.ok(findAll(tabs, (n) => n.attrs.role === 'tab').every((t) => cls(t, 'seg-btn')));
-  assert.ok(cls(tab(app, 'סיכום'), 'is-active'), 'the notebook opens on the summary');
+  assert.ok(cls(tab(app, 'רשימות'), 'is-active'), 'with no component the notebook opens on the side lists');
+  click(tab(app, 'מסכים'));
   click(tab(app, 'רשימות'));
   assert.ok(cls(tab(app, 'רשימות'), 'is-active'));
   click(tab(app, 'מסכים'));

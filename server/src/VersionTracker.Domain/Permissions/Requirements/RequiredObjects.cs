@@ -121,7 +121,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 case "component":
                 case "cmpRecord":
                 case "cmpField":
-                case "cmpFieldEntry": ComponentRules.VersionRequirement(res, path, p, entry, fresh, dirty, scope, team); return; // the component list, plan records and general-info values: the same tier as side lists
+                case "cmpFieldEntry": ComponentRules.VersionRequirement(res, path, p, entry, fresh, dirty, scope, team); return; // the component list, table rows and field values: the same tier as side lists
                 case "team": RequiredAccess.TeamRequirement(res, path, p, entry, fresh, scope, positionsNow); return;
                 case "manager": RequiredAccess.ManagerRequirement(res, path, entry, scope); return;
                 default: res.Refuse(path, "unknown-path"); return;

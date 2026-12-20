@@ -1,4 +1,4 @@
-// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel) and renderOptions (a select's options alone, for the general-info fields).
+// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel) and renderOptions (a select's options alone, for the component builder's fields); the column editor takes env.columnKinds (the component tables add a checkbox kind).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -103,7 +103,7 @@
         const hidden = !!col.hidden;
         const head = h('div', { class: 'col-head' },
           C.text(col.label, (v) => { col.label = v; refresh(); }, { placeholder: 'שם העמודה', disabled: hidden, 'aria-label': 'שם העמודה' }),
-          C.select(COLUMN_KINDS, col.kind, (v) => setKind(col, v), { disabled: hidden || isSaved(col.id) }),
+          C.select(env.columnKinds || COLUMN_KINDS, col.kind, (v) => setKind(col, v), { disabled: hidden || isSaved(col.id) }),
           small('↑', () => swap(i, i - 1), 'למעלה'),
           small('↓', () => swap(i, i + 1), 'למטה'),
           hidden ? small('שחזור', () => { delete col.hidden; changed(); }) : C.removeButton({ onClick: () => {
@@ -170,7 +170,7 @@
 
   /**
    * The list_table columns editor alone (the side lists have no minRows / "no content" settings): the very editor of the builder.
-   * @param {{columns?:Object[]}} config draft edited in place @param {ConfigEnv} env @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
+   * @param {{columns?:Object[]}} config draft edited in place @param {ConfigEnv & {columnKinds?:{id:string,label:string}[]}} env columnKinds: the kinds offered (default: the list_table kinds; a component table adds a checkbox) @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
    */
   function renderColumns(config, env, refresh) {
     return columnsEditor({ key: 'columns', label: 'עמודות' }, config, refresh || (() => {}), env);
