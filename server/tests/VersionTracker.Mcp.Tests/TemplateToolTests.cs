@@ -217,16 +217,14 @@ namespace VersionTracker.Mcp.Tests
         {
             await using McpHost h = await McpHost.StartAsync();
             (string id, _) = await CreateSampleAsync(h);
-            JsObject cmp(string cid, string kind) => Js.Obj(("schemaVersion", 1), ("id", cid), ("rev", 1), ("def", ElementModel.NewElement(Js.Obj(("kind", kind), ("name", "רכיב " + cid), ("description", ""), ("hidden", false)), McpHost.Dana, McpHost.T0)));
-            h.WriteFile("components/cmp_form0001.json", cmp("cmp_form0001", "form"));
-            h.WriteFile("components/cmp_form0002.json", cmp("cmp_form0002", "form"));
-            h.WriteFile("components/cmp_plan0001.json", cmp("cmp_plan0001", "plan"));
+            JsObject cmp(string cid) => Js.Obj(("schemaVersion", 1), ("id", cid), ("rev", 1), ("def", ElementModel.NewElement(Js.Obj(("name", "רכיב " + cid), ("description", ""), ("hidden", false)), McpHost.Dana, McpHost.T0)), ("blocks", new JsObject()));
+            h.WriteFile("components/cmp_form0001.json", cmp("cmp_form0001"));
+            h.WriteFile("components/cmp_form0002.json", cmp("cmp_form0002"));
+            h.WriteFile("components/cmp_plan0001.json", cmp("cmp_plan0001"));
             JsObject comps = await h.OkAsync("list_components");
             Assert.Equal(3, ((JsArray)comps.Get("components")!).Count);
-            Assert.Equal("form", Js.AsString(At(await h.OkAsync("get_component", Js.Obj(("componentId", "cmp_form0001"))), "component", "def", "kind")));
+            Assert.Equal("רכיב cmp_form0001", Js.AsString(At(await h.OkAsync("get_component", Js.Obj(("componentId", "cmp_form0001"))), "component", "def", "name")));
 
-            JsObject r = await h.FailAsync("set_template_components", Js.Obj(("templateId", id), ("templateRev", 1), ("components", Js.StringArray(new[] { "cmp_form0001", "cmp_form0002" }))), "invalid");
-            Assert.Equal("component-form", Js.AsString(At(r, "problems", "0", "code")));
             await h.OkAsync("set_template_components", Js.Obj(("templateId", id), ("templateRev", 1), ("components", Js.StringArray(new[] { "cmp_plan0001", "cmp_form0001" }))), "saved");
             await h.OkAsync("set_template_components", Js.Obj(("templateId", id), ("templateRev", 2), ("components", Js.StringArray(new[] { "cmp_form0001" }))), "saved");
             JsObject t = await TemplateAsync(h, id);

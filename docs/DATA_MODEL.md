@@ -15,7 +15,7 @@ VersionTracker/
 ```
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
   לפני יצירה בודקים שאין גירסה עם אותה מערכת ומספר, ואם יש מציגים אזהרה.
-- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36; לספריית הרכיבים: `cmp_` רכיב, `sec_` חלק, `sts_` סטטוס, `env_` סביבה, `rec_` רשומה). לא משתנים ולא ממוחזרים אף פעם.
+- מזהים: `prefix_` + 8 תווי base36 אקראיים (`stg_`, `itm_`, `tpl_`, `ver_`, `usr_`, `prd_`, `opt_`, `ent_` לפריטי צ'קליסט, `row_` לשורות בשדות רשימה, `col_` לעמודות בטבלה, `scr_` למסכים מקושרים בגירסה: בדיוק `scr_` + 8 תווי base36; לספריית הרכיבים: `cmp_` רכיב, `blk_` בלוק, `fld_` שדה של קבוצת שדות, `sts_` סטטוס של טבלה, `env_` סביבה, `rec_` שורת טבלה בגירסה). לא משתנים ולא ממוחזרים אף פעם.
 - כל קובץ מתחיל ב־`"schemaVersion"`: 3 לקבצי גירסה, ארכיון ותבניות (צוות הגירסה, §11); 2 ל־`settings.json` ול־`users.json` אחרי "אתחול" ההרשאות (§10.2); 1 לשאר (`permissions.json`, קבצי `components/`). אין מעבר מסכמות ישנות ואין מצב "ישן"; קובץ בסכמה חדשה מהקוד (גירסה ותבנית v4 ומעלה) נפתח לקריאה בלבד.
 
 ## 2. האלמנט: יחידת העריכה והקונפליקט
@@ -216,7 +216,7 @@ VersionTracker/
 
 ## 7. אלגוריתם שמירה
 **מצב בזיכרון:** `base`, התוכן כפי שנטען; `dirty`, מפה של `path → { baseRev, newContent }`.
-נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`, `component:<cmpId>`, `cmp:<cmpId>.rec:<recId>` (גירסה), `def`, `section:<secId>`, `statuses` (קובץ רכיב), `env:<envId>` (קובץ הסביבות); הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
+נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`, `component:<cmpId>`, `cmp:<cmpId>.rec:<recId>`, `cmp:<cmpId>.field:<fldId>` (גירסה), `def`, `block:<blkId>` (קובץ רכיב), `env:<envId>` (קובץ הסביבות); הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
 
 1. **קריאה טרייה** של הקובץ מהדיסק → `fresh`.
 2. לכל אלמנט ב־`dirty`:

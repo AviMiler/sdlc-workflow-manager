@@ -14,8 +14,8 @@ using VersionTracker.Mcp.Tools.Read;
 
 namespace VersionTracker.Mcp.Presentation
 {
-    /// <summary>A component definition as available to the view: name, kind, and the definition itself when it comes from an archive snapshot.</summary>
-    public sealed record ComponentDef(string Source, JsValue? Name, JsValue? Kind, JsValue? Definition);
+    /// <summary>A component definition as available to the view: name, and the definition itself when it comes from an archive snapshot.</summary>
+    public sealed record ComponentDef(string Source, JsValue? Name, JsValue? Definition);
 
     /// <summary>The version view.</summary>
     public static class VersionView
@@ -209,7 +209,7 @@ namespace VersionTracker.Mcp.Presentation
                 JsValue? el = Js.Get(doc.Get("components"), id);
                 JsValue? own = data is JsObject d && d.Get(id) is JsObject x ? x : null;
                 var c = Js.Obj(("id", id), ("order", Js.Get(visible.Get(id), "order")), ("rev", Rev(el)), ("state", def is null ? "unavailable" : "ok"),
-                    ("source", def?.Source ?? "none"), ("name", def?.Name), ("kind", def?.Kind), ("data", Slim(own) ?? new JsObject()));
+                    ("source", def?.Source ?? "none"), ("name", def?.Name), ("data", Slim(own) ?? new JsObject()));
                 if (def?.Definition is not null) c.Set("definition", def.Definition);
                 output.Add(c);
             }

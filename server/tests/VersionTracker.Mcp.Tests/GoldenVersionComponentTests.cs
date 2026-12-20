@@ -1,4 +1,4 @@
-// Golden version components (docs/MCP_STAGE6B_PLAN.md §4, the reverse direction): a version whose components were written by the stage-6b tools (a plan with records in two sections, one removed and one moved, statuses per environment, a copied-in record; a general-info component with the purpose text, an extra select, a links row hidden and a risk) next to the library files they read, and what get_version_components / get_version_plan / get_version_form returned. tests/mcpVersionComponents.test.js opens them with the page's own code. VT_UPDATE_GOLDEN=1 rewrites the files.
+// Golden version components (docs/MCP_STAGE6B_PLAN.md §4, the reverse direction, free-form builder round 2): a version whose component was written by the version component tools (field values of a field group: text, select, number, checkbox, link; rows of two tables: one with statuses per environment, one removed row, an edited row, a bool cell) next to the library files they read, and what get_version_components / get_version_component returned. tests/mcpVersionComponents.test.js opens them with the page's own code. VT_UPDATE_GOLDEN=1 rewrites the files.
 using System;
 using System.IO;
 using System.Linq;
@@ -25,78 +25,68 @@ namespace VersionTracker.Mcp.Tests
 
         private static string Id(JsObject r, string key) => Js.AsString(r.Get(key))!;
 
-        [Fact(Skip = "round 2 of the free-form component builder: the component MCP tools still write the old plan/form model, which the storage authorizer now refuses")]
+        [Fact]
         public async Task VersionComponentsMatchTheGoldenFiles()
         {
             Stage3World w = await WorldAsync(Stage3World.Eli);
             await using McpHost h = w.H;
-            string plan = Id(await h.OkAsync("create_component", Js.Obj(("kind", "plan"), ("name", "תוכנית עלייה לייצור")), "created"), "componentId");
-            JsObject def = (JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", plan)))).Get("component")!;
-            string done = Js.AsString(At(def, "statuses", "1", "id"))!;
+            string cmp = Id(await h.OkAsync("create_component", Js.Obj(("name", "תוכנית עלייה לייצור")), "created"), "componentId");
             string qa = Id(await h.OkAsync("add_environment", Js.Obj(("label", "בדיקות")), "created"), "environmentId");
             string prod = Id(await h.OkAsync("add_environment", Js.Obj(("label", "ייצור")), "saved"), "environmentId");
-            string prep = Id(await h.OkAsync("add_component_section", Js.Obj(("componentId", plan), ("label", "הכנות"), ("columns", Arr(
-                Js.Obj(("label", "שם"), ("kind", "text")), Js.Obj(("label", "כמות"), ("kind", "number")), Js.Obj(("label", "סוג"), ("kind", "select"), ("options", Arr(Js.Obj(("label", "ידני")), Js.Obj(("label", "אוטומטי"))))), Js.Obj(("label", "קישור"), ("kind", "link"))))), "saved"), "sectionId");
-            string deploy = Id(await h.OkAsync("add_component_section", Js.Obj(("componentId", plan), ("label", "פריסה"), ("columns", Arr(Js.Obj(("label", "שם"), ("kind", "text"))))), "saved"), "sectionId");
-            JsArray prepCols = (JsArray)At((JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", plan)))).Get("component")!, "sections", "0", "columns")!;
-            string nameCol = Js.AsString(Js.Get(prepCols[0], "id"))!;
-            string qtyCol = Js.AsString(Js.Get(prepCols[1], "id"))!;
-            string kindCol = Js.AsString(Js.Get(prepCols[2], "id"))!;
-            string linkCol = Js.AsString(Js.Get(prepCols[3], "id"))!;
-            string manual = Js.AsString(Js.Get(Js.Get(Js.Get(prepCols[2], "options"), "0"), "id"))!;
-            JsArray deployCols = (JsArray)At((JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", plan)))).Get("component")!, "sections", "1", "columns")!;
-            string deployName = Js.AsString(Js.Get(deployCols[0], "id"))!;
+            string info = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", cmp), ("type", "fields"), ("title", "פרטים"), ("layout", 2), ("fields", Arr(
+                Js.Obj(("label", "מספר build"), ("type", "text")), Js.Obj(("label", "שלב"), ("type", "select"), ("options", Arr(Js.Obj(("label", "פיתוח")), Js.Obj(("label", "בדיקות"))))),
+                Js.Obj(("label", "שרתים"), ("type", "number")), Js.Obj(("label", "אושר"), ("type", "checkbox")), Js.Obj(("label", "נוהל"), ("type", "link"))))), "saved"), "blockId");
+            string steps = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", cmp), ("type", "table"), ("title", "שלבים"), ("numbered", true), ("columns", Arr(
+                Js.Obj(("label", "שם"), ("kind", "text")), Js.Obj(("label", "כמות"), ("kind", "number")), Js.Obj(("label", "סוג"), ("kind", "select"), ("options", Arr(Js.Obj(("label", "ידני")), Js.Obj(("label", "אוטומטי"))))),
+                Js.Obj(("label", "קישור"), ("kind", "link")), Js.Obj(("label", "אחראי"), ("kind", "person")))), ("statuses", Arr(Js.Obj(("label", "לא בוצע")), Js.Obj(("label", "בוצע"))))), "saved"), "blockId");
+            string checks = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", cmp), ("type", "table"), ("title", "בדיקות"), ("columns", Arr(Js.Obj(("label", "בדיקה"), ("kind", "text")), Js.Obj(("label", "עבר"), ("kind", "bool"))))), "saved"), "blockId");
+            JsObject def = (JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", cmp)))).Get("component")!;
+            JsObject infoDef = (JsObject)((JsArray)def.Get("blocks")!).Items.First(b => Js.IsString(Js.Get(b, "id"), info));
+            JsObject stepsDef = (JsObject)((JsArray)def.Get("blocks")!).Items.First(b => Js.IsString(Js.Get(b, "id"), steps));
+            JsObject checksDef = (JsObject)((JsArray)def.Get("blocks")!).Items.First(b => Js.IsString(Js.Get(b, "id"), checks));
+            string F(int i) => Js.AsString(At(infoDef, "fields", i.ToString(), "id"))!;
+            string C(int i) => Js.AsString(At(stepsDef, "columns", i.ToString(), "id"))!;
+            string stageOpt = Js.AsString(At(infoDef, "fields", "1", "options", "1", "id"))!;
+            string manual = Js.AsString(At(stepsDef, "columns", "2", "options", "0", "id"))!;
+            string done = Js.AsString(At(stepsDef, "statuses", "1", "id"))!;
+            string checkName = Js.AsString(At(checksDef, "columns", "0", "id"))!;
+            string checkPass = Js.AsString(At(checksDef, "columns", "1", "id"))!;
 
-            string form = Id(await h.OkAsync("create_component", Js.Obj(("kind", "form"), ("name", "מידע כללי")), "created"), "componentId");
-            string build = Id(await h.OkAsync("add_component_field", Js.Obj(("componentId", form), ("label", "מספר build"), ("type", "text")), "saved"), "fieldId");
-            JsObject stage = await h.OkAsync("add_component_field", Js.Obj(("componentId", form), ("label", "שלב"), ("type", "select"), ("options", Arr(Js.Obj(("label", "פיתוח")), Js.Obj(("label", "בדיקות"))))), "saved");
-            string stageField = Id(stage, "fieldId");
-            JsObject formDef = (JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", form)))).Get("component")!;
-            string stageOpt = Js.AsString(At((JsObject)((JsArray)formDef.Get("fields")!).Items.First(f => Js.IsString(Js.Get(f, "id"), stageField)), "config", "options", "0", "id"))!;
-
-            // the version: components, plan records, form values
+            // the version: the component, its values and rows
             JsObject V(params (string, JsValue?)[] more) => Args(w, more);
-            await h.OkAsync("add_version_component", V(("componentId", plan), ("rev", JsNull.Instance)), "saved");
-            await h.OkAsync("add_version_component", V(("componentId", form), ("rev", JsNull.Instance)), "saved");
-            string r1 = Id(await h.OkAsync("add_plan_record", V(("componentId", plan), ("sectionId", prep), ("cells", Js.Obj((nameCol, "התקנת שרת"), (qtyCol, 2), (kindCol, manual), (linkCol, Js.Obj(("url", "https://wiki.example/install"), ("label", "נוהל"))))), ("responsible", Stage3World.Dana), ("status", Js.Obj((qa, done)))), "saved"), "recordId");
-            string r2 = Id(await h.OkAsync("add_plan_record", V(("componentId", plan), ("sectionId", prep), ("cells", Js.Obj((nameCol, "גיבוי")))), "saved"), "recordId");
-            string r3 = Id(await h.OkAsync("add_plan_record", V(("componentId", plan), ("sectionId", prep), ("cells", Js.Obj((nameCol, "הוסר")))), "saved"), "recordId");
-            await h.OkAsync("add_plan_record", V(("componentId", plan), ("sectionId", deploy), ("cells", Js.Obj((deployName, "פריסה לייצור"))), ("status", Js.Obj((prod, done)))), "saved");
-            await h.OkAsync("set_plan_record_hidden", V(("componentId", plan), ("recordId", r3), ("rev", 1), ("hidden", true)), "saved");
-            await h.OkAsync("move_plan_record", V(("componentId", plan), ("recordId", r2), ("rev", 1), ("toIndex", 0)), "saved");
-            await h.OkAsync("update_plan_record", V(("componentId", plan), ("recordId", r1), ("rev", 1), ("cells", Js.Obj((qtyCol, 3)))), "saved");
-
-            await h.OkAsync("set_form_field_value", V(("componentId", form), ("fieldId", "fld_basepurp"), ("rev", JsNull.Instance), ("value", Js.Obj(("text", "שחרור גרסה 9")))), "saved");
-            await h.OkAsync("set_form_field_value", V(("componentId", form), ("fieldId", build), ("rev", JsNull.Instance), ("value", Js.Obj(("text", "build 17")))), "saved");
-            await h.OkAsync("set_form_field_value", V(("componentId", form), ("fieldId", stageField), ("rev", JsNull.Instance), ("value", Js.Obj(("selected", stageOpt)))), "saved");
-            string link1 = Id(await h.OkAsync("add_form_row", V(("componentId", form), ("fieldId", "fld_baselnks"), ("data", Js.Obj(("url", "https://wiki.example"), ("label", "ויקי")))), "saved"), "rowId");
-            await h.OkAsync("add_form_row", V(("componentId", form), ("fieldId", "fld_baselnks"), ("data", Js.Obj(("url", "https://old.example")))), "saved");
-            await h.OkAsync("add_form_row", V(("componentId", form), ("fieldId", "fld_baserisk"), ("data", Js.Obj(("description", "גיבוי לא נבדק"), ("severity", "high")))), "saved");
-            await h.OkAsync("set_form_row_hidden", V(("componentId", form), ("fieldId", "fld_baselnks"), ("rowId", link1), ("rev", 1), ("hidden", true)), "saved");
+            await h.OkAsync("add_version_component", V(("componentId", cmp), ("rev", JsNull.Instance)), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(0)), ("rev", JsNull.Instance), ("value", Js.Obj(("text", "build 17")))), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(1)), ("rev", JsNull.Instance), ("value", Js.Obj(("selected", stageOpt)))), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(2)), ("rev", JsNull.Instance), ("value", Js.Obj(("number", 4)))), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(3)), ("rev", JsNull.Instance), ("value", Js.Obj(("done", true)))), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(4)), ("rev", JsNull.Instance), ("value", Js.Obj(("url", "https://wiki.example/deploy"), ("label", "נוהל פריסה")))), "saved");
+            await h.OkAsync("set_version_component_value", V(("componentId", cmp), ("fieldId", F(0)), ("rev", 1), ("value", Js.Obj(("text", "build 18")))), "saved");
+            string r1 = Id(await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", steps), ("cells", Js.Obj((C(0), "התקנת שרת"), (C(1), 2), (C(2), manual), (C(3), Js.Obj(("url", "https://wiki.example/install"), ("label", "נוהל"))), (C(4), Stage3World.Dana))), ("status", Js.Obj((qa, done)))), "saved"), "rowId");
+            string r2 = Id(await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", steps), ("cells", Js.Obj((C(0), "גיבוי")))), "saved"), "rowId");
+            await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", steps), ("cells", Js.Obj((C(0), "פריסה לייצור"))), ("status", Js.Obj((prod, done)))), "saved");
+            await h.OkAsync("set_version_component_row_hidden", V(("componentId", cmp), ("rowId", r2), ("rev", 1), ("hidden", true)), "saved");
+            await h.OkAsync("update_version_component_row", V(("componentId", cmp), ("rowId", r1), ("rev", 1), ("cells", Js.Obj((C(1), 3))), ("status", Js.Obj((qa, JsNull.Instance), (prod, done)))), "saved");
+            await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", checks), ("cells", Js.Obj((checkName, "כניסה למערכת"), (checkPass, true)))), "saved");
 
             JsObject view = Js.Obj(
                 ("components", await h.OkAsync("get_version_components", V())),
-                ("plan", await h.OkAsync("get_version_plan", V(("componentId", plan), ("includeHidden", true)))),
-                ("form", await h.OkAsync("get_version_form", V(("componentId", form)))));
+                ("component", await h.OkAsync("get_version_component", V(("componentId", cmp), ("includeHidden", true)))));
             string versionText = Fix(w.Text());
-            string planText = Fix(h.FileText("components/" + plan + ".json"));
-            string formText = Fix(h.FileText("components/" + form + ".json"));
+            string cmpText = Fix(h.FileText("components/" + cmp + ".json"));
             string envText = Fix(h.FileText("components/environments.json"));
             string viewText = Fix(JsonWriter.Stringify(view, 2)!);
             if (Environment.GetEnvironmentVariable("VT_UPDATE_GOLDEN") == "1")
             {
                 Directory.CreateDirectory(SourceDir());
                 File.WriteAllText(Path.Combine(SourceDir(), "sample-version.json"), versionText);
-                File.WriteAllText(Path.Combine(SourceDir(), "library-plan.json"), planText);
-                File.WriteAllText(Path.Combine(SourceDir(), "library-form.json"), formText);
+                File.WriteAllText(Path.Combine(SourceDir(), "library-component.json"), cmpText);
                 File.WriteAllText(Path.Combine(SourceDir(), "environments.json"), envText);
                 File.WriteAllText(Path.Combine(SourceDir(), "sample-view.json"), viewText);
                 return;
             }
             string dir = Path.Combine(AppContext.BaseDirectory, "parity", "mcp-golden", "version-components");
             Assert.Equal(File.ReadAllText(Path.Combine(dir, "sample-version.json")), versionText);
-            Assert.Equal(File.ReadAllText(Path.Combine(dir, "library-plan.json")), planText);
-            Assert.Equal(File.ReadAllText(Path.Combine(dir, "library-form.json")), formText);
+            Assert.Equal(File.ReadAllText(Path.Combine(dir, "library-component.json")), cmpText);
             Assert.Equal(File.ReadAllText(Path.Combine(dir, "environments.json")), envText);
             Assert.Equal(File.ReadAllText(Path.Combine(dir, "sample-view.json")), viewText);
         }

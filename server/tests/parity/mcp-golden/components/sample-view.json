@@ -1,203 +1,279 @@
 {
-  "plan": {
+  "component": {
     "id": "cmp_np4wjvrn",
     "file": "components/cmp_np4wjvrn.json",
-    "kind": "plan",
-    "kindLabel": "תוכנית עלייה",
     "name": "תוכנית עלייה לייצור",
     "description": "מה עושים בכל סביבה",
     "hidden": false,
-    "fileRev": 9,
+    "fileRev": 10,
     "defRev": 1,
-    "statusesRev": 3,
-    "statuses": [
+    "counts": {
+      "blocks": 2,
+      "fields": 4,
+      "tables": 1
+    },
+    "blocks": [
       {
-        "id": "sts_rrraqh6l",
-        "label": "לא בוצע",
-        "done": false,
-        "hidden": false,
-        "isDefault": true
-      },
-      {
-        "id": "sts_fwpcyvgq",
-        "label": "בבדיקה",
-        "done": false,
-        "hidden": true,
-        "isDefault": false
-      },
-      {
-        "id": "sts_990a7a3w",
-        "label": "בוצע",
-        "done": true,
-        "hidden": false,
-        "isDefault": false
-      }
-    ],
-    "sections": [
-      {
-        "id": "sec_7y6jjy99",
-        "label": "פריסה",
+        "id": "blk_a0fl4sl2",
+        "type": "table",
+        "typeLabel": "טבלה",
+        "title": "שלבי פריסה",
         "order": 10,
         "hidden": false,
-        "rev": 2,
-        "columns": []
-      },
-      {
-        "id": "sec_u5cd06xa",
-        "label": "הכנות",
-        "order": 20,
-        "hidden": false,
-        "rev": 3,
+        "rev": 4,
+        "numbered": true,
         "columns": [
           {
-            "id": "col_ux2t1cpr",
+            "id": "col_cqg989v3",
             "label": "שם הפעולה",
-            "kind": "text"
+            "kind": "text",
+            "kindLabel": "טקסט",
+            "hidden": false
           },
           {
-            "id": "col_5ebihlpc",
+            "id": "col_7y6jjy99",
             "label": "סוג",
             "kind": "select",
+            "kindLabel": "בחירה",
+            "hidden": true,
             "options": [
               {
-                "id": "opt_m7gn6epv",
+                "id": "opt_f0rsqa3f",
                 "label": "ידני"
               },
               {
-                "id": "opt_a0fl4sl2",
+                "id": "opt_86i1w3mc",
                 "label": "אוטומטי"
               }
-            ],
-            "hidden": true
+            ]
           },
           {
-            "id": "col_cqg989v3",
+            "id": "col_t86r5f4c",
             "label": "נדרש עד",
-            "kind": "date"
+            "kind": "date",
+            "kindLabel": "תאריך",
+            "hidden": false
+          },
+          {
+            "id": "col_ccf786bc",
+            "label": "אושר",
+            "kind": "bool",
+            "kindLabel": "תיבת סימון",
+            "hidden": false
+          }
+        ],
+        "statuses": [
+          {
+            "id": "sts_r6541tc1",
+            "label": "לא בוצע",
+            "hidden": false,
+            "isDefault": true
+          },
+          {
+            "id": "sts_m111qu73",
+            "label": "בבדיקה",
+            "hidden": true,
+            "isDefault": false
+          },
+          {
+            "id": "sts_btqash3z",
+            "label": "בוצע",
+            "hidden": false,
+            "isDefault": false
           }
         ]
       },
       {
-        "id": "sec_f0rsqa3f",
-        "label": "ישן",
+        "id": "blk_rrraqh6l",
+        "type": "fields",
+        "typeLabel": "קבוצת שדות",
+        "title": "פרטי הגירסה",
+        "order": 20,
+        "hidden": false,
+        "rev": 4,
+        "layout": 3,
+        "fields": [
+          {
+            "id": "fld_u5cd06xa",
+            "label": "מספר build",
+            "type": "text",
+            "typeLabel": "טקסט",
+            "wide": false,
+            "hidden": false
+          },
+          {
+            "id": "fld_ux2t1cpr",
+            "label": "שלב",
+            "type": "select",
+            "typeLabel": "בחירה",
+            "wide": false,
+            "hidden": false,
+            "options": [
+              {
+                "id": "opt_990a7a3w",
+                "label": "פיתוח",
+                "hidden": true
+              },
+              {
+                "id": "opt_fwpcyvgq",
+                "label": "בדיקות"
+              },
+              {
+                "id": "opt_u69pyhb0",
+                "label": "ייצור"
+              }
+            ]
+          },
+          {
+            "id": "fld_5ebihlpc",
+            "label": "הערות",
+            "type": "textarea",
+            "typeLabel": "טקסט ארוך",
+            "wide": true,
+            "hidden": false
+          },
+          {
+            "id": "fld_m7gn6epv",
+            "label": "תאריך ישן",
+            "type": "date",
+            "typeLabel": "תאריך",
+            "wide": false,
+            "hidden": true
+          },
+          {
+            "id": "fld_w444e2li",
+            "label": "סומן",
+            "type": "checkbox",
+            "typeLabel": "תיבת סימון",
+            "wide": false,
+            "hidden": false
+          }
+        ]
+      },
+      {
+        "id": "blk_vffduw71",
+        "type": "table",
+        "typeLabel": "טבלה",
+        "title": "ישן",
         "order": 30,
         "hidden": true,
         "rev": 2,
-        "columns": [
-          {
-            "id": "col_86i1w3mc",
-            "label": "הערה",
-            "kind": "text"
-          }
-        ]
+        "numbered": false,
+        "columns": [],
+        "statuses": []
       }
     ],
     "usedByTemplates": []
   },
-  "form": {
-    "id": "cmp_t86r5f4c",
-    "file": "components/cmp_t86r5f4c.json",
-    "kind": "form",
-    "kindLabel": "מידע כללי",
-    "name": "מידע כללי",
-    "description": "",
-    "hidden": false,
-    "fileRev": 8,
-    "defRev": 1,
-    "fields": [
+  "blockTypes": {
+    "status": "ok",
+    "blockTypes": [
       {
-        "id": "fld_vffduw71",
-        "label": "סיכוני פריסה",
-        "type": "list_risks",
-        "typeLabel": "סיכונים ובעיות",
-        "config": {},
-        "order": 10,
-        "hidden": false,
-        "rev": 2
+        "id": "fields",
+        "label": "קבוצת שדות",
+        "description": "שדות למילוי בגירסה: טקסט, מספר, תאריך, משתמש, בחירה, קישור ותיבת סימון.",
+        "config": "layout 1, 2 or 3 columns; fields (set_component_fields)"
       },
       {
-        "id": "fld_ccf786bc",
-        "label": "מספר build",
-        "type": "text",
-        "typeLabel": "טקסט",
-        "config": {},
-        "order": 20,
-        "hidden": false,
-        "rev": 2
-      },
-      {
-        "id": "fld_btqash3z",
-        "label": "שלב",
-        "type": "select",
-        "typeLabel": "בחירה",
-        "config": {
-          "options": [
-            {
-              "id": "opt_r6541tc1",
-              "label": "פיתוח",
-              "hidden": true
-            },
-            {
-              "id": "opt_m111qu73",
-              "label": "בדיקות"
-            },
-            {
-              "id": "opt_w444e2li",
-              "label": "ייצור"
-            }
-          ]
-        },
-        "order": 30,
-        "hidden": false,
-        "rev": 3
-      },
-      {
-        "id": "fld_u69pyhb0",
-        "label": "תאריך ישן",
-        "type": "date",
-        "typeLabel": "תאריך",
-        "config": {},
-        "order": 40,
-        "hidden": true,
-        "rev": 2
+        "id": "table",
+        "label": "טבלה",
+        "description": "טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה. אפשר להוסיף סטטוס לכל סביבה.",
+        "config": "columns (set_component_columns), numbered rows on/off, statuses (set_component_statuses; none = no status columns)"
       }
     ],
-    "base": {
-      "note": "The base is fixed and identical in every general-info component; it cannot be changed here. Dates, owners, the Jira link and the version notes are read from the version's own details.",
-      "groups": [
-        {
-          "id": "purpose",
-          "label": "מטרה ותיאור"
-        },
-        {
-          "id": "dates",
-          "label": "תאריכים ואחראים"
-        },
-        {
-          "id": "links",
-          "label": "קישורים"
-        },
-        {
-          "id": "risks",
-          "label": "הערות וסיכונים"
-        }
-      ],
-      "editableFields": [
-        {
-          "id": "fld_basepurp",
-          "name": "purpose"
-        },
-        {
-          "id": "fld_baselnks",
-          "name": "links"
-        },
-        {
-          "id": "fld_baserisk",
-          "name": "risks"
-        }
-      ]
-    },
-    "usedByTemplates": []
+    "fieldTypes": [
+      {
+        "id": "text",
+        "label": "טקסט",
+        "value": "{text}"
+      },
+      {
+        "id": "textarea",
+        "label": "טקסט ארוך",
+        "value": "{text}"
+      },
+      {
+        "id": "number",
+        "label": "מספר",
+        "value": "{number}"
+      },
+      {
+        "id": "date",
+        "label": "תאריך",
+        "value": "{date: YYYY-MM-DD}"
+      },
+      {
+        "id": "person",
+        "label": "משתמש",
+        "value": "{userId}"
+      },
+      {
+        "id": "select",
+        "label": "בחירה",
+        "value": "{selected: option id}"
+      },
+      {
+        "id": "link",
+        "label": "קישור",
+        "value": "{url, label}"
+      },
+      {
+        "id": "checkbox",
+        "label": "תיבת סימון",
+        "value": "{done: true|false}"
+      }
+    ],
+    "columnKinds": [
+      {
+        "id": "text",
+        "label": "טקסט"
+      },
+      {
+        "id": "number",
+        "label": "מספר"
+      },
+      {
+        "id": "date",
+        "label": "תאריך"
+      },
+      {
+        "id": "select",
+        "label": "בחירה"
+      },
+      {
+        "id": "person",
+        "label": "משתמש"
+      },
+      {
+        "id": "link",
+        "label": "קישור"
+      },
+      {
+        "id": "bool",
+        "label": "תיבת סימון"
+      }
+    ],
+    "layouts": [
+      1,
+      2,
+      3
+    ],
+    "rules": [
+      "A component is built from blocks, one under the other: field groups and tables only. A new component starts empty.",
+      "A block's type, a saved field's type and a saved column's kind never change; to change one, hide it and add a new one.",
+      "Nothing saved is deleted: a block is hidden (set_component_block_hidden); a saved field, column, status or select option left out of a list is kept, hidden.",
+      "A table with no visible status has no status columns; with statuses, every visible environment is a status column and the first visible status is the default of a new row.",
+      "Every field, column and status needs a name; a visible select needs at least one visible option."
+    ],
+    "limits": {
+      "blocks": 100,
+      "fieldsPerGroup": 100,
+      "columnsPerTable": 50,
+      "statusesPerTable": 50,
+      "optionsPerSelect": 200,
+      "nameLength": 200,
+      "descriptionLength": 2000
+    }
   },
   "environments": {
     "status": "ok",

@@ -72,7 +72,7 @@ namespace VersionTracker.Mcp.Tools
         /// <summary>The settings document (C# null when it cannot be read).</summary>
         public static async Task<JsObject?> SettingsAsync(IApi api) => (await ReadAsync(api, ConfigDefaults.SettingsPath).ConfigureAwait(false)).Doc;
 
-        /// <summary>The component library for validation: id -> kind, hidden, readable (a file counts only when read ok and named after its id).</summary>
+        /// <summary>The component library for validation: id -> hidden, readable (a file counts only when read ok and named after its id).</summary>
         public static async Task<Dictionary<string, ComponentInfo>> LibraryAsync(IApi api)
         {
             var output = new Dictionary<string, ComponentInfo>(System.StringComparer.Ordinal);
@@ -83,7 +83,7 @@ namespace VersionTracker.Mcp.Tools
                 if (!IdFactory.IsId(id, "cmp")) continue;
                 bool readable = e.State == "ok" && e.Doc is not null && Js.IsString(e.Doc.Get("id"), id);
                 JsValue? def = e.Doc?.Get("def");
-                output[id] = new ComponentInfo(Js.AsString(Js.Get(def, "kind")), readable && Js.Truthy(Js.Get(def, "hidden")), readable);
+                output[id] = new ComponentInfo(readable && Js.Truthy(Js.Get(def, "hidden")), readable);
             }
             return output;
         }

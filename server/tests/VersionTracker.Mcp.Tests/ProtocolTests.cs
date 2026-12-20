@@ -56,19 +56,18 @@ namespace VersionTracker.Mcp.Tests
             "add_system", "rename_system", "set_system_hidden", "add_system_owner", "remove_system_owner", "add_tag", "rename_tag", "delete_tag", // stage 7: settings
             "get_position_usage", "add_position", "rename_position", "set_position_hidden", "delete_position", "set_settings_parameters",
             // stage 6a: component library settings
-            "get_component_definition", "get_component_kinds", "create_component", "clone_component", "update_component", "set_component_hidden",
-            "set_component_statuses", "add_component_section", "update_component_section", "set_component_section_hidden", "move_component_section",
-            "add_component_field", "update_component_field", "set_component_field_hidden", "move_component_field",
+            "get_component_definition", "get_component_block_types", "create_component", "clone_component", "update_component", "set_component_hidden",
+            "add_component_block", "update_component_block", "set_component_block_hidden", "move_component_block",
+            "set_component_fields", "set_component_columns", "set_component_statuses",
             "add_environment", "update_environment", "set_environment_hidden", "move_environment",
             // stage 6b: version components
-            "get_version_components", "get_version_plan", "get_version_form", "list_plan_copy_sources", "add_version_component", "remove_version_component",
-            "add_plan_record", "update_plan_record", "set_plan_record_hidden", "move_plan_record", "copy_version_plan",
-            "set_form_field_value", "add_form_row", "update_form_row", "set_form_row_hidden"
+            "get_version_components", "get_version_component", "add_version_component", "remove_version_component",
+            "set_version_component_value", "add_version_component_row", "update_version_component_row", "set_version_component_row_hidden"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_kinds", "get_version_components", "get_version_plan", "get_version_form", "list_plan_copy_sources" };
+        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_block_types", "get_version_components", "get_version_component" };
 
         private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens", "get_position_usage" }).Concat(Stage6aReadOnlyTools).ToArray();
 

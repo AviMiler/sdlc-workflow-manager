@@ -1,4 +1,4 @@
-// Parity: the component library model (normalize, environmentsOf, nextOrder, newComponent, cloneComponent, newSection, newField, newStatus, newEnvironment, newEnvironmentsDoc, templateUseCount, and the general-info rules fieldProblems / defaultConfig / typeLabel / isBaseId) matches the JS implementation case by case, with the random values the JS run recorded (fixture: tools/parity/componentCases.js, run under TZ=Asia/Jerusalem).
+// Parity: the component library model (normalize, environmentsOf, nextOrder, newComponent, cloneComponent, newBlock, newEnvironment, newEnvironmentsDoc, templateUseCount) and the block rules (type checks and labels, newBlockContent, newField, newStatus, visible parts, hasStatus, blockProblems, fieldItem, the type lists) match the JS implementation case by case, with the random values the JS run recorded (fixture: tools/parity/componentCases.js, run under TZ=Asia/Jerusalem).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
@@ -36,18 +36,26 @@ namespace VersionTracker.Domain.Tests.Components
                 "normalize" => (JsValue?)ComponentLibrary.Normalize(Doc()) ?? JsNull.Instance,
                 "environmentsOf" => ComponentLibrary.EnvironmentsOf(Doc()),
                 "nextOrder" => new JsNumber(ComponentLibrary.NextOrder(Defined(A("input")))),
-                "newComponent" => ComponentLibrary.NewComponent(Js.AsString(Js.Get(A("input"), "kind")) ?? "undefined", Js.AsString(Js.Get(A("input"), "name")), Js.AsString(Js.Get(A("input"), "description")), Dana, T0, rand.Dequeue),
-                "cloneComponent" => ComponentLibrary.CloneComponent(Doc()!, Dana, T1, rand.Dequeue),
-                "newSection" => Part(ComponentLibrary.NewSection(Doc()!, Js.AsString(Defined(A("label"))), rand.Dequeue)),
-                "newField" => Part(ComponentLibrary.NewField(Doc()!, Js.AsString(A("label")), Js.AsString(A("type"))!, Defined(A("config")) as JsObject, rand.Dequeue)),
-                "newStatus" => ComponentLibrary.NewStatus(Js.AsString(Defined(A("label"))), Js.Truthy(Defined(A("done"))), rand.Dequeue),
+                "newComponent" => ComponentLibrary.NewComponent(Js.AsString(Js.Get(A("input"), "name")), Js.AsString(Js.Get(A("input"), "description")), Dana, T0, rand.Dequeue),
+                "cloneComponent" => ComponentLibrary.CloneComponent(Doc(), Dana, T1, rand.Dequeue),
+                "newBlock" => Part(ComponentLibrary.NewBlock(Doc(), Js.AsString(A("type")), rand.Dequeue)),
+                "newField" => ComponentBlocks.NewField(Js.AsString(A("type"))!, Js.AsString(A("label")), rand.Dequeue),
+                "newStatus" => ComponentBlocks.NewStatus(Js.AsString(Defined(A("label"))), rand.Dequeue),
                 "newEnvironment" => Part(ComponentLibrary.NewEnvironment(A("docName") is JsString ? Doc() : null, Js.AsString(A("label")), rand.Dequeue)),
                 "newEnvironmentsDoc" => ComponentLibrary.NewEnvironmentsDoc(),
                 "templateUseCount" => new JsNumber(ComponentLibrary.TemplateUseCount(Templates(Js.Truthy(A("noEntries"))), Js.AsString(A("componentId"))!)),
-                "fieldProblems" => Js.StringArray(ComponentForm.FieldProblems(A("content")!)),
-                "defaultConfig" => ComponentForm.DefaultConfig(Js.AsString(A("type"))!),
-                "typeLabel" => new JsString(ComponentForm.TypeLabel(Js.AsString(A("type"))!)),
-                "isBaseId" => JsBoolean.Of(ComponentForm.IsBaseId(Js.AsString(A("id"))!)),
+                "blockProblems" => Js.StringArray(ComponentBlocks.BlockProblems(A("block"))),
+                "visibleFields" => new JsArray(ComponentBlocks.VisibleFields(A("block"))),
+                "visibleColumns" => new JsArray(ComponentBlocks.VisibleColumns(A("block"))),
+                "visibleStatuses" => new JsArray(ComponentBlocks.VisibleStatuses(A("block"))),
+                "hasStatus" => JsBoolean.Of(ComponentBlocks.HasStatus(A("block"))),
+                "isBlockType" => JsBoolean.Of(ComponentBlocks.IsBlockType(A("type"))),
+                "blockLabel" => new JsString(ComponentBlocks.BlockLabel(Js.AsString(A("type")))),
+                "newBlockContent" => ComponentBlocks.NewBlockContent(Js.AsString(A("type")), Js.ToNumber(A("order"))),
+                "isFieldType" => JsBoolean.Of(ComponentBlocks.IsFieldType(A("type"))),
+                "fieldLabel" => new JsString(ComponentBlocks.FieldLabel(Js.AsString(A("type")))),
+                "columnLabel" => new JsString(ComponentBlocks.ColumnLabel(Js.AsString(A("kind")))),
+                "fieldItem" => ComponentBlocks.FieldItem(A("field")!, A("data") as JsObject),
                 "constants" => Constants(),
                 _ => throw new XunitException("unknown fn " + fn)
             }, label);
@@ -71,10 +79,10 @@ namespace VersionTracker.Domain.Tests.Components
             JsObject Entry(bool hidden) => El(Js.Obj(("order", 10), ("hidden", hidden)));
             return new (string, JsObject?)[]
             {
-                ("ok", Tpl("tpl_a", El(Js.Obj(("name", "א"), ("hidden", false))), Js.Obj(("cmp_plan0001", Entry(false)), ("cmp_form0001", Entry(true))))),
-                ("ok", Tpl("tpl_b", El(Js.Obj(("name", "ב"), ("hidden", true))), Js.Obj(("cmp_plan0001", Entry(false))))),
-                ("ok", Tpl("tpl_c", El(Js.Obj(("name", "ג"))), Js.Obj(("cmp_plan0001", El(Js.Obj(("order", 10))))))),
-                ("corrupt", Tpl("tpl_d", El(Js.Obj(("name", "ד"))), Js.Obj(("cmp_plan0001", Entry(false))))),
+                ("ok", Tpl("tpl_a", El(Js.Obj(("name", "א"), ("hidden", false))), Js.Obj(("cmp_full0001", Entry(false)), ("cmp_empt0001", Entry(true))))),
+                ("ok", Tpl("tpl_b", El(Js.Obj(("name", "ב"), ("hidden", true))), Js.Obj(("cmp_full0001", Entry(false))))),
+                ("ok", Tpl("tpl_c", El(Js.Obj(("name", "ג"))), Js.Obj(("cmp_full0001", El(Js.Obj(("order", 10))))))),
+                ("corrupt", Tpl("tpl_d", El(Js.Obj(("name", "ד"))), Js.Obj(("cmp_full0001", Entry(false))))),
                 ("ok", Tpl("tpl_e", El(Js.Obj(("name", "ה"))), new JsArray(new JsValue[] { 1 }))),
                 ("ok", Tpl("tpl_f", null, null)),
                 ("ok", null),
@@ -83,9 +91,9 @@ namespace VersionTracker.Domain.Tests.Components
         }
 
         private static JsValue Constants() => Js.Obj(
-            ("EXTRA_TYPES", Js.StringArray(ComponentCatalog.ExtraTypes)),
-            ("BASE", Js.Obj(("PURPOSE", ComponentForm.BaseIds[0].Id), ("LINKS", ComponentForm.BaseIds[1].Id), ("RISKS", ComponentForm.BaseIds[2].Id))),
-            ("GROUPS", new JsArray(ComponentForm.Groups.Select(g => (JsValue)Js.Obj(("id", g.Id), ("label", g.Label))))),
-            ("DEFAULT_STATUSES", new JsArray(ComponentLibrary.DefaultStatuses.Select(s => (JsValue)Js.Obj(("label", s.Label), ("done", s.Done))))));
+            ("BLOCK_TYPES", new JsArray(ComponentBlocks.BlockTypes.Select(t => (JsValue)Js.Obj(("id", t.Id), ("label", t.Label))))),
+            ("FIELD_TYPES", new JsArray(ComponentBlocks.FieldTypes.Select(t => (JsValue)Js.Obj(("id", t.Id), ("label", t.Label), ("renderAs", t.RenderAs))))),
+            ("COLUMN_KINDS", new JsArray(ComponentBlocks.ColumnKinds.Select(t => (JsValue)Js.Obj(("id", t.Id), ("label", t.Label))))),
+            ("LAYOUTS", new JsArray(ComponentBlocks.Layouts.Select(n => (JsValue)new JsNumber(n)))));
     }
 }

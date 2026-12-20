@@ -1,6 +1,6 @@
 # תוכנית: שרת MCP מעל שרת ה־C# (סוכן AI שפועל בשם המשתמש)
 
-סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 6ב, 7 ו־8 נבנו 2026-12-20 (130 כלים; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23, ‏§24 ו־§25). כל שלבי התוכנית נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
+סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 6ב, 7 ו־8 נבנו 2026-12-20 (130 כלים; כלי הרכיבים נבנו מחדש לבונה החופשי, 121 כלים: §26; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23, ‏§24, ‏§25 ו־§26). כל שלבי התוכנית נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
 
 ## 1. החלטות בעל המוצר (2026-12-20)
 
@@ -451,3 +451,13 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 - **תיקון בקוד שנגעתי בו:** מרחב השמות של הכלים `VersionTracker.Mcp.Tools.VersionComponentTools` (שם הדומה למחלקה `VersionComponents` הסתיר אותה); ל־`FieldAccess.CheckRev` נוסף פרמטר לטקסט ההנחיה.
 - **בדיקות (2026-12-20, runtime 6 בלבד; runtime 8 לא מותקן במכונה הזו):** `dotnet test server/VersionTracker.sln -c Release` (TZ=Asia/Jerusalem) 14106 עוברות (Domain 13686, ‏Mcp 152, ‏Web 97, ‏Application 79, ‏Infrastructure 72, ‏Api 20); `node tests/run.js`: 1901 עוברות; `node tests/smoke/mcpSmoke.js`: 19 בדיקות עוברות (130 כלים); כל `tools/parity/*Cases.js` רצים ב־`TZ=Asia/Jerusalem` והקבצים שנוצרו זהים לשמורים.
 - **לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחה בדפדפן אצל בעל המוצר של גירסה שהכלים כתבו בה רכיבים (נבדק רק במודל הדף ב־node); שני סוכנים אמיתיים במקביל (נבדק בהתנגשות `rev` ו־`stale` על קבצים, לא בכתיבה מתחרה); כתיבה עם אכיפה דולקת של חבר צוות מול מי שאינו חבר (הדרגה `member-or-manager` של רכיבים; בכלים האלה נבדקה רק נעילת גירסה מבוטלת); runtime 8, 9, 10.
+
+## 26. כלי הרכיבים לבונה החופשי (סבב 2, 2026-12-20)
+
+הרכיבים הקבועים ("תוכנית עלייה", "מידע כללי") נמחקו (SPEC §5.13, docs/FREE_COMPONENT_BUILDER_SCOPING.md), ולכן כלי 6א ו־6ב נבנו מחדש על מודל הבלוקים (קבוצת שדות, טבלה עם סטטוס לכל סביבה). §22 ו־§25 ותוכניות השלבים שלהם מתעדים את הכלים הקודמים בלבד. בסך הכול 121 כלים.
+- **6א (17):** `get_component_definition`, ‏`get_component_block_types`, ‏`create_component`, ‏`clone_component`, ‏`update_component`, ‏`set_component_hidden`, ‏`add_component_block`, ‏`update_component_block`, ‏`set_component_block_hidden`, ‏`move_component_block`, ‏`set_component_fields`, ‏`set_component_columns`, ‏`set_component_statuses`, ‏`add_environment`, ‏`update_environment`, ‏`set_environment_hidden`, ‏`move_environment`.
+- **6ב (8):** `get_version_components`, ‏`get_version_component`, ‏`add_version_component`, ‏`remove_version_component`, ‏`set_version_component_value`, ‏`add_version_component_row`, ‏`update_version_component_row`, ‏`set_version_component_row_hidden`.
+- **הוסרו:** כלי התוכנית, הטופס והעתקת התוכנית (`get_component_kinds`, ‏`get_version_plan`, ‏`get_version_form`, ‏`list_plan_copy_sources`, ‏`copy_version_plan`, כלי הרשומות והחלקים). אין סידור שורות, סינון, שורות סיכום, "בוצע X מתוך Y" והעתקה מגירסה, כמו בדף.
+- **הקוד:** בדומיין `Components/ComponentBlocks` ו־`ComponentData` (העתק מ־`componentBlocks.js` ו־`componentData.js`) במקום `ComponentForm`, ‏`ComponentCatalog`, ‏`PlanRecords`, ‏`PlanCopy`, ‏`FormData`. ב־MCP: `ComponentBlockTools`, ‏`ComponentBlockListTools`, ‏`ComponentValueTools`, ‏`ComponentRowTools`.
+- **בדיקות:** parity חדש (`componentCases.js` 205 מקרים, ‏`versionComponentCases.js` 669), קובצי golden חדשים שנבדקים בדף (`tests/mcpComponents.test.js`, ‏`tests/mcpVersionComponents.test.js`), 14 בדיקות MCP שדולגו הופעלו, ו־`tests/smoke/mcpSmoke.js` (121 כלים).
+- **לא נבדק:** לקוח MCP אמיתי ופתיחה בדפדפן אצל בעל המוצר.

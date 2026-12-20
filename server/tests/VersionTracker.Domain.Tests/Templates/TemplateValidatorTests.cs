@@ -19,8 +19,8 @@ namespace VersionTracker.Domain.Tests.Templates
 
         private static Dictionary<string, ComponentInfo> Library() => new Dictionary<string, ComponentInfo>
         {
-            ["cmp_aaaaaaaa"] = new ComponentInfo("form", false, true),
-            ["cmp_bbbbbbbb"] = new ComponentInfo("list", false, true)
+            ["cmp_aaaaaaaa"] = new ComponentInfo(false, true),
+            ["cmp_bbbbbbbb"] = new ComponentInfo(false, true)
         };
 
         private static List<string> Run(JsObject doc, Dictionary<string, ComponentInfo>? library = null) =>
@@ -134,10 +134,10 @@ namespace VersionTracker.Domain.Tests.Templates
         {
             JsObject doc = Sample();
             SetPerformers(doc, "itm_00000010", new JsString("all"));
-            Assert.Equal(new[] { "component:cmp_bbbbbbbb component-missing" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo("form", false, true) }));
-            Assert.Equal(new[] { "component:cmp_bbbbbbbb component-hidden" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo("form", false, true), ["cmp_bbbbbbbb"] = new ComponentInfo("list", true, true) }));
-            Assert.Equal(new[] { "component:cmp_bbbbbbbb component-form" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo("form", false, true), ["cmp_bbbbbbbb"] = new ComponentInfo("form", false, true) }));
-            Assert.Equal(new[] { "component:cmp_aaaaaaaa component-missing" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo(null, false, false), ["cmp_bbbbbbbb"] = new ComponentInfo("list", false, true) }));
+            Assert.Equal(new[] { "component:cmp_bbbbbbbb component-missing" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo(false, true) }));
+            Assert.Equal(new[] { "component:cmp_bbbbbbbb component-hidden" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo(false, true), ["cmp_bbbbbbbb"] = new ComponentInfo(true, true) }));
+            Assert.Empty(Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo(false, true), ["cmp_bbbbbbbb"] = new ComponentInfo(false, true) })); // any number of components (no general-info rule any more)
+            Assert.Equal(new[] { "component:cmp_aaaaaaaa component-missing" }, Run(doc, new Dictionary<string, ComponentInfo> { ["cmp_aaaaaaaa"] = new ComponentInfo(false, false), ["cmp_bbbbbbbb"] = new ComponentInfo(false, true) }));
         }
 
         [Fact]
