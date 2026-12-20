@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-20: Documentation only: the owner closed the last open check (several real browsers/machines on M:) as fine; not re-tested in server mode.
 - 2026-12-20: Documentation only: the owner confirmed real printing looks fine. Remaining unchecked: several real browsers/machines on M:.
 - 2026-12-20: Documentation only: browser checks in server mode with enforcement on: join request rejection with reason and resubmission works; team notebook overlays at 1280px and docks at 1600px (threshold 1500px); print layout checked through Chrome's print engine on an almost empty version. Not checked: physical printer, several real browsers/machines on M:. No code changed.
 - 2026-12-20: MCP server stage 6b (SPEC §5.15, docs/MCP_PLAN.md §25, docs/MCP_STAGE6B_PLAN.md; the owner waived the plan approval, decisions are the builder's): version components as on the notebook tabs: `get_version_components`, `get_version_plan`, `get_version_form`, `list_plan_copy_sources`, `add_version_component`, `remove_version_component`, `add_plan_record`, `update_plan_record`, `set_plan_record_hidden`, `move_plan_record`, `copy_version_plan`, `set_form_field_value`, `add_form_row`, `update_form_row`, `set_form_row_hidden` (130 tools in all, with 6a/7/8); version-components.json parity (1023 cases) and golden files.
