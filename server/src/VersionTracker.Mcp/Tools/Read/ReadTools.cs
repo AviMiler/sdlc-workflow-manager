@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using VersionTracker.Domain.Config;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Ids;
 using VersionTracker.Domain.Json;
@@ -25,7 +24,7 @@ namespace VersionTracker.Mcp.Tools.Read
         {
             new ToolSpec("whoami", "Who am I", "The user this server acts for: id, name, status, positions; the permission enforcement mode (on/off/locked, or no permissions file = off) and the user's effective permission objects; the systems the user owns; the API address. Display only: the server's authorizer decides every write.", NoArgs, true, false, WhoAmIAsync),
             new ToolSpec("get_field_types", "Field types", "The 25 field types a template field can have: id, Hebrew label, group, description, display-only flag, default config, the config keys the builder offers, and which types need position performers (never \"all\"). Use before add_field / create_template.", NoArgs, true, false, _ => Task.FromResult(FieldTypes())),
-            new ToolSpec("get_settings", "Settings", "Systems (id, name, hidden, owners), positions (id, name, hidden: field performers must name visible ones), tags, archiveAfterDays, refreshSeconds.", NoArgs, true, false, SettingsAsync),
+            new ToolSpec("get_settings", "Settings", Settings.SettingsReadTools.Description, NoArgs, true, false, Settings.SettingsReadTools.GetAsync),
             new ToolSpec("list_users", "Users", "Users: id, name, positions, status, hidden, national id masked to its last 3 digits.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include removed (hidden) users")) }), true, false, UsersAsync),
             new ToolSpec("list_templates", "Templates", "Templates sorted by name: id, name, description, hidden, templateRev, number of stages and fields, number of active versions created from it.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden templates")) }), true, false, TemplatesAsync),
             new ToolSpec("get_template", "Template", "One template as the builder shows it: details, rules, risk rule (value, valid, effective), components, stages and fields in order with performers, and the rev of every element (pass it to the write tools). Also lists current validation problems (warnings).", Schema.Object(new[] { ("templateId", Schema.Str("Template id (tpl_xxxxxxxx)")) }, "templateId"), true, false, TemplateAsync),
@@ -98,23 +97,6 @@ namespace VersionTracker.Mcp.Tools.Read
                     "select/multiselect doneOptions may name option ids or labels.",
                     "A text pattern must use the JS-compatible subset (\\d \\w \\s \\b, classes, groups (?: (?= (?!, quantifiers); other syntax is refused."
                 })));
-        }
-
-        private static async Task<JsObject> SettingsAsync(ToolContext ctx)
-        {
-            JsObject s = await DataReader.ReadRequiredAsync(ctx.Api, ConfigDefaults.SettingsPath, "Settings").ConfigureAwait(false);
-            JsObject? owners = s.Get("owners") as JsObject;
-            var products = new JsArray();
-            foreach (JsValue p in (Js.Get(s.Get("products"), "list") as JsArray ?? new JsArray()).Items)
-            {
-                string pid = Js.ToJsString(Js.Get(p, "id"));
-                var ownerIds = owners is null ? new List<string>() : owners.Keys.Where(k => k.StartsWith(pid + ":", StringComparison.Ordinal) && !Js.Truthy(Js.Get(owners.Get(k), "hidden"))).Select(k => k.Substring(pid.Length + 1)).ToList();
-                products.Add(Js.Obj(("id", Js.Get(p, "id")), ("name", Js.Get(p, "name")), ("hidden", Js.Truthy(Js.Get(p, "hidden"))), ("owners", Js.StringArray(ownerIds))));
-            }
-            JsValue? positionsEl = Js.Or(s.Get("positions"), () => s.Get("roles"));
-            var positions = new JsArray((Js.Get(positionsEl, "list") as JsArray ?? new JsArray()).Items.Select(p => (JsValue)Js.Obj(("id", Js.Get(p, "id")), ("name", Js.Get(p, "name")), ("hidden", Js.Truthy(Js.Get(p, "hidden"))))));
-            var tags = new JsArray((Js.Get(s.Get("tags"), "list") as JsArray ?? new JsArray()).Items.Select(t => (JsValue)Js.Obj(("id", Js.Get(t, "id")), ("name", Js.Get(t, "name")))));
-            return Ok(("systems", products), ("positions", positions), ("tags", tags), ("archiveAfterDays", s.Get("archiveAfterDays")), ("refreshSeconds", s.Get("refreshSeconds")));
         }
 
         private static Task<JsObject> UsersAsync(ToolContext ctx)

@@ -90,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 81);
+      assert.strictEqual(list.result.tools.length, 95);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -343,6 +343,38 @@ async function main() {
       assert.deepStrictEqual(SL.openTasksFor(doc, 'usr_smoke001').map((t) => t.title), ['לבדוק']);
       assert.deepStrictEqual(SL.list(doc, { viewer: 'usr_smoke001' }).find((s) => s.name === 'טבלה').config.columns.map((c) => !!c.hidden), [false, true]);
       assert.deepStrictEqual(LSC.list(doc).map((s) => s.url), ['https://jira.example/VT-2']);
+    });
+
+    await check('settings tools: a system with an owner, a tag, team positions (a used one stays) and the parameters, as the page model reads them', async () => {
+      const file = path.join(data, 'config', 'settings.json');
+      const SET = require('../../js/model/settings.js');
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, args)).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const before = fs.readFileSync(file, 'utf8');
+      await call('add_system', { name: 'חדשה', dry_run: true }, 'dry-run');
+      assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a dry run writes nothing');
+      const sys = await call('add_system', { name: 'חיוב' }, 'saved');
+      await call('add_system', { name: 'חיוב' }, 'invalid');
+      await call('add_system_owner', { systemId: sys.systemId, userId: 'usr_smoke001' }, 'saved');
+      assert.deepStrictEqual((await rpc.tool('whoami')).structuredContent.ownedSystems.map((s) => s.id), [sys.systemId]);
+      await call('add_tag', { name: 'דחוף' }, 'saved');
+      await call('add_tag', { name: 'דחוף' }, 'invalid');
+      const pos = await call('add_position', { positionId: 'team_lead', name: 'ראש צוות' }, 'saved');
+      const used = await call('delete_position', { positionId: 'dev', rev: pos.rev, confirm: true }, 'invalid');
+      assert.strictEqual(used.code, 'in_use'); // the template built above names dev
+      await call('delete_position', { positionId: 'team_lead', rev: pos.rev }, 'invalid'); // no confirm
+      await call('delete_position', { positionId: 'team_lead', rev: pos.rev, confirm: true }, 'saved');
+      await call('set_settings_parameters', { archiveAfterDays: 45, refreshSeconds: 20 }, 'saved');
+      await call('set_settings_parameters', { refreshSeconds: 3 }, 'invalid');
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('config/settings.json')).state, 'ok');
+      assert.deepStrictEqual(SET.activeProducts(doc).map((p) => p.name), ['עשן', 'חיוב']);
+      assert.deepStrictEqual(VA.ownersOf(doc, sys.systemId), ['usr_smoke001']);
+      assert.deepStrictEqual(SET.tagsOf(doc).map((t) => t.name), ['דחוף']);
+      assert.deepStrictEqual(SET.positionsOf(doc).list.map((r) => r.id), ['qa', 'dev']);
+      assert.strictEqual(SET.getArchiveAfterDays(doc), 45);
+      assert.strictEqual(SET.getRefreshSeconds(doc), 20);
+      assert.deepStrictEqual(SET.validateParams({ archiveAfterDays: doc.archiveAfterDays, refreshSeconds: doc.refreshSeconds }), []);
+      assert.ok(!fs.existsSync(path.join(data, 'config', 'permissions.json')), 'no tool ever creates the permissions file');
     });
 
     await check('the API logged the MCP write', async () => {

@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 1,
+  "products": {
+    "rev": 5,
+    "by": {
+      "id": "usr_eli00001",
+      "name": "אלי"
+    },
+    "at": "2026-12-20T09:00:00.000Z",
+    "note": "",
+    "history": [
+      {
+        "rev": 4,
+        "value": {
+          "list": [
+            {
+              "id": "prd_aaaa0001",
+              "name": "גבייה",
+              "hidden": false
+            },
+            {
+              "id": "prd_hbt0fpd1",
+              "name": "חיוב",
+              "hidden": false
+            },
+            {
+              "id": "prd_szbb8lg0",
+              "name": "סליקה",
+              "hidden": false
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 3,
+        "value": {
+          "list": [
+            {
+              "id": "prd_aaaa0001",
+              "name": "גבייה",
+              "hidden": false
+            },
+            {
+              "id": "prd_hbt0fpd1",
+              "name": "חיוב",
+              "hidden": false
+            },
+            {
+              "id": "prd_szbb8lg0",
+              "name": "תשלומים",
+              "hidden": false
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 2,
+        "value": {
+          "list": [
+            {
+              "id": "prd_aaaa0001",
+              "name": "גבייה",
+              "hidden": false
+            },
+            {
+              "id": "prd_hbt0fpd1",
+              "name": "חיוב",
+              "hidden": false
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 1,
+        "value": {
+          "list": [
+            {
+              "id": "prd_aaaa0001",
+              "name": "גבייה",
+              "hidden": false
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": ""
+      }
+    ],
+    "list": [
+      {
+        "id": "prd_aaaa0001",
+        "name": "גבייה",
+        "hidden": false
+      },
+      {
+        "id": "prd_hbt0fpd1",
+        "name": "חיוב",
+        "hidden": false
+      },
+      {
+        "id": "prd_szbb8lg0",
+        "name": "סליקה",
+        "hidden": true
+      }
+    ]
+  },
+  "tags": {
+    "rev": 6,
+    "by": {
+      "id": "usr_eli00001",
+      "name": "אלי"
+    },
+    "at": "2026-12-20T09:00:00.000Z",
+    "note": "",
+    "history": [
+      {
+        "rev": 5,
+        "value": {
+          "list": [
+            {
+              "id": "tag_uq2v2z08",
+              "name": "דחוף"
+            },
+            {
+              "id": "tag_urcepgwo",
+              "name": "Q1 2027"
+            },
+            {
+              "id": "tag_60vklslv",
+              "name": "זמני"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 4,
+        "value": {
+          "list": [
+            {
+              "id": "tag_uq2v2z08",
+              "name": "דחוף"
+            },
+            {
+              "id": "tag_urcepgwo",
+              "name": "Q1"
+            },
+            {
+              "id": "tag_60vklslv",
+              "name": "זמני"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 3,
+        "value": {
+          "list": [
+            {
+              "id": "tag_uq2v2z08",
+              "name": "דחוף"
+            },
+            {
+              "id": "tag_urcepgwo",
+              "name": "Q1"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 2,
+        "value": {
+          "list": [
+            {
+              "id": "tag_uq2v2z08",
+              "name": "דחוף"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 1,
+        "value": {
+          "list": []
+        },
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": ""
+      }
+    ],
+    "list": [
+      {
+        "id": "tag_uq2v2z08",
+        "name": "דחוף"
+      },
+      {
+        "id": "tag_urcepgwo",
+        "name": "Q1 2027"
+      }
+    ]
+  },
+  "roles": {
+    "rev": 6,
+    "by": {
+      "id": "usr_eli00001",
+      "name": "אלי"
+    },
+    "at": "2026-12-20T09:00:00.000Z",
+    "note": "",
+    "history": [
+      {
+        "rev": 5,
+        "value": {
+          "list": [
+            {
+              "id": "qa",
+              "name": "QA"
+            },
+            {
+              "id": "dev",
+              "name": "פיתוח"
+            },
+            {
+              "id": "ops",
+              "name": "תפעול",
+              "hidden": true
+            },
+            {
+              "id": "team_lead",
+              "name": "מוביל צוות"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 4,
+        "value": {
+          "list": [
+            {
+              "id": "qa",
+              "name": "QA"
+            },
+            {
+              "id": "dev",
+              "name": "פיתוח"
+            },
+            {
+              "id": "ops",
+              "name": "תפעול",
+              "hidden": true
+            },
+            {
+              "id": "team_lead",
+              "name": "מוביל צוות"
+            },
+            {
+              "id": "release_mgr",
+              "name": "מנהל שחרור"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 3,
+        "value": {
+          "list": [
+            {
+              "id": "qa",
+              "name": "QA"
+            },
+            {
+              "id": "dev",
+              "name": "פיתוח"
+            },
+            {
+              "id": "ops",
+              "name": "תפעול",
+              "hidden": true
+            },
+            {
+              "id": "team_lead",
+              "name": "ראש צוות"
+            },
+            {
+              "id": "release_mgr",
+              "name": "מנהל שחרור"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 2,
+        "value": {
+          "list": [
+            {
+              "id": "qa",
+              "name": "QA"
+            },
+            {
+              "id": "dev",
+              "name": "פיתוח"
+            },
+            {
+              "id": "ops",
+              "name": "תפעול",
+              "hidden": true
+            },
+            {
+              "id": "team_lead",
+              "name": "ראש צוות"
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "note": ""
+      },
+      {
+        "rev": 1,
+        "value": {
+          "list": [
+            {
+              "id": "qa",
+              "name": "QA"
+            },
+            {
+              "id": "dev",
+              "name": "פיתוח"
+            },
+            {
+              "id": "ops",
+              "name": "תפעול",
+              "hidden": true
+            }
+          ]
+        },
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-11-30T09:00:00.000Z",
+        "note": ""
+      }
+    ],
+    "list": [
+      {
+        "id": "qa",
+        "name": "QA"
+      },
+      {
+        "id": "dev",
+        "name": "פיתוח"
+      },
+      {
+        "id": "ops",
+        "name": "תפעול",
+        "hidden": true
+      },
+      {
+        "id": "team_lead",
+        "name": "מוביל צוות",
+        "hidden": true
+      }
+    ]
+  },
+  "owners": {
+    "prd_aaaa0001:usr_dana0001": {
+      "rev": 1,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-11-30T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "hidden": false
+    },
+    "prd_aaaa0001:usr_eli00001": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "hidden": false
+    },
+    "prd_hbt0fpd1:usr_dana0001": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "hidden": false
+    },
+    "prd_hbt0fpd1:usr_eli00001": {
+      "rev": 2,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "hidden": true
+    }
+  },
+  "archiveAfterDays": 60,
+  "refreshSeconds": 15
+}
