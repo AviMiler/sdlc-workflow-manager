@@ -32,7 +32,7 @@ Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): TFS only
 ## Next Steps
 1. Not needed (owner 2026-12-08): team security follow-ups, nested META_KEYS attribution, archive move age/path check, `storage.migrate` RMW.
 2. Kept as is (owner): `session.rebase` whole-add guard; hiding a `list_table` column stops counting rows only filled there.
-3. Future (owner 2026-12-15, only once a real server exists; today the system is static files on M: with no server): add an MCP server to the system. First use: an AI agent gets a plain-language explanation and builds a matching template (schemaVersion 3, validated against the template schema). Not started; no scope decided yet.
+3. MCP server (SPEC §5.15): plan `docs/MCP_PLAN.md` written 2026-12-20, awaiting owner approval (its §1 items marked "הנחה" and §14 open points). No code yet; build stage 1A only after approval.
 4. Server mode: not checked yet (docs/SERVER_PLAN.md §14): printing/CSV, other window sizes, several real users at once, rejection/resubmission of a join request.
 5. Known limit (owner, not to solve now): per-user local servers on the same M: folder lock per path only within one process; shared locking needs one central server (SERVER_PLAN §13).
 6. TFS waits for the phase-0 probe (docs/COMPONENT_LIBRARY_SCOPING.md §9-§10). 1ג .xlsx import dropped (owner 2026-12-17).
