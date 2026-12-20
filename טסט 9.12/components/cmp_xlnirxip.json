@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_xlnirxip",
+  "rev": 2,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_1f5axkz7",
+      "name": "אבי"
+    },
+    "at": "2026-12-17T20:18:12.866Z",
+    "note": "",
+    "history": [],
+    "kind": "form",
+    "name": "דוגמא",
+    "description": "",
+    "hidden": false
+  },
+  "sections": {},
+  "fields": {
+    "fld_mnwb8yww": {
+      "rev": 1,
+      "by": {
+        "id": "usr_1f5axkz7",
+        "name": "אבי"
+      },
+      "at": "2026-12-17T20:19:21.732Z",
+      "note": "",
+      "history": [],
+      "label": "טקסט ארוך",
+      "type": "text",
+      "config": {},
+      "order": 10,
+      "hidden": false
+    },
+    "fld_ffaoekot": {
+      "rev": 1,
+      "by": {
+        "id": "usr_1f5axkz7",
+        "name": "אבי"
+      },
+      "at": "2026-12-17T20:19:21.732Z",
+      "note": "",
+      "history": [],
+      "label": "בחירה",
+      "type": "select",
+      "config": {
+        "options": [
+          {
+            "id": "opt_vtbmuwex",
+            "label": "תווית"
+          },
+          {
+            "id": "opt_5wq6t9qs",
+            "label": "עוד תווית"
+          }
+        ]
+      },
+      "order": 20,
+      "hidden": false
+    }
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_53o1glk2",
+  "rev": 6,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_1f5axkz7",
+      "name": "אבי"
+    },
+    "at": "2026-12-17T19:37:31.281Z",
+    "note": "",
+    "history": [],
+    "kind": "plan",
+    "name": "תוכנית עליה",
+    "description": "",
+    "hidden": false
+  },
+  "sections": {
+    "sec_j0ey49kq": {
+      "rev": 2,
+      "by": {
+        "id": "usr_1f5axkz7",
+        "name": "אבי"
+      },
+      "at": "2026-12-17T19:39:28.857Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "פפירוס",
+            "order": 10,
+            "hidden": false,
+            "columns": [
+              {
+                "id": "col_38l7lfj6",
+                "label": "מזהה אובייקט",
+                "kind": "text",
+                "hidden": false
+              },
+              {
+                "id": "col_i1urfsu6",
+                "label": "תיאור אוביקט",
+                "kind": "text",
+                "hidden": false
+              },
+              {
+                "id": "col_bl4cllpz",
+                "label": "פעולה",
+                "kind": "text",
+                "hidden": false
+              }
+            ]
+          },
+          "by": {
+            "id": "usr_1f5axkz7",
+            "name": "אבי"
+          },
+          "at": "2026-12-17T19:39:00.898Z",
+          "note": ""
+        }
+      ],
+      "label": "פפירוס",
+      "order": 10,
+      "hidden": false,
+      "columns": [
+        {
+          "id": "col_38l7lfj6",
+          "label": "סוג רכיב",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_i1urfsu6",
+          "label": "תיאור אוביקט",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_bl4cllpz",
+          "label": "פעולה",
+          "kind": "text",
+          "hidden": false
+        }
+      ]
+    },
+    "sec_14govp0f": {
+      "rev": 2,
+      "by": {
+        "id": "usr_1f5axkz7",
+        "name": "אבי"
+      },
+      "at": "2026-12-17T19:39:47.622Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "מיפוי מערכות",
+            "order": 20,
+            "hidden": false,
+            "columns": []
+          },
+          "by": {
+            "id": "usr_1f5axkz7",
+            "name": "אבי"
+          },
+          "at": "2026-12-17T19:39:28.857Z",
+          "note": ""
+        }
+      ],
+      "label": "מיפוי מערכות",
+      "order": 20,
+      "hidden": false,
+      "columns": [
+        {
+          "id": "col_zstq4f2v",
+          "label": "סוג רכיב",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_tkcmlazh",
+          "label": "תיאור",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_8hwe9v6u",
+          "label": "פעולה",
+          "kind": "text",
+          "hidden": false
+        }
+      ]
+    },
+    "sec_e8mjzlja": {
+      "rev": 2,
+      "by": {
+        "id": "usr_8b65mnjw",
+        "name": "תמר"
+      },
+      "at": "2026-12-17T20:57:44.679Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "DB",
+            "order": 30,
+            "hidden": false,
+            "columns": [
+              {
+                "id": "col_syvxjmwt",
+                "label": "פעולה",
+                "kind": "text",
+                "hidden": false
+              },
+              {
+                "id": "col_57csa1nc",
+                "label": "תיאור",
+                "kind": "text",
+                "hidden": false
+              },
+              {
+                "id": "col_ea6c6af1",
+                "label": "הערות",
+                "kind": "text",
+                "hidden": false
+              }
+            ]
+          },
+          "by": {
+            "id": "usr_8b65mnjw",
+            "name": "תמר"
+          },
+          "at": "2026-12-17T20:57:18.863Z",
+          "note": ""
+        }
+      ],
+      "label": "DB",
+      "order": 30,
+      "hidden": false,
+      "columns": [
+        {
+          "id": "col_syvxjmwt",
+          "label": "פעולה",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_57csa1nc",
+          "label": "תיאור",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_ea6c6af1",
+          "label": "הערות",
+          "kind": "text",
+          "hidden": false
+        },
+        {
+          "id": "col_8s7rv3s9",
+          "label": "אחראי",
+          "kind": "person",
+          "hidden": false
+        }
+      ]
+    }
+  },
+  "statuses": {
+    "rev": 1,
+    "by": {
+      "id": "usr_1f5axkz7",
+      "name": "אבי"
+    },
+    "at": "2026-12-17T19:37:31.281Z",
+    "note": "",
+    "history": [],
+    "list": [
+      {
+        "id": "sts_i2mtky84",
+        "label": "לא בוצע",
+        "done": false,
+        "hidden": false
+      },
+      {
+        "id": "sts_o4sdtrh4",
+        "label": "בוצע",
+        "done": true,
+        "hidden": false
+      }
+    ]
+  }
+}
