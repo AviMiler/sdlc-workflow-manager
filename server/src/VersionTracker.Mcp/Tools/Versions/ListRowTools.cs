@@ -13,7 +13,7 @@ namespace VersionTracker.Mcp.Tools.Versions
     /// <summary>The list row tools.</summary>
     public static class ListRowTools
     {
-        private const string DataHelp = "data = cells by the list type's columns: list_checklist {label, checked} · list_links {url, label} · list_text {text} · list_tasks {title, assignee (user id), dueDate (YYYY-MM-DD), status: open|in_progress|done} · list_runbook {seq, step, performer (user id), plannedTime and actualTime (local YYYY-MM-DDTHH:mm), done, rollback} · list_kv {key, value} · list_risks {description, severity: low|medium|high, owner (user id), status: open|closed} · list_table {cells: {<column id>: value}} with the column ids and kinds from get_field columns (text string, number, date YYYY-MM-DD, select option id, person user id, link {url, label}). A cell sent as null is cleared. Hidden columns and hidden options are not accepted.";
+        internal const string DataHelp = "data = cells by the list type's columns: list_checklist {label, checked} · list_links {url, label} · list_text {text} · list_tasks {title, assignee (user id), dueDate (YYYY-MM-DD), status: open|in_progress|done} · list_runbook {seq, step, performer (user id), plannedTime and actualTime (local YYYY-MM-DDTHH:mm), done, rollback} · list_kv {key, value} · list_risks {description, severity: low|medium|high, owner (user id), status: open|closed} · list_table {cells: {<column id>: value}} with the column ids and kinds from get_field columns (text string, number, date YYYY-MM-DD, select option id, person user id, link {url, label}). A cell sent as null is cleared. Hidden columns and hidden options are not accepted.";
 
         /// <summary>The three tools.</summary>
         public static IEnumerable<ToolSpec> All() => new[]
@@ -37,17 +37,19 @@ namespace VersionTracker.Mcp.Tools.Versions
             return t;
         }
 
-        private static JsObject Problems(string what, RowEdits edits) =>
+        internal static JsObject Problems(string what, RowEdits edits) =>
             Js.Obj(("problems", new JsArray(edits.Problems.Select(x => (JsValue)x.ToJs()))), ("hint", what));
 
         private static JsObject RowSummary(string rowId, FieldTarget t, JsValue content, bool counted) =>
             Js.Obj(("rowId", rowId), ("hidden", Js.Get(content, "hidden")), ("order", Js.Get(content, "order")), ("data", Js.Get(content, "data")), ("counted", counted));
 
-        private static bool Counted(FieldTarget t, JsValue? data)
+        private static bool Counted(FieldTarget t, JsValue? data) => Counted(t.Type, t.Config, data);
+
+        internal static bool Counted(string type, JsValue config, JsValue? data)
         {
             try
             {
-                return ListRows.IsCounted(t.Type, t.Config, data);
+                return ListRows.IsCounted(type, config, data);
             }
             catch (UncertainRuleException)
             {

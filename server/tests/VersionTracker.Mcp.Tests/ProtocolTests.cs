@@ -49,12 +49,14 @@ namespace VersionTracker.Mcp.Tests
             "get_field", "set_field_value", "set_checklist_item", "set_not_relevant", "set_no_content", "add_list_row", "update_list_row", "set_list_row_hidden", "set_approval", "set_vote",
             "get_release_gate", "release_version", "hold_version", "reactivate_version", "cancel_version", "update_version_details", "set_stage_target_date", "set_version_rules",
             "get_version_structure", "add_version_stage", "update_version_stage", "set_version_stage_hidden", "move_version_stage", "duplicate_version_stage",
-            "add_version_field", "update_version_field", "set_version_field_hidden", "move_version_field", "duplicate_version_field"
+            "add_version_field", "update_version_field", "set_version_field_hidden", "move_version_field", "duplicate_version_field",
+            "get_side_lists", "get_linked_screens", "add_side_list", "update_side_list", "set_side_list_hidden", "add_side_list_row", "update_side_list_row", "set_side_list_row_hidden",
+            "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure" }).ToArray();
+        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens" }).ToArray();
 
         private static McpDispatcher Dispatcher(FakeApi api, string user = "usr_test0001") =>
             Program.BuildDispatcher(new McpOptions { User = user }, api, _ => { }, () => McpHost.T0, null);

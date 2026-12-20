@@ -1,4 +1,4 @@
-// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template; stage 3: get_field, set_field_value (dry_run, saved, stale rev), the dependency lock, set_approval, set_vote and add_list_row, read back by the page model. stage 4b: the structure tools (add a stage and fields, edit, hide, move, duplicate; a removed saved option stays hidden), checked on the file with the page's schema and team rules. Usage: node tests/smoke/mcpSmoke.js
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template; stage 3: get_field, set_field_value (dry_run, saved, stale rev), the dependency lock, set_approval, set_vote and add_list_row, read back by the page model. stage 4b: the structure tools (add a stage and fields, edit, hide, move, duplicate; a removed saved option stays hidden), checked on the file with the page's schema and team rules; stage 5: the notebook tools (shared and personal side lists with rows, a table whose left-out column stays hidden, linked screens), read back by the page's side-list and screen functions. Usage: node tests/smoke/mcpSmoke.js
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -90,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 70);
+      assert.strictEqual(list.result.tools.length, 81);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -314,6 +314,35 @@ async function main() {
       assert.deepStrictEqual(moved.def.config.options.map((o) => !!o.hidden), [false, true]);
       assert.ok(doc.stages.find((s) => s.id === stage.stageId).items.find((i) => i.id === copy.fieldId).def.hidden);
       assert.ok(doc.stages.some((s) => s.def.title === 'שלב חדש (עותק)'));
+    });
+
+
+    await check('notebook tools: a shared and a personal side list with rows, a table, linked screens, as the page reads them', async () => {
+      const read = () => JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, Object.assign({ file: newFile }, args))).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const dry = await call('add_side_list', { name: 'משימות', type: 'list_tasks', dry_run: true }, 'dry-run');
+      assert.ok(dry && Object.keys(read().sideLists || {}).length === 0, 'a dry run writes nothing');
+      const shared = await call('add_side_list', { name: 'משימות', type: 'list_tasks' }, 'saved');
+      const personal = await call('add_side_list', { name: 'שלי', type: 'list_text', scope: 'personal' }, 'saved');
+      const table = await call('add_side_list', { name: 'טבלה', type: 'list_table', columns: [{ label: 'שם', kind: 'text' }, { label: 'שלב', kind: 'select', options: [{ label: 'א' }] }] }, 'saved');
+      const row = await call('add_side_list_row', { listId: shared.listId, data: { title: 'לבדוק', assignee: 'usr_smoke001' } }, 'saved');
+      await call('add_side_list_row', { listId: personal.listId, data: { text: 'פרטי' } }, 'saved');
+      await call('update_side_list_row', { listId: shared.listId, rowId: row.rowId, rev: row.rev, data: { status: 'in_progress' } }, 'saved');
+      const columns = (await call('get_side_lists', { listId: table.listId }, 'ok')).lists[0].config.columns;
+      await call('update_side_list', { listId: table.listId, rev: 1, columns: [{ id: columns[0].id, label: 'שם מלא', kind: 'text' }] }, 'saved'); // the select column is kept, hidden
+      const screen = await call('add_linked_screen', { name: 'ג\'ירה', url: 'https://jira.example/VT-1' }, 'saved');
+      await call('add_linked_screen', { name: 'רע', url: 'javascript:alert(1)' }, 'invalid');
+      await call('update_linked_screen', { screenId: screen.screenId, rev: screen.rev, url: 'https://jira.example/VT-2' }, 'saved');
+      const doc = read();
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      const SL = require('../../js/model/sideLists.js');
+      const LSC = require('../../js/model/linkedScreens.js');
+      assert.deepStrictEqual(SL.list(doc, { viewer: 'usr_smoke001' }).map((s) => s.name), ['משימות', 'שלי', 'טבלה']);
+      assert.strictEqual(SL.list(doc, { viewer: 'usr_other001' }).length, 2, 'another user never sees the personal list');
+      assert.strictEqual(SL.list(doc, { viewer: 'usr_smoke001' }).find((s) => s.name === 'שלי').owner, 'usr_smoke001');
+      assert.deepStrictEqual(SL.openTasksFor(doc, 'usr_smoke001').map((t) => t.title), ['לבדוק']);
+      assert.deepStrictEqual(SL.list(doc, { viewer: 'usr_smoke001' }).find((s) => s.name === 'טבלה').config.columns.map((c) => !!c.hidden), [false, true]);
+      assert.deepStrictEqual(LSC.list(doc).map((s) => s.url), ['https://jira.example/VT-2']);
     });
 
     await check('the API logged the MCP write', async () => {

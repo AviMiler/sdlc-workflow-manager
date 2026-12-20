@@ -121,7 +121,7 @@ namespace VersionTracker.Mcp.Presentation
             new JsArray(ListText.ColumnsFor(type, cfg).Select(c => (JsValue)Js.Obj(("key", c.Key), ("label", Or(c.Label)), ("kind", c.Kind), ("main", c.Main),
                 ("options", c.Options is null ? JsNull.Instance : new JsArray(JsProps.Items(c.Options).Where(o => !Js.Truthy(Js.Get(o, "hidden"))).Select(o => (JsValue)Js.Obj(("id", Or(Js.Get(o, "id"))), ("label", Or(Js.Get(o, "label"))))))))));
 
-        private static JsArray Rows(JsValue item, string type, JsValue cfg, JsValue? value, VersionWorld world, bool history)
+        internal static JsArray Rows(JsValue item, string type, JsValue cfg, JsValue? value, VersionWorld world, bool history)
         {
             var rows = new List<(string Id, JsValue El)>();
             if (value is JsObject v && v.Get("entries") is JsObject entries)

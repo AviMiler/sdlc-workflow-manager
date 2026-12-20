@@ -16,3 +16,7 @@ graphify-out/
 
 # The MCP golden versions are test fixtures, not runtime data
 !server/tests/parity/mcp-golden/versions/
+
+# Source and test folders named Versions (domain / tool code, never runtime data); without this new files in them are silently left out of `git status`
+!server/src/**/Versions/
+!server/tests/**/Versions/
