@@ -215,3 +215,24 @@ test('a go/no-go after an "all" field copies nothing; a display-only new field c
   await flush();
   assert.doesNotMatch(textOf(inspector(app)), /הועתק מהשדה הקודם/);
 });
+
+test('a failed add without performers shows the message inline in the "מי מבצע" block, marks it, focuses its first control, keeps the entered values and clears the mark once fixed', async () => {
+  const app = await openBuilder(hideInstall);
+  click(btn(stageCard(app, 'התקנה'), '+ הוספת שדה'));
+  await flush();
+  pickType(app, 'טקסט');
+  await flush();
+  const insp = inspector(app);
+  typeInto(inputs(rowByLabel(insp, 'שם השדה'))[0], 'הערת התקנה');
+  click(btn(insp, 'הוספה'));
+  const block = findAll(insp, (n) => has(n, 'b-performers'))[0];
+  assert.ok(has(block, 'is-invalid'), 'the performers block is marked invalid');
+  assert.match(textOf(findAll(block, (n) => has(n, 'b-performers-error'))[0]), /יש לבחור מי מבצע את השדה/);
+  assert.ok(app.doc.focused && findAll(block, (n) => n === app.doc.focused).length === 1, 'focus moved into the performers block');
+  assert.strictEqual(inputs(rowByLabel(inspector(app), 'שם השדה'))[0].value, 'הערת התקנה', 'the typed name is kept');
+  assert.strictEqual(diskItem(app, 'הערת התקנה'), null);
+  setChecked(switchNamed(insp, 'כל חברי הגירסה'), true);
+  const after = findAll(inspector(app), (n) => has(n, 'b-performers'))[0];
+  assert.ok(!has(after, 'is-invalid'), 'the mark clears once performers are chosen');
+  assert.strictEqual(findAll(after, (n) => has(n, 'b-performers-error')).length, 0);
+});

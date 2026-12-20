@@ -142,6 +142,8 @@
 .b-field.is-invalid { border-color: var(--c-danger); }
 .b-field.is-flagged { box-shadow: 0 0 0 2px var(--c-danger); }
 .b-outline-invalid { color: var(--c-danger); font-weight: 600; }
+.b-performers.is-invalid { border: 1px solid var(--c-danger); border-radius: var(--radius, 6px); padding: var(--sp-2, 8px); }
+.b-performers-error { font-weight: 600; }
 .b-performers .chip-group { margin-block-start: var(--space-2, 8px); }
 .b-handle {
   position: absolute; inset-inline-start: 2px; top: 50%; transform: translateY(-50%);

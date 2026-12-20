@@ -97,6 +97,7 @@
    */
   function performersRows(b, d) {
     const host = h('div', { class: 'b-performers', 'data-tour': 'field-performers' });
+    let flagged = [];
     const TC = root.VT.ui.teamChips;
     function draw() {
       const per = slotted(d);
@@ -114,8 +115,17 @@
           d.performers === 'all' ? null : TC.positionChecks(b.ctx, list, { onChange: setList })),
         per ? 'שדה שנספר לפי תפקיד (אישור של כולם, go/no-go): חובה לבחור תפקידים' : 'תפקידים: כל משובץ לאחד מהם. כל חברי הגירסה: כל מי ששובץ לצוות'),
         // "Not relevant" never applies to a field counted per position (one position cannot clear the others, compute.hasValidNA): off and disabled there.
-        C.switch('מותר לסמן "לא רלוונטי" (עם סיבה)', !per && d.allowNA, (on) => { d.allowNA = on; }, per));
+        C.switch('מותר לסמן "לא רלוונטי" (עם סיבה)', !per && d.allowNA, (on) => { d.allowNA = on; }, per),
+        flagged.length ? h('div', { class: 'form-error b-performers-error', role: 'alert' }, flagged.join(' · ')) : null);
+      host.className = 'b-performers' + (flagged.length ? ' is-invalid' : '');
     }
+    /** Marks the block invalid with an inline message (empty list clears it); `focus` also moves focus to its first control. */
+    host.flag = (messages, focus) => {
+      if (flagged.join() === messages.join() && !focus) return;
+      flagged = messages.slice();
+      draw();
+      if (focus && messages.length) root.VT.ui.modal.focusFirst(host);
+    };
     draw();
     return host;
   }
@@ -157,9 +167,10 @@
       C.row(display ? 'שם פנימי (לא מוצג בטופס)' : 'שם השדה', C.text(d.label, (v) => { d.label = v; }, { 'data-tour': 'field-label' })),
       C.row('הסבר', C.textarea(d.help, (v) => { d.help = v; }, { rows: '2', placeholder: 'טקסט עזרה שמוצג מתחת לשם השדה' }))
     ];
+    const performersBlock = display ? null : performersRows(b, d);
     if (!display) {
       general.push(C.row('דרישה', C.seg(K.REQUIREMENTS, d.requirement, (v) => { d.requirement = v; }, { label: 'רמת הדרישה' })));
-      general.push(performersRows(b, d));
+      general.push(performersBlock);
     }
     const schema = FC.schemaFor(d.type);
     const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })
@@ -173,12 +184,13 @@
     if (depsPanel) tabs.push({ id: 'deps', label: 'תלויות', body: depsPanel });
     if (!tabs.some((t) => t.id === b.state.tab)) b.state.tab = 'general';
     const panels = tabs.map((t) => h('div', { class: 'b-tab-panel', role: 'tabpanel', 'aria-label': t.label, hidden: t.id !== b.state.tab }, t.body));
+    const selectTab = (i) => {
+      b.state.tab = tabs[i].id;
+      tabBtns.forEach((x, j) => { const on = j === i; x.className = 'b-tab' + (on ? ' is-active' : ''); x.setAttribute('aria-selected', on ? 'true' : 'false'); panels[j].hidden = !on; });
+    };
     const tabBtns = tabs.map((t, i) => h('button', {
       type: 'button', role: 'tab', class: 'b-tab' + (t.id === b.state.tab ? ' is-active' : ''), 'aria-selected': t.id === b.state.tab ? 'true' : 'false',
-      onClick: () => {
-        b.state.tab = t.id;
-        tabBtns.forEach((x, j) => { const on = j === i; x.className = 'b-tab' + (on ? ' is-active' : ''); x.setAttribute('aria-selected', on ? 'true' : 'false'); panels[j].hidden = !on; });
-      }
+      onClick: () => selectTab(i)
     }, t.label));
 
     const problems = () => ST.validateItemDef(d).concat(performersErrors(d));
@@ -186,6 +198,9 @@
     function add() {
       const errs = problems();
       showErrors(errs);
+      const perErrs = performersErrors(d);
+      if (performersBlock) performersBlock.flag(perErrs, perErrs.length > 0);
+      if (perErrs.length) selectTab(tabs.findIndex((t) => t.id === 'general'));
       if (errs.length) return;
       const props = toProps(d);
       if (!F.isDisplayOnly(d.type)) props.access = draftAccess(d);
@@ -208,7 +223,7 @@
     const form = h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
       h('div', { class: 'b-tabs', role: 'tablist', 'aria-label': 'הגדרות השדה' }, tabBtns), panels);
     // live preview and validation follow every edit (input/change events bubble up from the controls)
-    const onEdit = () => { drawPreview(); if (adding) { if (!errorBox.hidden) showErrors(problems()); } else if (!b.readOnly) autoApply(); };
+    const onEdit = () => { drawPreview(); if (adding) { if (!errorBox.hidden) { showErrors(problems()); if (performersBlock) performersBlock.flag(performersErrors(d), false); } } else if (!b.readOnly) autoApply(); };
     form.addEventListener('input', onEdit);
     form.addEventListener('change', onEdit);
     form.addEventListener('click', onEdit);
