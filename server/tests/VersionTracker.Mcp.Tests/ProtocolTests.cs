@@ -59,12 +59,16 @@ namespace VersionTracker.Mcp.Tests
             "get_component_definition", "get_component_kinds", "create_component", "clone_component", "update_component", "set_component_hidden",
             "set_component_statuses", "add_component_section", "update_component_section", "set_component_section_hidden", "move_component_section",
             "add_component_field", "update_component_field", "set_component_field_hidden", "move_component_field",
-            "add_environment", "update_environment", "set_environment_hidden", "move_environment"
+            "add_environment", "update_environment", "set_environment_hidden", "move_environment",
+            // stage 6b: version components
+            "get_version_components", "get_version_plan", "get_version_form", "list_plan_copy_sources", "add_version_component", "remove_version_component",
+            "add_plan_record", "update_plan_record", "set_plan_record_hidden", "move_plan_record", "copy_version_plan",
+            "set_form_field_value", "add_form_row", "update_form_row", "set_form_row_hidden"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_kinds" };
+        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_kinds", "get_version_components", "get_version_plan", "get_version_form", "list_plan_copy_sources" };
 
         private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens", "get_position_usage" }).Concat(Stage6aReadOnlyTools).ToArray();
 

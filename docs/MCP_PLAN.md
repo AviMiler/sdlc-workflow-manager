@@ -1,6 +1,6 @@
 # תוכנית: שרת MCP מעל שרת ה־C# (סוכן AI שפועל בשם המשתמש)
 
-סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 7 ו־8 נבנו 2026-12-20 (115 כלים; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23 ו־§24). נשאר שלב 6ב בלבד (רכיבי הגירסה; בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
+סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 6ב, 7 ו־8 נבנו 2026-12-20 (130 כלים; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23, ‏§24 ו־§25). כל שלבי התוכנית נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
 
 ## 1. החלטות בעל המוצר (2026-12-20)
 
@@ -220,7 +220,7 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 | 4ב | עריכת מבנה גירסה: שלבים ושדות (הוספה, שינוי שם, סדר, הסתרה ושחזור, שכפול, הזזה בין שלבים), הגדרת שדה, מבצעים, דרישה, `allowNA`, תלויות, אפשרויות ועמודות | **נבנה 2026-12-20** לפי `docs/MCP_STAGE4B_PLAN.md` (בעל המוצר ויתר על אישור התוכנית); מה נבנה: §20 |
 | 5 | מחברת הצוות: רשימות צד (כולל `owner` רק לעצמו) ומסכים מקושרים | **נבנה 2026-12-20** לפי `docs/MCP_STAGE5_PLAN.md` (בעל המוצר ויתר על אישור תוכנית; החלטות הבונה שם); מה נבנה: §21 |
 | 6א | ספריית רכיבים, הגדרות: רכיבים, סביבות, שדות נוספים של "מידע כללי" בספרייה (`components.manage`) | **נבנה 2026-12-20** לפי `docs/MCP_STAGE6A_PLAN.md` (פיצול שלב 6 המקורי לשניים: MCP_STAGE5_PLAN §6; החלטות הבונה שם); מה נבנה: §22 |
-| 6ב | רכיבי הגירסה: רשימת הרכיבים, תוכניות ורשומות, ערכי "מידע כללי", העתקת תוכנית | כנ"ל |
+| 6ב | רכיבי הגירסה: רשימת הרכיבים, תוכניות ורשומות, ערכי "מידע כללי", העתקת תוכנית | **נבנה 2026-12-20** לפי `docs/MCP_STAGE6B_PLAN.md` (בעל המוצר ויתר על אישור תוכנית; החלטות הבונה שם); מה נבנה: §25 |
 | 7 | הגדרות: מערכות, אחראי מערכת, תפקידי צוות (לא תפקידי הרשאה), תגיות, פרמטרים | **נבנה 2026-12-20** לפי `docs/MCP_STAGE7_PLAN.md` (החלטות הבונה שם); מה נבנה: §23 |
 | 8 | ארכיון: שחזור לפעילות | **נבנה 2026-12-20** לפי `docs/MCP_STAGE8_PLAN.md` (החלטות הבונה שם); מה נבנה: §24 |
 | בעתיד | שרת מרכזי: ‏`POST /mcp` מעל אותה ליבה, עם אימות אמיתי | תוכנית נפרדת |
@@ -435,3 +435,19 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 **בדיקות בעת מיזוג שלבים 6א, 7 ו־8 (2026-12-20, runtime 6 בלבד; runtime 8, 9, 10 לא נבדקו):** `dotnet test` על כל הפתרון עובר; `node tests/run.js`: 1896 עוברות; `node tests/smoke/mcpSmoke.js`: 18 בדיקות. הרצת סקריפטי הזהות `archiveCases.js`, ‏`componentCases.js`, ‏`settingsCases.js` ו־`sideCases.js` (וגם `templateCases`, ‏`computeCases`, ‏`versionCases`, ‏`valueCases`, ‏`lifecycleCases`) דורשת `TZ=Asia/Jerusalem`.
 
 **לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחת רכיבים, הגדרות או גירסה משוחזרת בדפדפן אצל בעל המוצר (נבדק רק בפונקציות הדף ב־node); שני סוכנים אמיתיים במקביל; runtime 8, 9, 10.
+
+## 25. מה נבנה בשלב 6ב (2026-12-20)
+
+נבנה לפי `docs/MCP_STAGE6B_PLAN.md` (בעל המוצר ויתר על שלב אישור התוכנית; כל ההחלטות שם בחירת הבונה): חמישה-עשר כלים, בסך הכול 130. קריאה: `get_version_components`, ‏`get_version_plan`, ‏`get_version_form`, ‏`list_plan_copy_sources`. כתיבה (`dry_run` ו־`note` לכולם, בלי `confirm` ובלי מחיקה): `add_version_component`, ‏`remove_version_component`, ‏`add_plan_record`, ‏`update_plan_record`, ‏`set_plan_record_hidden`, ‏`move_plan_record`, ‏`copy_version_plan`, ‏`set_form_field_value`, ‏`add_form_row`, ‏`update_form_row`, ‏`set_form_row_hidden`.
+
+הקוד: בדומיין `Components/` נוספו `LibraryIndex`, ‏`VersionComponentList`, ‏`PlanRecords`, ‏`PlanCopy`, ‏`FormData` (העתקה מ־`componentLibrary`, ‏`versionComponents`, ‏`componentPlan`, ‏`componentPlanCopy`, ‏`componentForm`; בלי CSV והדפסה); ב־MCP `Tools/VersionComponents/` ו־`Presentation/VersionComponentView`. שימוש חוזר: `EditSession`, ‏`RowPayload` / `ListRowOps` (תאי תוכנית ושורות טופס), ‏`ValuePayload` (ערכי הטופס), ‏`FieldAccess.CheckRev`, ‏`VersionWriter.EditDocAsync`. זהות מול ה־JS: `tools/parity/versionComponentCases.js` ← `server/tests/parity/version-components.json` (1023 מקרים; רץ ב־`TZ=Asia/Jerusalem`). ה־golden: `server/tests/parity/mcp-golden/version-components/` ← `tests/mcpVersionComponents.test.js`.
+
+מה שנקבע בבנייה (הטבלה המלאה ב־`MCP_STAGE6B_PLAN.md` §2):
+- **רכיב בגירסה:** רק מה שה"+" מציע; "מידע כללי" שני, רכיב מוסתר בספרייה או לא קריא = `invalid`; הסרה = `hidden` והנתונים נשמרים; רכיב מוסר שמוחזר שומר את מקומו. כלי תוכנית וטופס עובדים רק ברכיב שיש לו טאב.
+- **רשומות:** הוספה בלי `rev`; עדכון ממזג רק את המפתחות שנשלחו (תאים לפי מזהה עמודה, אחראי, סטטוס לפי סביבה; `null` מאפס); תאים נבדקים כמו עורכי רשימת טבלה; רשומה שהוסרה לא נערכת ולא מוזזת; הסידור כותב רק את הרשומה שהוזזה.
+- **העתקה:** כלי אחד עם `dry_run` לתצוגה המקדימה, מקור חי או מהארכיון; `replace` דורש `recordRevs` (ל־`get_version_plan` יש `plan.recordRevs`) כי לגירסה אין `rev` ברמת הקובץ (`fileRev` של `get_version` תמיד `null`), ומחזיר `stale` אם משהו נוסף, השתנה או הוסר מאז הקריאה.
+- **מידע כללי:** ערך יחיד בכלי אחד, שורות (קישורים וסיכונים) בשלושה; תאריכים, אחראים, צוות, Jira והערות הבסיס הם פרטי הגירסה ולא שדות הרכיב.
+- **נעילה:** גירסה ששוחררה או בוטלה: המאשר דוחה (`forbidden`), גם ללא אכיפה וגם ב־`dry_run`; אין בדיקה מקומית נוספת.
+- **תיקון בקוד שנגעתי בו:** מרחב השמות של הכלים `VersionTracker.Mcp.Tools.VersionComponentTools` (שם הדומה למחלקה `VersionComponents` הסתיר אותה); ל־`FieldAccess.CheckRev` נוסף פרמטר לטקסט ההנחיה.
+- **בדיקות (2026-12-20, runtime 6 בלבד; runtime 8 לא מותקן במכונה הזו):** `dotnet test server/VersionTracker.sln -c Release` (TZ=Asia/Jerusalem) 14106 עוברות (Domain 13686, ‏Mcp 152, ‏Web 97, ‏Application 79, ‏Infrastructure 72, ‏Api 20); `node tests/run.js`: 1901 עוברות; `node tests/smoke/mcpSmoke.js`: 19 בדיקות עוברות (130 כלים); כל `tools/parity/*Cases.js` רצים ב־`TZ=Asia/Jerusalem` והקבצים שנוצרו זהים לשמורים.
+- **לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחה בדפדפן אצל בעל המוצר של גירסה שהכלים כתבו בה רכיבים (נבדק רק במודל הדף ב־node); שני סוכנים אמיתיים במקביל (נבדק בהתנגשות `rev` ו־`stale` על קבצים, לא בכתיבה מתחרה); כתיבה עם אכיפה דולקת של חבר צוות מול מי שאינו חבר (הדרגה `member-or-manager` של רכיבים; בכלים האלה נבדקה רק נעילת גירסה מבוטלת); runtime 8, 9, 10.

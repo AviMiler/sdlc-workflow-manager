@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_xkemhnhz",
+  "rev": 3,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_eli00001",
+      "name": "אלי"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "kind": "form",
+    "name": "מידע כללי",
+    "description": "",
+    "hidden": false
+  },
+  "sections": {},
+  "fields": {
+    "fld_mz9clfe7": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "label": "מספר build",
+      "type": "text",
+      "config": {},
+      "order": 10,
+      "hidden": false
+    },
+    "fld_2s21kvx9": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "label": "שלב",
+      "type": "select",
+      "config": {
+        "options": [
+          {
+            "id": "opt_p4wrpriz",
+            "label": "פיתוח"
+          },
+          {
+            "id": "opt_wf3bhior",
+            "label": "בדיקות"
+          }
+        ]
+      },
+      "order": 20,
+      "hidden": false
+    }
+  }
+}

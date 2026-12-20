@@ -16,6 +16,7 @@ using VersionTracker.Mcp.Tools.Components;
 using VersionTracker.Mcp.Tools.Read;
 using VersionTracker.Mcp.Tools.Settings;
 using VersionTracker.Mcp.Tools.Templates;
+using VersionTracker.Mcp.Tools.VersionComponentTools;
 using VersionTracker.Mcp.Tools.Versions;
 
 namespace VersionTracker.Mcp
@@ -38,6 +39,7 @@ namespace VersionTracker.Mcp
             .Concat(ArchiveTools.All())
             .Concat(SystemTools.All()).Concat(TagTools.All()).Concat(PositionTools.All()).Concat(ParameterTools.All()) // stage 7: settings
             .Concat(ComponentLibraryTools.All()) // stage 6a: component library settings
+            .Concat(VersionComponentSet.All()) // stage 6b: version components
             .ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>

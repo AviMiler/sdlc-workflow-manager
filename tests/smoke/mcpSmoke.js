@@ -16,6 +16,10 @@ const VA = require('../../js/model/versionAccess.js');
 const COMPUTE = require('../../js/model/compute.js');
 const LISTS = require('../../js/model/listTypes.js');
 const RULES = require('../../js/model/rules.js');
+const CL = require('../../js/model/componentLibrary.js');
+const VC = require('../../js/model/versionComponents.js');
+const PL = require('../../js/model/componentPlan.js');
+const CF = require('../../js/model/componentForm.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = path.join(ROOT, 'server');
@@ -90,7 +94,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 115);
+      assert.strictEqual(list.result.tools.length, 130);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -423,6 +427,59 @@ async function main() {
       assert.strictEqual(d.sections[0].id, sec.sectionId);
       assert.deepStrictEqual(CL.normalize(file(form.componentId)).fields.map((f) => f.type), ['select']);
       assert.deepStrictEqual(CL.environmentsOf(file('environments')).map((e) => e.label), ['QA']);
+    });
+
+    await check('version component tools: a plan with records, general-info values and a copied plan, as the page model reads them', async () => {
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, args)).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const read = (rel) => JSON.parse(fs.readFileSync(path.join(data, rel), 'utf8'));
+      const plan = (await call('create_component', { kind: 'plan', name: 'עלייה' }, 'created')).componentId;
+      const sec = (await call('add_component_section', { componentId: plan, label: 'פריסה', columns: [{ label: 'שם', kind: 'text' }, { label: 'כמות', kind: 'number' }] }, 'saved')).sectionId;
+      const form = (await call('create_component', { kind: 'form', name: 'מידע' }, 'created')).componentId;
+      const def = (await call('get_component_definition', { componentId: plan }, 'ok')).component;
+      const [nameCol, qtyCol] = def.sections.find((x) => x.id === sec).columns.map((c) => c.id);
+      const envs = CL.visibleEnvironments(CL.environmentsOf(read('components/environments.json')));
+      assert.ok(envs.length >= 1, 'the library check left an environment');
+      const V = (args) => Object.assign({ file: newFile }, args);
+      const dry = await call('add_version_component', V({ componentId: plan, rev: null, dry_run: true }), 'dry-run');
+      assert.ok(dry.path && !read('versions/' + newFile).components, 'a dry run writes nothing');
+      await call('add_version_component', V({ componentId: plan, rev: null }), 'saved');
+      await call('add_version_component', V({ componentId: form, rev: null }), 'saved');
+      const rec = await call('add_plan_record', V({ componentId: plan, sectionId: sec, cells: { [nameCol]: 'התקנה', [qtyCol]: 2 }, responsible: 'usr_smoke001' }), 'saved');
+      await call('update_plan_record', V({ componentId: plan, recordId: rec.recordId, rev: rec.rev, cells: { [qtyCol]: 4 }, status: { [envs[0].id]: def.statuses[1].id } }), 'saved');
+      await call('update_plan_record', V({ componentId: plan, recordId: rec.recordId, rev: rec.rev, cells: { [qtyCol]: 5 } }), 'conflict');
+      await call('add_plan_record', V({ componentId: plan, sectionId: sec, cells: { [qtyCol]: 'x' } }), 'invalid');
+      await call('set_form_field_value', V({ componentId: form, fieldId: 'fld_basepurp', rev: null, value: { text: 'מטרה' } }), 'saved');
+      const link = await call('add_form_row', V({ componentId: form, fieldId: 'fld_baselnks', data: { url: 'https://wiki.example', label: 'ויקי' } }), 'saved');
+      const doc = read('versions/' + newFile);
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      const lib = CL.fromEntries([plan, form].map((id) => ({ file: id + '.json', state: 'ok', doc: read('components/' + id + '.json') })).concat([{ file: 'environments.json', state: 'ok', doc: read('components/environments.json') }]));
+      assert.deepStrictEqual(VC.tabs(doc, lib).map((t) => t.id), [plan, form]);
+      const saved = PL.records(doc, plan);
+      assert.deepStrictEqual(saved.map((r) => [r.id, r.cells[nameCol], r.cells[qtyCol], r.responsible]), [[rec.recordId, 'התקנה', 4, 'usr_smoke001']]);
+      assert.strictEqual(PL.statusOf(lib.components[plan].def, saved[0], envs[0].id), def.statuses[1].id);
+      assert.deepStrictEqual(PL.progress(doc, plan, lib.components[plan].def, lib.environments).map((p) => [p.done, p.total]), [[1, 1]]);
+      const view = (await call('get_version_plan', V({ componentId: plan }), 'ok')).plan;
+      assert.strictEqual(view.progress[0].text, PL.progressText(PL.progress(doc, plan, lib.components[plan].def, lib.environments)[0]));
+      assert.strictEqual(CF.itemOf(doc, form, CF.BASE_FIELDS[0]).value.data.text, 'מטרה');
+      assert.deepStrictEqual(Object.keys(CF.itemOf(doc, form, CF.BASE_FIELDS[1]).value.entries), [link.rowId]);
+      // copy the plan into another version of the same template (the page copies the same records with new ids and no statuses)
+      const other = (await call('create_version', { productId: 'prd_smoke001', templateId, name: 'עותק', versionNumber: '3.0' }, 'created')).file;
+      await call('add_version_component', { file: other, componentId: plan, rev: null }, 'saved');
+      const copy = await call('copy_version_plan', { file: other, componentId: plan, sourceFile: newFile }, 'saved');
+      assert.strictEqual(copy.added, 1);
+      const copied = PL.records(read('versions/' + other), plan);
+      assert.deepStrictEqual(copied.map((r) => [r.cells[nameCol], r.cells[qtyCol], r.responsible, Object.keys(r.status).length]), [['התקנה', 4, 'usr_smoke001', 0]]);
+      assert.notStrictEqual(copied[0].id, rec.recordId);
+      await call('copy_version_plan', { file: other, componentId: plan, sourceFile: newFile, mode: 'replace' }, 'invalid'); // replace needs recordRevs
+      const seen = (await call('get_version_plan', { file: other, componentId: plan }, 'ok')).plan.recordRevs;
+      await call('copy_version_plan', { file: other, componentId: plan, sourceFile: newFile, mode: 'replace', recordRevs: seen }, 'saved');
+      assert.strictEqual(PL.records(read('versions/' + other), plan).length, 1);
+      assert.strictEqual(PL.records(read('versions/' + other), plan, { includeHidden: true }).length, 2);
+      await call('copy_version_plan', { file: newFile, componentId: plan, sourceFile: newFile }, 'invalid'); // itself
+      // cancelled versions refuse every component write (the lock holds with enforcement off)
+      await call('cancel_version', { file: other, confirm: true }, 'saved');
+      await call('add_plan_record', { file: other, componentId: plan, sectionId: sec }, 'forbidden');
+      await call('reactivate_version', { file: other }, 'saved');
     });
 
     await check('the API logged the MCP write', async () => {

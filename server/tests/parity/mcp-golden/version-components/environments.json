@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "environments",
+  "rev": 2,
+  "environments": {
+    "env_urcepgwo": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-11-30T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "label": "בדיקות",
+      "order": 10,
+      "hidden": false
+    },
+    "env_60vklslv": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "label": "ייצור",
+      "order": 20,
+      "hidden": false
+    }
+  }
+}
