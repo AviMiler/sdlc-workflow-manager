@@ -1,0 +1,2 @@
+# Golden files are compared byte-for-byte with server output (LF), so never convert them to CRLF.
+server/tests/parity/mcp-golden/** text eol=lf
