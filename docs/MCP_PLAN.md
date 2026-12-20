@@ -1,6 +1,6 @@
 # תוכנית: שרת MCP מעל שרת ה־C# (סוכן AI שפועל בשם המשתמש)
 
-סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב ו־5 נבנו 2026-12-20 (SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20 ו־§21). שלבים 6א, 6ב, 7 ו־8 לא נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל אחד `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
+סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 7 ו־8 נבנו 2026-12-20 (115 כלים; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23 ו־§24). נשאר שלב 6ב בלבד (רכיבי הגירסה; בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
 
 ## 1. החלטות בעל המוצר (2026-12-20)
 
@@ -219,10 +219,10 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 | 4 | פרטי גירסה, תאריכי יעד לשלב וכללי הגירסה; מחזור חיים: השהיה וחידוש, שחרור דרך השער (דריסת שער עם `confirm`), ביטול (`confirm`), החזרה לפעילות. מבנה בגירסה (שלבים ושדות) = שלב 4ב, שורה נפרדת מטה | **נבנה 2026-12-20** לפי `docs/MCP_STAGE4_PLAN.md` (בעל המוצר ויתר על אישור תוכנית נפרד; החלטות הבונה שם); מה נבנה ומה שונה: §19 |
 | 4ב | עריכת מבנה גירסה: שלבים ושדות (הוספה, שינוי שם, סדר, הסתרה ושחזור, שכפול, הזזה בין שלבים), הגדרת שדה, מבצעים, דרישה, `allowNA`, תלויות, אפשרויות ועמודות | **נבנה 2026-12-20** לפי `docs/MCP_STAGE4B_PLAN.md` (בעל המוצר ויתר על אישור התוכנית); מה נבנה: §20 |
 | 5 | מחברת הצוות: רשימות צד (כולל `owner` רק לעצמו) ומסכים מקושרים | **נבנה 2026-12-20** לפי `docs/MCP_STAGE5_PLAN.md` (בעל המוצר ויתר על אישור תוכנית; החלטות הבונה שם); מה נבנה: §21 |
-| 6א | ספריית רכיבים, הגדרות: רכיבים, סביבות, שדות נוספים של "מידע כללי" בספרייה (`components.manage`) | כנ"ל (פיצול שלב 6 המקורי לשניים: MCP_STAGE5_PLAN §6) |
+| 6א | ספריית רכיבים, הגדרות: רכיבים, סביבות, שדות נוספים של "מידע כללי" בספרייה (`components.manage`) | **נבנה 2026-12-20** לפי `docs/MCP_STAGE6A_PLAN.md` (פיצול שלב 6 המקורי לשניים: MCP_STAGE5_PLAN §6; החלטות הבונה שם); מה נבנה: §22 |
 | 6ב | רכיבי הגירסה: רשימת הרכיבים, תוכניות ורשומות, ערכי "מידע כללי", העתקת תוכנית | כנ"ל |
-| 7 | הגדרות: מערכות, אחראי מערכת, תפקידי צוות (לא תפקידי הרשאה), תגיות, פרמטרים | כנ"ל |
-| 8 | ארכיון: שחזור לפעילות | כנ"ל |
+| 7 | הגדרות: מערכות, אחראי מערכת, תפקידי צוות (לא תפקידי הרשאה), תגיות, פרמטרים | **נבנה 2026-12-20** לפי `docs/MCP_STAGE7_PLAN.md` (החלטות הבונה שם); מה נבנה: §23 |
+| 8 | ארכיון: שחזור לפעילות | **נבנה 2026-12-20** לפי `docs/MCP_STAGE8_PLAN.md` (החלטות הבונה שם); מה נבנה: §24 |
 | בעתיד | שרת מרכזי: ‏`POST /mcp` מעל אותה ליבה, עם אימות אמיתי | תוכנית נפרדת |
 
 כל שלב אחרי 1 מעתיק את לוגיקת המסך שלו מ־JS ל־C# עם בדיקות זהות, ומשאיר את ההחלטה למאשר.
@@ -384,3 +384,54 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 - **תיקון בסביבה:** `.gitignore` התעלם מכל תיקייה בשם `Versions` (תבנית `versions/` של נתוני ריצה, בלי הבחנת אותיות) ולכן קבצים חדשים ב־`Versions/` של קוד ושל בדיקות לא הופיעו ב־`git status`; נוספו חריגים `!server/src/**/Versions/` ו־`!server/tests/**/Versions/`.
 - **בדיקות (2026-12-20, runtime 6 בלבד; runtime 8 לא מותקן במכונה הזו):** `dotnet test server/VersionTracker.sln -c Release` (TZ=Asia/Jerusalem) 8073 עוברות (Domain 7694, ‏Mcp 112, ‏Web 97, ‏Application 79, ‏Infrastructure 72, ‏Api 19); `node tests/run.js`: 1883 עוברות; `node tests/smoke/mcpSmoke.js`: 15 בדיקות עוברות.
 - **לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחת מחברת שהכלים כתבו בדפדפן אצל בעל המוצר (נבדק רק בפונקציות הדף ב־node); שני סוכנים אמיתיים במקביל (נבדק בכתיבה מתחרה שהוזרקה); runtime 8, 9, 10.
+
+## 22. מה נבנה בשלב 6א (2026-12-20)
+
+נבנה לפי `docs/MCP_STAGE6A_PLAN.md` (בעל המוצר ויתר על שלב אישור התוכנית; כל ההחלטות שם בחירת הבונה): תשעה-עשר כלים, בסך הכול 100. קריאה: `get_component_definition`, ‏`get_component_kinds` (שני כלי קריאה נוספים כי `get_component` לא מחזיר `rev` ולא את המוסתרים). כתיבה: `create_component`, ‏`clone_component`, ‏`update_component`, ‏`set_component_hidden`, ‏`set_component_statuses`, ‏`add_component_section`, ‏`update_component_section`, ‏`set_component_section_hidden`, ‏`move_component_section`, ‏`add_component_field`, ‏`update_component_field`, ‏`set_component_field_hidden`, ‏`move_component_field`, ‏`add_environment`, ‏`update_environment`, ‏`set_environment_hidden`, ‏`move_environment`. `list_environments` מחזיר כעת גם `fileRev` (`null` כשהקובץ חסר); קובץ הסביבות נוצר בהוספה הראשונה. בלי `confirm` ובלי מחיקה.
+
+הקוד: בדומיין `Components/ComponentLibrary`, ‏`ComponentForm`, ‏`ComponentParts` (העתק מ־JS). ב־MCP: `Tools/Components/*` ו־`Presentation/ComponentView`; נגעו בשורת רישום ב־`Program.cs`, ב־`ReadTools.cs` (`fileRev`) וב־`NotebookAccess.cs` (`Options` הפך `internal`).
+
+זהות מול ה־JS: `tools/parity/componentCases.js` ← `server/tests/parity/components.json` (125 מקרים). ה־golden: `server/tests/parity/mcp-golden/components/` (`GoldenComponentTests`) ← `tests/mcpComponents.test.js`.
+
+מה שנקבע (בחירות הבונה; הטבלה המלאה ב־`MCP_STAGE6A_PLAN.md` §2):
+- **אין כלי שינוי סוג:** הסוג קבוע אחרי היצירה (SPEC 5.13).
+- **סטטוס, עמודה או אפשרות שנשמרו לא נמחקים:** השמטה בקלט מסתירה ומדווחת ב־`keptHidden`.
+- **סידור מחדש** סופר רק פריטים גלויים ומספר מחדש 10, 20, ...; `toIndex` מחוץ לטווח = `invalid`; `fileRev` ישן = `stale`. עריכה לפי `rev` של האלמנט (ישן = `conflict`).
+- **תחומים:** שם עד 200, תיאור עד 2000, עד 50 סטטוסים ולפחות אחד גלוי; סוגי שדה נוסף רק המותרים; `select` דורש אפשרות גלויה. הרשאה `components.manage` בידי המאשר בלבד. הסתרת רכיב מזהירה על תבניות שמפרטות אותו.
+- **בדיקות (2026-12-20):** ראו §24 (תוצאות המיזוג של שלבים 6א, 7 ו־8 יחד).
+
+## 23. מה נבנה בשלב 7 (2026-12-20)
+
+נבנה לפי `docs/MCP_STAGE7_PLAN.md` (החלטות הבונה שם): ארבעה-עשר כלים חדשים, בסך הכול 114. קריאה: `get_position_usage`, ו־`get_settings` הורחב (מערכות עם אחראים, תפקידי צוות, תגיות, פרמטרים שמורים ואפקטיביים, מגבלות, `rev` לכל רשימה). כתיבה: `add_system`, ‏`rename_system`, ‏`set_system_hidden`, ‏`add_system_owner`, ‏`remove_system_owner`, ‏`add_tag`, ‏`rename_tag`, ‏`delete_tag`, ‏`add_position`, ‏`rename_position`, ‏`set_position_hidden`, ‏`delete_position`, ‏`set_settings_parameters` (`archiveAfterDays`, ‏`refreshSeconds`).
+
+הקוד: בדומיין `Settings/SettingsOps` (העתק של `js/model/settings.js`); ב־MCP: `Tools/Settings/*`.
+
+זהות מול ה־JS: `tools/parity/settingsCases.js` ← `server/tests/parity/settings.json` (4241 מקרים). ה־golden: `server/tests/parity/mcp-golden/settings/` (`GoldenSettingsTests`) ← `tests/mcpSettings.test.js`.
+
+מה שנקבע (בחירות הבונה):
+- **הרשאה:** `products.manage` למערכות, אחראים ותגיות; `settings.manage` לתפקידי צוות ולשני הפרמטרים; המאשר בלבד.
+- **לעולם לא דרך הסוכן:** תפקידי הרשאה, מתג `enforcement`, אישור משתמשים, `versionManagerGrants`, תיקיית הנתונים.
+- **מצב מול `rev`:** הוספות ושינוי אחראים מבוססי מצב; שינוי שם, הסתרה ומחיקה לפי `rev` הרשימה (ישן = `conflict`).
+- **מחיקה:** `delete_tag` ו־`delete_position` דורשים `confirm: true` (`destructiveHint`). תפקיד שבשימוש נדחה `in_use` גם ב־`dry_run`. מחיקת תגית לא נוגעת בגירסאות ומחזירה `activeVersionsHoldingIt`.
+- **אחראים:** הסרה היא הסתרה; אין שינוי אחראים במערכת מוסתרת.
+- **סכמה 2:** נכתב `positions`; מראה `roles` הקפוא לא נכתב.
+
+## 24. מה נבנה בשלב 8 (2026-12-20)
+
+נבנה לפי `docs/MCP_STAGE8_PLAN.md` (החלטות הבונה שם): כלי אחד, בסך הכול 115: `restore_archived_version` (`path` מ־`list_archive`, ‏`status?` = `active` / `on_hold`, ‏`dry_run?`). כמו "שחזר לפעילות" (SPEC 5.8): כותב `versions/<קובץ>` בלי `componentSnapshot` ומסיר את עותק הארכיון. אין כלי ארכוב (הארכוב אוטומטי לפי `archiveAfterDays`).
+
+הקוד: בדומיין `Archiving/ArchiveRestore`; ב־MCP: `Tools/Restore/ArchiveTools` (התיקייה `Restore` ולא `Archive`, כי `.gitignore` מסתיר כל תיקייה בשם `archive/`). ב־API וב־Application מתודה חדשה `checkWrite` (`StorageService.CheckWriteAsync`, `StoreMethods`): dry run של `writeVerified`.
+
+זהות מול ה־JS: `tools/parity/archiveCases.js` ← `server/tests/parity/archive.json` (598 מקרים). ה־golden: `sample-archive-copy.json` ו־`sample-restored-version.json` (`GoldenArchiveTests`) ← `tests/mcpArchive.test.js`.
+
+מה שנקבע (בחירות הבונה):
+- **`status` חובה כשצריך:** גירסה ששוחררה או בוטלה לפני יותר מ־`archiveAfterDays` הייתה חוזרת לארכיון מיד, ולכן בלי `status` = `invalid` עם `requiresStatus`, ושום דבר לא נכתב. שינוי הסטטוס נרשם בהיסטוריית הסטטוס עם ההערה "שוחזר מהארכיון".
+- **קובץ חי באותו שם:** שונה = `duplicate`; זהה = רק עותק הארכיון מוסר.
+- **הרשאה:** `version.archive` בהיקף הגירסה, ובנוסף `version.status.set` (או `version.release`) כשהסטטוס משתנה; `dry_run` דרך `checkWrite`.
+- **בלי `confirm` ובלי `destructiveHint`:** שום דבר לא נמחק; אפשר לארכב שוב.
+- **כשל חלקי:** עותק חי נכתב ועותק הארכיון לא הוסר = `failed` עם `liveWritten: true`.
+- **נתיב:** `archive/<4 ספרות>/<קובץ>.json` בלבד.
+
+**בדיקות בעת מיזוג שלבים 6א, 7 ו־8 (2026-12-20, runtime 6 בלבד; runtime 8, 9, 10 לא נבדקו):** `dotnet test` על כל הפתרון עובר; `node tests/run.js`: 1896 עוברות; `node tests/smoke/mcpSmoke.js`: 18 בדיקות. הרצת סקריפטי הזהות `archiveCases.js`, ‏`componentCases.js`, ‏`settingsCases.js` ו־`sideCases.js` (וגם `templateCases`, ‏`computeCases`, ‏`versionCases`, ‏`valueCases`, ‏`lifecycleCases`) דורשת `TZ=Asia/Jerusalem`.
+
+**לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחת רכיבים, הגדרות או גירסה משוחזרת בדפדפן אצל בעל המוצר (נבדק רק בפונקציות הדף ב־node); שני סוכנים אמיתיים במקביל; runtime 8, 9, 10.
