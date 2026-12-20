@@ -51,7 +51,8 @@ namespace VersionTracker.Mcp.Tests
             "get_version_structure", "add_version_stage", "update_version_stage", "set_version_stage_hidden", "move_version_stage", "duplicate_version_stage",
             "add_version_field", "update_version_field", "set_version_field_hidden", "move_version_field", "duplicate_version_field",
             "get_side_lists", "get_linked_screens", "add_side_list", "update_side_list", "set_side_list_hidden", "add_side_list_row", "update_side_list_row", "set_side_list_row_hidden",
-            "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden"
+            "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden",
+            "restore_archived_version"
         };
 
         private const int ReadToolCount = 14;

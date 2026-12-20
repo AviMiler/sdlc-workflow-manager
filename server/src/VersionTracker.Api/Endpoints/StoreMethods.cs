@@ -1,4 +1,4 @@
-// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions, and the MCP dry runs checkSave/checkCreate (docs/MCP_PLAN.md §8). Each turns a request body + caller id into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
+// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions, and the MCP dry runs checkSave/checkCreate/checkWrite (docs/MCP_PLAN.md §8). Each turns a request body + caller id into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,7 +40,8 @@ namespace VersionTracker.Api.Endpoints
                 ["migrate"] = Migrate,
                 ["initializePermissions"] = InitializePermissions,
                 ["checkSave"] = CheckSave,
-                ["checkCreate"] = CheckCreate
+                ["checkCreate"] = CheckCreate,
+                ["checkWrite"] = CheckWrite
             };
         }
 
@@ -95,6 +96,15 @@ namespace VersionTracker.Api.Endpoints
             JsValue doc = b.Required("doc");
             Actor? actor = await ActorFor("createDocument", userId, path, null, null);
             return (await storage.CheckCreateAsync(path, doc, actor)).ToJs();
+        }
+
+        /// <summary>writeVerified without the write (the restore dry run); identity as for writeVerified.</summary>
+        private async Task<JsValue> CheckWrite(RequestBody b, string? userId)
+        {
+            string path = b.RequiredString("path");
+            JsValue doc = b.Required("doc");
+            Actor? actor = await ActorFor("writeVerified", userId, path, null, null);
+            return (await storage.CheckWriteAsync(path, doc, actor)).ToJs();
         }
 
         private async Task<JsValue> WriteVerified(RequestBody b, string? userId)

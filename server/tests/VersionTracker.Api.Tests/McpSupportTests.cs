@@ -61,6 +61,26 @@ namespace VersionTracker.Api.Tests
         }
 
         [Fact]
+        public async Task CheckWriteAnswersLikeWriteVerifiedWithoutWriting()
+        {
+            await using ServerFixture s = await StartAsync();
+            var (st, res) = await s.PostAsync("checkWrite", Js.Obj(("path", TplPath), ("doc", Template())), Dana.Id);
+            Assert.Equal(200, st);
+            Assert.True(Js.Truthy(At(res, "ok")));
+            Assert.False(File.Exists(Path.Combine(s.Data, TplPath)));
+
+            EnforceWithNoRoles(s);
+            (st, res) = await s.PostAsync("checkWrite", Js.Obj(("path", TplPath), ("doc", Template())), Dana.Id);
+            Assert.Equal(200, st);
+            Assert.False(Js.Truthy(At(res, "ok")));
+            Assert.Equal("forbidden", Js.AsString(At(res, "status")));
+            Assert.False(File.Exists(Path.Combine(s.Data, TplPath)));
+
+            var (st401, _) = await s.PostAsync("checkWrite", Js.Obj(("path", TplPath), ("doc", Template())));
+            Assert.Equal(401, st401);
+        }
+
+        [Fact]
         public async Task CheckSaveReturnsTheMergedDocumentAndLeavesTheFile()
         {
             await using ServerFixture s = await StartAsync();

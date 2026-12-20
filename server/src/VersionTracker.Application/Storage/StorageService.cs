@@ -1,4 +1,4 @@
-// Storage over IDocumentStore (port of js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
+// Storage over IDocumentStore (port of js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -187,6 +187,13 @@ namespace VersionTracker.Application.Storage
             if (await store.ExistsAsync(path).ConfigureAwait(false)) return new CreateResult("exists");
             Verdict v = await AuthorizeAsync("create", path, doc, actor).ConfigureAwait(false);
             return v.Ok ? new CreateResult("ok") : new CreateResult("forbidden", v.Reason, v.DeniedJs(), v.Error);
+        }
+
+        /// <summary>A dry run of writeVerified (op 'write', as for a restore): 'forbidden' (with the verdict) when the authorizer refuses, else ok. Nothing is written and no lock is taken.</summary>
+        public async Task<WriteResult> CheckWriteAsync(string path, JsValue doc, Actor? actor)
+        {
+            Verdict v = await AuthorizeAsync("write", path, doc, actor).ConfigureAwait(false);
+            return v.Ok ? new WriteResult(true) : new WriteResult(false, "forbidden", null, v.Reason, v.DeniedJs(), v.Error);
         }
 
         /// <summary>Lists and reads every *.json in a folder. Files whose lastModified+size match `known` are not re-read and come back by name in Unchanged. A missing folder gives an empty result.</summary>
