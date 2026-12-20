@@ -51,12 +51,19 @@ namespace VersionTracker.Mcp.Tests
             "get_version_structure", "add_version_stage", "update_version_stage", "set_version_stage_hidden", "move_version_stage", "duplicate_version_stage",
             "add_version_field", "update_version_field", "set_version_field_hidden", "move_version_field", "duplicate_version_field",
             "get_side_lists", "get_linked_screens", "add_side_list", "update_side_list", "set_side_list_hidden", "add_side_list_row", "update_side_list_row", "set_side_list_row_hidden",
-            "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden"
+            "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden",
+            // stage 6a: component library settings
+            "get_component_definition", "get_component_kinds", "create_component", "clone_component", "update_component", "set_component_hidden",
+            "set_component_statuses", "add_component_section", "update_component_section", "set_component_section_hidden", "move_component_section",
+            "add_component_field", "update_component_field", "set_component_field_hidden", "move_component_field",
+            "add_environment", "update_environment", "set_environment_hidden", "move_environment"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens" }).ToArray();
+        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_kinds" };
+
+        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens" }).Concat(Stage6aReadOnlyTools).ToArray();
 
         private static McpDispatcher Dispatcher(FakeApi api, string user = "usr_test0001") =>
             Program.BuildDispatcher(new McpOptions { User = user }, api, _ => { }, () => McpHost.T0, null);

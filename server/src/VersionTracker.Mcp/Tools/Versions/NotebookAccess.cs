@@ -88,7 +88,7 @@ namespace VersionTracker.Mcp.Tools.Versions
             return output;
         }
 
-        private static JsArray Options(JsValue input, Func<double> rng)
+        internal static JsArray Options(JsValue input, Func<double> rng)
         {
             if (input is not JsArray list) throw ToolFailure.Invalid("'options' must be an array of {label, id?, hidden?}");
             var output = new JsArray();

@@ -20,5 +20,6 @@
     <None Include="..\parity\*.json" LinkBase="parity" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\parity\mcp-golden\*.json" LinkBase="parity\mcp-golden" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\parity\mcp-golden\versions\*.json" LinkBase="parity\mcp-golden\versions" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\parity\mcp-golden\components\*.json" LinkBase="parity\mcp-golden\components" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
