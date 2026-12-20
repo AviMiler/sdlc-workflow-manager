@@ -75,6 +75,9 @@ namespace VersionTracker.Domain.Rules
             return NonBlank(Js.Get(d, t.Main));
         }
 
+        /// <summary>hasMain(type, cfg, data): the row's main content is non-empty, so the row counts (false for an unknown type).</summary>
+        public static bool IsCounted(string type, JsValue? cfg, JsValue? data) => Types.ContainsKey(type) && HasMain(type, cfg, data);
+
         private static (string Type, JsValue Cfg, JsValue Entries) Parts(JsValue item)
         {
             JsValue? def = Js.Get(item, "def");

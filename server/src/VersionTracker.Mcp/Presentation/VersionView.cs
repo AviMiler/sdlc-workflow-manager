@@ -92,7 +92,7 @@ namespace VersionTracker.Mcp.Presentation
             return d;
         }
 
-        private static JsValue Performers(JsValue item)
+        internal static JsValue Performers(JsValue item)
         {
             PerformersSpec spec = TeamRules.PerformersSpecOf(item);
             if (spec.Damaged) return new JsString("damaged");

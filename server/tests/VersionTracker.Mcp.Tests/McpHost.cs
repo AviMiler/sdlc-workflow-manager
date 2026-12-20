@@ -73,6 +73,16 @@ namespace VersionTracker.Mcp.Tests
             Dispatcher = Program.BuildDispatcher(new McpOptions { ApiUrl = BaseUrl, User = user }, new RacingApi(client, beforeCall), _ => { }, () => T0, seeded.NextDouble);
         }
 
+        /// <summary>A second writer with its own client and ids (does not disturb the dispatcher in use): runs tools/call as that user.</summary>
+        public async Task<JsObject> AsAnotherAsync(string user, string tool, JsObject args, int idSeed)
+        {
+            using var other = new ApiClient(BaseUrl, user);
+            var seeded = new Random(idSeed);
+            McpDispatcher d = Program.BuildDispatcher(new McpOptions { ApiUrl = BaseUrl, User = user }, other, _ => { }, () => T0, seeded.NextDouble);
+            JsObject? res = await d.HandleAsync(Js.Obj(("jsonrpc", "2.0"), ("id", ++nextId), ("method", "tools/call"), ("params", Js.Obj(("name", tool), ("arguments", args)))));
+            return (JsObject)Js.Get(Js.Get(res, "result"), "structuredContent")!;
+        }
+
         private sealed class RacingApi : IApi
         {
             private readonly IApi inner;

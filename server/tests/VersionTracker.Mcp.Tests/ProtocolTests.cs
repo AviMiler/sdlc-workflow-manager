@@ -45,12 +45,13 @@ namespace VersionTracker.Mcp.Tests
             "update_template", "set_template_hidden", "set_template_rules", "set_template_risk_rule", "set_template_components",
             "add_stage", "update_stage", "set_stage_hidden", "move_stage", "duplicate_stage",
             "add_field", "update_field", "set_field_hidden", "move_field", "duplicate_field", "delete_template_stage", "delete_template_field",
-            "get_version_create_options", "create_version", "assign_team", "unassign_team", "add_version_manager", "remove_version_manager", "get_pull_diff", "pull_from_template"
+            "get_version_create_options", "create_version", "assign_team", "unassign_team", "add_version_manager", "remove_version_manager", "get_pull_diff", "pull_from_template",
+            "get_field", "set_field_value", "set_checklist_item", "set_not_relevant", "set_no_content", "add_list_row", "update_list_row", "set_list_row_hidden", "set_approval", "set_vote"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff" }).ToArray();
+        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field" }).ToArray();
 
         private static McpDispatcher Dispatcher(FakeApi api, string user = "usr_test0001") =>
             Program.BuildDispatcher(new McpOptions { User = user }, api, _ => { }, () => McpHost.T0, null);

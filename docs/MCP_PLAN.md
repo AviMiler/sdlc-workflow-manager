@@ -1,6 +1,6 @@
 # תוכנית: שרת MCP מעל שרת ה־C# (סוכן AI שפועל בשם המשתמש)
 
-סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב ו־2 נבנו 2026-12-20 (SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16 ו־§17). שלבים 3–8 לא נבנו: לכל אחד תוכנית מפורטת לאישור קודם.**
+סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2 ו־3 נבנו 2026-12-20 (SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17 ו־§18). שלבים 4–8 לא נבנו: לכל אחד תוכנית מפורטת לאישור קודם.**
 
 ## 1. החלטות בעל המוצר (2026-12-20)
 
@@ -215,7 +215,7 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 | **1א. יסוד ותבניות** | הפרויקט, הפרוטוקול, הזהות; ‏`checkSave`/`checkCreate` ולוג `X-VT-Client` ב־Api; ‏`Domain/Templates` (קטלוג, בונים, פעולות מבנה, אימות); ‏`whoami`, ‏`get_field_types`, ‏`get_settings`, ‏`list_users`, ‏`list_templates`, ‏`get_template`, ‏`list_components`, ‏`get_component`, ‏`list_environments`, וכל כלי הכתיבה של תבניות; בדיקות זהות, golden ועשן | כל הבדיקות עוברות; סוכן אמיתי בונה תבנית מתיאור ובעל המוצר פותח אותה בבונה |
 | **1ב. שאר הקריאה** | העתקה ל־C# של החישובים שהמסכים מציגים (`compute.js`: בריאות, שלב נוכחי, התקדמות, מצב שלב ושדה; מ־`dashboard.js` ו"המשימות שלי": שורות וסינון "שלי"), עם בדיקות זהות. חלק כבר קיים ב־C# (`ItemCompletion`, ‏`ReleaseGate`, ‏`RiskRules`). אחר כך `list_versions`, ‏`get_version`, ‏`get_my_tasks`, ‏`list_archive`, ‏`get_archived_version` | בדיקות זהות של החישובים; הפלט תואם למסכים על נתוני בדיקה |
 | 2 | יצירת גירסה מתבנית עם צוות; צוות ומנהלים (שיבוץ, הסרה, "שבצו אותי"); משיכת שדות חדשים מהתבנית | **נבנה 2026-12-20** לפי `docs/MCP_STAGE2_PLAN.md` (אושרה עם כל ההמלצות); מה נבנה ומה שונה: §17 |
-| 3 | מילוי: ערך לכל סוג שדה, שורות רשימה, "לא רלוונטי" ו"אין תוכן", אישור ו־go/no-go בשם תפקיד | כנ"ל |
+| 3 | מילוי: ערך לכל סוג שדה, שורות רשימה, "לא רלוונטי" ו"אין תוכן", אישור ו־go/no-go בשם תפקיד | **נבנה 2026-12-20** לפי `docs/MCP_STAGE3_PLAN.md` (אושרה עם כל ההמלצות); מה נבנה ומה שונה: §18 |
 | 4 | פרטי גירסה ומבנה בגירסה (אותן פעולות של שלב 1), תאריכי יעד לשלב; מחזור חיים: השהיה וחידוש, שחרור דרך השער (דריסת שער עם `confirm`), ביטול (`confirm`), החזרה לפעילות | כנ"ל |
 | 5 | רשימות צד (כולל `owner` רק לעצמו) ומסכים מקושרים | כנ"ל |
 | 6 | ספריית רכיבים: רכיבים, סביבות, תוכניות ורשומות, שדות "מידע כללי", העתקת תוכנית | כנ"ל |
@@ -303,3 +303,34 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 - **שינויים קטנים בקוד של שלב 1:** ‏`VersionTools.VersionFile`/`RequireVersion`, ‏`ReadTools.CompareHebrew`, ‏`TemplateWriter.Conflicts` הפכו `internal`; ‏`VersionWorld.LoadBasicAsync` (בלי קריאת התבניות); ‏`McpHost.ActAsRacing` בבדיקות (כותב מתחרה בין הקריאה לשמירה).
 - **בדיקות (2026-12-20):** ‏`dotnet test server/VersionTracker.sln -c Release` על runtime 6 ועל runtime 8: ‏4000 עוברות בכל אחד (Domain 3690, ‏Mcp 43, ‏Web 97, ‏Application 79, ‏Infrastructure 72, ‏Api 19); ‏`node tests/run.js`: 1866 עוברות; ‏`node tests/smoke/mcpSmoke.js`: 9 בדיקות עוברות (יצירה עם צוות הזהה למודל הדף, צוות ומנהל, משיכה אחרי הוספת שדה לתבנית, ושורות הלוג של ה־API).
 - **לא נבדק:** לקוח MCP אמיתי וסוכן אמיתי; פתיחת גירסה שנוצרה בכלי בדפדפן אצל בעל המוצר (נבדק רק במודל הדף ב־node); כתיבה מקבילה של שני סוכנים אמיתיים (התנגשות נבדקה בכתיבה מתחרה שהוזרקה בין הקריאה לשמירה).
+
+## 18. מה נבנה בשלב 3 (2026-12-20)
+
+נבנה לפי `docs/MCP_STAGE3_PLAN.md` (בעל המוצר אישר את התוכנית עם כל ההמלצות לעשר שאלותיה): עשרה כלים, בסך הכול 51. קריאה: `get_field` (שדה אחד במלואו: הגדרה, מצב, `rev` של הערך ושל כל רכיב, מה הכלי המתאים כותב ואילו מפתחות, שורות כולל מוסתרות, משבצות ההחלטה; `history` אופציונלי). כתיבה (`destructiveHint` כבוי, `dry_run` לכולם): `set_field_value` (12 הסוגים עם ערך יחיד: `task`, ‏`status`, ‏`text`, ‏`textarea`, ‏`number`, ‏`date`, ‏`datetime`, ‏`select`, ‏`multiselect`, ‏`person`, ‏`link`, ‏`testResults`), ‏`set_checklist_item`, ‏`set_not_relevant`, ‏`set_no_content`, ‏`add_list_row`, ‏`update_list_row`, ‏`set_list_row_hidden`, ‏`set_approval`, ‏`set_vote`. שדה אחד בכל קריאה, בלי כלי אצווה.
+
+הקוד: בדומיין `Versions/` ‏`FieldValues` (‏`mergeData`, ‏`valueProblem`), ‏`ValuePayload` (בדיקת המטען לכל סוג), ‏`Decisions` (‏`applyDecision`), ‏`ListRowOps` (‏`newRow`, ‏`nextOrder`, ‏`rowContent`, ‏`editRow`, ‏`localNow`), ‏`RowPayload`, ‏`FieldMarks` (לא רלוונטי / אין תוכן), ו־`Rules/UrlRules.IsWebUrl`; ב־`ListRows` נוסף `IsCounted` ציבורי. ב־MCP: `Tools/Versions/` ‏`FieldAccess` (איתור שדה, נעילת תלות, בדיקת `rev`, `EditAsync`), ‏`FieldSchema`, ‏`FieldReadTools`, ‏`FieldValueTools`, ‏`ListRowTools`, ‏`DecisionTools`, ו־`Presentation/FieldView`. בדיקות זהות: `tools/parity/valueCases.js` ← `server/tests/parity/values.json` (3598 מקרים: ‏`mergeData` 84, ‏`valueProblem` 257, ‏`applyDecision` בשלושה צוותים, ‏`newRow` 20, ‏`nextOrder`, ‏`rowContent`, ‏`editRow` 28, ‏`localNow` 7, ‏`isWebUrl` 22; רץ רק ב־`TZ=Asia/Jerusalem`). ה־golden: `server/tests/parity/mcp-golden/versions/sample-filled-version.json` ו־`sample-filled-states.json` (מצב כל שדה לפי `get_field`) ← `tests/mcpValues.test.js` (העמוד מחשב את אותו מצב לכל שדה).
+
+**`rev`:** חובה לכל אלמנט קיים; `null` לרכיב שמעולם לא נכתב (פריט צ'קליסט, משבצת, שורה). לשורה חדשה אין `rev` (שתי הוספות במקביל לא מתנגשות). השוואה מול הקובץ העדכני לפני השמירה: אחרת `conflict` עם התוכן הנוכחי, מי ומתי, ושום דבר לא נכתב. שום `resolutions`. תשובת `saved` כוללת את ה־`rev` החדש.
+
+**בדיקות מקומיות (שאלה 3):** רק שני כללי מודל: נעילת תלות `block` (סטטוס חדש `locked`, עם רשימת החוסמים; תלות `warn` מוסיפה אזהרה בלבד) ובדיקות `applyDecision` (גם כשהאכיפה כבויה): מי שאינו בתפקיד או תפקיד לא משובץ = `forbidden` עם הסיבה, משבצת לא קיימת או הערה חסרה = `invalid`. כל השאר, כולל מי רשאי לכתוב שדה רגיל, בידי המאשר. ביטול החלטה = כתיבת `pending` (בלי `confirm`, ההערה נמחקת); דריסת ערך או החלטה של משתמש אחר מחזירה `needs-note` עם `overriding` (הנתיב, התוכן הנוכחי, מי ומתי) וקריאה חוזרת עם `note`.
+
+**ערך שאינו משלים (שאלה 4):** נשמר עם `warnings`, כמו במסך (מספר מחוץ לטווח, טקסט שלא מתאים לתבנית). אזהרות נוספות שקיימות רק ב־MCP: סך `testResults` קטן מסכום המרכיבים או נכשלו מעל `maxFailed`, ‏`multiselect` מתחת למינימום, קישור שאינו http(s). **לא רלוונטי (שאלה 5):** על שדה עם ערך נשמרים שניהם עם אזהרה; סיבה ריקה נדחית; לא על שדה עם משבצות (`gonogo`, אישור `all`). **אין תוכן:** רק ברשימה עם `allowNoContent` וללא שורות נספרות; הוספת שורה מנקה את הסימון באותה שמירה.
+
+**שורות (שאלה 8):** תאים לפי מזהה עמודה; בטבלה `data.cells` (מזהה עמודה ← ערך). ‏`update_list_row` ממזג רק את המפתחות שנשלחו; ב־`list_runbook` סימון `done: true` בלי `actualTime` ממלא אותו מהשעון המקומי של מכונת ה־MCP (תלוי `TZ`). אדם בשורה: קיים ולא מוסתר; בשדה `person`: קיים, פעיל, גלוי ובעל התפקיד של השדה (אלא אם כבר נבחר).
+
+**שתי העובדות שהתוכנית סימנה כלא מאומתות (נבדקו בקוד):**
+1. אלמנט `value` שמעולם לא נכתב **כן** קיים ובעל `rev` 1: `itemFromTemplate` ו־`createVersionFromTemplate` יוצרים `value = {data:{}, na:null}` לכל שדה שאינו תצוגה בלבד (גם שדה שנמשך מהתבנית). רק רכיבים (פריט צ'קליסט, משבצת, שורה) שמעולם לא נכתבו חסרים, ושם ה־`rev` הוא `null`. נבדק ב־`NeverWrittenValueHasRev1AndEntriesHaveNone`.
+2. אין נעילת מחזור חיים על כתיבת שדות: ב־`PermissionAuthorizer` וב־`authorize.js` ‏`locked-version` חל רק על נתיבי `component:` / `cmp:`, וב־UI ה־`readOnly` רק לסכמה חדשה, `ctx.readOnly` וגירסה בארכיון. לכן כתיבה בגירסה ששוחררה, בוטלה או מושהית עובדת. נבדק ב־`WritingWorksInAReleasedVersion`. אם בעל המוצר ירצה נעילה, זה כלל חדש במאשר ולא ב־MCP.
+
+מה שונה מהתוכנית או נקבע בבנייה (בחירות הבונה):
+- **שדה מוסתר (או בשלב מוסתר) = `not-found`; שדה תצוגה בלבד (`heading`, ‏`info`) = `invalid`.**
+- **`datetime`** מתקבל כזמן מקומי `YYYY-MM-DDTHH:mm` (שניות ואלפיות נסבלות), בלי אזור זמן, כמו בבורר של העמוד.
+- **`set_field_value` דורש לפחות מפתח אחד** ו־`add_list_row` / `update_list_row` לפחות מפתח אחד ב־`data`; ‏`null`, ‏`""` או `[]` מנקים מפתח; מפתח לא מוכר = `invalid`.
+- **אזהרות `testResults`, ‏`multiselect` וקישור הן של ה־MCP בלבד** (אינן ב־`valueProblem` של ה־JS ואינן בבדיקות הזהות).
+- **הוספת שורה מנקה `noContent` בכל פעם שהוא מסומן** (כמו המסך), וחוזר `clearedNoContent`.
+- **החלטה `pending` מנקה את ההערה.** תשובת ההחלטה: `previous`, ‏`recorded`, ‏`undone`.
+- **שדה מוסתר בצ'קליסט אפשר רק לבטל את סימונו.**
+- **ההודעות שמועתקות מה־JS נשארות בעברית בקוד הדומיין; אזהרות הכלים באנגלית מאותן בדיקות (`ValueProblem.Hebrew` / `.English`);** תבנית טקסט מחוץ לתת־הקבוצה שהשרת מעריך כמו JS נחשבת לא ודאית ולא מזהירה.
+- **`needs-note` מחזיר גם `overriding`** (שינוי קטן ב־`VersionWriter.MapSave`, שחל גם על כלי שלב 2).
+
+לא נבדק: לקוח MCP אמיתי או סוכן, פתיחת קובץ שמולא בכלים בדפדפן, ושני סוכנים אמיתיים שכותבים במקביל (הדמיית מירוץ בבדיקות בלבד).

@@ -83,6 +83,19 @@ namespace VersionTracker.Mcp.Tools
         /// <summary>A required array.</summary>
         public JsArray Array(string key) => OptionalArray(key) ?? throw ToolFailure.Invalid("'" + key + "' is required (an array)");
 
+        /// <summary>
+        /// The rev of the element being written: a whole number >= 1, or null for an element that was never written. The key must be present (null is a value; absent is an error), so an agent cannot overwrite what it has not read.
+        /// </summary>
+        public int? Rev(string key = "rev")
+        {
+            if (!args.Has(key))
+                throw ToolFailure.Invalid("'" + key + "' is required: the rev of the element as get_field / get_version returned it, or null for an element that was never written");
+            JsValue v = args.Get(key)!;
+            if (v is JsNull) return null;
+            if (v is JsNumber n && n.Value == System.Math.Floor(n.Value) && n.Value >= 1 && n.Value <= int.MaxValue) return (int)n.Value;
+            throw ToolFailure.Invalid("'" + key + "' must be a whole number >= 1 (the rev you read) or null (never written)");
+        }
+
         /// <summary>dry_run (default false).</summary>
         public bool DryRun => OptionalBool("dry_run") ?? false;
 
@@ -119,6 +132,9 @@ namespace VersionTracker.Mcp.Tools
             if (min is not null) o.Set("minimum", min.Value);
             return o;
         }
+
+        /// <summary>The rev of the element being written: an integer, or null when it was never written.</summary>
+        public static JsObject Rev(string description) => Js.Obj(("type", new JsArray(new JsValue[] { "integer", "null" })), ("minimum", 1), ("description", description));
 
         /// <summary>An array of items.</summary>
         public static JsObject Array(string description, JsObject items) => Js.Obj(("type", "array"), ("items", items), ("description", description));

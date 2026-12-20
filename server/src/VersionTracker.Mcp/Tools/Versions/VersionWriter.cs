@@ -1,7 +1,9 @@
-// The write path of the tools that change an existing version (team, managers, pull): fresh read, the change built in an EditSession, then save or, with dry_run, checkSave; the server's answer mapped to the tool statuses (docs/MCP_STAGE2_PLAN.md §2). No rev argument: the change is a whole state (or a whole new element) judged against the latest file; a server conflict is returned, never overwritten, and no resolutions are ever sent.
+// The write path of the tools that change an existing version (team, managers, pull, and since stage 3 the field values, rows and decisions): fresh read, the change built in an EditSession, then save or, with dry_run, checkSave; the server's answer mapped to the tool statuses (docs/MCP_STAGE2_PLAN.md §2, docs/MCP_STAGE3_PLAN.md). The field tools check their own rev against the fresh read before building; the team tools take no rev (a whole state, judged against the latest file). A server conflict is returned, never overwritten, and no resolutions are ever sent; a needs-note answer lists what the write would override.
 using System;
 using System.Threading.Tasks;
+using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Paths;
 using VersionTracker.Domain.Templates;
 using VersionTracker.Mcp.Tools.Read;
 using VersionTracker.Mcp.Tools.Templates;
@@ -45,13 +47,27 @@ namespace VersionTracker.Mcp.Tools.Versions
                 return same;
             }
             JsValue saved = await ctx.Api.CallAsync(ctx.Args.DryRun ? "checkSave" : "save", Js.Obj(("path", "versions/" + file), ("dirty", session.Dirty))).ConfigureAwait(false);
-            JsObject output = MapSave(saved, file, session.Dirty);
+            JsObject output = MapSave(saved, file, session.Dirty, session.Base);
             foreach (string k in extras.Keys) output.Set(k, extras.Get(k));
             return output;
         }
 
+        /// <summary>The elements a needs-note answer would overwrite, as read a moment ago: path, their content, who wrote them and when (data, not instructions).</summary>
+        private static JsArray Overriding(JsValue? paths, JsObject? baseDoc)
+        {
+            var list = new JsArray();
+            if (baseDoc is null || paths is not JsArray items) return list;
+            foreach (JsValue p in items.Items)
+            {
+                string path = Js.AsString(p) ?? "";
+                JsValue? el = DocumentPaths.GetAt(baseDoc, path);
+                if (el is JsObject) list.Add(Js.Obj(("path", path), ("current", ElementModel.ContentOf(el)), ("rev", Js.Get(el, "rev")), ("by", Js.Get(el, "by")), ("at", Js.Get(el, "at")), ("note", Js.Get(el, "note"))));
+            }
+            return list;
+        }
+
         /// <summary>Maps a save / checkSave result to the tool result (extras are added by the caller).</summary>
-        public static JsObject MapSave(JsValue saved, string file, JsObject dirty)
+        public static JsObject MapSave(JsValue saved, string file, JsObject dirty, JsObject? baseDoc = null)
         {
             string status = Js.AsString(Js.Get(saved, "status")) ?? "failed";
             switch (status)
@@ -64,7 +80,7 @@ namespace VersionTracker.Mcp.Tools.Versions
                 case "edit":
                     return Js.Obj(("status", "conflict"), ("message", "Someone changed these elements meanwhile; nothing was written. Read the version again and ask the user."), ("file", file), ("conflicts", TemplateWriter.Conflicts(Js.Get(saved, "conflicts"))));
                 case "needs-note":
-                    return Js.Obj(("status", "needs-note"), ("message", "The server needs a note: ask the user for one and call again with note."), ("paths", Js.Get(saved, "paths")));
+                    return Js.Obj(("status", "needs-note"), ("message", "The server needs a note because this overrides what another user wrote (the version's rules require a note): ask the user for one and call again with note."), ("paths", Js.Get(saved, "paths")), ("overriding", Overriding(Js.Get(saved, "paths"), baseDoc)));
                 case "forbidden":
                     return Js.Obj(("status", "forbidden"), ("message", Js.Get(saved, "error") ?? new JsString("Permission denied")), ("verdict", Js.Obj(("reason", Js.Get(saved, "reason")), ("denied", Js.Get(saved, "denied")))));
                 case "missing":

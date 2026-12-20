@@ -1,4 +1,4 @@
-// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template. Usage: node tests/smoke/mcpSmoke.js
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it; a version the page model creates from that template reads the same (health, progress, current stage, my tasks) through list_versions / get_version / get_my_tasks; stage 2: create_version with a team (equal to the page model's own), the team and manager tools and pull_from_template after a field is added to the template; stage 3: get_field, set_field_value (dry_run, saved, stale rev), the dependency lock, set_approval, set_vote and add_list_row, read back by the page model. Usage: node tests/smoke/mcpSmoke.js
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -13,6 +13,8 @@ const VERSIONS = require('../../js/model/versions.js');
 const DASH = require('../../js/model/dashboard.js');
 const TEMPLATES = require('../../js/model/templates.js');
 const VA = require('../../js/model/versionAccess.js');
+const COMPUTE = require('../../js/model/compute.js');
+const LISTS = require('../../js/model/listTypes.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = path.join(ROOT, 'server');
@@ -87,7 +89,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 41);
+      assert.strictEqual(list.result.tools.length, 51);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -197,6 +199,48 @@ async function main() {
       assert.strictEqual(VERSIONS.pullDiff(doc, tpl).isEmpty, true);
       assert.deepStrictEqual(TEAM.itemsWithoutPerformers(doc), []);
       assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+    });
+
+    await check('stage-3 tools fill the version and the page computes the same state', async () => {
+      const read = () => JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const idOf = (label) => read().stages.reduce((a, st) => a.concat(st.items), []).find((i) => i.def.label === label).id;
+      const field = async (label) => (await rpc.tool('get_field', { file: newFile, fieldId: idOf(label) })).structuredContent.field;
+      const scope = await field('היקף');
+      const approval = await field('אישור QA');
+      assert.strictEqual(approval.state.locked, true); // blocked until the scope is filled
+      const locked = await rpc.tool('set_approval', { file: newFile, fieldId: approval.id, decision: 'approved', rev: approval.value.rev });
+      assert.strictEqual(locked.structuredContent.status, 'locked', JSON.stringify(locked.structuredContent));
+      const dry = await rpc.tool('set_field_value', { file: newFile, fieldId: scope.id, rev: scope.value.rev, value: { text: 'היקף מלא' }, dry_run: true });
+      assert.strictEqual(dry.structuredContent.status, 'dry-run', JSON.stringify(dry.structuredContent));
+      const saved = await rpc.tool('set_field_value', { file: newFile, fieldId: scope.id, rev: scope.value.rev, value: { text: 'היקף מלא' } });
+      assert.strictEqual(saved.structuredContent.status, 'saved', JSON.stringify(saved.structuredContent));
+      const stale = await rpc.tool('set_field_value', { file: newFile, fieldId: scope.id, rev: scope.value.rev, value: { text: 'אחר' } });
+      assert.strictEqual(stale.structuredContent.status, 'conflict');
+      const ok = await rpc.tool('set_approval', { file: newFile, fieldId: approval.id, decision: 'approved', comment: 'תקין', rev: (await field('אישור QA')).value.rev });
+      assert.strictEqual(ok.structuredContent.status, 'saved', JSON.stringify(ok.structuredContent));
+      const vote = await rpc.tool('set_vote', { file: newFile, fieldId: idOf('החלטה'), positionId: 'qa', vote: 'go', rev: null });
+      assert.strictEqual(vote.structuredContent.status, 'saved', JSON.stringify(vote.structuredContent));
+      const doc = read();
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      const item = (label) => doc.stages.reduce((a, st) => a.concat(st.items), []).find((i) => i.def.label === label);
+      assert.strictEqual(COMPUTE.isItemComplete(item('היקף')), true);
+      assert.strictEqual(COMPUTE.isItemComplete(item('אישור QA')), true);
+      assert.strictEqual(COMPUTE.isItemComplete(item('החלטה')), false); // dev has not voted
+      assert.strictEqual((await field('היקף')).state.complete, true);
+    });
+
+    await check('a list row added through the tools is read by the page', async () => {
+      const t = (await rpc.tool('get_template', { templateId })).structuredContent.template;
+      const added = await rpc.tool('add_field', { templateId, stageId: t.stages[0].id, type: 'list_tasks', label: 'משימות', performers: ['dev'] });
+      assert.strictEqual(added.structuredContent.status, 'saved', JSON.stringify(added.structuredContent));
+      assert.strictEqual((await rpc.tool('pull_from_template', { file: newFile, itemIds: [added.structuredContent.fieldId] })).structuredContent.status, 'saved');
+      const row = await rpc.tool('add_list_row', { file: newFile, fieldId: added.structuredContent.fieldId, data: { title: 'לבדוק', status: 'open' } });
+      assert.strictEqual(row.structuredContent.status, 'saved', JSON.stringify(row.structuredContent));
+      const doc = JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const item = doc.stages.reduce((a, st) => a.concat(st.items), []).find((i) => i.id === added.structuredContent.fieldId);
+      const rows = LISTS.countedRows(item);
+      assert.strictEqual(rows.length, 1);
+      assert.strictEqual(rows[0].data.title, 'לבדוק');
     });
 
     await check('the API logged the MCP write', async () => {
