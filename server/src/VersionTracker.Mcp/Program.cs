@@ -12,6 +12,7 @@ using VersionTracker.Mcp.Identity;
 using VersionTracker.Mcp.Protocol;
 using VersionTracker.Mcp.Tools.Restore;
 using VersionTracker.Mcp.Tools;
+using VersionTracker.Mcp.Tools.Components;
 using VersionTracker.Mcp.Tools.Read;
 using VersionTracker.Mcp.Tools.Settings;
 using VersionTracker.Mcp.Tools.Templates;
@@ -36,6 +37,7 @@ namespace VersionTracker.Mcp
         public static ToolSpec[] AllTools() => ReadTools.All().Concat(VersionTools.All()).Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).Concat(VersionCreateTools.All()).Concat(TeamTools.All()).Concat(PullTools.All()).Concat(FieldReadTools.All()).Concat(FieldValueTools.All()).Concat(ListRowTools.All()).Concat(DecisionTools.All()).Concat(LifecycleTools.All()).Concat(DetailsTools.All()).Concat(StructureReadTools.All()).Concat(StructureStageTools.All()).Concat(StructureFieldTools.All()).Concat(NotebookReadTools.All()).Concat(SideListTools.All()).Concat(SideListRowTools.All()).Concat(LinkedScreenTools.All())
             .Concat(ArchiveTools.All())
             .Concat(SystemTools.All()).Concat(TagTools.All()).Concat(PositionTools.All()).Concat(ParameterTools.All()) // stage 7: settings
+            .Concat(ComponentLibraryTools.All()) // stage 6a: component library settings
             .ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>

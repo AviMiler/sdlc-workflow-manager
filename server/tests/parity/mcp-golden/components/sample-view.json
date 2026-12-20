@@ -1,0 +1,229 @@
+{
+  "plan": {
+    "id": "cmp_np4wjvrn",
+    "file": "components/cmp_np4wjvrn.json",
+    "kind": "plan",
+    "kindLabel": "תוכנית עלייה",
+    "name": "תוכנית עלייה לייצור",
+    "description": "מה עושים בכל סביבה",
+    "hidden": false,
+    "fileRev": 9,
+    "defRev": 1,
+    "statusesRev": 3,
+    "statuses": [
+      {
+        "id": "sts_rrraqh6l",
+        "label": "לא בוצע",
+        "done": false,
+        "hidden": false,
+        "isDefault": true
+      },
+      {
+        "id": "sts_fwpcyvgq",
+        "label": "בבדיקה",
+        "done": false,
+        "hidden": true,
+        "isDefault": false
+      },
+      {
+        "id": "sts_990a7a3w",
+        "label": "בוצע",
+        "done": true,
+        "hidden": false,
+        "isDefault": false
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec_7y6jjy99",
+        "label": "פריסה",
+        "order": 10,
+        "hidden": false,
+        "rev": 2,
+        "columns": []
+      },
+      {
+        "id": "sec_u5cd06xa",
+        "label": "הכנות",
+        "order": 20,
+        "hidden": false,
+        "rev": 3,
+        "columns": [
+          {
+            "id": "col_ux2t1cpr",
+            "label": "שם הפעולה",
+            "kind": "text"
+          },
+          {
+            "id": "col_5ebihlpc",
+            "label": "סוג",
+            "kind": "select",
+            "options": [
+              {
+                "id": "opt_m7gn6epv",
+                "label": "ידני"
+              },
+              {
+                "id": "opt_a0fl4sl2",
+                "label": "אוטומטי"
+              }
+            ],
+            "hidden": true
+          },
+          {
+            "id": "col_cqg989v3",
+            "label": "נדרש עד",
+            "kind": "date"
+          }
+        ]
+      },
+      {
+        "id": "sec_f0rsqa3f",
+        "label": "ישן",
+        "order": 30,
+        "hidden": true,
+        "rev": 2,
+        "columns": [
+          {
+            "id": "col_86i1w3mc",
+            "label": "הערה",
+            "kind": "text"
+          }
+        ]
+      }
+    ],
+    "usedByTemplates": []
+  },
+  "form": {
+    "id": "cmp_t86r5f4c",
+    "file": "components/cmp_t86r5f4c.json",
+    "kind": "form",
+    "kindLabel": "מידע כללי",
+    "name": "מידע כללי",
+    "description": "",
+    "hidden": false,
+    "fileRev": 8,
+    "defRev": 1,
+    "fields": [
+      {
+        "id": "fld_vffduw71",
+        "label": "סיכוני פריסה",
+        "type": "list_risks",
+        "typeLabel": "סיכונים ובעיות",
+        "config": {},
+        "order": 10,
+        "hidden": false,
+        "rev": 2
+      },
+      {
+        "id": "fld_ccf786bc",
+        "label": "מספר build",
+        "type": "text",
+        "typeLabel": "טקסט",
+        "config": {},
+        "order": 20,
+        "hidden": false,
+        "rev": 2
+      },
+      {
+        "id": "fld_btqash3z",
+        "label": "שלב",
+        "type": "select",
+        "typeLabel": "בחירה",
+        "config": {
+          "options": [
+            {
+              "id": "opt_r6541tc1",
+              "label": "פיתוח",
+              "hidden": true
+            },
+            {
+              "id": "opt_m111qu73",
+              "label": "בדיקות"
+            },
+            {
+              "id": "opt_w444e2li",
+              "label": "ייצור"
+            }
+          ]
+        },
+        "order": 30,
+        "hidden": false,
+        "rev": 3
+      },
+      {
+        "id": "fld_u69pyhb0",
+        "label": "תאריך ישן",
+        "type": "date",
+        "typeLabel": "תאריך",
+        "config": {},
+        "order": 40,
+        "hidden": true,
+        "rev": 2
+      }
+    ],
+    "base": {
+      "note": "The base is fixed and identical in every general-info component; it cannot be changed here. Dates, owners, the Jira link and the version notes are read from the version's own details.",
+      "groups": [
+        {
+          "id": "purpose",
+          "label": "מטרה ותיאור"
+        },
+        {
+          "id": "dates",
+          "label": "תאריכים ואחראים"
+        },
+        {
+          "id": "links",
+          "label": "קישורים"
+        },
+        {
+          "id": "risks",
+          "label": "הערות וסיכונים"
+        }
+      ],
+      "editableFields": [
+        {
+          "id": "fld_basepurp",
+          "name": "purpose"
+        },
+        {
+          "id": "fld_baselnks",
+          "name": "links"
+        },
+        {
+          "id": "fld_baserisk",
+          "name": "risks"
+        }
+      ]
+    },
+    "usedByTemplates": []
+  },
+  "environments": {
+    "status": "ok",
+    "environments": [
+      {
+        "id": "env_5cvef0j9",
+        "label": "פיתוח",
+        "order": 10,
+        "hidden": true,
+        "rev": 2
+      },
+      {
+        "id": "env_tz6kkh4t",
+        "label": "ייצור",
+        "order": 10,
+        "hidden": false,
+        "rev": 2
+      },
+      {
+        "id": "env_359mdz6q",
+        "label": "QA",
+        "order": 20,
+        "hidden": false,
+        "rev": 2
+      }
+    ],
+    "fileRev": 6
+  }
+}

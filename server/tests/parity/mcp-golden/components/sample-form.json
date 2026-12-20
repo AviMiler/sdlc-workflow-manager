@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_t86r5f4c",
+  "rev": 8,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_dana0001",
+      "name": "דנה כהן"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "kind": "form",
+    "name": "מידע כללי",
+    "description": "",
+    "hidden": false
+  },
+  "sections": {},
+  "fields": {
+    "fld_ccf786bc": {
+      "rev": 2,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "מספר build",
+            "type": "text",
+            "config": {},
+            "order": 10,
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "label": "מספר build",
+      "type": "text",
+      "config": {},
+      "order": 20,
+      "hidden": false
+    },
+    "fld_btqash3z": {
+      "rev": 3,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 2,
+          "value": {
+            "label": "שלב",
+            "type": "select",
+            "config": {
+              "options": [
+                {
+                  "id": "opt_r6541tc1",
+                  "label": "פיתוח",
+                  "hidden": true
+                },
+                {
+                  "id": "opt_m111qu73",
+                  "label": "בדיקות"
+                },
+                {
+                  "id": "opt_w444e2li",
+                  "label": "ייצור"
+                }
+              ]
+            },
+            "order": 20,
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        },
+        {
+          "rev": 1,
+          "value": {
+            "label": "שלב",
+            "type": "select",
+            "config": {
+              "options": [
+                {
+                  "id": "opt_r6541tc1",
+                  "label": "פיתוח"
+                },
+                {
+                  "id": "opt_m111qu73",
+                  "label": "בדיקות"
+                }
+              ]
+            },
+            "order": 20,
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "label": "שלב",
+      "type": "select",
+      "config": {
+        "options": [
+          {
+            "id": "opt_r6541tc1",
+            "label": "פיתוח",
+            "hidden": true
+          },
+          {
+            "id": "opt_m111qu73",
+            "label": "בדיקות"
+          },
+          {
+            "id": "opt_w444e2li",
+            "label": "ייצור"
+          }
+        ]
+      },
+      "order": 30,
+      "hidden": false
+    },
+    "fld_vffduw71": {
+      "rev": 2,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "סיכוני פריסה",
+            "type": "list_risks",
+            "config": {},
+            "order": 30,
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "label": "סיכוני פריסה",
+      "type": "list_risks",
+      "config": {},
+      "order": 10,
+      "hidden": false
+    },
+    "fld_u69pyhb0": {
+      "rev": 2,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "label": "תאריך ישן",
+            "type": "date",
+            "config": {},
+            "order": 40,
+            "hidden": false
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "label": "תאריך ישן",
+      "type": "date",
+      "config": {},
+      "order": 40,
+      "hidden": true
+    }
+  }
+}

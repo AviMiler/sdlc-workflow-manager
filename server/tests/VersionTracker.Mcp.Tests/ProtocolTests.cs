@@ -54,12 +54,19 @@ namespace VersionTracker.Mcp.Tests
             "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden",
             "restore_archived_version",
             "add_system", "rename_system", "set_system_hidden", "add_system_owner", "remove_system_owner", "add_tag", "rename_tag", "delete_tag", // stage 7: settings
-            "get_position_usage", "add_position", "rename_position", "set_position_hidden", "delete_position", "set_settings_parameters"
+            "get_position_usage", "add_position", "rename_position", "set_position_hidden", "delete_position", "set_settings_parameters",
+            // stage 6a: component library settings
+            "get_component_definition", "get_component_kinds", "create_component", "clone_component", "update_component", "set_component_hidden",
+            "set_component_statuses", "add_component_section", "update_component_section", "set_component_section_hidden", "move_component_section",
+            "add_component_field", "update_component_field", "set_component_field_hidden", "move_component_field",
+            "add_environment", "update_environment", "set_environment_hidden", "move_environment"
         };
 
         private const int ReadToolCount = 14;
 
-        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens", "get_position_usage" }).ToArray();
+        private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_kinds" };
+
+        private static readonly string[] ReadOnlyTools = ExpectedTools.Take(ReadToolCount).Concat(new[] { "get_version_create_options", "get_pull_diff", "get_field", "get_release_gate", "get_version_structure", "get_side_lists", "get_linked_screens", "get_position_usage" }).Concat(Stage6aReadOnlyTools).ToArray();
 
         private static McpDispatcher Dispatcher(FakeApi api, string user = "usr_test0001") =>
             Program.BuildDispatcher(new McpOptions { User = user }, api, _ => { }, () => McpHost.T0, null);

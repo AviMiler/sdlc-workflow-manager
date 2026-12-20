@@ -90,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 96);
+      assert.strictEqual(list.result.tools.length, 115);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -404,6 +404,25 @@ async function main() {
       assert.strictEqual(SET.getRefreshSeconds(doc), 20);
       assert.deepStrictEqual(SET.validateParams({ archiveAfterDays: doc.archiveAfterDays, refreshSeconds: doc.refreshSeconds }), []);
       assert.ok(!fs.existsSync(path.join(data, 'config', 'permissions.json')), 'no tool ever creates the permissions file');
+    });
+
+    await check('library tools: a plan, a form and environments are written and read by the page model', async () => {
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, args)).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const CL = require('../../js/model/componentLibrary.js');
+      const dry = await call('create_component', { kind: 'plan', name: 'תוכנית', dry_run: true }, 'dry-run');
+      assert.ok(dry.document);
+      const plan = await call('create_component', { kind: 'plan', name: 'תוכנית' }, 'created');
+      const sec = await call('add_component_section', { componentId: plan.componentId, label: 'הכנות', columns: [{ label: 'שם', kind: 'text' }] }, 'saved');
+      const form = await call('create_component', { kind: 'form', name: 'מידע כללי' }, 'created');
+      await call('add_component_field', { componentId: form.componentId, label: 'שלב', type: 'select', options: [{ label: 'א' }, { label: 'ב' }] }, 'saved');
+      const env = await call('add_environment', { label: 'פיתוח' }, 'created');
+      await call('update_environment', { environmentId: env.environmentId, rev: 1, label: 'QA' }, 'saved');
+      const file = (id) => JSON.parse(fs.readFileSync(path.join(data, 'components', id + '.json'), 'utf8'));
+      const d = CL.normalize(file(plan.componentId));
+      assert.deepStrictEqual(d.sections.map((s) => s.label), ['הכנות']);
+      assert.strictEqual(d.sections[0].id, sec.sectionId);
+      assert.deepStrictEqual(CL.normalize(file(form.componentId)).fields.map((f) => f.type), ['select']);
+      assert.deepStrictEqual(CL.environmentsOf(file('environments')).map((e) => e.label), ['QA']);
     });
 
     await check('the API logged the MCP write', async () => {
