@@ -8,7 +8,7 @@ using VersionTracker.Mcp.Identity;
 
 namespace VersionTracker.Mcp.Tools
 {
-    /// <summary>A tool result that is not a success: Status is one of the write statuses (invalid, duplicate, conflict, stale, needs-note, locked, forbidden, not-active, unavailable, failed, not-found).</summary>
+    /// <summary>A tool result that is not a success: Status is one of the write statuses (invalid, duplicate, conflict, stale, needs-note, locked, gate-blocked, forbidden, not-active, unavailable, failed, not-found).</summary>
     public sealed class ToolFailure : Exception
     {
         /// <summary>Creates the failure; details are merged into the structured result.</summary>

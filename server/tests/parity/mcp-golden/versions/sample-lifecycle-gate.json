@@ -1,0 +1,192 @@
+{
+  "mode": "enforce",
+  "allowed": true,
+  "needsConfirm": true,
+  "blockers": [],
+  "warnings": [
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_gejukvy1",
+      "label": "מצב",
+      "requirement": "warn",
+      "type": "status"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_yl9z1anl",
+      "label": "ענף",
+      "requirement": "warn",
+      "type": "text"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_vx4rs9ga",
+      "label": "תיאור",
+      "requirement": "warn",
+      "type": "textarea"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_agp39coc",
+      "label": "כמות",
+      "requirement": "warn",
+      "type": "number"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_rk5dd3ql",
+      "label": "תאריך",
+      "requirement": "warn",
+      "type": "date"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_tooeeppq",
+      "label": "מועד",
+      "requirement": "warn",
+      "type": "datetime"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_cezwtu86",
+      "label": "סביבה",
+      "requirement": "warn",
+      "type": "select"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_y9k35usl",
+      "label": "אזורים",
+      "requirement": "warn",
+      "type": "multiselect"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_xx8g497s",
+      "label": "אחראי",
+      "requirement": "warn",
+      "type": "person"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_6iy4l1wl",
+      "label": "קישור",
+      "requirement": "warn",
+      "type": "link"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_rzqudriw",
+      "label": "תוצאות",
+      "requirement": "warn",
+      "type": "testResults"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_cze4jngz",
+      "label": "בדיקות",
+      "requirement": "warn",
+      "type": "checklist"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_w2hhg8l3",
+      "label": "אישור QA",
+      "requirement": "warn",
+      "type": "approval"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_77paw4kx",
+      "label": "אישור כולם",
+      "requirement": "warn",
+      "type": "approval"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_cyb63x85",
+      "label": "החלטה",
+      "requirement": "warn",
+      "type": "gonogo"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_eb45v39i",
+      "label": "לא תמיד רלוונטי",
+      "requirement": "warn",
+      "type": "text"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_2z7ikf4i",
+      "label": "משימות",
+      "requirement": "warn",
+      "type": "list_tasks"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_dnn51807",
+      "label": "טבלה",
+      "requirement": "warn",
+      "type": "list_table"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_ehrkb9vy",
+      "label": "פריסה",
+      "requirement": "warn",
+      "type": "list_runbook"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_ub354f73",
+      "label": "הגדרות",
+      "requirement": "warn",
+      "type": "list_kv"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_y78ww1dx",
+      "label": "קישורים",
+      "requirement": "warn",
+      "type": "list_links"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_uttfa245",
+      "label": "נעול עד קוד",
+      "requirement": "warn",
+      "type": "text"
+    },
+    {
+      "stageId": "stg_9dllrxya",
+      "stage": "מילוי",
+      "fieldId": "itm_bwrdbo6s",
+      "label": "אזהרה",
+      "requirement": "warn",
+      "type": "text"
+    }
+  ]
+}

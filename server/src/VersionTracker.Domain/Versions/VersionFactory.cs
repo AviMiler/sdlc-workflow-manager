@@ -106,7 +106,8 @@ namespace VersionTracker.Domain.Versions
             return null;
         }
 
-        private static bool IsCalendarDay(string text)
+        /// <summary>True for a real calendar day written YYYY-MM-DD (a plannedRelease or a stage target date).</summary>
+        public static bool IsCalendarDay(string text)
         {
             Match m = DateForm.Match(text);
             if (!m.Success) return false;

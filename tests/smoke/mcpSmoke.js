@@ -15,6 +15,7 @@ const TEMPLATES = require('../../js/model/templates.js');
 const VA = require('../../js/model/versionAccess.js');
 const COMPUTE = require('../../js/model/compute.js');
 const LISTS = require('../../js/model/listTypes.js');
+const RULES = require('../../js/model/rules.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = path.join(ROOT, 'server');
@@ -89,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 51);
+      assert.strictEqual(list.result.tools.length, 59);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -241,6 +242,52 @@ async function main() {
       const rows = LISTS.countedRows(item);
       assert.strictEqual(rows.length, 1);
       assert.strictEqual(rows[0].data.title, 'לבדוק');
+    });
+
+    await check('lifecycle tools: hold, resume, the release gate, release over warnings and cancel, as the page reads them', async () => {
+      const read = () => JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const call = async (name, args, status) => { const x = (await rpc.tool(name, Object.assign({ file: newFile }, args))).structuredContent; assert.strictEqual(x.status, status, name + ' ' + JSON.stringify(x)); return x; };
+      const gate = await call('get_release_gate', {}, 'ok');
+      const pageGate = RULES.releaseGate(read());
+      assert.deepStrictEqual([gate.gate.mode, gate.gate.allowed, gate.gate.needsConfirm, gate.gate.warnings.length], [pageGate.mode, pageGate.allowed, pageGate.needsConfirm, pageGate.warnings.length]);
+      assert.deepStrictEqual(gate.moves.map((m) => m.id), COMPUTE.lifecycleMoves(read().meta.status.value).map((m) => m.id));
+      await call('hold_version', {}, 'saved');
+      assert.strictEqual(COMPUTE.lifecycleOf(read().meta.status.value), 'on_hold');
+      await call('release_version', { confirm: true }, 'invalid'); // the menu offers no release on hold
+      await call('reactivate_version', {}, 'saved');
+      await call('release_version', {}, 'invalid'); // warnings: needs confirm
+      const before = fs.readFileSync(path.join(data, 'versions', newFile), 'utf8');
+      await call('release_version', { confirm: true, dry_run: true }, 'dry-run');
+      assert.strictEqual(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'), before);
+      await call('release_version', { confirm: true }, 'saved');
+      assert.strictEqual(read().meta.status.value, 'released');
+      await call('cancel_version', { confirm: true }, 'invalid'); // not offered from released
+      await call('reactivate_version', {}, 'saved');
+      await call('cancel_version', {}, 'invalid');
+      await call('cancel_version', { confirm: true }, 'saved');
+      assert.strictEqual(COMPUTE.lifecycleOf(read().meta.status.value), 'cancelled');
+      await call('reactivate_version', {}, 'saved');
+      const doc = read();
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      assert.strictEqual(doc.meta.status.value, COMPUTE.ACTIVE_VALUE);
+    });
+
+    await check('details tools: details with revs, a stage target date and the version rules', async () => {
+      const read = () => JSON.parse(fs.readFileSync(path.join(data, 'versions', newFile), 'utf8'));
+      const v = (await rpc.tool('get_version', { file: newFile })).structuredContent.version;
+      const r = await rpc.tool('update_version_details', { file: newFile, revs: { name: v.details.name.rev, notes: v.details.notes.rev }, name: 'שם חדש', notes: 'הערה' });
+      assert.strictEqual(r.structuredContent.status, 'saved', JSON.stringify(r.structuredContent));
+      const stale = await rpc.tool('update_version_details', { file: newFile, revs: { name: v.details.name.rev }, name: 'אחר' });
+      assert.strictEqual(stale.structuredContent.status, 'conflict');
+      const day = await rpc.tool('set_stage_target_date', { file: newFile, stageId: v.stages[0].id, rev: v.stages[0].rev, targetDate: '2027-01-10' });
+      assert.strictEqual(day.structuredContent.status, 'saved', JSON.stringify(day.structuredContent));
+      const rules = await rpc.tool('set_version_rules', { file: newFile, rev: v.rules.rev, releaseGate: 'enforce' });
+      assert.strictEqual(rules.structuredContent.status, 'saved', JSON.stringify(rules.structuredContent));
+      const doc = read();
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(doc), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      assert.deepStrictEqual([doc.meta.name.value, doc.meta.notes.value, COMPUTE.stageTarget(doc.stages[0]), doc.rules.releaseGate], ['שם חדש', 'הערה', '2027-01-10', 'enforce']);
+      const blocked = await rpc.tool('release_version', { file: newFile, confirm: true });
+      assert.strictEqual(blocked.structuredContent.status, RULES.releaseGate(doc).allowed ? 'saved' : 'gate-blocked', JSON.stringify(blocked.structuredContent)); // the page's own gate says which
     });
 
     await check('the API logged the MCP write', async () => {
