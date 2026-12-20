@@ -1,4 +1,4 @@
-// The text field's `pattern` check (matchesPattern in js/model/fieldTypes.js: new RegExp(pattern).test(text), a pattern JS rejects counts as matching) evaluated with .NET's ECMAScript regex mode only where it is known to agree with JS; anywhere else it reports "uncertain" so the caller can fail closed.
+// The text field's `pattern` check (matchesPattern in js/model/fieldTypes.js: new RegExp(pattern).test(text), a pattern JS rejects counts as matching) evaluated with .NET's ECMAScript regex mode only where it is known to agree with JS; anywhere else it reports "uncertain" so the caller can fail closed; InSubset and Compiles let the template validator (docs/MCP_PLAN.md §7) refuse patterns outside that subset.
 using System;
 using System.Text.RegularExpressions;
 using VersionTracker.Domain.Json;
@@ -45,6 +45,23 @@ namespace VersionTracker.Domain.Rules
             catch (RegexMatchTimeoutException)
             {
                 throw new UncertainRuleException("pattern timed out");
+            }
+        }
+
+        /// <summary>True when the pattern only uses constructs where .NET's ECMAScript mode and JS agree (whether it compiles aside).</summary>
+        public static bool InSubset(string pattern) => IsSafePattern(pattern);
+
+        /// <summary>True when .NET's ECMAScript mode compiles the pattern (inside the subset this equals JS accepting it).</summary>
+        public static bool Compiles(string pattern)
+        {
+            try
+            {
+                _ = new Regex(pattern, RegexOptions.ECMAScript, TimeSpan.FromSeconds(1));
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
             }
         }
 

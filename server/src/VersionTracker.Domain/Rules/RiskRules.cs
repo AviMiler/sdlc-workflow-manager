@@ -1,4 +1,4 @@
-// The shape of a template's risk rule (port of isSoonRule / isRiskRule in js/model/compute.js): exactly {blocked:boolean, soonRules:[{stage, days 0-60}]}, at most 10 rules, one per stage.
+// The shape of a template's risk rule (port of isSoonRule / isRiskRule / riskRuleOrDefault in js/model/compute.js): exactly {blocked:boolean, soonRules:[{stage, days 0-60}]}, at most 10 rules, one per stage; an invalid rule reads as the whole default.
 using System.Linq;
 using VersionTracker.Domain.Json;
 
@@ -12,6 +12,17 @@ namespace VersionTracker.Domain.Rules
 
         /// <summary>The largest "days" of a soon-rule.</summary>
         public const int MaxSoonDays = 60;
+
+        /// <summary>DEFAULT_RISK_RULE's soon-rule days (HEALTH_SOON_DAYS).</summary>
+        public const int DefaultSoonDays = 7;
+
+        /// <summary>riskRuleOrDefault: a fresh copy of the rule when valid, else the default {blocked:true, soonRules:[{stage:'last', days:7}]} as a whole.</summary>
+        public static JsObject OrDefault(JsValue? rule)
+        {
+            if (!IsRiskRule(rule)) return Js.Obj(("blocked", true), ("soonRules", new JsArray(new JsValue[] { Js.Obj(("stage", "last"), ("days", DefaultSoonDays)) })));
+            var soon = ((JsArray)Js.Get(rule, "soonRules")!).Items.Select(r => (JsValue)Js.Obj(("stage", Js.Get(r, "stage")), ("days", Js.Get(r, "days"))));
+            return Js.Obj(("blocked", Js.Get(rule, "blocked")), ("soonRules", new JsArray(soon)));
+        }
 
         /// <summary>isSoonRule: exactly {stage: non-empty string, days: integer 0-60}.</summary>
         public static bool IsSoonRule(JsValue? r)

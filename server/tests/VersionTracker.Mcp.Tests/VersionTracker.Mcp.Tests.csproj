@@ -1,0 +1,23 @@
+<!-- Tests for VersionTracker.Mcp (xUnit; net6.0, run on every installed runtime with test-runtimes.ps1): protocol, options, identity gate, and every tool against the real API in-process over a temp folder. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>VersionTracker.Mcp.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\VersionTracker.Mcp\VersionTracker.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\VersionTracker.Api\VersionTracker.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <None Include="..\parity\*.json" LinkBase="parity" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\parity\mcp-golden\*.json" LinkBase="parity\mcp-golden" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

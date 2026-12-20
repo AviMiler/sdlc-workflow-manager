@@ -11,7 +11,7 @@ namespace VersionTracker.Application.Storage
     /// <summary>save(path, {base, dirty, actor, resolutions?, requireNoteOnOverride?}). RequireNoteOnOverride: C# null = not given (then the document's rules decide).</summary>
     public sealed record SaveRequest(JsValue? Base, JsObject Dirty, Actor Actor, JsObject? Resolutions = null, JsValue? RequireNoteOnOverride = null);
 
-    /// <summary>The result of save: status 'saved' | 'conflicts' | 'edit' | 'needs-note' | 'forbidden' | 'missing' | 'corrupt' | 'readonly' | 'failed'.</summary>
+    /// <summary>The result of save (checkSave: 'ok' instead of 'saved', never 'failed' after a write): status 'saved' | 'conflicts' | 'edit' | 'needs-note' | 'forbidden' | 'missing' | 'corrupt' | 'readonly' | 'failed'.</summary>
     public sealed class SaveResult
     {
         /// <summary>The status.</summary>
@@ -49,7 +49,7 @@ namespace VersionTracker.Application.Storage
         internal static JsValue? S(string? s) => s is null ? null : new JsString(s);
     }
 
-    /// <summary>The result of createDocument: status 'created' | 'exists' | 'failed' | 'forbidden'.</summary>
+    /// <summary>The result of createDocument (checkCreate: 'ok' instead of 'created'): status 'created' | 'exists' | 'failed' | 'forbidden'.</summary>
     public sealed record CreateResult(string Status, string? Reason = null, JsArray? Denied = null, string? Error = null)
     {
         /// <summary>{status, reason?, denied?, error?}.</summary>

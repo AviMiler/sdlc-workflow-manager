@@ -55,7 +55,7 @@ server/
 
 `POST /api/<method>` עם JSON, תשובה JSON. `GET /api/health` מחזיר `{ok, mode:'server', version}` והדפדפן משתמש בו כדי לזהות שהוא רץ מול שרת.
 
-מתודות: `readJson`, `save`, `createDocument`, `writeVerified`, `remove`, `loadDir`, `list`, `exists`, `migrate`, `initializePermissions`.
+מתודות: `readJson`, `save`, `createDocument`, `writeVerified`, `remove`, `loadDir`, `list`, `exists`, `migrate`, `initializePermissions`, ובנוסף לשרת ה־MCP ‏`checkSave` ו־`checkCreate` (בדיקה בלי כתיבה, MCP_PLAN §8). כתיבה עם `X-VT-Client: mcp` נרשמת בשורת מידע.
 - `loadDir` מקבל `{dir, known:{file:[token,size]}}` ומחזיר רק מה שהשתנה.
 - `remove` שנדחה מחזיר `{error:{name:'ForbiddenError', message, verdict}}`.
 - זהות: כותרת `X-VT-User` עם מזהה המשתמש, והשרת בונה את ה־actor מ־`config/users.json`. זה אותו מודל אמון של היום. אימות אמיתי הוא שלב נפרד.

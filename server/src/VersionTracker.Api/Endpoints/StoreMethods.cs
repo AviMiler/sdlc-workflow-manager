@@ -1,4 +1,4 @@
-// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions. Each turns a request body + caller id into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
+// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions, and the MCP dry runs checkSave/checkCreate (docs/MCP_PLAN.md §8). Each turns a request body + caller id into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,7 +38,9 @@ namespace VersionTracker.Api.Endpoints
                 ["list"] = List,
                 ["exists"] = Exists,
                 ["migrate"] = Migrate,
-                ["initializePermissions"] = InitializePermissions
+                ["initializePermissions"] = InitializePermissions,
+                ["checkSave"] = CheckSave,
+                ["checkCreate"] = CheckCreate
             };
         }
 
@@ -47,6 +49,9 @@ namespace VersionTracker.Api.Endpoints
 
         /// <summary>True for a known method.</summary>
         public bool Has(string method) => table.ContainsKey(method);
+
+        /// <summary>True for a method that writes (its calls from the MCP get a log line).</summary>
+        public static bool IsWrite(string method) => Writes.Contains(method);
 
         /// <summary>Runs a method. userId = the X-VT-User header (null when absent).</summary>
         public Task<JsValue> InvokeAsync(string method, RequestBody body, string? userId) => table[method](body, userId);
@@ -71,6 +76,25 @@ namespace VersionTracker.Api.Endpoints
             JsValue doc = b.Required("doc");
             Actor? actor = await ActorFor("createDocument", userId, path, null, null);
             return (await storage.CreateDocumentAsync(path, doc, actor)).ToJs();
+        }
+
+        /// <summary>save without the write; identity as for save (the same caller must be able to save).</summary>
+        private async Task<JsValue> CheckSave(RequestBody b, string? userId)
+        {
+            string path = b.RequiredString("path");
+            JsObject dirty = b.RequiredObject("dirty");
+            Actor actor = (await ActorFor("save", userId, path, dirty, b.OptionalString("actorName")))!;
+            var req = new SaveRequest(b.Optional("base"), dirty, actor, b.OptionalObject("resolutions"), b.Optional("requireNoteOnOverride"));
+            return (await storage.CheckSaveAsync(path, req)).ToJs();
+        }
+
+        /// <summary>createDocument without the write; identity as for createDocument.</summary>
+        private async Task<JsValue> CheckCreate(RequestBody b, string? userId)
+        {
+            string path = b.RequiredString("path");
+            JsValue doc = b.Required("doc");
+            Actor? actor = await ActorFor("createDocument", userId, path, null, null);
+            return (await storage.CheckCreateAsync(path, doc, actor)).ToJs();
         }
 
         private async Task<JsValue> WriteVerified(RequestBody b, string? userId)

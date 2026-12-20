@@ -8,8 +8,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$projects = @('VersionTracker.Domain.Tests', 'VersionTracker.Application.Tests', 'VersionTracker.Infrastructure.Tests', 'VersionTracker.Api.Tests', 'VersionTracker.Web.Tests')
-$aspNetProjects = @('VersionTracker.Api.Tests', 'VersionTracker.Web.Tests')
+$projects = @('VersionTracker.Domain.Tests', 'VersionTracker.Application.Tests', 'VersionTracker.Infrastructure.Tests', 'VersionTracker.Api.Tests', 'VersionTracker.Web.Tests', 'VersionTracker.Mcp.Tests')
+$aspNetProjects = @('VersionTracker.Api.Tests', 'VersionTracker.Web.Tests', 'VersionTracker.Mcp.Tests')
 
 $listed = & dotnet --list-runtimes
 function Test-Installed([string]$framework, [string]$major) {

@@ -1,0 +1,136 @@
+// Smoke test agent<->MCP<->API (needs dotnet; not part of tests/run.js): builds the server, starts the API on a free port over a fresh temp data folder (an active user, positions qa/dev), runs VersionTracker.Mcp as a child process and talks MCP over its stdio: initialize, tools/list, whoami, create_template from a sample description, get_template, then checks the file in the folder and that the page's schema check reads it. Usage: node tests/smoke/mcpSmoke.js
+'use strict';
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const readline = require('node:readline');
+const { spawn, execFileSync } = require('node:child_process');
+const SCHEMA = require('../../js/core/schema.js');
+const TEAM = require('../../js/core/team.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const SERVER = path.join(ROOT, 'server');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const T0 = '2026-11-30T09:00:00.000Z';
+const el = (content) => Object.assign({ rev: 1, by: { id: 'usr_smoke001', name: 'בדיקה' }, at: T0, note: '', history: [] }, content);
+
+const freePort = () => new Promise((resolve, reject) => {
+  const s = net.createServer();
+  s.once('error', reject);
+  s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+});
+
+/** A line-based JSON-RPC client over a child's stdio. */
+function rpcClient(child) {
+  const pending = new Map();
+  let next = 0;
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    const msg = JSON.parse(line);
+    const p = pending.get(msg.id);
+    if (p) { pending.delete(msg.id); p(msg); }
+  });
+  return {
+    request(method, params) {
+      const id = ++next;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('timeout waiting for ' + method)), 30000);
+        pending.set(id, (m) => { clearTimeout(timer); resolve(m); });
+        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      });
+    },
+    notify(method) { child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method }) + '\n'); },
+    async tool(name, args) {
+      const res = await this.request('tools/call', { name, arguments: args || {} });
+      assert.ok(res.result, 'no result for ' + name + ': ' + JSON.stringify(res));
+      return res.result;
+    }
+  };
+}
+
+async function main() {
+  console.log('building the server (Release)...');
+  execFileSync('dotnet', ['build', path.join(SERVER, 'VersionTracker.sln'), '-c', 'Release', '-nologo', '-v', 'q'], { stdio: 'inherit' });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'vt-mcp-smoke-'));
+  fs.mkdirSync(path.join(data, 'config'));
+  fs.writeFileSync(path.join(data, 'config', 'users.json'), JSON.stringify({ schemaVersion: 1, users: { usr_smoke001: el({ name: 'בדיקה', nationalId: '123456782', roles: ['qa'], hidden: false }) } }, null, 2));
+  fs.writeFileSync(path.join(data, 'config', 'settings.json'), JSON.stringify({ schemaVersion: 1, products: el({ list: [] }), tags: el({ list: [] }), roles: el({ list: [{ id: 'qa', name: 'QA' }, { id: 'dev', name: 'פיתוח' }] }), archiveAfterDays: 30, refreshSeconds: 30 }, null, 2));
+  const port = await freePort();
+  const apiUrl = 'http://127.0.0.1:' + port;
+  let apiLog = '';
+  let mcpLog = '';
+  const api = spawn('dotnet', [path.join(SERVER, 'src', 'VersionTracker.Api', 'bin', 'Release', 'net6.0', 'VersionTracker.Api.dll'), '--DataFolder=' + data, '--Port=' + port], { cwd: SERVER });
+  api.stdout.on('data', (d) => { apiLog += d; });
+  api.stderr.on('data', (d) => { apiLog += d; });
+  let mcp = null;
+  const results = [];
+  const check = async (name, fn) => { await fn(); results.push('ok   ' + name); };
+  try {
+    const end = Date.now() + 60000;
+    for (;;) {
+      try { if ((await fetch(apiUrl + '/api/health')).ok) break; } catch (e) { /* not up yet */ }
+      if (api.exitCode !== null) throw new Error('API exited:\n' + apiLog);
+      if (Date.now() > end) throw new Error('API did not start:\n' + apiLog);
+      await sleep(200);
+    }
+    mcp = spawn('dotnet', [path.join(SERVER, 'src', 'VersionTracker.Mcp', 'bin', 'Release', 'net6.0', 'VersionTracker.Mcp.dll'), '--ApiUrl=' + apiUrl, '--User=usr_smoke001'], { cwd: SERVER });
+    mcp.stderr.on('data', (d) => { mcpLog += d; });
+    const rpc = rpcClient(mcp);
+
+    await check('initialize + tools/list over stdio', async () => {
+      const init = await rpc.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } });
+      assert.strictEqual(init.result.protocolVersion, '2025-06-18');
+      rpc.notify('notifications/initialized');
+      const list = await rpc.request('tools/list', {});
+      assert.strictEqual(list.result.tools.length, 28);
+    });
+
+    await check('whoami acts for the configured active user', async () => {
+      const r = await rpc.tool('whoami');
+      assert.strictEqual(r.isError, false);
+      assert.strictEqual(r.structuredContent.user.id, 'usr_smoke001');
+      assert.strictEqual(r.structuredContent.enforcement, 'off');
+    });
+
+    let templateId;
+    await check('create_template from a description writes a template the page can read', async () => {
+      const r = await rpc.tool('create_template', {
+        name: 'שחרור שבועי', description: 'נבנתה בבדיקת עשן',
+        stages: [
+          { key: 'prep', title: 'הכנה', fields: [{ key: 'scope', type: 'textarea', label: 'היקף', performers: ['dev'] }, { key: 'qa', type: 'approval', label: 'אישור QA', performers: ['qa'], dependsOn: [{ field: 'scope', mode: 'block' }] }] },
+          { key: 'go', title: 'עלייה', dependsOn: [{ stage: 'prep', mode: 'warn' }], fields: [{ key: 'note', type: 'info', config: { text: 'לעדכן את הצוות' } }, { key: 'done', type: 'gonogo', label: 'החלטה', performers: ['qa', 'dev'] }] }
+        ]
+      });
+      assert.strictEqual(r.structuredContent.status, 'created', JSON.stringify(r.structuredContent));
+      templateId = r.structuredContent.templateId;
+      const text = fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8');
+      const res = SCHEMA.classify(text, SCHEMA.maxVersionFor('templates/x.json'));
+      assert.strictEqual(res.state, 'ok');
+      assert.deepStrictEqual(TEAM.itemsWithoutPerformers(res.doc), []);
+    });
+
+    await check('get_template and a dry-run edit leave the file unchanged', async () => {
+      const t = (await rpc.tool('get_template', { templateId })).structuredContent.template;
+      assert.strictEqual(t.stages.length, 2);
+      const before = fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8');
+      const dry = await rpc.tool('update_template', { templateId, rev: t.def.rev, name: 'אחר', dry_run: true });
+      assert.strictEqual(dry.structuredContent.status, 'dry-run');
+      assert.strictEqual(fs.readFileSync(path.join(data, 'templates', templateId + '.json'), 'utf8'), before);
+    });
+
+    await check('the API logged the MCP write', async () => {
+      await sleep(300);
+      assert.match(apiLog, /mcp write: user=usr_smoke001 method=createDocument path=templates\/tpl_[a-z0-9]{8}\.json outcome=created/);
+    });
+  } finally {
+    if (mcp) { mcp.stdin.end(); mcp.kill(); }
+    api.kill();
+    await sleep(300);
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+  results.forEach((r) => console.log(r));
+  console.log('\nMCP smoke test passed (' + results.length + ' checks)');
+}
+
+main().catch((e) => { console.error('MCP smoke test FAILED: ' + (e && e.stack || e)); process.exit(1); });

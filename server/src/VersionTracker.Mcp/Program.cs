@@ -1,0 +1,75 @@
+// Entry point: loads McpOptions (--User required), wires the API client, the identity gate and the tools, and serves MCP over stdio until stdin closes. Logs go to stderr; stdout is protocol only.
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using VersionTracker.Mcp.Api;
+using VersionTracker.Mcp.Hosting;
+using VersionTracker.Mcp.Identity;
+using VersionTracker.Mcp.Protocol;
+using VersionTracker.Mcp.Tools;
+using VersionTracker.Mcp.Tools.Read;
+using VersionTracker.Mcp.Tools.Templates;
+
+namespace VersionTracker.Mcp
+{
+    /// <summary>The console host.</summary>
+    public static class Program
+    {
+        /// <summary>The server version reported on initialize.</summary>
+        public static string Version
+        {
+            get
+            {
+                Version? v = typeof(Program).Assembly.GetName().Version;
+                return v is null ? "0.0.0" : v.Major + "." + v.Minor + "." + v.Build;
+            }
+        }
+
+        /// <summary>Every tool in listing order (static list, docs/MCP_PLAN.md §14 ד).</summary>
+        public static ToolSpec[] AllTools() => ReadTools.All().Concat(TemplateCreateTools.All()).Concat(TemplateEditTools.All()).ToArray();
+
+        /// <summary>A uniform [0,1) random source for new ids.</summary>
+        public static double SecureRandom()
+        {
+            Span<byte> b = stackalloc byte[8];
+            RandomNumberGenerator.Fill(b);
+            return (BitConverter.ToUInt64(b) >> 11) / (double)(1UL << 53);
+        }
+
+        /// <summary>Builds the dispatcher for options and an API (tests pass their own API).</summary>
+        public static McpDispatcher BuildDispatcher(McpOptions options, IApi api, Action<string> log, Func<string>? now = null, Func<double>? rng = null)
+        {
+            var gate = new UserGate(api, options.User);
+            var registry = new ToolRegistry(AllTools(), gate, api, now ?? (() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)), rng ?? SecureRandom, log);
+            return new McpDispatcher(registry, Version);
+        }
+
+        /// <summary>Runs the server.</summary>
+        public static async Task<int> Main(string[] args)
+        {
+            TextWriter err = Console.Error;
+            void Log(string line) { lock (err) err.WriteLine(line); }
+            McpOptions options;
+            try
+            {
+                options = McpOptions.Load(args, Environment.GetEnvironmentVariable);
+            }
+            catch (McpStartupException e)
+            {
+                Log("VersionTracker.Mcp: " + e.Message);
+                return 2;
+            }
+            using var api = new ApiClient(options.ApiUrl, options.User);
+            McpDispatcher dispatcher = BuildDispatcher(options, api, Log);
+            Log("VersionTracker.Mcp " + Version + ": acting for " + options.User + " through " + options.ApiUrl);
+            var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+            var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = false, NewLine = "\n" };
+            await StdioTransport.RunAsync(dispatcher, input, output, Log).ConfigureAwait(false);
+            return 0;
+        }
+    }
+}
