@@ -65,7 +65,7 @@ namespace VersionTracker.Mcp.Tools.Versions
         /// <summary>
         /// Compares the rev the agent gave with the element in the file just read: an existing element needs exactly its rev, one that does not exist needs null. Otherwise 'conflict' with the current content, who wrote it and when; nothing is sent.
         /// </summary>
-        public static void CheckRev(JsObject baseDoc, string path, int? given, string what)
+        public static void CheckRev(JsObject baseDoc, string path, int? given, string what, string reread = "get_field")
         {
             JsValue? el = DocumentPaths.GetAt(baseDoc, path);
             JsValue? current = el is JsObject ? Js.Get(el, "rev") : null;
@@ -80,7 +80,7 @@ namespace VersionTracker.Mcp.Tools.Versions
                 conflict.Set("note", Js.Get(el, "note"));
             }
             string now = el is JsObject ? "it is now at rev " + Js.ToJsString(current) : "it was never written";
-            throw new ToolFailure("conflict", what + " changed since you read it (your rev " + (given is null ? "null" : given.Value.ToString()) + ", " + now + "). Read the field again with get_field and ask the user; nothing was written.", Js.Obj(("conflicts", new JsArray(new JsValue[] { conflict }))));
+            throw new ToolFailure("conflict", what + " changed since you read it (your rev " + (given is null ? "null" : given.Value.ToString()) + ", " + now + "). Read it again with " + reread + " and ask the user; nothing was written.", Js.Obj(("conflicts", new JsArray(new JsValue[] { conflict }))));
         }
 
         /// <summary>The field's summary and its state after the change (judged on the working copy), as the page would show it.</summary>
