@@ -90,7 +90,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 81);
+      assert.strictEqual(list.result.tools.length, 82);
     });
 
     await check('whoami acts for the configured active user', async () => {
@@ -343,6 +343,35 @@ async function main() {
       assert.deepStrictEqual(SL.openTasksFor(doc, 'usr_smoke001').map((t) => t.title), ['לבדוק']);
       assert.deepStrictEqual(SL.list(doc, { viewer: 'usr_smoke001' }).find((s) => s.name === 'טבלה').config.columns.map((c) => !!c.hidden), [false, true]);
       assert.deepStrictEqual(LSC.list(doc).map((s) => s.url), ['https://jira.example/VT-2']);
+    });
+
+    await check('archive restore: an old cancelled version needs a status, then comes back active as the page restores it', async () => {
+      const ARCHIVE = require('../../js/model/archive.js');
+      const live = path.join(data, 'versions', newFile);
+      const doc = JSON.parse(fs.readFileSync(live, 'utf8'));
+      doc.meta.status = el({ value: 'cancelled', at: '2026-01-05T08:00:00.000Z' });
+      doc.componentSnapshot = { at: '2026-01-05T08:00:00.000Z', environments: [], components: {} };
+      fs.mkdirSync(path.join(data, 'archive', '2026'), { recursive: true });
+      const archivePath = 'archive/2026/' + newFile;
+      fs.writeFileSync(path.join(data, archivePath), JSON.stringify(doc, null, 2));
+      fs.rmSync(live);
+      const listed = (await rpc.tool('list_archive')).structuredContent;
+      assert.ok(listed.versions.some((v) => v.path === archivePath), 'list_archive shows it');
+      const refused = (await rpc.tool('restore_archived_version', { path: archivePath })).structuredContent;
+      assert.strictEqual(refused.status, 'invalid');
+      assert.strictEqual(refused.requiresStatus, true);
+      const dry = (await rpc.tool('restore_archived_version', { path: archivePath, status: 'active', dry_run: true })).structuredContent;
+      assert.strictEqual(dry.status, 'dry-run');
+      assert.ok(!fs.existsSync(live) && fs.existsSync(path.join(data, archivePath)), 'a dry run changes nothing');
+      const done = (await rpc.tool('restore_archived_version', { path: archivePath, status: 'active' })).structuredContent;
+      assert.strictEqual(done.status, 'saved', JSON.stringify(done));
+      assert.ok(fs.existsSync(live) && !fs.existsSync(path.join(data, archivePath)));
+      const restored = JSON.parse(fs.readFileSync(live, 'utf8'));
+      assert.strictEqual(SCHEMA.classify(JSON.stringify(restored), SCHEMA.maxVersionFor('versions/x.json')).state, 'ok');
+      assert.strictEqual(COMPUTE.lifecycleOf(restored.meta.status.value), 'active');
+      assert.strictEqual(restored.componentSnapshot, undefined);
+      assert.strictEqual(restored.meta.status.note, 'שוחזר מהארכיון');
+      assert.strictEqual(ARCHIVE.isArchiveEligible(restored, new Date().toISOString(), 30), false);
     });
 
     await check('the API logged the MCP write', async () => {
