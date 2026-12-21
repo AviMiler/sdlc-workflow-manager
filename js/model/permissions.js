@@ -188,19 +188,6 @@
   }
 
   /**
-   * The lockout guard (PERMISSIONS_DESIGN §9): the last holder of permissions.manage cannot be removed, and enforcement cannot be on without one.
-   * @param {{permsBefore:Object|null, permsAfter:Object|null, usersBefore:Object|null, usersAfter:Object|null}} states documents before and after a write
-   * @returns {{ok:true}|{ok:false, reason:'last-holder'|'enforcement-without-holder'}}
-   */
-  function checkInvariants(states) {
-    const before = activeHolders(states.permsBefore, states.usersBefore);
-    const after = activeHolders(states.permsAfter, states.usersAfter);
-    if (before.length >= 1 && after.length === 0) return { ok: false, reason: 'last-holder' };
-    if (states.permsAfter && states.permsAfter.enforcement === 'on' && after.length === 0) return { ok: false, reason: 'enforcement-without-holder' };
-    return { ok: true };
-  }
-
-  /**
    * What the UI asks: the signed-in user's view of the permissions. Everything is allowed while enforcement is off (or the file is missing). The manager / owner / field questions
    * are the same tier rules the server's authorizer applies (versionAccess.tierAllows), so the UI only mirrors what the save would decide.
    * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
@@ -246,7 +233,7 @@
 
   const api = {
     GROUPS, CATALOG, OBJECT_IDS, CATALOG_BY_ID, IMPLIED, withImplied, impliedBy, SEED_ROLES, seedPermissions, enforcementOf, userRecord, effectiveObjects, isProductMember,
-    scopeOfVersion, can, activeHolders, checkInvariants, createAccess
+    scopeOfVersion, can, activeHolders, createAccess
   };
   const VT = (root.VT = root.VT || {});
   VT.permissions = api;
