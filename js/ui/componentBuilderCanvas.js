@@ -1,4 +1,4 @@
-// Component builder canvas (SPEC 5.13): a card per block in order (number, type, title, chips, move up / down, hide or remove), field cards inside a field group (type tile, label, type, a disabled preview of the real editor; hide or remove, move up / down), the columns of a table as a header preview, "+ הוספת שדה" and "+ הוספת בלוק". A click selects a block or a field for the inspector. A saved block, field, column or status is only hidden, never deleted.
+// Component builder canvas (SPEC 5.13): a card per block in order (number, type, title, chips, move up / down, hide or remove), field cards inside a field group (type tile, label, type, a disabled preview of the real editor; hide or remove, move up / down), the columns of a table as a header preview, "+ הוספת שדה" and "+ הוספת בלוק". A click selects a block or a field for the inspector. A saved block, field or column is only hidden, never deleted.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -77,15 +77,12 @@
       b.readOnly ? null : C.menu({ label: 'הוספת שדה', icon: 'add' }, CB.FIELD_TYPES.map((t) => ({ label: t.label, onSelect: add(t.id) })), { align: 'start' }));
   }
 
-  /** @param {Object} block @returns {HTMLElement} the body of a table: its columns as a header preview, row numbers and statuses */
+  /** @param {Object} block @returns {HTMLElement} the body of a table: its columns as a header preview and row numbers */
   function tableBody(block) {
     const cols = CB.visibleColumns(block);
-    const sts = CB.visibleStatuses(block);
-    const heads = [].concat(block.config.numbered ? [h('th', null, '#')] : [], cols.map((c) => h('th', null, c.label || '(ללא שם)', h('span', { class: 'muted cb-col-kind' }, ' · ' + CB.columnLabel(c.kind)))),
-      sts.length ? [h('th', null, 'סטטוס לכל סביבה')] : []);
+    const heads = [].concat(block.config.numbered ? [h('th', null, '#')] : [], cols.map((c) => h('th', null, c.label || '(ללא שם)', h('span', { class: 'muted cb-col-kind' }, ' · ' + CB.columnLabel(c.kind)))));
     return h('div', { class: 'b-stage-body' },
-      cols.length ? h('div', { class: 'cb-table-wrap' }, h('table', { class: 'cb-table-preview' }, h('thead', null, h('tr', null, heads)))) : h('div', { class: 'b-stage-empty' }, 'אין עמודות בטבלה. בחרו את הטבלה והוסיפו עמודות בחלונית.'),
-      sts.length ? h('p', { class: 'muted cb-statuses' }, 'סטטוסים: ' + sts.map((s) => s.label || '(ללא שם)').join(' · ')) : null);
+      cols.length ? h('div', { class: 'cb-table-wrap' }, h('table', { class: 'cb-table-preview' }, h('thead', null, h('tr', null, heads)))) : h('div', { class: 'b-stage-empty' }, 'אין עמודות בטבלה. בחרו את הטבלה והוסיפו עמודות בחלונית.'));
   }
 
   /** @param {Object} b builder @param {Object} block @param {number} i shown position @param {Object[]} blocks every block @returns {HTMLElement} one block card */

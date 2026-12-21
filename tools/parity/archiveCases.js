@@ -32,12 +32,12 @@ function variant(name) {
     case 'released-recent': setStatus('released', '2026-11-25T08:00:00.000Z'); break;
     case 'released-boundary': setStatus('released', '2026-10-31T09:10:00.000Z'); break;
     case 'planning-in-archive': setStatus('planning', '2026-01-05T08:00:00.000Z'); break;
-    case 'released-old-snapshot': setStatus('released', '2026-01-05T08:00:00.000Z'); doc.componentSnapshot = { at: '2026-01-05T08:00:00.000Z', environments: [], components: {} }; break;
+    case 'released-old-snapshot': setStatus('released', '2026-01-05T08:00:00.000Z'); doc.componentSnapshot = { at: '2026-01-05T08:00:00.000Z', components: {} }; break;
     case 'cancelled-old-history':
       setStatus('planning', '2026-01-01T08:00:00.000Z');
       doc.meta.status = E.applyChange(doc.meta.status, { value: 'on_hold' }, YOSI, '2026-02-01T08:00:00.000Z', 'hold');
       doc.meta.status = E.applyChange(doc.meta.status, { value: 'cancelled' }, YOSI, '2026-03-01T08:00:00.000Z', 'stop');
-      doc.componentSnapshot = { at: '2026-03-01T08:00:00.000Z', environments: [], components: {} };
+      doc.componentSnapshot = { at: '2026-03-01T08:00:00.000Z', components: {} };
       break;
     case 'released-nodate': setStatus('released', '2026-01-05T08:00:00.000Z'); delete doc.meta.status.at; break;
     default: throw new Error(name);

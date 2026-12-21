@@ -1,4 +1,4 @@
-// The version component tools against the real API over a temp folder (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the list (add / remove / restore, stale rev), a component's tab (visible blocks, field values, numbered table rows, status per environment), field values (keys merged, options and types checked), table rows (cells checked like the table's editors, statuses per environment, a table without statuses, hide / restore), dry runs that change no byte, conflicts, and the released / cancelled lock.
+// The version component tools against the real API over a temp folder (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the list (add / remove / restore, stale rev), a component's tab (visible blocks, field values, numbered table rows), field values (keys merged, options and types checked), table rows (cells checked like the table's editors, hide / restore), dry runs that change no byte, conflicts, and the released / cancelled lock.
 using System.Linq;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;
@@ -15,9 +15,9 @@ namespace VersionTracker.Mcp.Tests
         {
             public Stage3World W = null!;
             public McpHost H => W.H;
-            public string Cmp = "", Other = "", Info = "", Steps = "", Plain = "", Env1 = "", Env2 = "";
+            public string Cmp = "", Other = "", Info = "", Steps = "", Plain = "";
             public string FText = "", FSelect = "", FOpt = "", FNum = "", FCheck = "", FLink = "", FPerson = "";
-            public string Name = "", Qty = "", Pick = "", OptA = "", Who = "", Link = "", Day = "", Ok = "", Todo = "", Done = "", Old = "", PlainName = "";
+            public string Name = "", Qty = "", Pick = "", OptA = "", Who = "", Link = "", Day = "", Ok = "", PlainName = "";
             public JsObject A(params (string, JsValue?)[] more) => Args(W, more);
         }
 
@@ -33,16 +33,13 @@ namespace VersionTracker.Mcp.Tests
             McpHost h = w.H;
             w.Cmp = Id(await h.OkAsync("create_component", Js.Obj(("name", "תוכנית עלייה")), "created"), "componentId");
             w.Other = Id(await h.OkAsync("create_component", Js.Obj(("name", "רכיב שני")), "created"), "componentId");
-            w.Env1 = Id(await h.OkAsync("add_environment", Js.Obj(("label", "בדיקות")), "created"), "environmentId");
-            w.Env2 = Id(await h.OkAsync("add_environment", Js.Obj(("label", "ייצור")), "saved"), "environmentId");
             w.Info = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", w.Cmp), ("type", "fields"), ("fields", Arr(
                 Js.Obj(("label", "מספר build"), ("type", "text")), Js.Obj(("label", "סביבה"), ("type", "select"), ("options", Arr(Js.Obj(("label", "פיתוח")), Js.Obj(("label", "ייצור"))))),
                 Js.Obj(("label", "שרתים"), ("type", "number")), Js.Obj(("label", "אושר"), ("type", "checkbox")), Js.Obj(("label", "נוהל"), ("type", "link")), Js.Obj(("label", "אחראי"), ("type", "person"))))), "saved"), "blockId");
             w.Steps = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", w.Cmp), ("type", "table"), ("numbered", true), ("columns", Arr(
                 Js.Obj(("label", "שם"), ("kind", "text")), Js.Obj(("label", "כמות"), ("kind", "number")),
                 Js.Obj(("label", "שלב"), ("kind", "select"), ("options", Arr(Js.Obj(("label", "א")), Js.Obj(("label", "ב"))))),
-                Js.Obj(("label", "אחראי טכני"), ("kind", "person")), Js.Obj(("label", "קישור"), ("kind", "link")), Js.Obj(("label", "תאריך"), ("kind", "date")), Js.Obj(("label", "אושר"), ("kind", "bool")))),
-                ("statuses", Arr(Js.Obj(("label", "לא בוצע")), Js.Obj(("label", "בוצע")), Js.Obj(("label", "ישן"), ("hidden", true))))), "saved"), "blockId");
+                Js.Obj(("label", "אחראי טכני"), ("kind", "person")), Js.Obj(("label", "קישור"), ("kind", "link")), Js.Obj(("label", "תאריך"), ("kind", "date")), Js.Obj(("label", "אושר"), ("kind", "bool"))))), "saved"), "blockId");
             w.Plain = Id(await h.OkAsync("add_component_block", Js.Obj(("componentId", w.Cmp), ("type", "table"), ("columns", Arr(Js.Obj(("label", "שם"), ("kind", "text"))))), "saved"), "blockId");
             JsObject def = (JsObject)(await h.OkAsync("get_component_definition", Js.Obj(("componentId", w.Cmp)))).Get("component")!;
             JsObject info = Block(def, w.Info), steps = Block(def, w.Steps), plain = Block(def, w.Plain);
@@ -61,9 +58,6 @@ namespace VersionTracker.Mcp.Tests
             w.Link = ColId(steps, "columns", 4);
             w.Day = ColId(steps, "columns", 5);
             w.Ok = ColId(steps, "columns", 6);
-            w.Todo = ColId(steps, "statuses", 0);
-            w.Done = ColId(steps, "statuses", 1);
-            w.Old = ColId(steps, "statuses", 2);
             w.PlainName = ColId(plain, "columns", 0);
             return w;
         }
@@ -152,7 +146,7 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal(new[] { w.Info, w.Steps, w.Plain }, ((JsArray)tab.Get("blocks")!).Items.Select(b => Js.AsString(Js.Get(b, "id"))!));
             Assert.Equal(6, ((JsArray)At(tab, "blocks", "0", "fields")!).Count);
             Assert.Equal(JsNull.Instance, At(tab, "blocks", "0", "fields", "0", "value"));
-            Assert.Equal(2, ((JsArray)tab.Get("environments")!).Count);
+            Assert.Null(tab.Get("environments"));
 
             // text: dry run, the real one, unchanged, a stale rev; keys merge
             string before = w.W.Text();
@@ -201,12 +195,12 @@ namespace VersionTracker.Mcp.Tests
             await using McpHost h = w.H;
             await AddAsync(w);
 
-            // add: dry run changes no byte; the real one numbers, defaults statuses and reports the rev
+            // add: dry run changes no byte; the real one numbers and reports the rev
             string before = w.W.Text();
             JsObject cells = Js.Obj((w.Name, "התקנה"), (w.Qty, 3), (w.Pick, w.OptA), (w.Link, Js.Obj(("url", "https://x.example"), ("label", "wiki"))), (w.Day, "2026-12-24"), (w.Who, Stage3World.Eli), (w.Ok, true));
             await h.OkAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("cells", cells), ("dry_run", true)), "dry-run");
             Assert.Equal(before, w.W.Text());
-            JsObject r1 = await h.OkAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("cells", cells), ("status", Js.Obj((w.Env1, w.Done)))), "saved");
+            JsObject r1 = await h.OkAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("cells", cells)), "saved");
             string id1 = Id(r1, "rowId");
             Assert.Equal(1, Js.ToNumber(r1.Get("rev")));
             Assert.Equal(1, Js.ToNumber(At(r1, "row", "number")));
@@ -216,43 +210,31 @@ namespace VersionTracker.Mcp.Tests
             string idP = Id(await h.OkAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Plain), ("cells", Js.Obj((w.PlainName, "פשוט")))), "saved"), "rowId");
             JsObject stored = Stored(w, "records", id1);
             Assert.Equal(w.Steps, Js.AsString(stored.Get("blockId")));
-            Assert.Equal(w.Done, Js.AsString(At(stored, "status", w.Env1)));
+            Assert.Null(stored.Get("status")); // a row is {blockId, cells, order, hidden}
             Assert.Equal(3, Js.ToNumber(At(stored, "cells", w.Qty)));
             Assert.True(Js.Truthy(At(stored, "cells", w.Ok)));
 
             JsObject tab = await TabAsync(w);
             Assert.Equal(new[] { 1, 2, 3 }, ((JsArray)At(tab, "blocks", "1", "rows")!).Items.Select(r => (int)Js.ToNumber(Js.Get(r, "number"))));
             Assert.Equal(1, Js.ToNumber(At(tab, "blocks", "2", "rows", "0", "number")));
-            Assert.False(Js.Truthy(At(tab, "blocks", "2", "hasStatus")));
-            Assert.Null(At(tab, "blocks", "2", "rows", "0", "status"));
-            JsObject p1 = Row(tab, id1);
-            Assert.True(Js.Truthy(At(p1, "status", w.Env1, "stored")));
-            Assert.Equal("בוצע", Js.AsString(At(p1, "status", w.Env1, "label")));
-            Assert.False(Js.Truthy(At(p1, "status", w.Env2, "stored")));
-            Assert.Equal(w.Todo, Js.AsString(At(p1, "status", w.Env2, "id")));
+            Assert.Null(At(Row(tab, id1), "status"));
 
-            // refusals: unknown block, a field group, bad cells, environment, status, a hidden status, a status on a table without statuses; nothing is written
+            // refusals: unknown block, a field group, bad cells; nothing is written
             string clean = w.W.Text();
             await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", "blk_none0001")), "not-found");
             await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Info)), "invalid");
             JsObject badCells = await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("cells", Js.Obj(("col_none0001", "x"), (w.Day, "2026-13-40"), (w.Qty, "x"), (w.Pick, "opt_none0001")))), "invalid");
             Assert.Equal(4, ((JsArray)badCells.Get("problems")!).Count);
-            await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("status", Js.Obj(("env_none0001", w.Done)))), "invalid");
-            await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("status", Js.Obj((w.Env1, "sts_none0001")))), "invalid");
-            await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Steps), ("status", Js.Obj((w.Env1, w.Old)))), "invalid");
-            await h.FailAsync("add_version_component_row", w.A(("componentId", w.Cmp), ("blockId", w.Plain), ("status", Js.Obj((w.Env1, w.Done)))), "invalid");
             Assert.Equal(clean, w.W.Text());
 
             // update: only the sent keys change; nothing sent, a stale rev, a no-op
             await h.FailAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", id1), ("rev", 1)), "invalid");
-            JsObject up = await h.OkAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", id1), ("rev", 1), ("cells", Js.Obj((w.Qty, 5), (w.Pick, JsNull.Instance))), ("status", Js.Obj((w.Env2, w.Done), (w.Env1, JsNull.Instance))), ("note", "עדכון")), "saved");
+            JsObject up = await h.OkAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", id1), ("rev", 1), ("cells", Js.Obj((w.Qty, 5), (w.Pick, JsNull.Instance))), ("note", "עדכון")), "saved");
             Assert.Equal(2, Js.ToNumber(up.Get("rev")));
             stored = Stored(w, "records", id1);
             Assert.Equal(5, Js.ToNumber(At(stored, "cells", w.Qty)));
             Assert.Equal("התקנה", Js.AsString(At(stored, "cells", w.Name)));
             Assert.Null(At(stored, "cells", w.Pick));
-            Assert.Null(At(stored, "status", w.Env1));
-            Assert.Equal(w.Done, Js.AsString(At(stored, "status", w.Env2)));
             await h.FailAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", id1), ("rev", 1), ("cells", Js.Obj((w.Qty, 6)))), "conflict");
             await h.OkAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", id1), ("rev", 2), ("cells", Js.Obj((w.Qty, 5)))), "unchanged");
             await h.FailAsync("update_version_component_row", w.A(("componentId", w.Cmp), ("rowId", "rec_none0001"), ("rev", JsNull.Instance), ("cells", Js.Obj((w.Qty, 6)))), "not-found");

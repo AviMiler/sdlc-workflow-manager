@@ -1,4 +1,4 @@
-// set_component_fields, set_component_columns, set_component_statuses (free-form builder round 2): the three lists inside a block, each written as the whole list the builder's inspector edits (js/ui/componentBuilderInspector.js / componentBuilderCanvas.js): the fields of a field group, the columns and the statuses of a table, in order. A saved field, column, status or select option left out is kept, hidden (reported as keptHidden, never deleted); a saved field's type and a saved column's kind never change. The block element is written whole with its rev. Who may write (components.manage) is the server's authorizer.
+// set_component_fields and set_component_columns (free-form builder round 2): the two lists inside a block, each written as the whole list the builder's inspector edits (js/ui/componentBuilderInspector.js / componentBuilderCanvas.js): the fields of a field group and the columns of a table, in order. A saved field, column or select option left out is kept, hidden (reported as keptHidden, never deleted); a saved field's type and a saved column's kind never change. The block element is written whole with its rev. Who may write (components.manage) is the server's authorizer.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -30,12 +30,7 @@ namespace VersionTracker.Mcp.Tools.Components
                 ("kind", Schema.Enum("Cell kind (fixed for good)", ComponentBlocks.ColumnKinds.Select(k => k.Id).ToArray())), ("hidden", Schema.Bool("true = hidden column")),
                 ("options", Schema.Array("Select columns only", OptionSchema()))))));
 
-        /// <summary>The schema of the full status list of a table.</summary>
-        internal static JsObject StatusesSchema() => Schema.Array("Tables only: the full status list in order, [{label, id?, hidden?}]. With at least one visible status the table shows a status column per visible environment and the first visible status is the default of a new row; an empty list = no status columns. Give a saved status's id to keep it; a saved status you leave out stays, hidden (never deleted).",
-            Js.Obj(("type", "object"), ("additionalProperties", false), ("properties", Js.Obj(
-                ("id", Schema.Str("Saved status id sts_xxxxxxxx; omit for a new status")), ("label", Schema.Str("Status name")), ("hidden", Schema.Bool("true = hidden status"))))));
-
-        /// <summary>The three tools.</summary>
+        /// <summary>The two tools.</summary>
         public static IEnumerable<ToolSpec> All() => new[]
         {
             new ToolSpec("set_component_fields", "Set the fields of a field group",
@@ -43,10 +38,7 @@ namespace VersionTracker.Mcp.Tools.Components
                 Schema.Object(Schema.Props(new[] { ComponentBlockTools.IdArg, ComponentBlockTools.BlockArg, ComponentBlockTools.BlockRevArg, ("fields", FieldsSchema()) }, Schema.WriteCommon()), "componentId", "blockId", "rev", "fields"), false, false, FieldsAsync),
             new ToolSpec("set_component_columns", "Set the columns of a table",
                 "Set the columns of a table block, in order: columns = the full list you want (text, number, date, select, person, link or bool = checkbox). Give a saved column's id to keep it; its kind cannot change. A saved column or select option you leave out stays, hidden (keptHidden). Every visible column needs a name and a visible select needs an option. rev = the block's rev.",
-                Schema.Object(Schema.Props(new[] { ComponentBlockTools.IdArg, ComponentBlockTools.BlockArg, ComponentBlockTools.BlockRevArg, ("columns", ColumnsSchema()) }, Schema.WriteCommon()), "componentId", "blockId", "rev", "columns"), false, false, ColumnsAsync),
-            new ToolSpec("set_component_statuses", "Set the statuses of a table",
-                "Set the simple statuses of a table block, in order: statuses = the full list you want, [{label, id?, hidden?}]. With a visible status every visible environment becomes a status column of the table and the first visible status is the default of every new row; no visible status = no status columns. There is no \"done\" mark. A saved status you leave out stays, hidden (keptHidden). Every status needs a name; at most 50. rev = the block's rev.",
-                Schema.Object(Schema.Props(new[] { ComponentBlockTools.IdArg, ComponentBlockTools.BlockArg, ComponentBlockTools.BlockRevArg, ("statuses", StatusesSchema()) }, Schema.WriteCommon()), "componentId", "blockId", "rev", "statuses"), false, false, StatusesAsync)
+                Schema.Object(Schema.Props(new[] { ComponentBlockTools.IdArg, ComponentBlockTools.BlockArg, ComponentBlockTools.BlockRevArg, ("columns", ColumnsSchema()) }, Schema.WriteCommon()), "componentId", "blockId", "rev", "columns"), false, false, ColumnsAsync)
         };
 
         private const string FieldsHelp = "A field: {label, type (text, textarea, number, date, person, select, link, checkbox), id?, wide?, hidden?, options?}. Give a saved field's id to keep it (its type cannot change); no id = a new field. A saved field or select option you leave out stays, hidden (keptHidden): nothing is deleted, and the values versions filled stay saved. Fields never move between blocks. Every field needs a name and a visible select needs a visible option.";
@@ -72,15 +64,6 @@ namespace VersionTracker.Mcp.Tools.Components
             var cleaned = (JsArray)SideListOps.ConfigFor("list_table", Js.Obj(("columns", NotebookAccess.Columns(input, c.Rng)))).Get("columns")!;
             ListEditResult r = ComponentParts.ApplyColumns(saved, cleaned);
             LibraryAccess.RequireValid(r.Problems, "column list");
-            AddKept(kept, r);
-            return r.List;
-        }
-
-        /// <summary>The statuses to store from the agent's list; problems = invalid.</summary>
-        internal static JsArray Statuses(ToolContext c, JsValue? saved, JsArray input, JsArray kept)
-        {
-            ListEditResult r = ComponentParts.ApplyStatuses(saved, LibraryAccess.StatusInput(input), c.Rng);
-            LibraryAccess.RequireValid(r.Problems, "status list");
             AddKept(kept, r);
             return r.List;
         }
@@ -120,7 +103,5 @@ namespace VersionTracker.Mcp.Tools.Components
         private static Task<JsObject> FieldsAsync(ToolContext c) => SetListAsync(c, "fields", "fields", "field(s) or option(s)", (saved, input, kept) => Fields(c, saved, input, kept));
 
         private static Task<JsObject> ColumnsAsync(ToolContext c) => SetListAsync(c, "table", "columns", "column(s) or option(s)", (saved, input, kept) => Columns(c, saved, input, kept));
-
-        private static Task<JsObject> StatusesAsync(ToolContext c) => SetListAsync(c, "table", "statuses", "status(es)", (saved, input, kept) => Statuses(c, saved, input, kept));
     }
 }

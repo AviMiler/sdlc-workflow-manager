@@ -1,4 +1,4 @@
-// add_version_component_row, update_version_component_row and set_version_component_row_hidden (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the rows of a table block of a version's component, written as the tab's table writes them: `componentData.<cmp>.records.<rec>` = {blockId, cells, status, order, hidden} (path cmp:<cmp>.rec:<rec>), one element per row (two agents adding rows never conflict). Cells are named by column id and checked like the list-table cell editors; a status is a status of the table in a visible environment. A row is "removed" by hiding it (nothing is deleted); rows are not reordered (a new row goes to the end). Permission and the released / cancelled lock are the authorizer's.
+// add_version_component_row, update_version_component_row and set_version_component_row_hidden (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the rows of a table block of a version's component, written as the tab's table writes them: `componentData.<cmp>.records.<rec>` = {blockId, cells, order, hidden} (path cmp:<cmp>.rec:<rec>), one element per row (two agents adding rows never conflict). Cells are named by column id and checked like the list-table cell editors. A row is "removed" by hiding it (nothing is deleted); rows are not reordered (a new row goes to the end). Permission and the released / cancelled lock are the authorizer's.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,17 +20,17 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
         private static readonly (string, JsObject) RowArg = ("rowId", Schema.Str("The row id (rec_xxxxxxxx) from get_version_component"));
         private static readonly (string, JsObject) RowRev = ("rev", FieldSchema.EntryRev("the row (rows[].rev of get_version_component)"));
 
-        private const string CellsHelp = "cells = {column id: value} with the column ids and kinds from get_version_component (text: string · number: finite number · date: YYYY-MM-DD · select: option id · person: user id · link: {url, label} · bool: true|false); a cell sent as null is cleared; hidden columns are not accepted. status = {environment id: status id} for visible environments and statuses of the table (a hidden status only when the row already has it; only a table with statuses); a null status resets that environment to the default (the first visible status).";
+        private const string CellsHelp = "cells = {column id: value} with the column ids and kinds from get_version_component (text: string · number: finite number · date: YYYY-MM-DD · select: option id · person: user id · link: {url, label} · bool: true|false); a cell sent as null is cleared; hidden columns are not accepted.";
 
         /// <summary>The three tools.</summary>
         public static IEnumerable<ToolSpec> All() => new[]
         {
             new ToolSpec("add_version_component_row", "Add a component table row",
-                "Add a row at the end of a table block of a component of a live version, as the table's \"+ שורה\". " + CellsHelp + " Both are optional (an empty row is allowed, as on the page). No rev: adding never conflicts with another agent's add. Returns rowId, its number and rev. The server refuses everything in a released or cancelled version.",
-                Schema.Object(Schema.Props(new[] { FileArg, ComponentArg, ("blockId", Schema.Str("The table block id (blk_xxxxxxxx) from get_version_component; it must be a visible table")), ("cells", Schema.AnyObject("The cells by column id")), ("status", Schema.AnyObject("{environment id: status id or null}")) }, Schema.WriteCommon()), "file", "componentId", "blockId"), false, false, AddAsync),
+                "Add a row at the end of a table block of a component of a live version, as the table's \"+ שורה\". " + CellsHelp + " cells is optional (an empty row is allowed, as on the page). No rev: adding never conflicts with another agent's add. Returns rowId, its number and rev. The server refuses everything in a released or cancelled version.",
+                Schema.Object(Schema.Props(new[] { FileArg, ComponentArg, ("blockId", Schema.Str("The table block id (blk_xxxxxxxx) from get_version_component; it must be a visible table")), ("cells", Schema.AnyObject("The cells by column id")) }, Schema.WriteCommon()), "file", "componentId", "blockId"), false, false, AddAsync),
             new ToolSpec("update_version_component_row", "Edit a component table row",
-                "Change a visible row of a table block: only what you send changes (cells: only the cell keys you send; status: only the environments you send). " + CellsHelp + " At least one of cells, status. A removed row cannot be edited: restore it with set_version_component_row_hidden first. rev = the row's rev from get_version_component.",
-                Schema.Object(Schema.Props(new[] { FileArg, ComponentArg, RowArg, RowRev, ("cells", Schema.AnyObject("The cells to change, by column id")), ("status", Schema.AnyObject("{environment id: status id or null}")) }, Schema.WriteCommon()), "file", "componentId", "rowId", "rev"), false, false, UpdateAsync),
+                "Change a visible row of a table block: only the cell keys you send change. " + CellsHelp + " cells is required. A removed row cannot be edited: restore it with set_version_component_row_hidden first. rev = the row's rev from get_version_component.",
+                Schema.Object(Schema.Props(new[] { FileArg, ComponentArg, RowArg, RowRev, ("cells", Schema.AnyObject("The cells to change, by column id")) }, Schema.WriteCommon()), "file", "componentId", "rowId", "rev"), false, false, UpdateAsync),
             new ToolSpec("set_version_component_row_hidden", "Remove or restore a component table row",
                 "Remove a row from its table by hiding it (nothing is deleted; it has no number), or restore a removed one (hidden: false; it goes back where its order puts it). A row whose table is hidden or gone from the component cannot be changed. rev = the row's rev from get_version_component (include removed ones with includeHidden).",
                 Schema.Object(Schema.Props(new[] { FileArg, ComponentArg, RowArg, RowRev, ("hidden", Schema.Bool("true = remove, false = restore")) }, Schema.WriteCommon()), "file", "componentId", "rowId", "rev", "hidden"), false, false, HideAsync)
@@ -43,7 +43,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
             List<ComponentRow> all = ComponentData.Rows(working, e.Comp.Id, Js.AsString(block.Get("id"))!, true);
             ComponentRow r = all.First(x => x.Id == rowId);
             Dictionary<string, int> numbers = ComponentData.Numbers(all);
-            JsObject o = VersionComponentView.Row(r, numbers.TryGetValue(rowId, out int n) ? n : null, block, LibraryIndex.VisibleEnvironments(e.Lib.Environments));
+            JsObject o = VersionComponentView.Row(r, numbers.TryGetValue(rowId, out int n) ? n : null);
             o.Remove("rev");
             o.Remove("by");
             o.Remove("at");
@@ -64,19 +64,11 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
             return (JsObject)Js.Get(data, "cells")!;
         }
 
-        /// <summary>Applies the sent keys (cells, status) to a row's content (problems = invalid, warnings added).</summary>
-        private static void Apply(ToolContext ctx, ComponentEdit e, JsObject block, ComponentRow? current, JsObject content, UserDirectory users, JsArray warnings)
+        /// <summary>Applies the sent cells to a row's content (problems = invalid, warnings added).</summary>
+        private static void Apply(ToolContext ctx, JsObject block, JsObject content, UserDirectory users, JsArray warnings)
         {
             JsObject? cells = ctx.Args.OptionalObject("cells");
             if (cells is not null) content.Set("cells", Cells(block, (JsObject)content.Get("cells")!, cells, users, ctx, warnings));
-            if (ctx.Args.Get("status") is not null)
-            {
-                var status = (JsObject)content.Get("status")!;
-                foreach ((string envId, string? statusId) in VersionComponentAccess.CheckStatuses(ctx.Args.Get("status"), block, e.Lib.Environments, current))
-                {
-                    if (statusId is null) status.Remove(envId); else status.Set(envId, statusId);
-                }
-            }
         }
 
         private static async Task<JsObject> AddAsync(ToolContext ctx)
@@ -90,7 +82,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
                 JsObject block = VersionComponentAccess.VisibleBlock(e.Comp.Def, blockId, "table");
                 NewPart n = ComponentData.NewRow(session.Base, cmpId, blockId, ctx.Rng);
                 var warnings = new JsArray();
-                Apply(ctx, e, block, null, n.Content, users, warnings);
+                Apply(ctx, block, n.Content, users, warnings);
                 string path = ComponentData.RowPath(cmpId, n.Id);
                 session.Set(path, n.Content, ctx.Args.Note);
                 extras.Set("path", path);
@@ -116,7 +108,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
             string rowId = RowId(ctx);
             int? rev = ctx.Args.Rev();
             var users = new UserDirectory(ctx.Gate.UsersDoc);
-            if (!ctx.Args.Raw.Has("cells") && ctx.Args.Get("status") is null) throw ToolFailure.Invalid("Send at least one of 'cells' or 'status'");
+            if (!ctx.Args.Raw.Has("cells")) throw ToolFailure.Invalid("Send 'cells'");
             string path = ComponentData.RowPath(cmpId, rowId);
             return await VersionComponentWriter.EditAsync(ctx, file, cmpId, (session, extras, e) =>
             {
@@ -124,7 +116,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
                 FieldAccess.CheckRev(session.Base, path, rev, "The row", "get_version_component");
                 JsObject content = r.Content();
                 var warnings = new JsArray();
-                Apply(ctx, e, block, r, content, users, warnings);
+                Apply(ctx, block, content, users, warnings);
                 session.Set(path, content, ctx.Args.Note);
                 extras.Set("path", path);
                 extras.Set("rowId", rowId);

@@ -1,4 +1,4 @@
-// Component builder inspector (SPEC 5.13): beside the canvas. With nothing selected: the component's name and description and its counts. A field group: title and layout (1, 2 or 3 columns). A field: a live preview of its real editor, its name, its width (one column or the full row) and a select's options. A table: title, columns (the list_table columns editor plus a checkbox kind), row numbers on / off and its simple statuses (a status column per visible environment). Edits apply at once; problems that block saving are shown under the part.
+// Component builder inspector (SPEC 5.13): beside the canvas. With nothing selected: the component's name and description and its counts. A field group: title and layout (1, 2 or 3 columns). A field: a live preview of its real editor, its name, its width (one column or the full row) and a select's options. A table: title, columns (the list_table columns editor plus a checkbox kind), and row numbers on / off. Edits apply at once; problems that block saving are shown under the part.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -71,28 +71,7 @@
       h('div', { class: 'b-inspector-foot' }, h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.select({ kind: 'block', id: blockId }) }, 'חזרה לקבוצה')));
   }
 
-  /** @param {Object} b builder @param {string} id @param {Object[]} statuses @param {boolean} ro @returns {HTMLElement} the statuses editor of a table: name, reorder, hide / restore a saved one, remove a new one, add */
-  function statusesEditor(b, id, statuses, ro) {
-    const cur = () => b.block(id).config.statuses || []; // typing does not redraw this editor: every change starts from the stored list
-    const write = (next, redraw) => b.editBlock(id, (x) => { x.config.statuses = next; }, { redraw });
-    const swap = (i, j) => { const l = cur().slice(); if (j < 0 || j >= l.length) return; const t = l[i]; l[i] = l[j]; l[j] = t; write(l, 'all'); };
-    const rows = statuses.map((s, i) => {
-      const saved = b.savedPart(id, 'statuses', s.id);
-      return h('li', { class: 'sts-row' + (s.hidden ? ' is-hidden' : '') },
-        C.text(s.label, (v) => write(cur().map((x, j) => (j === i ? Object.assign({}, x, { label: v }) : x))), { 'aria-label': 'שם הסטטוס', disabled: ro || s.hidden }),
-        s.hidden ? C.chip('מוסתר', 'neutral') : null,
-        ro ? null : h('span', { class: 'sts-actions' },
-          h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזה למעלה', disabled: i === 0, onClick: () => swap(i, i - 1) }, '↑'),
-          h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזה למטה', disabled: i === statuses.length - 1, onClick: () => swap(i, i + 1) }, '↓'),
-          saved ? h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => write(cur().map((x, j) => (j === i ? Object.assign({}, x, { hidden: !s.hidden }) : x)), 'all') }, s.hidden ? 'שחזור' : 'הסתרה')
-            : C.removeButton({ onClick: () => write(cur().filter((x, j) => j !== i), 'all') })));
-    });
-    return h('div', { class: 'cb-statuses-editor' },
-      rows.length ? h('ol', { class: 'sts-list' }, rows) : h('p', { class: 'muted' }, 'בלי סטטוסים: לטבלה אין עמודות סטטוס.'),
-      ro ? null : h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: () => write(cur().concat([CB.newStatus(cur().length ? 'סטטוס חדש' : 'לא בוצע')]), 'all') }, C.icon('add'), 'סטטוס'));
-  }
-
-  /** @param {Object} b builder @param {string} id @returns {HTMLElement} a table's title, columns, row numbers and statuses */
+  /** @param {Object} b builder @param {string} id @returns {HTMLElement} a table's title, columns and row numbers */
   function tableBlock(b, id) {
     const c = b.block(id);
     const ro = b.readOnly || c.hidden;
@@ -110,9 +89,6 @@
       field('כותרת', C.text(c.title, (v) => b.editBlock(id, (x) => { x.title = v; }), { 'aria-label': 'כותרת הטבלה', placeholder: 'אופציונלי', disabled: ro })),
       columns,
       C.checkbox('מספור שורות (1, 2, 3...)', !!c.config.numbered, (on) => b.editBlock(id, (x) => { x.config.numbered = on; }), ro),
-      h('div', { class: 'b-inspector-section' }, h('h4', { class: 'b-section-title' }, 'סטטוסים'),
-        h('p', { class: 'muted' }, 'אם מגדירים סטטוסים, לכל שורה יש עמודת סטטוס בכל סביבה גלויה (הסביבות מוגדרות במסך הספרייה). הסטטוס הראשון הוא ברירת המחדל.'),
-        statusesEditor(b, id, c.config.statuses || [], ro)),
       problems);
   }
 

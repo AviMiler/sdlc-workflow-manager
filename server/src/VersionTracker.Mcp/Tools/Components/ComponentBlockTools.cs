@@ -1,4 +1,4 @@
-// add_component_block, update_component_block, set_component_block_hidden, move_component_block (free-form builder round 2): the blocks of a component as the builder writes them (js/ui/componentEditor.js over js/model/componentLibrary.js / componentBlocks.js): `block:<blk>` = {type, title, order, hidden, config}; a field group's config is {layout, fields}, a table's {columns, numbered, statuses}. A block's type never changes; a saved block is hidden, never deleted. Who may write (components.manage) is the server's authorizer.
+// add_component_block, update_component_block, set_component_block_hidden, move_component_block (free-form builder round 2): the blocks of a component as the builder writes them (js/ui/componentEditor.js over js/model/componentLibrary.js / componentBlocks.js): `block:<blk>` = {type, title, order, hidden, config}; a field group's config is {layout, fields}, a table's {columns, numbered}. A block's type never changes; a saved block is hidden, never deleted. Who may write (components.manage) is the server's authorizer.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,12 +19,12 @@ namespace VersionTracker.Mcp.Tools.Components
         public static IEnumerable<ToolSpec> All() => new[]
         {
             new ToolSpec("add_component_block", "Add block",
-                "Add a block at the end of a component (\"הוספת בלוק\"): type fields (קבוצת שדות: fields in 1, 2 or 3 columns) or table (טבלה: columns you define, rows added in each version, optional row numbers, optional statuses per environment). The type never changes. title is optional. A field group may start with fields, a table with columns and statuses (the same lists set_component_fields / set_component_columns / set_component_statuses take); otherwise it starts empty. Returns blockId.",
+                "Add a block at the end of a component (\"הוספת בלוק\"): type fields (קבוצת שדות: fields in 1, 2 or 3 columns) or table (טבלה: columns you define, rows added in each version and optional row numbers). The type never changes. title is optional. A field group may start with fields, a table with columns (the same lists set_component_fields / set_component_columns take); otherwise it starts empty. Returns blockId.",
                 Schema.Object(Schema.Props(new[] { IdArg, ("type", Schema.Enum("Block type (fixed for good)", "fields", "table")), ("title", Schema.Str("Optional title shown above the block (up to 200 characters)")),
                     ("layout", Schema.Int("Field groups only: 1, 2 or 3 columns (default 1)", 1)), ("numbered", Schema.Bool("Tables only: show a row-number column (default false)")),
-                    ("fields", ComponentBlockListTools.FieldsSchema()), ("columns", ComponentBlockListTools.ColumnsSchema()), ("statuses", ComponentBlockListTools.StatusesSchema()) }, Schema.WriteCommon()), "componentId", "type"), false, false, AddAsync),
+                    ("fields", ComponentBlockListTools.FieldsSchema()), ("columns", ComponentBlockListTools.ColumnsSchema()) }, Schema.WriteCommon()), "componentId", "type"), false, false, AddAsync),
             new ToolSpec("update_component_block", "Update block",
-                "Change a block's title, a field group's layout (1, 2 or 3 columns) or a table's row numbers. Give at least one. The type cannot change. Fields, columns and statuses have their own tools; hiding is set_component_block_hidden.",
+                "Change a block's title, a field group's layout (1, 2 or 3 columns) or a table's row numbers. Give at least one. The type cannot change. Fields and columns have their own tools; hiding is set_component_block_hidden.",
                 Schema.Object(Schema.Props(new[] { IdArg, BlockArg, BlockRevArg, ("title", Schema.Str("New title, \"\" clears it")), ("layout", Schema.Int("Field groups only: 1, 2 or 3", 1)), ("numbered", Schema.Bool("Tables only: row numbers on / off")) }, Schema.WriteCommon()), "componentId", "blockId", "rev"), false, false, UpdateAsync),
             new ToolSpec("set_component_block_hidden", "Hide or restore block",
                 "Hide a block (\"הסתרה\": it disappears from every version's tab; its values and rows stay saved in the versions) or restore it. Nothing is deleted.",
@@ -60,9 +60,8 @@ namespace VersionTracker.Mcp.Tools.Components
             bool? numbered = c.Args.OptionalBool("numbered");
             JsArray? fields = c.Args.OptionalArray("fields");
             JsArray? columns = c.Args.OptionalArray("columns");
-            JsArray? statuses = c.Args.OptionalArray("statuses");
-            if (type == "fields" && (numbered is not null || columns is not null || statuses is not null)) throw ToolFailure.Invalid("numbered, columns and statuses belong to a table; a field group takes layout and fields");
-            if (type == "table" && (layout is not null || fields is not null)) throw ToolFailure.Invalid("layout and fields belong to a field group; a table takes numbered, columns and statuses");
+            if (type == "fields" && (numbered is not null || columns is not null)) throw ToolFailure.Invalid("numbered and columns belong to a table; a field group takes layout and fields");
+            if (type == "table" && (layout is not null || fields is not null)) throw ToolFailure.Invalid("layout and fields belong to a field group; a table takes numbered and columns");
             ComponentFile f = await LibraryAccess.ReadAsync(c, id).ConfigureAwait(false);
             if (((JsArray)f.Def.Get("blocks")!).Count >= ComponentParts.MaxBlocks) throw ToolFailure.Invalid("A component has at most " + ComponentParts.MaxBlocks + " blocks");
             return await LibraryWriter.EditAsync(c, f.Path, f.Doc, null, (session, extras) =>
@@ -76,7 +75,6 @@ namespace VersionTracker.Mcp.Tools.Components
                 var kept = new JsArray();
                 if (fields is not null) config.Set("fields", ComponentBlockListTools.Fields(c, null, fields, kept));
                 if (columns is not null) config.Set("columns", ComponentBlockListTools.Columns(c, null, columns, kept));
-                if (statuses is not null) config.Set("statuses", ComponentBlockListTools.Statuses(c, null, statuses, kept));
                 LibraryAccess.RequireValid(ComponentBlocks.BlockProblems(content), "block");
                 string path = ComponentLibrary.BlockPath(part.Id);
                 session.Set(path, content, c.Args.Note);

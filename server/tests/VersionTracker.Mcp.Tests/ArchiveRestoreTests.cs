@@ -26,7 +26,7 @@ namespace VersionTracker.Mcp.Tests
             Stage3World w = await Stage3World.CreateAsync(Dana);
             JsObject doc = w.Doc();
             ((JsObject)doc.Get("meta")!).Set("status", ElementModel.NewElement(Js.Obj(("value", status)), McpHost.Dana, at));
-            doc.Set("componentSnapshot", Js.Obj(("at", at), ("environments", new JsArray()), ("components", new JsObject())));
+            doc.Set("componentSnapshot", Js.Obj(("at", at), ("components", new JsObject())));
             string archive = "archive/2026/" + w.File;
             w.H.WriteFile(archive, doc);
             File.Delete(Path.Combine(w.H.Data, "versions", w.File));

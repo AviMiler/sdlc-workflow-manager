@@ -19,7 +19,7 @@
    * @property {{selection:Selection|null, mode:'edit'|'preview', showHidden:boolean}} state
    * @property {(id:string)=>Object} block a block's current content (a copy)
    * @property {(id:string, fn:(content:Object)=>void, o?:{redraw?:'all'|'canvas'})=>void} editBlock changes a copy of the block's content and puts it into the session
-   * @property {(id:string)=>boolean} savedBlock @property {(blockId:string, list:string, id:string)=>boolean} savedPart a field / column / status / option id that exists in the saved block
+   * @property {(id:string)=>boolean} savedBlock @property {(blockId:string, list:string, id:string)=>boolean} savedPart a field / column / option id that exists in the saved block
    * @property {(sel:Selection|null)=>void} select @property {()=>void} refresh @property {()=>void} refreshCanvas @property {()=>void} touched
    */
 
@@ -104,7 +104,7 @@
       const def = CL.normalize(session.working);
       let panel = null;
       panel = VT.ui.componentPanel.create({
-        cmpId: id, def, envs: (VT.ui.componentLibrary.get(ctx).environments) || [], session: scratch, ctx, editable: true, why: '', state: { showHidden: false },
+        cmpId: id, def, session: scratch, ctx, editable: true, why: '', state: { showHidden: false },
         onChange: () => { if (panel) panel.update(); }, preview: true
       });
       return h('div', { class: 'cb-preview' },

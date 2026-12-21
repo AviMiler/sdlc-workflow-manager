@@ -5,7 +5,7 @@
     "name": "תוכנית עלייה לייצור",
     "description": "מה עושים בכל סביבה",
     "hidden": false,
-    "fileRev": 10,
+    "fileRev": 9,
     "defRev": 1,
     "counts": {
       "blocks": 2,
@@ -20,7 +20,7 @@
         "title": "שלבי פריסה",
         "order": 10,
         "hidden": false,
-        "rev": 4,
+        "rev": 3,
         "numbered": true,
         "columns": [
           {
@@ -61,26 +61,6 @@
             "kindLabel": "תיבת סימון",
             "hidden": false
           }
-        ],
-        "statuses": [
-          {
-            "id": "sts_r6541tc1",
-            "label": "לא בוצע",
-            "hidden": false,
-            "isDefault": true
-          },
-          {
-            "id": "sts_m111qu73",
-            "label": "בבדיקה",
-            "hidden": true,
-            "isDefault": false
-          },
-          {
-            "id": "sts_btqash3z",
-            "label": "בוצע",
-            "hidden": false,
-            "isDefault": false
-          }
         ]
       },
       {
@@ -119,7 +99,7 @@
                 "label": "בדיקות"
               },
               {
-                "id": "opt_u69pyhb0",
+                "id": "opt_m111qu73",
                 "label": "ייצור"
               }
             ]
@@ -141,7 +121,7 @@
             "hidden": true
           },
           {
-            "id": "fld_w444e2li",
+            "id": "fld_btqash3z",
             "label": "סומן",
             "type": "checkbox",
             "typeLabel": "תיבת סימון",
@@ -151,7 +131,7 @@
         ]
       },
       {
-        "id": "blk_vffduw71",
+        "id": "blk_r6541tc1",
         "type": "table",
         "typeLabel": "טבלה",
         "title": "ישן",
@@ -159,8 +139,7 @@
         "hidden": true,
         "rev": 2,
         "numbered": false,
-        "columns": [],
-        "statuses": []
+        "columns": []
       }
     ],
     "usedByTemplates": []
@@ -177,8 +156,8 @@
       {
         "id": "table",
         "label": "טבלה",
-        "description": "טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה. אפשר להוסיף סטטוס לכל סביבה.",
-        "config": "columns (set_component_columns), numbered rows on/off, statuses (set_component_statuses; none = no status columns)"
+        "description": "טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה.",
+        "config": "columns (set_component_columns), numbered rows on/off"
       }
     ],
     "fieldTypes": [
@@ -261,45 +240,16 @@
     "rules": [
       "A component is built from blocks, one under the other: field groups and tables only. A new component starts empty.",
       "A block's type, a saved field's type and a saved column's kind never change; to change one, hide it and add a new one.",
-      "Nothing saved is deleted: a block is hidden (set_component_block_hidden); a saved field, column, status or select option left out of a list is kept, hidden.",
-      "A table with no visible status has no status columns; with statuses, every visible environment is a status column and the first visible status is the default of a new row.",
-      "Every field, column and status needs a name; a visible select needs at least one visible option."
+      "Nothing saved is deleted: a block is hidden (set_component_block_hidden); a saved field, column or select option left out of a list is kept, hidden.",
+      "Every field and column needs a name; a visible select needs at least one visible option."
     ],
     "limits": {
       "blocks": 100,
       "fieldsPerGroup": 100,
       "columnsPerTable": 50,
-      "statusesPerTable": 50,
       "optionsPerSelect": 200,
       "nameLength": 200,
       "descriptionLength": 2000
     }
-  },
-  "environments": {
-    "status": "ok",
-    "environments": [
-      {
-        "id": "env_5cvef0j9",
-        "label": "פיתוח",
-        "order": 10,
-        "hidden": true,
-        "rev": 2
-      },
-      {
-        "id": "env_tz6kkh4t",
-        "label": "ייצור",
-        "order": 10,
-        "hidden": false,
-        "rev": 2
-      },
-      {
-        "id": "env_359mdz6q",
-        "label": "QA",
-        "order": 20,
-        "hidden": false,
-        "rev": 2
-      }
-    ],
-    "fileRev": 6
   }
 }

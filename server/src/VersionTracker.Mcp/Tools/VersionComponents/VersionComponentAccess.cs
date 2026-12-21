@@ -1,4 +1,4 @@
-// What the version component tools (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2) do before a change or a read: load the component library as the notebook does, resolve a component the way the notebook shows its tab (it must be on the version's list, not removed, readable and visible in the library), find the template ids behind the "+" menu and the suggestion, find a visible block, field and row as the tab shows them, and turn the checks the page enforces by what it offers (a visible environment, a status of the table) into 'invalid'. Permission is the authorizer's; the released / cancelled lock is not checked here either (the authorizer refuses component paths of such a version, also with enforcement off).
+// What the version component tools (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2) do before a change or a read: load the component library as the notebook does, resolve a component the way the notebook shows its tab (it must be on the version's list, not removed, readable and visible in the library), find the template ids behind the "+" menu and the suggestion, find a visible block, field and row as the tab shows them. Permission is the authorizer's; the released / cancelled lock is not checked here either (the authorizer refuses component paths of such a version, also with enforcement off).
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,7 +16,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
         /// <summary>The component file argument.</summary>
         internal static readonly (string, JsObject) ComponentArg = ("componentId", Schema.Str("The component id (cmp_xxxxxxxx) from get_version_components"));
 
-        /// <summary>The library as the notebook reads it (components/ and the environments file).</summary>
+        /// <summary>The library as the notebook reads it (components/).</summary>
         public static async Task<ComponentIndex> LibraryAsync(ToolContext ctx) =>
             LibraryIndex.FromEntries((await DataReader.LoadDirAsync(ctx.Api, "components").ConfigureAwait(false)).Select(e => new LibraryFile(e.File, e.State, e.Doc)));
 
@@ -65,33 +65,5 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
         /// <summary>The row as stored (not damaged); not-found otherwise.</summary>
         public static ComponentRow Row(JsObject doc, string cmpId, string rowId) =>
             ComponentData.Row(doc, cmpId, rowId) ?? throw ToolFailure.NotFound("No row " + rowId + " in this component (get_version_component lists the rows, removed ones with includeHidden; a damaged row is not listed)");
-
-        /// <summary>
-        /// The 'status' argument {envId: statusId} checked as the row's selects offer it: the table has statuses, a visible environment, a status of the table (a hidden one only when the row already has it there).
-        /// A null status resets that environment to the default (the first visible status).
-        /// </summary>
-        public static IReadOnlyList<(string EnvId, string? StatusId)> CheckStatuses(JsValue? value, JsObject block, JsArray environments, ComponentRow? current)
-        {
-            var output = new List<(string, string?)>();
-            if (value is null or JsNull) return output;
-            if (value is not JsObject map) throw ToolFailure.Invalid("'status' must be an object {environment id: status id} (a null status resets the environment to the default status)");
-            if (map.Count == 0) return output;
-            if (!ComponentBlocks.HasStatus(block)) throw ToolFailure.Invalid("This table has no statuses (set_component_statuses adds them), so a row has no status.");
-            List<string> envs = LibraryIndex.VisibleEnvironments(environments).Select(e => Js.AsString(e.Get("id"))!).ToList();
-            JsArray statuses = Js.Get(block.Get("config"), "statuses") as JsArray ?? new JsArray();
-            foreach (string envId in map.Keys)
-            {
-                if (!envs.Contains(envId)) throw ToolFailure.Invalid("'" + envId + "' is not a visible environment (list_environments; visible: " + string.Join(", ", envs) + ")");
-                JsValue v = map.Get(envId)!;
-                if (v is JsNull) { output.Add((envId, null)); continue; }
-                string? statusId = v is JsString s ? s.Value : null;
-                JsObject? status = statusId is null ? null : statuses.Items.OfType<JsObject>().FirstOrDefault(x => Js.IsString(x.Get("id"), statusId));
-                if (status is null) throw ToolFailure.Invalid("'" + envId + "': '" + (statusId ?? Js.ToJsString(v)) + "' is not a status of this table (get_version_component statuses)");
-                if (Js.Truthy(status.Get("hidden")) && !(current is not null && ComponentData.StatusOf(block, current.Status, envId) == statusId))
-                    throw ToolFailure.Invalid("'" + envId + "': the status '" + statusId + "' is hidden in the table; the page does not offer it.");
-                output.Add((envId, statusId));
-            }
-            return output;
-        }
     }
 }

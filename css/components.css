@@ -1,4 +1,4 @@
-/* Component library (SPEC 5.13): the library screen (cards, environments), the component builder (block cards, inspector, live preview), the template's "רכיבים" card, the notebook's component tabs ("+", suggestion line, full screen) and a component tab (field groups and simple tables with a status per environment). */
+/* Component library (SPEC 5.13): the library screen (cards), the component builder (block cards, inspector, live preview), the template's "רכיבים" card, the notebook's component tabs ("+", suggestion line, full screen) and a component tab (field groups and simple tables). */
 
 /* ---------- notebook: scrolling tab row, "+", suggestion, full screen ---------- */
 .sidedrawer-tabrow { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
@@ -22,9 +22,7 @@
 .cmp-tab-readonly { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--c-muted); }
 .cmp-tab-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
 .cmp-unavailable { justify-content: center; padding: var(--sp-6) var(--sp-5); }
-.cmp-callout { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--c-border-strong); border-radius: var(--radius-lg); background: var(--c-surface-2); }
-.cmp-callout > div { flex: 1 1 auto; }
-.cmp-callout[hidden], .cmp-skipped[hidden] { display: none; }
+.cmp-skipped[hidden] { display: none; }
 .cmp-block { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); background: var(--c-surface); }
 .cmp-block-title { margin: 0; font-size: var(--fs-base); font-weight: var(--fw-semibold); }
 .cmp-fields { display: grid; gap: var(--sp-3) var(--sp-4); }
@@ -54,8 +52,6 @@
 .cmp-row.is-hidden { opacity: .6; }
 .cmp-row.is-hidden .cmp-cell-text { text-decoration: line-through; }
 .cmp-cell-text { white-space: pre-wrap; }
-.cmp-status { display: inline-flex; align-items: center; padding: var(--sp-0-5) var(--sp-2); border-radius: var(--radius-full); background: var(--c-surface-3); font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; }
-.cmp-status-cell select { min-width: 110px; }
 .cmp-table-empty { margin: var(--sp-2); font-size: var(--fs-sm); }
 .cmp-row-add { align-self: flex-start; }
 
@@ -76,13 +72,9 @@
 .cb-table-preview { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
 .cb-table-preview th { padding: var(--sp-1-5) var(--sp-2); background: var(--c-table-head); text-align: start; white-space: nowrap; border-bottom: 1px solid var(--c-border-subtle); }
 .cb-col-kind { display: block; font-size: var(--fs-xs); font-weight: var(--fw-regular); }
-.cb-statuses { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 .cb-preview { display: flex; flex-direction: column; gap: var(--sp-3); }
-.cb-statuses-editor { display: flex; flex-direction: column; gap: var(--sp-2); }
 
 /* ---------- library screen ---------- */
-.cmp-lib-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-5); align-items: start; }
-@media (max-width: 1099px) { .cmp-lib-grid { grid-template-columns: minmax(0, 1fr); } }
 .cmp-lib-main { display: flex; flex-direction: column; gap: var(--sp-4); }
 .cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4); }
 .cmp-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); background: var(--c-surface); box-shadow: var(--shadow-xs); transition: box-shadow var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
@@ -97,24 +89,8 @@
 .cmp-card-desc { margin: 0; font-size: var(--fs-sm); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cmp-card-foot { margin-top: auto; font-size: var(--fs-xs); }
 .cmp-hidden-toggle { display: flex; }
-.env-card h3 { margin-top: 0; }
-.env-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-3) 0; padding: 0; list-style: none; counter-reset: env; }
-.env-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1-5) var(--sp-2); border-radius: var(--radius-md); counter-increment: env; }
-.env-row::before { content: counter(env); min-width: 20px; color: var(--c-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.env-row:hover { background: var(--c-hover); }
-.env-row.is-hidden { opacity: .65; }
-.env-row.is-hidden::before { content: '–'; }
-.env-name { flex: 1 1 auto; font-weight: var(--fw-medium); }
-.env-actions { display: flex; gap: var(--sp-0-5); }
-.env-add { display: flex; gap: var(--sp-2); }
-.env-add input { flex: 1 1 auto; min-width: 0; }
 .cmp-new { display: flex; flex-direction: column; gap: var(--sp-3); }
 .cmp-ed-usage { margin: 0 0 var(--sp-4); }
-.sts-list { display: flex; flex-direction: column; gap: var(--sp-1-5); margin: var(--sp-3) 0; padding: 0; list-style: none; }
-.sts-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-.sts-row input[type='text'] { flex: 1 1 140px; min-width: 0; }
-.sts-row.is-hidden { opacity: .65; }
-.sts-actions { display: flex; gap: var(--sp-0-5); margin-inline-start: auto; }
 
 /* ---------- template builder: "רכיבים" ---------- */
 .tpl-cmp-card h3 { margin-top: 0; }

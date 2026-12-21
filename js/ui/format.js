@@ -220,7 +220,6 @@
     if (p.kind === 'cmpRecord') return componentText(p.componentId) + ': שורה בטבלה';
     if (p.kind === 'cmpField' || p.kind === 'cmpFieldEntry') return componentText(p.componentId) + ': שדה';
     if (p.kind === 'block') { const b = doc && doc.blocks && doc.blocks[p.key]; return 'בלוק: ' + ((b && b.title) || p.key); }
-    if (p.kind === 'env') { const e = doc && doc.environments && doc.environments[p.key]; return 'סביבה: ' + ((e && e.label) || p.key); }
     if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];
     if (p.kind === 'team') return 'שיבוץ בצוות: ' + p.key.replace(':', ' / ');

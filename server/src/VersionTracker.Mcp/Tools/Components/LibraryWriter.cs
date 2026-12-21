@@ -1,4 +1,4 @@
-// The shared write path of the component library tools (docs/MCP_STAGE6A_PLAN.md): a fresh read of the component file or the environments file, the change built in an EditSession, then save / createDocument or, with dry_run, checkSave / checkCreate; the server's answer mapped to the tool statuses. Resolutions are never sent: a conflict is returned, never overwritten. Who may write (components.manage) is the server's authorizer; nothing here re-decides it.
+// The shared write path of the component library tools (docs/MCP_STAGE6A_PLAN.md): a fresh read of the component file, the change built in an EditSession, then save / createDocument or, with dry_run, checkSave / checkCreate; the server's answer mapped to the tool statuses. Resolutions are never sent: a conflict is returned, never overwritten. Who may write (components.manage) is the server's authorizer; nothing here re-decides it.
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -63,7 +63,7 @@ namespace VersionTracker.Mcp.Tools.Components
             if (el is not JsObject) throw ToolFailure.NotFound(what + " not found (" + path + ")");
             JsValue? rev = Js.Get(el, "rev");
             if (rev is JsNumber n && n.Value == givenRev) return;
-            throw new ToolFailure("conflict", what + " changed since you read it (your rev " + givenRev + ", now " + Js.ToJsString(rev) + "). Read the component again (get_component_definition / list_environments) and ask the user; nothing was written.",
+            throw new ToolFailure("conflict", what + " changed since you read it (your rev " + givenRev + ", now " + Js.ToJsString(rev) + "). Read the component again (get_component_definition) and ask the user; nothing was written.",
                 Js.Obj(("conflicts", new JsArray(new JsValue[] { Js.Obj(("path", path), ("yourRev", givenRev), ("currentRev", rev), ("current", ElementModel.ContentOf(el)), ("by", Js.Get(el, "by")), ("at", Js.Get(el, "at")), ("note", Js.Get(el, "note"))) }))));
         }
 

@@ -58,7 +58,6 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal("******782", Js.AsString(At(users, "users", "0", "nationalId")));
             Assert.DoesNotContain("123456782", JsonWriter.Stringify(users));
             Assert.Equal(3, ((JsArray)(await h.OkAsync("list_users", Js.Obj(("includeHidden", true)))).Get("users")!).Count);
-            Assert.Empty(((JsArray)(await h.OkAsync("list_environments")).Get("environments")!).Items);
             Assert.Empty(((JsArray)(await h.OkAsync("list_templates")).Get("templates")!).Items);
         }
 

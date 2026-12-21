@@ -16,17 +16,16 @@ const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 const text = read('sample-version.json');
 const view = JSON.parse(read('sample-view.json'));
 const cmpFile = JSON.parse(read('library-component.json'));
-const envFile = JSON.parse(read('environments.json'));
 const FILE = 'versions/prd_aaaa0001__9.0__5xx1.json';
 const ELI = { id: 'usr_eli00001', name: 'אלי' };
 const load = () => JSON.parse(text);
-const lib = CL.fromEntries([{ file: cmpFile.id + '.json', state: 'ok', doc: cmpFile }, { file: 'environments.json', state: 'ok', doc: envFile }]);
+const lib = CL.fromEntries([{ file: cmpFile.id + '.json', state: 'ok', doc: cmpFile }]);
 const ids = (xs) => xs.map((x) => x.id);
 const CMP = cmpFile.id;
 const tab = view.component.component;
 
 test('mcp version components: the files are valid and nothing in the component is damaged', () => {
-  [[text, 'versions/x.json'], [read('library-component.json'), 'components/' + CMP + '.json'], [read('environments.json'), 'components/environments.json']].forEach(([t, p]) => {
+  [[text, 'versions/x.json'], [read('library-component.json'), 'components/' + CMP + '.json']].forEach(([t, p]) => {
     const res = SCHEMA.classify(t, SCHEMA.maxVersionFor(p));
     assert.strictEqual(res.state, 'ok', p + ': ' + res.error);
   });
@@ -43,12 +42,11 @@ test('mcp version components: the page lists the same components, in the same or
   assert.strictEqual(VC.isLocked(doc), view.components.locked);
 });
 
-test('mcp version components: the blocks, field values, row numbers, order, statuses and revs are the page\'s', () => {
+test('mcp version components: the blocks, field values, row numbers, order and revs are the page\'s', () => {
   const doc = load();
   const def = lib.components[CMP].def;
-  const envs = CL.visibleEnvironments(lib.environments);
   assert.deepStrictEqual(ids(tab.blocks), ids(CL.visibleBlocks(def)));
-  assert.deepStrictEqual(ids(tab.environments), ids(envs));
+  assert.strictEqual(tab.environments, undefined);
   CL.visibleBlocks(def).forEach((b, i) => {
     const vb = tab.blocks[i];
     if (b.type === 'fields') {
@@ -62,17 +60,12 @@ test('mcp version components: the blocks, field values, row numbers, order, stat
     }
     const all = CD.rows(doc, CMP, b.id, { includeHidden: true });
     assert.deepStrictEqual(ids(all), ids(vb.rows), b.id + ' (order, removed ones included)');
-    assert.strictEqual(vb.hasStatus, B.hasStatus(b));
+    assert.strictEqual(vb.hasStatus, undefined);
     const numbers = CD.numbers(all);
     vb.rows.forEach((r) => {
       assert.strictEqual(r.number, r.hidden ? null : numbers[r.id], r.id);
       assert.strictEqual(r.rev, doc.componentData[CMP].records[r.id].rev, r.id);
-      if (!B.hasStatus(b)) { assert.strictEqual(r.status, undefined); return; }
-      envs.forEach((e) => {
-        const st = CD.statusOf(b, all.find((x) => x.id === r.id), e.id);
-        assert.strictEqual(r.status[e.id].id, st, r.id + '/' + e.id);
-        assert.strictEqual(r.status[e.id].label, CD.statusLabel(b, st));
-      });
+      assert.strictEqual(r.status, undefined, r.id);
     });
     assert.strictEqual(vb.visibleRows, CD.rows(doc, CMP, b.id).length);
   });

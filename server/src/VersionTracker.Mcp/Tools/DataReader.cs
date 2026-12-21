@@ -20,9 +20,6 @@ namespace VersionTracker.Mcp.Tools
     /// <summary>API reads.</summary>
     public static class DataReader
     {
-        /// <summary>The components folder's environments file.</summary>
-        public const string EnvironmentsPath = "components/environments.json";
-
         /// <summary>The permissions file.</summary>
         public const string PermissionsPath = "config/permissions.json";
 

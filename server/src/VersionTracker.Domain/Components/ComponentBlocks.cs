@@ -1,4 +1,4 @@
-// Component blocks (port of js/model/componentBlocks.js): what a free-form component is built from. A block is a field group (1, 2 or 3 columns; a field takes one column or the full row) or a simple table (user-defined columns, optional row numbers, optional simple statuses with a status column per visible environment). Block and field types with their Hebrew labels, a new block / field / status, the problems that block saving, and a field as a field item for the field-type engine.
+// Component blocks (port of js/model/componentBlocks.js): what a free-form component is built from. A block is a field group (1, 2 or 3 columns; a field takes one column or the full row) or a simple table (user-defined columns, optional row numbers). Block and field types with their Hebrew labels, a new block / field, the problems that block saving, and a field as a field item for the field-type engine.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,7 +24,7 @@ namespace VersionTracker.Domain.Components
         public static readonly BlockType[] BlockTypes =
         {
             new BlockType("fields", "קבוצת שדות", "שדות למילוי בגירסה: טקסט, מספר, תאריך, משתמש, בחירה, קישור ותיבת סימון."),
-            new BlockType("table", "טבלה", "טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה. אפשר להוסיף סטטוס לכל סביבה.")
+            new BlockType("table", "טבלה", "טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה.")
         };
 
         /// <summary>The field types of a field group (RenderAs = the field-type engine's type).</summary>
@@ -73,7 +73,7 @@ namespace VersionTracker.Domain.Components
         public static JsObject NewBlockContent(string? type, double order)
         {
             if (!IsBlockType(type is null ? null : new JsString(type))) throw new Exception("Unknown block type: " + (type ?? "undefined"));
-            JsObject config = type == "fields" ? Js.Obj(("layout", 1), ("fields", new JsArray())) : Js.Obj(("columns", new JsArray()), ("numbered", false), ("statuses", new JsArray()));
+            JsObject config = type == "fields" ? Js.Obj(("layout", 1), ("fields", new JsArray())) : Js.Obj(("columns", new JsArray()), ("numbered", false));
             return Js.Obj(("type", type!), ("title", ""), ("order", order), ("hidden", false), ("config", config));
         }
 
@@ -85,9 +85,6 @@ namespace VersionTracker.Domain.Components
             return f;
         }
 
-        /// <summary>newStatus: a new table status {id, label (trimmed)}.</summary>
-        public static JsObject NewStatus(string? label, Func<double>? rng = null) => Js.Obj(("id", IdFactory.NewId("sts", rng)), ("label", Js.Trim(label ?? "")));
-
         private static IEnumerable<JsValue> Visible(JsValue? list) => (list as JsArray)?.Items.Where(x => !Js.Truthy(Js.Get(x, "hidden"))) ?? Enumerable.Empty<JsValue>();
 
         private static JsValue? ConfigList(JsValue? block, string key) => Js.Get(block, "config") is JsValue cfg && Js.Truthy(cfg) ? Js.Get(cfg, key) : null;
@@ -97,12 +94,6 @@ namespace VersionTracker.Domain.Components
 
         /// <summary>visibleColumns: the visible columns of a table.</summary>
         public static List<JsObject> VisibleColumns(JsValue? block) => Visible(ConfigList(block, "columns")).OfType<JsObject>().ToList();
-
-        /// <summary>visibleStatuses: the visible statuses of a table (none = the table has no status columns).</summary>
-        public static List<JsObject> VisibleStatuses(JsValue? block) => Visible(ConfigList(block, "statuses")).OfType<JsObject>().ToList();
-
-        /// <summary>hasStatus: the table has status columns (at least one visible status).</summary>
-        public static bool HasStatus(JsValue? block) => VisibleStatuses(block).Count > 0;
 
         private static bool OptionsMissing(JsValue? options) => !Visible(options).Any(o => NonBlank(Js.Get(o, "label")));
 
@@ -126,7 +117,6 @@ namespace VersionTracker.Domain.Components
                     if (!NonBlank(Js.Get(c, "label"))) output.Add("לכל עמודה חייב להיות שם");
                     else if (Js.IsString(Js.Get(c, "kind"), "select") && OptionsMissing(Js.Get(c, "options"))) output.Add("בעמודת הבחירה \"" + Js.Trim(Js.AsString(Js.Get(c, "label"))!) + "\" יש להגדיר לפחות אפשרות אחת");
                 }
-                if (Visible(ConfigList(block, "statuses")).Any(s => !NonBlank(Js.Get(s, "label")))) output.Add("לכל סטטוס חייב להיות שם");
             }
             else output.Add("סוג בלוק לא מוכר");
             return output.Distinct().ToList();

@@ -1,4 +1,4 @@
-// Parity: the library index, the component list of a version and a component's data in a version (table rows, numbering, new row, status per environment, field values and field items) match the JS implementation case by case (fixture: tools/parity/versionComponentCases.js, run under TZ=Asia/Jerusalem).
+// Parity: the library index, the component list of a version and a component's data in a version (table rows, numbering, new row, field values and field items) match the JS implementation case by case (fixture: tools/parity/versionComponentCases.js, run under TZ=Asia/Jerusalem).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
@@ -24,9 +24,7 @@ namespace VersionTracker.Domain.Tests.Components
 
         private static JsValue Name(string? s) => s is null ? JsNull.Instance : new JsString(s);
 
-        private static JsValue Summary(ComponentRow r) => Js.Obj(("id", r.Id), ("blockId", r.BlockId), ("cells", r.Cells), ("status", r.Status), ("order", r.Order), ("hidden", r.Hidden));
-
-        private static JsObject Block(string id) => ((JsArray)Def("mixed", "cmp_main0001").Get("blocks")!).Items.OfType<JsObject>().First(b => Js.IsString(b.Get("id"), id));
+        private static JsValue Summary(ComponentRow r) => Js.Obj(("id", r.Id), ("blockId", r.BlockId), ("cells", r.Cells), ("order", r.Order), ("hidden", r.Hidden));
 
         private static JsValue IndexView(ComponentIndex lib)
         {
@@ -36,7 +34,7 @@ namespace VersionTracker.Domain.Tests.Components
                 LibraryEntry e = p.Value;
                 comps.Set(p.Key, e.State == "ok" ? Js.Obj(("state", "ok"), ("def", e.Def)) : e.State == "damaged" ? Js.Obj(("state", "damaged")) : Js.Obj(("state", e.State), ("name", e.Name)));
             }
-            return Js.Obj(("components", comps), ("environments", lib.Environments));
+            return Js.Obj(("components", comps));
         }
 
         private static JsValue NewPartView(NewPart n) => Js.Obj(("id", n.Id), ("content", n.Content));
@@ -70,8 +68,6 @@ namespace VersionTracker.Domain.Tests.Components
                 "componentData.numbers" => NumbersView(ComponentData.Numbers(ComponentData.Rows(Doc(), Cmp(), Str("blockId"), Flag("includeHidden")))),
                 "componentData.valueOf" => ComponentData.ValueOf(Doc(), Cmp(), Str("fieldId")),
                 "componentData.fieldItem" => ComponentData.FieldItem(Doc(), Cmp(), A("field")!),
-                "componentData.statusOf" => Name(ComponentData.StatusOf(Block(Str("statusBlock")), ComponentData.Rows(Doc(), Cmp(), Str("blockId"), true).First(r => r.Id == Str("recId")).Status, Str("envId"))),
-                "componentData.statusLabel" => new JsString(ComponentData.StatusLabel(Block(Str("statusBlock")), Js.AsString(A("statusId")))),
                 "componentData.newRow" => NewPartView(ComponentData.NewRow(Doc(), Cmp(), Str("blockId"), rand.Dequeue)),
                 _ => throw new XunitException("unknown fn " + fn)
             }, label);

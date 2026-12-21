@@ -24,7 +24,6 @@ namespace VersionTracker.Domain.Paths
         private static readonly Regex CmpRecord = new Regex(@"^cmp:(cmp_[a-z0-9]{8})\.rec:(rec_[a-z0-9]{8})\z", Opt);
         private static readonly Regex CmpField = new Regex(@"^cmp:(cmp_[a-z0-9]{8})\.field:(fld_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
         private static readonly Regex Block = new Regex(@"^block:(blk_[a-z0-9]{8})\z", Opt);
-        private static readonly Regex Env = new Regex(@"^env:(env_[a-z0-9]{8})\z", Opt);
         private static readonly Regex SideList = new Regex(@"^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
         // JS "." matches anything but line terminators
         private static readonly Regex MapKind = new Regex(@"^(team|manager|owner|membership|positionRole):([^\n\r\u2028\u2029]+)\z", Opt);
@@ -82,7 +81,6 @@ namespace VersionTracker.Domain.Paths
                     : new ParsedPath { Kind = "cmpField", ComponentId = m.Groups[1].Value, FieldId = m.Groups[2].Value };
             }
             if ((m = Block.Match(path)).Success) return new ParsedPath { Kind = "block", Map = "blocks", Key = m.Groups[1].Value };
-            if ((m = Env.Match(path)).Success) return new ParsedPath { Kind = "env", Map = "environments", Key = m.Groups[1].Value };
             if ((m = SideList.Match(path)).Success)
             {
                 return m.Groups[2].Success

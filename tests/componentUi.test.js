@@ -1,10 +1,10 @@
-// UI tests of the free-form components (SPEC 5.13) over the real app: the notebook tab (field groups edited in place, tables with rows and a status per environment, saving through the notebook, removing and restoring rows, removing the component, the lock, no environments, an unavailable definition, an archived version's snapshot, full screen), the "+" menu and the template suggestion, the library screen ("+ רכיב חדש" with a name only), the builder (blocks, fields, a table with columns and statuses, saving, problems that block the save, the live preview) and the template "רכיבים" card.
+// UI tests of the free-form components (SPEC 5.13) over the real app: the notebook tab (field groups edited in place, tables with rows, saving through the notebook, removing and restoring rows, removing the component, the lock, no environments, an unavailable definition, an archived version's snapshot, full screen), the "+" menu and the template suggestion, the library screen ("+ רכיב חדש" with a name only), the builder (blocks, fields, a table with columns and statuses, saving, problems that block the save, the live preview) and the template "רכיבים" card.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText, fire } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, ofClass, btnNamed, menuItem, modalBtn, modalOpen } = H;
+const { bootSignedIn, flush, click, typeInto, ofClass, btnNamed, menuItem, modalBtn, modalOpen } = H;
 const { makeVersionDoc, DANA, T0 } = require('./helpers/fixtures.js');
 const E = require('../js/core/elements.js');
 
@@ -16,10 +16,6 @@ const BF = 'blk_fld00001';
 const BT = 'blk_tbl00001';
 const FLD = 'fld_text0001';
 const COL = 'col_text0001';
-const STS_NO = 'sts_notdone1';
-const STS_OK = 'sts_done0001';
-const ENV_T = 'env_test0001';
-const ENV_P = 'env_prod0001';
 const el = (c) => E.newElement(c, DANA, T0);
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
@@ -27,11 +23,10 @@ const componentFile = (id, name) => ({
   schemaVersion: 1, id, rev: 1, def: el({ name, description: 'הצעדים לעלייה', hidden: false }),
   blocks: {
     [BF]: el({ type: 'fields', title: 'פרטים', order: 10, hidden: false, config: { layout: 2, fields: [{ id: FLD, label: 'מספר build', type: 'text' }, { id: 'fld_chk00001', label: 'נבדק', type: 'checkbox' }] } }),
-    [BT]: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: COL, label: 'פעולה', kind: 'text' }], numbered: true, statuses: [{ id: STS_NO, label: 'לא בוצע' }, { id: STS_OK, label: 'בוצע' }] } })
+    [BT]: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: COL, label: 'פעולה', kind: 'text' }], numbered: true } })
   }
 });
-const envFile = () => ({ schemaVersion: 1, id: 'environments', rev: 1, environments: { [ENV_T]: el({ label: 'בדיקות', order: 10, hidden: false }), [ENV_P]: el({ label: 'ייצור', order: 20, hidden: false }) } });
-const row = (order, over) => el(Object.assign({ blockId: BT, cells: {}, status: {}, order, hidden: false }, over || {}));
+const row = (order, over) => el(Object.assign({ blockId: BT, cells: {}, order, hidden: false }, over || {}));
 
 /** Signed-in app (no permissions file: open) with the library on disk and a version listing `list` with `records`. */
 async function open(o) {
@@ -44,7 +39,6 @@ async function open(o) {
   app.ctx.trackSession = (s) => { app.session = s; return track(s); };
   app.mem.put('components/' + CMP + '.json', JSON.stringify(componentFile(CMP, 'טופס עלייה')));
   app.mem.put('components/' + CMP2 + '.json', JSON.stringify(componentFile(CMP2, 'טופס חזרה')));
-  if (x.envs !== false) app.mem.put('components/environments.json', JSON.stringify(envFile()));
   const doc = makeVersionDoc();
   doc.meta.productId.value = PRODUCT.id;
   if (x.status) doc.meta.status = el({ value: x.status });
@@ -78,19 +72,20 @@ test('notebook: a tab per component first (no summary tab), then "רשימות" 
   assert.ok(btnNamed(drawer(app), 'הוספת רכיב'), 'the "+" of the components');
 });
 
-test('tab: the field group in its layout and the table (#, columns, a status per environment); editing a field and adding a row go to the notebook save and land on disk', async () => {
-  const app = await open({ records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'גיבוי' }, status: { [ENV_T]: STS_OK } }) } });
+test('tab: the field group in its layout and the table (#, columns, actions; no status columns); editing a field and adding a row go to the notebook save and land on disk', async () => {
+  const app = await open({ records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'גיבוי' } }) } });
   openDrawer(app);
   assert.ok(ofClass(tab(app), 'cmp-cols-2').length, 'the group in two columns');
   assert.deepStrictEqual(ofClass(tab(app), 'cmp-block-title').map((n) => textOf(n)), ['פרטים', 'שלבים']);
   const heads = findAll(table(app), (n) => n.tag === 'th').map((n) => textOf(n).trim());
-  assert.deepStrictEqual(heads, ['#', 'פעולה', 'בדיקות', 'ייצור', 'פעולות']);
+  assert.deepStrictEqual(heads, ['#', 'פעולה', 'פעולות']);
+  assert.strictEqual(findAll(table(app), (n) => n.tag === 'select').length, 0, 'no status cells');
   const text = findAll(ofClass(tab(app), 'cmp-block-fields')[0], (n) => n.tag === 'input' && n.attrs.type !== 'checkbox')[0];
   typeInto(text, '4.2.1');
   click(btnNamed(table(app), 'שורה'));
   await flush();
   assert.strictEqual(rows(app).length, 2);
-  setSelect(byLabel(rows(app)[1], 'סטטוס בייצור (שורה 2)'), STS_OK);
+  typeInto(byLabel(rows(app)[1], 'פעולה (שורה 2)'), 'אימות');
   typeInto(byLabel(rows(app)[0], 'פעולה (שורה 1)'), 'גיבוי מלא');
   assert.ok(textOf(ofClass(drawer(app), 'savebar-inline')[0]).indexOf('3 שינויים') !== -1, 'one count per row and per field');
   await saveNotebook(app);
@@ -98,7 +93,7 @@ test('tab: the field group in its layout and the table (#, columns, a status per
   assert.deepStrictEqual(plain(E.contentOf(data.fields[FLD])), { data: { text: '4.2.1' } });
   assert.strictEqual(data.records.rec_aaaaaaa1.cells[COL], 'גיבוי מלא');
   const newId = Object.keys(data.records).find((k) => k !== 'rec_aaaaaaa1');
-  assert.deepStrictEqual(plain(E.contentOf(data.records[newId])), { blockId: BT, cells: {}, status: { [ENV_P]: STS_OK }, order: 20, hidden: false });
+  assert.deepStrictEqual(plain(E.contentOf(data.records[newId])), { blockId: BT, cells: { [COL]: 'אימות' }, order: 20, hidden: false });
 });
 
 test('rows: removing a saved row hides it; "הצגת שורות שהוסרו" shows it for restoring; a new row that was never saved just goes away', async () => {
@@ -168,16 +163,12 @@ test('a released version: read-only with the reason, no "+ שורה", no "+"; an
   const full = byText(tab(app), 'button', 'מסך מלא');
   click(full);
   assert.ok(drawer(app).className.indexOf('is-fullscreen') !== -1);
-  const arch = await open({ archived: true, mutate: (doc) => { doc.componentSnapshot = { at: T0, environments: [], components: { [CMP]: { id: CMP, name: 'השם בזמן הארכוב', description: '', hidden: false, blocks: [] } } }; } });
+  const arch = await open({ archived: true, mutate: (doc) => { doc.componentSnapshot = { at: T0, components: { [CMP]: { id: CMP, name: 'השם בזמן הארכוב', description: '', hidden: false, blocks: [] } } }; } });
   openDrawer(arch);
   assert.deepStrictEqual(tabLabels(arch), ['השם בזמן הארכוב', 'רשימות', 'מסכים']);
 });
 
-test('no environments yet: a table with statuses shows a notice and no status columns; a definition that cannot be read keeps its tab with a notice', async () => {
-  const app = await open({ envs: false });
-  openDrawer(app);
-  assert.ok(textOf(tab(app)).indexOf('עדיין לא הוגדרו סביבות') !== -1);
-  assert.deepStrictEqual(findAll(table(app), (n) => n.tag === 'th').map((n) => textOf(n).trim()), ['#', 'פעולה', 'פעולות']);
+test('a definition that cannot be read keeps its tab with a notice', async () => {
   const gone = await open({ list: { cmp_missing1: el({ order: 10, hidden: false }) } });
   click(ofClass(view(gone), 'sidedrawer-handle')[0]);
   assert.strictEqual(tabLabels(gone)[0], 'רכיב לא זמין');
@@ -205,7 +196,7 @@ test('library screen: a card per component with its blocks count; "+ רכיב ח
   assert.ok(textOf(view(app)).indexOf('הרכיב עדיין ריק') !== -1);
 });
 
-test('builder: adds a field group with a field and a table with a column and a status; a nameless column blocks the save; saving writes the blocks', async () => {
+test('builder: adds a field group with a field and a table with a column (no status editor); a nameless column blocks the save; saving writes the blocks', async () => {
   const app = await open();
   const doc = app.VT.componentLibrary.newComponent({ name: 'ריק' }, DANA, T0);
   app.mem.put('components/' + doc.id + '.json', JSON.stringify(doc));
@@ -225,8 +216,7 @@ test('builder: adds a field group with a field and a table with a column and a s
   await flush();
   click(byText(inspector(), 'button', '+ עמודה'));
   await flush();
-  click(byText(inspector(), 'button', 'סטטוס'));
-  await flush();
+  assert.strictEqual(byText(inspector(), 'button', 'סטטוס'), undefined, 'no status editor');
   click(btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
   assert.deepStrictEqual(app.mem.peek('components/' + doc.id + '.json').blocks, {}, 'a column without a name blocks the save');
@@ -237,7 +227,7 @@ test('builder: adds a field group with a field and a table with a column and a s
   assert.deepStrictEqual(blocks.map((b) => b.type), ['fields', 'table']);
   assert.deepStrictEqual(blocks[0].config.fields.map((f) => [f.label, f.type]), [['משך בדקות', 'number']]);
   assert.deepStrictEqual(blocks[1].config.columns.map((c) => [c.label, c.kind]), [['פעולה', 'text']]);
-  assert.deepStrictEqual(blocks[1].config.statuses.map((s) => s.label), ['לא בוצע']);
+  assert.deepStrictEqual(Object.keys(blocks[1].config).sort(), ['columns', 'numbered']);
 });
 
 test('builder: a saved field is hidden, not removed; the preview mode draws the component as a version shows it', async () => {

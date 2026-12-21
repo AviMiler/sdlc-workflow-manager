@@ -1,4 +1,4 @@
-// Parity: the component library model (normalize, environmentsOf, nextOrder, newComponent, cloneComponent, newBlock, newEnvironment, newEnvironmentsDoc, templateUseCount) and the block rules (type checks and labels, newBlockContent, newField, newStatus, visible parts, hasStatus, blockProblems, fieldItem, the type lists) match the JS implementation case by case, with the random values the JS run recorded (fixture: tools/parity/componentCases.js, run under TZ=Asia/Jerusalem).
+// Parity: the component library model (normalize, nextOrder, newComponent, cloneComponent, newBlock, templateUseCount) and the block rules (type checks and labels, newBlockContent, newField, visible parts, blockProblems, fieldItem, the type lists) match the JS implementation case by case, with the random values the JS run recorded (fixture: tools/parity/componentCases.js, run under TZ=Asia/Jerusalem).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
@@ -34,21 +34,15 @@ namespace VersionTracker.Domain.Tests.Components
             Parity.Check(c, () => fn switch
             {
                 "normalize" => (JsValue?)ComponentLibrary.Normalize(Doc()) ?? JsNull.Instance,
-                "environmentsOf" => ComponentLibrary.EnvironmentsOf(Doc()),
                 "nextOrder" => new JsNumber(ComponentLibrary.NextOrder(Defined(A("input")))),
                 "newComponent" => ComponentLibrary.NewComponent(Js.AsString(Js.Get(A("input"), "name")), Js.AsString(Js.Get(A("input"), "description")), Dana, T0, rand.Dequeue),
                 "cloneComponent" => ComponentLibrary.CloneComponent(Doc(), Dana, T1, rand.Dequeue),
                 "newBlock" => Part(ComponentLibrary.NewBlock(Doc(), Js.AsString(A("type")), rand.Dequeue)),
                 "newField" => ComponentBlocks.NewField(Js.AsString(A("type"))!, Js.AsString(A("label")), rand.Dequeue),
-                "newStatus" => ComponentBlocks.NewStatus(Js.AsString(Defined(A("label"))), rand.Dequeue),
-                "newEnvironment" => Part(ComponentLibrary.NewEnvironment(A("docName") is JsString ? Doc() : null, Js.AsString(A("label")), rand.Dequeue)),
-                "newEnvironmentsDoc" => ComponentLibrary.NewEnvironmentsDoc(),
                 "templateUseCount" => new JsNumber(ComponentLibrary.TemplateUseCount(Templates(Js.Truthy(A("noEntries"))), Js.AsString(A("componentId"))!)),
                 "blockProblems" => Js.StringArray(ComponentBlocks.BlockProblems(A("block"))),
                 "visibleFields" => new JsArray(ComponentBlocks.VisibleFields(A("block"))),
                 "visibleColumns" => new JsArray(ComponentBlocks.VisibleColumns(A("block"))),
-                "visibleStatuses" => new JsArray(ComponentBlocks.VisibleStatuses(A("block"))),
-                "hasStatus" => JsBoolean.Of(ComponentBlocks.HasStatus(A("block"))),
                 "isBlockType" => JsBoolean.Of(ComponentBlocks.IsBlockType(A("type"))),
                 "blockLabel" => new JsString(ComponentBlocks.BlockLabel(Js.AsString(A("type")))),
                 "newBlockContent" => ComponentBlocks.NewBlockContent(Js.AsString(A("type")), Js.ToNumber(A("order"))),

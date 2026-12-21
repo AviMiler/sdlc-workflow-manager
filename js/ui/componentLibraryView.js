@@ -1,4 +1,4 @@
-// View 'components' (SPEC 5.13): the component library. A card per component (name, description, how many templates use it, its blocks: "N בלוקים · M טבלאות"; open, duplicate, hide / restore), "+ רכיב חדש" (name and description; the component starts empty), the system-wide environments (add, rename, reorder, hide / restore), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
+// View 'components' (SPEC 5.13): the component library. A card per component (name, description, how many templates use it, its blocks: "N בלוקים · M טבלאות"; open, duplicate, hide / restore), "+ רכיב חדש" (name and description; the component starts empty), and notices for files that cannot be read. Open to everyone for reading; changes need components.manage (the store checks it too).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -105,55 +105,6 @@
           ' · ', blocksText(def)));
     }
 
-    function envCard() {
-      const all = CL.environmentsOf(CLU.environmentsDoc(ctx));
-      const shown = all.filter((e) => state.showHidden || !e.hidden);
-      const visible = all.filter((e) => !e.hidden);
-      const change = (fn) => guard('עדכון סביבות', async () => { if (await saveChange(ctx, CL.ENV_PATH, fn)) await reload(); })();
-      const rename = async (e) => {
-        const name = await modal.prompt('שינוי שם סביבה', 'שם הסביבה', { initial: e.label, okLabel: 'שמירה' });
-        if (name && name !== e.label) change((s) => s.patch('env:' + e.id, { label: name }));
-      };
-      const swap = (e, delta) => {
-        const i = visible.findIndex((x) => x.id === e.id);
-        const other = visible[i + delta];
-        if (!other) return;
-        const a = other.order;
-        const b = e.order;
-        change((s) => { s.patch('env:' + e.id, { order: a === b ? a + delta : a }); s.patch('env:' + other.id, { order: b }); }); // swap the two orders (equal ones are pulled apart)
-      };
-      const input = h('input', { type: 'text', 'aria-label': 'שם סביבה חדשה', placeholder: 'שם סביבה חדשה, למשל: בדיקות' });
-      const add = guard('הוספת סביבה', async () => {
-        const label = input.value.trim();
-        if (!label) { input.focus(); return; }
-        const doc = CLU.environmentsDoc(ctx);
-        const n = CL.newEnvironment(doc, label);
-        let ok;
-        if (doc) ok = await saveChange(ctx, CL.ENV_PATH, (s) => s.set('env:' + n.id, n.content));
-        else {
-          const fresh = CL.newEnvironmentsDoc();
-          fresh.environments[n.id] = VT.elements.newElement(n.content, ctx.user, ctx.now());
-          ok = await create(ctx, CL.ENV_PATH, fresh, 'רשימת סביבות');
-        }
-        if (ok) { input.value = ''; await reload(); }
-      });
-      if (canManage) modal.enterSubmits(input, add);
-      const rows = shown.map((e) => {
-        const i = visible.findIndex((x) => x.id === e.id);
-        return h('li', { class: 'env-row' + (e.hidden ? ' is-hidden' : '') }, h('span', { class: 'env-name' }, e.label), e.hidden ? C.chip('מוסתרת', 'neutral') : null,
-          canManage ? h('span', { class: 'env-actions' },
-            e.hidden ? null : h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת ' + e.label + ' למעלה', disabled: i <= 0, onClick: () => swap(e, -1) }, '↑'),
-            e.hidden ? null : h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת ' + e.label + ' למטה', disabled: i === visible.length - 1, onClick: () => swap(e, 1) }, '↓'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: guard('שינוי שם סביבה', () => rename(e)) }, 'שינוי שם'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => change((s) => s.patch('env:' + e.id, { hidden: !e.hidden })) }, e.hidden ? 'שחזור' : 'הסתרה')) : null);
-      });
-      return h('section', { class: 'card env-card', 'aria-labelledby': 'env-title' },
-        h('h3', { id: 'env-title' }, 'סביבות'),
-        h('p', { class: 'muted' }, 'הסביבות משותפות לכל הרכיבים: בטבלה עם סטטוסים יש עמודת סטטוס לכל סביבה. הסתרה מסירה את העמודה בכל הגירסאות, והנתונים נשמרים.'),
-        rows.length ? h('ol', { class: 'env-list' }, rows) : h('p', { class: 'muted env-empty' }, 'עדיין לא הוגדרו סביבות.'),
-        canManage ? h('div', { class: 'env-add' }, input, h('button', { type: 'button', class: 'btn btn-secondary', onClick: add }, C.icon('add'), 'הוספה')) : null);
-    }
-
     function draw() {
       const lib = CLU.get(ctx);
       const defs = CL.definitions(lib, { includeHidden: true });
@@ -162,16 +113,14 @@
       const bad = Object.keys(lib.components).filter((id) => lib.components[id].state !== 'ok');
       VT.dom.mount(body,
         bad.map((id) => h('div', { class: 'banner banner-warn', role: 'alert' }, STATE_TEXT[lib.components[id].state] + ': ' + CL.pathOf(id))),
-        h('div', { class: 'cmp-lib-grid' },
-          h('section', { class: 'cmp-lib-main', 'aria-label': 'רכיבים' },
-            live.length ? h('div', { class: 'cmp-grid' }, live.map(card)) : h('div', { class: 'card' }, C.emptyState({
-              icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא טופס שבונים לבד: קבוצות שדות וטבלאות. מצרפים אותו לתבנית, והוא מופיע במחברת של כל גירסה.',
-              action: canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null
-            })),
-            hidden.length ? h('div', { class: 'cmp-hidden-toggle' }, h('button', { type: 'button', class: 'link-btn', 'aria-expanded': state.showHidden ? 'true' : 'false', onClick: () => { state.showHidden = !state.showHidden; draw(); } },
-              state.showHidden ? 'הסתרת המוסתרים' : 'הצגת מוסתרים (' + hidden.length + ')')) : null,
-            state.showHidden && hidden.length ? h('div', { class: 'cmp-grid' }, hidden.map(card)) : null),
-          envCard()));
+        h('section', { class: 'cmp-lib-main', 'aria-label': 'רכיבים' },
+          live.length ? h('div', { class: 'cmp-grid' }, live.map(card)) : h('div', { class: 'card' }, C.emptyState({
+            icon: 'components', title: 'עדיין אין רכיבים בספרייה', text: 'רכיב הוא טופס שבונים לבד: קבוצות שדות וטבלאות. מצרפים אותו לתבנית, והוא מופיע במחברת של כל גירסה.',
+            action: canManage ? h('button', { type: 'button', class: 'btn btn-primary', onClick: guard('רכיב חדש', addComponent) }, C.icon('add'), 'רכיב חדש') : null
+          })),
+          hidden.length ? h('div', { class: 'cmp-hidden-toggle' }, h('button', { type: 'button', class: 'link-btn', 'aria-expanded': state.showHidden ? 'true' : 'false', onClick: () => { state.showHidden = !state.showHidden; draw(); } },
+            state.showHidden ? 'הסתרת המוסתרים' : 'הצגת מוסתרים (' + hidden.length + ')')) : null,
+          state.showHidden && hidden.length ? h('div', { class: 'cmp-grid' }, hidden.map(card)) : null));
     }
 
     VT.dom.mount(container,

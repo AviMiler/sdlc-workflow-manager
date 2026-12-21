@@ -1,4 +1,4 @@
-// A component's data in a version (SPEC 5.13, pure): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, status, order, hidden}, path `cmp:<cmp>.rec:<rec>`; status = a status id per environment), rows in order, row numbers, a new row at the end, and a row's status in an environment.
+// A component's data in a version (SPEC 5.13, pure): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, order, hidden}, path `cmp:<cmp>.rec:<rec>`), rows in order, row numbers and a new row at the end.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -14,7 +14,7 @@
   const FIELD_PATH = (cmpId, fieldId) => 'cmp:' + cmpId + '.field:' + fieldId;
 
   /**
-   * @typedef {{blockId:string, cells:Object<string,*>, status:Object<string,string>, order:number, hidden:boolean}} RowContent
+   * @typedef {{blockId:string, cells:Object<string,*>, order:number, hidden:boolean}} RowContent
    * @typedef {RowContent & {id:string, el:Object}} Row
    */
 
@@ -27,8 +27,7 @@
   /** @param {Object} el a row element @returns {RowContent} its content, normalized */
   function contentOf(el) {
     return {
-      blockId: String(el.blockId || ''), cells: isPlain(el.cells) ? Object.assign({}, el.cells) : {},
-      status: isPlain(el.status) ? Object.assign({}, el.status) : {}, order: num(el.order), hidden: el.hidden === true
+      blockId: String(el.blockId || ''), cells: isPlain(el.cells) ? Object.assign({}, el.cells) : {}, order: num(el.order), hidden: el.hidden === true
     };
   }
 
@@ -59,23 +58,8 @@
   /** @param {Object} doc @param {string} cmpId @param {string} blockId @param {()=>number} [rng] @returns {{id:string, content:RowContent}} a new, empty row at the end of the table (not stored) */
   function newRow(doc, cmpId, blockId, rng) {
     const order = rows(doc, cmpId, blockId, { includeHidden: true }).reduce((m, r) => Math.max(m, r.order), 0) + 10;
-    return { id: IDS.newId('rec', rng), content: { blockId, cells: {}, status: {}, order, hidden: false } };
+    return { id: IDS.newId('rec', rng), content: { blockId, cells: {}, order, hidden: false } };
   }
-
-  /**
-   * @param {Object} block the table @param {{status:Object<string,string>}} row @param {string} envId
-   * @returns {string|null} the row's status in that environment: the stored one when the table still defines it (hidden statuses too), else the first visible status; null when the table has none
-   */
-  function statusOf(block, row, envId) {
-    const s = row.status && row.status[envId];
-    const all = (block.config && block.config.statuses) || [];
-    if (s && all.some((x) => x.id === s)) return s;
-    const v = B.visibleStatuses(block);
-    return v.length ? v[0].id : null;
-  }
-
-  /** @param {Object} block @param {string|null} statusId @returns {string} its label ('' for none) */
-  const statusLabel = (block, statusId) => { const s = ((block.config && block.config.statuses) || []).find((x) => x.id === statusId); return s ? s.label : ''; };
 
   /** @param {Object} doc @param {string} cmpId @param {string} fieldId @returns {Object} the stored value data of a field ({} when nothing was written) */
   function valueOf(doc, cmpId, fieldId) {
@@ -86,7 +70,7 @@
   /** @param {Object} doc @param {string} cmpId @param {Object} field a field of a field group @returns {Object} the field as a field item over its stored value (componentBlocks.fieldItem) */
   const fieldItem = (doc, cmpId, field) => B.fieldItem(field, valueOf(doc, cmpId, field.id));
 
-  const api = { ROW_PATH, FIELD_PATH, contentOf, rows, skippedCount, numbers, newRow, statusOf, statusLabel, valueOf, fieldItem };
+  const api = { ROW_PATH, FIELD_PATH, contentOf, rows, skippedCount, numbers, newRow, valueOf, fieldItem };
   const VT = (root.VT = root.VT || {});
   VT.componentData = api;
   if (isNode) module.exports = api;

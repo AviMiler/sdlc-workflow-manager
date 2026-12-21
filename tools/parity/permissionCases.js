@@ -25,7 +25,7 @@ const RECORDED = {
   access: ['js/model/permissionsRequiredAccess.js', ['legacyKeyViolation', 'modeOfDef', 'itemNode', 'effectiveDef', 'effectivePerformers', 'comboViolation', 'addAccessOk'], 'model'],
   rules: ['js/model/rules.js', ['checkStatusChange'], 'model'],
   compute: ['js/model/compute.js', ['isRiskRule'], 'model'],
-  components: ['js/model/permissionsRequiredComponents.js', ['libraryFileKind', 'entryOk', 'recordOk', 'fieldValueOk', 'defOk', 'fieldOk', 'columnOk', 'statusOk', 'blockOk', 'envOk',
+  components: ['js/model/permissionsRequiredComponents.js', ['libraryFileKind', 'entryOk', 'recordOk', 'fieldValueOk', 'defOk', 'fieldOk', 'columnOk', 'blockOk',
     'lockedPaths', 'templateDocOk', 'newVersionOk', 'snapshotOk'], 'model'],
   sideLists: ['js/model/permissionsRequiredSideLists.js', ['startsEmpty', 'configOk', 'columnOk', 'optionsOk'], 'model'],
   versionComponents: ['js/model/versionComponents.js', ['isListed', 'isLocked', 'visibleContent'], 'model'],

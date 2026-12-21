@@ -56,8 +56,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     case "settings": ConfigFileRules.SettingsPath(res, path, p, entry); break;
                     case "users": ConfigFileRules.UserPath(res, path, p, entry, fresh, actor is null ? null : new JsString(actor.Id)); break;
                     case "permissions": ConfigFileRules.PermissionsPath(res, path, p); break;
-                    case "component":
-                    case "environments": ComponentRules.LibraryRequirement(res, path, p, entry, fresh, kind); break;
+                    case "component": ComponentRules.LibraryRequirement(res, path, p, entry, fresh); break;
                     default: res.Refuse(path, "unknown-path"); break;
                 }
             }

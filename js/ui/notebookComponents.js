@@ -70,9 +70,8 @@
         if (t.state !== 'ok') return { id: TAB_PREFIX + t.id, label: t.name || 'רכיב לא זמין', panel: unavailablePanel(t) };
         state.tabs[t.id] = state.tabs[t.id] || CP.newState();
         const panel = CP.create({
-          cmpId: t.id, def: t.def, envs: lib.environments || [], session, ctx, editable: canAdd, why, state: state.tabs[t.id], onChange: o.onChange, isStale: o.isStale, fullScreen,
+          cmpId: t.id, def: t.def, session, ctx, editable: canAdd, why, state: state.tabs[t.id], onChange: o.onChange, isStale: o.isStale, fullScreen,
           onRemove: canAdd ? () => remove(t.id, t.def.name) : null,
-          onOpenLibrary: canManageLib ? () => ctx.nav('components') : null,
           onEditComponent: canManageLib ? () => ctx.nav('component', { id: t.id }) : null
         });
         return { id: TAB_PREFIX + t.id, label: t.def.name, panel };
@@ -109,7 +108,7 @@
       return { tabs, tabsEnd, top };
     }
 
-    const key = JSON.stringify([canAdd, canManageLib, why, tabsInfo.map((t) => [t.id, t.state, t.def || t.why]), lib.environments || [], (o.templateIds || []).join(',')]);
+    const key = JSON.stringify([canAdd, canManageLib, why, tabsInfo.map((t) => [t.id, t.state, t.def || t.why]), (o.templateIds || []).join(',')]);
     return { key, make };
   }
 

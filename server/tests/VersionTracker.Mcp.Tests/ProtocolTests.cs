@@ -39,7 +39,7 @@ namespace VersionTracker.Mcp.Tests
 
         private static readonly string[] ExpectedTools =
         {
-            "whoami", "get_field_types", "get_settings", "list_users", "list_templates", "get_template", "list_components", "get_component", "list_environments",
+            "whoami", "get_field_types", "get_settings", "list_users", "list_templates", "get_template", "list_components", "get_component",
             "list_versions", "get_version", "get_my_tasks", "list_archive", "get_archived_version",
             "create_template", "clone_template",
             "update_template", "set_template_hidden", "set_template_rules", "set_template_risk_rule", "set_template_components",
@@ -58,14 +58,13 @@ namespace VersionTracker.Mcp.Tests
             // stage 6a: component library settings
             "get_component_definition", "get_component_block_types", "create_component", "clone_component", "update_component", "set_component_hidden",
             "add_component_block", "update_component_block", "set_component_block_hidden", "move_component_block",
-            "set_component_fields", "set_component_columns", "set_component_statuses",
-            "add_environment", "update_environment", "set_environment_hidden", "move_environment",
+            "set_component_fields", "set_component_columns",
             // stage 6b: version components
             "get_version_components", "get_version_component", "add_version_component", "remove_version_component",
             "set_version_component_value", "add_version_component_row", "update_version_component_row", "set_version_component_row_hidden"
         };
 
-        private const int ReadToolCount = 14;
+        private const int ReadToolCount = 13;
 
         private static readonly string[] Stage6aReadOnlyTools = { "get_component_definition", "get_component_block_types", "get_version_components", "get_version_component" };
 

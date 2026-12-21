@@ -1,4 +1,4 @@
-// What the component builder does with the lists inside a block that have no model function in JS (the rules live in js/ui/componentBuilderCanvas.js / componentBuilderInspector.js and the authorizer's block check): the fields of a field group, the columns and the statuses of a table, edited as a whole list where a saved entry left out is put back hidden (never dropped) and a saved field's type or column's kind never changes; and the new order of a moved block.
+// What the component builder does with the lists inside a block that have no model function in JS (the rules live in js/ui/componentBuilderCanvas.js / componentBuilderInspector.js and the authorizer's block check): the fields of a field group and the columns of a table, edited as a whole list where a saved entry left out is put back hidden (never dropped) and a saved field's type or column's kind never changes; and the new order of a moved block.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +14,7 @@ namespace VersionTracker.Domain.Components
     /// <summary>The order changes of a move: id and new order of every part whose order changes.</summary>
     public sealed record OrderChange(string Id, double Order);
 
-    /// <summary>Block list rules (fields, columns, statuses) and block ordering.</summary>
+    /// <summary>Block list rules (fields, columns) and block ordering.</summary>
     public static class ComponentParts
     {
         /// <summary>The most blocks in one component (the authorizer's limit).</summary>
@@ -26,13 +26,10 @@ namespace VersionTracker.Domain.Components
         /// <summary>The most columns in one table (the authorizer's limit).</summary>
         public const int MaxColumns = 50;
 
-        /// <summary>The most statuses in one table (the authorizer's limit).</summary>
-        public const int MaxStatuses = 50;
-
         /// <summary>The most options in one select (the authorizer's limit).</summary>
         public const int MaxOptions = 200;
 
-        /// <summary>The longest name of a component, block title, field, column, status or environment (the authorizer's limit).</summary>
+        /// <summary>The longest name of a component, block title, field or column (the authorizer's limit).</summary>
         public const int MaxLabel = 200;
 
         /// <summary>The longest component description (the authorizer's limit).</summary>
@@ -70,31 +67,6 @@ namespace VersionTracker.Domain.Components
 
         private static bool Flag(JsObject entry, string key, JsObject? old, bool fallback) =>
             entry.Get(key) is JsBoolean b ? b.Value : old is not null && old.Has(key) ? Js.StrictEquals(old.Get(key), JsBoolean.True) : fallback;
-
-        /// <summary>
-        /// The status list of a table after an edit. input = the full list wanted: {id? (a saved one keeps it, none = new), label, hidden?}; a status is {id, label} plus hidden:true when hidden.
-        /// A saved status left out stays, hidden, at its old position (reported in Kept); hidden left out keeps the saved value. An empty list = no status columns.
-        /// </summary>
-        public static ListEditResult ApplyStatuses(JsValue? saved, IReadOnlyList<JsObject> input, Func<double>? rng = null)
-        {
-            List<JsObject> savedList = SavedOf(saved);
-            var problems = new List<string>();
-            var list = new List<JsObject>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JsObject entry in input)
-            {
-                if (IdOf(entry, savedList, seen, "status", "sts", problems, rng) is not { } x) continue;
-                var s = Js.Obj(("id", x.Id), ("label", Label(entry.Get("label"))));
-                if (Flag(entry, "hidden", x.Old, false)) s.Set("hidden", true);
-                list.Add(s);
-            }
-            var kept = new List<KeptEntry>();
-            KeepLeftOut(savedList, list, "statuses", kept);
-            if (list.Any(s => Label(s.Get("label")).Length == 0)) problems.Add("לכל סטטוס חייב להיות שם");
-            if (list.Any(s => (Js.AsString(s.Get("label")) ?? "").Length > MaxLabel)) problems.Add("a status name is at most " + MaxLabel + " characters");
-            if (list.Count > MaxStatuses) problems.Add("a table has at most " + MaxStatuses + " statuses");
-            return new ListEditResult(new JsArray(list.Select(x => (JsValue)x)), kept, problems);
-        }
 
         /// <summary>
         /// The field list of a field group after an edit. input = the full list wanted: {id?, label, type (required for a new field, fixed for a saved one), wide?, hidden?, options? (a select: [{id, label, hidden?}] with ids already assigned)}.

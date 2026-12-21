@@ -1,4 +1,4 @@
-// Unit tests of the block list rules the MCP tools apply and that have no model function in JS (the builder's editors hold them): the status, field and column list edits of a block (a saved entry is hidden, never dropped; a saved type or kind is fixed; names and limits) and the order changes of a move.
+// Unit tests of the block list rules the MCP tools apply and that have no model function in JS (the builder's editors hold them): the field and column list edits of a block (a saved entry is hidden, never dropped; a saved type or kind is fixed; names and limits) and the order changes of a move.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,61 +10,7 @@ namespace VersionTracker.Domain.Tests.Components
 {
     public sealed class ComponentPartsTests
     {
-        private static JsObject S(string? id, string label, bool? hidden = null)
-        {
-            JsObject o = Js.Obj(("label", label));
-            if (id is not null) o.Set("id", id);
-            if (hidden is not null) o.Set("hidden", hidden.Value);
-            return o;
-        }
-
-        private static JsArray Saved() => new JsArray(new JsValue[]
-        {
-            Js.Obj(("id", "sts_aaaa0001"), ("label", "לא בוצע")),
-            Js.Obj(("id", "sts_aaaa0002"), ("label", "בוצע")),
-            Js.Obj(("id", "sts_aaaa0003"), ("label", "ישן"), ("hidden", true))
-        });
-
         private static string[] Ids(ListEditResult r) => r.List.Items.Select(x => Js.AsString(Js.Get(x, "id"))!).ToArray();
-
-        [Fact]
-        public void ASavedStatusLeftOutStaysHiddenAtItsPlace()
-        {
-            ListEditResult r = ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_aaaa0002", "בוצע"), S("sts_aaaa0001", "לא בוצע") });
-            Assert.Empty(r.Problems);
-            Assert.Equal(new[] { "sts_aaaa0002", "sts_aaaa0001", "sts_aaaa0003" }, Ids(r));
-            Assert.Empty(r.Kept); // the one left out was already hidden: kept silently
-            r = ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_aaaa0001", "לא בוצע") });
-            Assert.Equal(new[] { "sts_aaaa0001", "sts_aaaa0002", "sts_aaaa0003" }, Ids(r));
-            Assert.Equal("sts_aaaa0002", r.Kept.Single().Id);
-            Assert.True(Js.Truthy(Js.Get(r.List[1], "hidden")));
-        }
-
-        [Fact]
-        public void StatusesAreIdAndLabelAndAnEmptyListMeansNoStatusColumn()
-        {
-            var seq = new Queue<double>(Enumerable.Repeat(0.1, 8));
-            ListEditResult r = ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_aaaa0002", " בוצע! "), S(null, "  חדש ") }, seq.Dequeue);
-            Assert.Empty(r.Problems);
-            JsObject Of(string label) => (JsObject)r.List.Items.Single(x => Js.IsString(Js.Get(x, "label"), label));
-            Assert.False(Of("בוצע!").Has("hidden"));
-            Assert.StartsWith("sts_", Js.AsString(Of("חדש").Get("id")));
-            Assert.Equal(new[] { "id", "label" }, Of("חדש").Keys.ToArray());
-            Assert.True(Js.Truthy(Of("לא בוצע").Get("hidden"))); // left out: kept, hidden
-            Assert.Empty(ComponentParts.ApplyStatuses(null, Array.Empty<JsObject>()).Problems);
-            Assert.Empty(ComponentParts.ApplyStatuses(null, Array.Empty<JsObject>()).List.Items);
-        }
-
-        [Fact]
-        public void TheStatusProblemsAreReported()
-        {
-            Assert.Contains("לכל סטטוס חייב להיות שם", ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_aaaa0001", "  ") }).Problems);
-            Assert.Contains(ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_aaaa0001", "א"), S("sts_aaaa0001", "ב") }).Problems, p => p.Contains("twice"));
-            Assert.Contains(ComponentParts.ApplyStatuses(Saved(), new[] { S("sts_zzzz0009", "א") }).Problems, p => p.Contains("does not exist"));
-            Assert.Contains(ComponentParts.ApplyStatuses(Saved(), new[] { S(null, new string('x', 201)) }).Problems, p => p.Contains("at most 200"));
-            JsObject[] many = Enumerable.Range(0, 51).Select(i => S(null, "s" + i)).ToArray();
-            Assert.Contains(ComponentParts.ApplyStatuses(new JsArray(), many, new Random(1).NextDouble).Problems, p => p.Contains("at most 50"));
-        }
 
         private static JsObject F(string? id, string label, string? type = null, JsArray? options = null)
         {

@@ -1,4 +1,4 @@
-// A component's data in a version (port of js/model/componentData.js): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, status, order, hidden}, path `cmp:<cmp>.rec:<rec>`; status = a status id per environment), rows in order, row numbers, a new row at the end, and a row's status in an environment.
+// A component's data in a version (port of js/model/componentData.js): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, order, hidden}, path `cmp:<cmp>.rec:<rec>`), rows in order, row numbers and a new row at the end.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,10 +8,10 @@ using VersionTracker.Domain.Json;
 namespace VersionTracker.Domain.Components
 {
     /// <summary>One table row of a component in a version: its stored element and normalized content.</summary>
-    public sealed record ComponentRow(string Id, JsObject El, string BlockId, JsObject Cells, JsObject Status, double Order, bool Hidden)
+    public sealed record ComponentRow(string Id, JsObject El, string BlockId, JsObject Cells, double Order, bool Hidden)
     {
         /// <summary>The content to write for this row (keys in the order the page writes them).</summary>
-        public JsObject Content() => Js.Obj(("blockId", BlockId), ("cells", Js.DeepClone(Cells)), ("status", Js.DeepClone(Status)), ("order", Order), ("hidden", Hidden));
+        public JsObject Content() => Js.Obj(("blockId", BlockId), ("cells", Js.DeepClone(Cells)), ("order", Order), ("hidden", Hidden));
     }
 
     /// <summary>Same behaviour as js/model/componentData.js.</summary>
@@ -35,7 +35,7 @@ namespace VersionTracker.Domain.Components
         /// <summary>contentOf: a row element's content, normalized.</summary>
         public static ComponentRow Read(string id, JsObject el) => new ComponentRow(id, el, Js.ToJsString(Js.Or(el.Get("blockId"), new JsString(""))),
             el.Get("cells") is JsObject cells ? (JsObject)Js.DeepClone(cells)! : new JsObject(),
-            el.Get("status") is JsObject st ? (JsObject)Js.DeepClone(st)! : new JsObject(), Num(el.Get("order")), Js.StrictEquals(el.Get("hidden"), JsBoolean.True));
+            Num(el.Get("order")), Js.StrictEquals(el.Get("hidden"), JsBoolean.True));
 
         private static bool Sound(JsObject m, string id) => IdFactory.IsId(id, "rec") && m.Get(id) is JsObject el && el.Get("blockId") is JsString b && IdFactory.IsId(b.Value, "blk");
 
@@ -75,23 +75,8 @@ namespace VersionTracker.Domain.Components
         public static NewPart NewRow(JsValue? doc, string cmpId, string blockId, Func<double>? rng = null)
         {
             double order = Rows(doc, cmpId, blockId, true).Aggregate(0.0, (m, r) => Math.Max(m, r.Order)) + 10;
-            return new NewPart(IdFactory.NewId("rec", rng), Js.Obj(("blockId", blockId), ("cells", new JsObject()), ("status", new JsObject()), ("order", order), ("hidden", false)));
+            return new NewPart(IdFactory.NewId("rec", rng), Js.Obj(("blockId", blockId), ("cells", new JsObject()), ("order", order), ("hidden", false)));
         }
-
-        private static JsArray Statuses(JsValue? block) => Js.Get(Js.Get(block, "config"), "statuses") as JsArray ?? new JsArray();
-
-        /// <summary>statusOf: the row's status in an environment: the stored one when the table still defines it (hidden statuses too), else the first visible status; null when the table has none.</summary>
-        public static string? StatusOf(JsValue? block, JsObject rowStatus, string envId)
-        {
-            JsValue? s = rowStatus.Get(envId);
-            if (Js.Truthy(s) && Statuses(block).Items.Any(x => Js.StrictEquals(Js.Get(x, "id"), s))) return Js.AsString(s);
-            List<JsObject> v = ComponentBlocks.VisibleStatuses(block);
-            return v.Count > 0 ? Js.AsString(v[0].Get("id")) : null;
-        }
-
-        /// <summary>statusLabel: the label of a status of the table ('' for none).</summary>
-        public static string StatusLabel(JsValue? block, string? statusId) =>
-            Statuses(block).Items.FirstOrDefault(x => statusId is not null && Js.IsString(Js.Get(x, "id"), statusId)) is JsValue s ? Js.ToJsString(Js.Get(s, "label")) : "";
 
         /// <summary>The stored value element of a field (null when nothing was ever written).</summary>
         public static JsObject? ValueElement(JsValue? doc, string cmpId, string fieldId) => MapOf(doc, cmpId, "fields").Get(fieldId) as JsObject;

@@ -1,4 +1,4 @@
-// One table block of a component in the team notebook (SPEC 5.13): the table title, the rows (optional row number, the table's columns, a status column per visible environment when the table has statuses), editing in the row, "+ שורה" at the end, and removing a row (hidden; a never-saved row just goes away) or restoring it. Typing never rebuilds the table: only a change of the rows shown does.
+// One table block of a component in the team notebook (SPEC 5.13): the table title, the rows (optional row number, the table's columns), editing in the row, "+ שורה" at the end, and removing a row (hidden; a never-saved row just goes away) or restoring it. Typing never rebuilds the table: only a change of the rows shown does.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,14 +10,13 @@
   const K = root.VT.ui.permissionsKit;
 
   /**
-   * @param {{cmpId:string, block:Object, envs:Object[], session:Object, ctx:Object, editable:boolean, showHidden:()=>boolean, onChange:()=>void, isStale:(path:string)=>boolean, focus:{nodes:Object}}} o
-   *   envs: the visible environments; editable: the user may edit now (not read-only, not locked, member or manager); showHidden: removed rows are shown for restoring; focus: the panel's focus registry (permissionsKit.focusKey)
+   * @param {{cmpId:string, block:Object, session:Object, ctx:Object, editable:boolean, showHidden:()=>boolean, onChange:()=>void, isStale:(path:string)=>boolean, focus:{nodes:Object}}} o
+   *   editable: the user may edit now (not read-only, not locked, member or manager); showHidden: removed rows are shown for restoring; focus: the panel's focus registry (permissionsKit.focusKey)
    * @returns {{el:HTMLElement, update:()=>void}}
    */
   function create(o) {
     const { cmpId, block, session, ctx } = o;
     const cols = CB.tableColumns(block);
-    const envs = CB.hasStatus(block) ? o.envs : [];
     const numbered = !!(block.config && block.config.numbered);
     const textCtx = { userName: (id) => O.userName(ctx, id) };
     const path = (id) => CD.ROW_PATH(cmpId, id);
@@ -27,7 +26,6 @@
     const headRow = h('tr', null,
       numbered ? h('th', { class: 'cmp-col-num', scope: 'col' }, '#') : null,
       cols.map((c) => h('th', { scope: 'col', class: 'cmp-col-' + c.kind }, c.label)),
-      envs.map((e) => h('th', { scope: 'col', class: 'cmp-col-status' }, e.label)),
       h('th', { class: 'cmp-col-actions', scope: 'col' }, h('span', { class: 'visually-hidden' }, 'פעולות')));
     const table = h('table', { class: 'cmp-table' }, h('thead', null, headRow), tbody);
     const empty = h('p', { class: 'cmp-table-empty muted', hidden: true });
@@ -85,16 +83,6 @@
       }
     }
 
-    function statusCell(r, env) {
-      const cur = CD.statusOf(block, r, env.id);
-      if (!o.editable || r.hidden) return h('td', { class: 'cmp-status-cell' }, h('span', { class: 'cmp-status' }, CD.statusLabel(block, cur) || '—'));
-      const opts = ((block.config && block.config.statuses) || []).filter((s) => !s.hidden || s.id === cur).map((s) => ({ id: s.id, label: s.label }));
-      const sel = C.select(opts, cur || '', (x) => commit(r.id, (now) => ({ status: Object.assign({}, now.status, { [env.id]: x }) })));
-      sel.setAttribute('aria-label', 'סטטוס ב' + env.label + ' (שורה ' + (r.num || '') + ')');
-      sel.className = 'cmp-status-select';
-      return h('td', { class: 'cmp-status-cell' }, K.focusKey(o.focus, 'status:' + r.id + ':' + env.id, sel));
-    }
-
     function rowMenu(r) {
       const items = r.hidden ? [{ label: 'שחזור', icon: 'eye', onSelect: () => setHidden(r, false) }] : [{ label: 'הסרת השורה', icon: 'trash', danger: true, onSelect: () => setHidden(r, true) }];
       return C.menu({ icon: 'more', title: 'פעולות לשורה ' + (r.num || '') }, items);
@@ -106,7 +94,6 @@
       const tr = h('tr', { class: 'cmp-row', dataset: { id: r.id } },
         numbered ? h('td', { class: 'cmp-num' }, r.hidden ? '—' : String(num)) : null,
         cols.map((c, i) => h('td', { class: 'cmp-cell cmp-col-' + c.kind }, editable ? cellEditor(r, c, i) : h('span', { class: 'cmp-cell-text' }, root.VT.listTypes.cellText(c, c.get({ cells: r.cells }), textCtx) || '—'))),
-        envs.map((e) => statusCell(r, e)),
         h('td', { class: 'cmp-actions' }, o.editable ? rowMenu(r) : null));
       tr.className = rowClass(r);
       return tr;

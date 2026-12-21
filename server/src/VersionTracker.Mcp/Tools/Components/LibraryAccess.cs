@@ -1,4 +1,4 @@
-// What the component library tools do before a change (docs/MCP_STAGE6A_PLAN.md, free-form builder round 2): read one component file through the API and refuse one that cannot be used (damaged, newer, id not matching its name), find a block as the builder shows it and refuse one of the wrong type, read the agent's field / status lists, and report the builder's problems as 'invalid'.
+// What the component library tools do before a change (docs/MCP_STAGE6A_PLAN.md, free-form builder round 2): read one component file through the API and refuse one that cannot be used (damaged, newer, id not matching its name), find a block as the builder shows it and refuse one of the wrong type, read the agent's field list, and report the builder's problems as 'invalid'.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,15 +52,6 @@ namespace VersionTracker.Mcp.Tools.Components
                 Js.Obj(("problems", new JsArray(problems.Select(p => (JsValue)Js.Obj(("code", "component"), ("message", p)))))));
         }
 
-        /// <summary>The environments file's document, or null when it does not exist yet; a damaged or newer file is a failure (never overwritten).</summary>
-        public static async Task<JsObject?> ReadEnvironmentsAsync(ToolContext ctx)
-        {
-            ReadDoc d = await DataReader.ReadAsync(ctx.Api, DataReader.EnvironmentsPath).ConfigureAwait(false);
-            if (d.State == "missing") return null;
-            if (d.State != "ok") throw new ToolFailure("failed", "The environments file is " + d.State + "; it is not changed.", Js.Obj(("file", DataReader.EnvironmentsPath), ("fileState", d.State)));
-            return d.Doc;
-        }
-
         /// <summary>The visible templates (id, name) that list the component and have not hidden it.</summary>
         public static async Task<JsArray> UsedByAsync(ToolContext ctx, string componentId)
         {
@@ -96,22 +87,6 @@ namespace VersionTracker.Mcp.Tools.Components
         private static void OptionalLabel(JsObject o, string what)
         {
             if (o.Has("label") && o.Get("label") is not JsString) throw ToolFailure.Invalid(what + " 'label' must be a string");
-        }
-
-        /// <summary>The 'statuses' argument as a list of objects {label, id?, hidden?}.</summary>
-        public static List<JsObject> StatusInput(JsArray input)
-        {
-            var list = new List<JsObject>();
-            foreach (JsValue x in input.Items)
-            {
-                if (x is not JsObject s) throw ToolFailure.Invalid("each status must be an object {label, id?, hidden?}");
-                OnlyKeys(s, "a status", "id", "label", "hidden");
-                OptionalId(s, "sts", "a status");
-                OptionalBool(s, "hidden", "a status");
-                OptionalLabel(s, "a status");
-                list.Add(s);
-            }
-            return list;
         }
 
         /// <summary>The 'fields' argument as a list of objects {label, type?, id?, wide?, hidden?, options?}; options get their new ids here (the result is cloned).</summary>

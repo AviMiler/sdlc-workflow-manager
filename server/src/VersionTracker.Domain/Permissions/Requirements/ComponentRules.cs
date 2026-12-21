@@ -52,14 +52,13 @@ namespace VersionTracker.Domain.Permissions.Requirements
             res.Need(path, new ObjectAlternative("template.edit", null));
         }
 
-        /// <summary>libraryRequirement: a save of a component file (def, block:&lt;blk&gt;) or of the environments file (env:&lt;env&gt;): components.manage, after the content check.</summary>
-        public static void LibraryRequirement(RequiredResult res, string path, ParsedPath p, JsValue? entry, JsObject fresh, string kind)
+        /// <summary>libraryRequirement: a save of a component file (def, block:&lt;blk&gt;): components.manage, after the content check.</summary>
+        public static void LibraryRequirement(RequiredResult res, string path, ParsedPath p, JsValue? entry, JsObject fresh)
         {
             JsValue? c = Js.Get(entry, "newContent");
             JsValue? stored = DocumentPaths.GetAt(fresh, path);
             bool? ok;
-            if (kind == "environments") ok = p.Kind == "env" ? ComponentShapes.EnvOk(c) : (bool?)null;
-            else if (p.Kind == "templateDef") ok = ComponentShapes.DefOk(c);
+            if (p.Kind == "templateDef") ok = ComponentShapes.DefOk(c);
             else if (p.Kind == "block") ok = ComponentShapes.BlockOk(c, stored);
             else ok = null;
             if (ok is null) { res.Refuse(path, "unknown-path"); return; }
@@ -77,8 +76,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         /// <summary>createRequirement: a new library file needs components.manage when sound (forbidden-content otherwise).</summary>
         public static void CreateRequirement(RequiredResult res, string file, JsValue? doc)
         {
-            string kind = FileKinds.Of(file);
-            bool ok = kind == "environments" ? ComponentShapes.EnvironmentsDocOk(doc) : kind == "component" && ComponentShapes.ComponentDocOk(doc, file);
+            bool ok = FileKinds.Of(file) == "component" && ComponentShapes.ComponentDocOk(doc, file);
             if (!ok) { res.Refuse(file, "forbidden-content"); return; }
             res.Need(file, new ObjectAlternative("components.manage", null));
         }

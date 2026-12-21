@@ -1,4 +1,4 @@
-// Stage-1 read tools (docs/MCP_PLAN.md §6): whoami, get_field_types, get_settings, list_users, list_templates, get_template, list_components, get_component, list_environments. All readOnly; what they show is display only, the authorizer decides writes.
+// Stage-1 read tools (docs/MCP_PLAN.md §6): whoami, get_field_types, get_settings, list_users, list_templates, get_template, list_components, get_component. All readOnly; what they show is display only, the authorizer decides writes.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -29,8 +29,7 @@ namespace VersionTracker.Mcp.Tools.Read
             new ToolSpec("list_templates", "Templates", "Templates sorted by name: id, name, description, hidden, templateRev, number of stages and fields, number of active versions created from it.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden templates")) }), true, false, TemplatesAsync),
             new ToolSpec("get_template", "Template", "One template as the builder shows it: details, rules, risk rule (value, valid, effective), components, stages and fields in order with performers, and the rev of every element (pass it to the write tools). Also lists current validation problems (warnings).", Schema.Object(new[] { ("templateId", Schema.Str("Template id (tpl_xxxxxxxx)")) }, "templateId"), true, false, TemplateAsync),
             new ToolSpec("list_components", "Components", "The component library: id, name, description, hidden, rev, number of templates listing it, and the number of blocks (field groups and tables) it defines. Unreadable files are listed with their state.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden components")) }), true, false, ComponentsAsync),
-            new ToolSpec("get_component", "Component", "One component file of the library as stored (definition and blocks: field groups and tables; get_component_definition shows it as the builder does).", Schema.Object(new[] { ("componentId", Schema.Str("Component id (cmp_xxxxxxxx)")) }, "componentId"), true, false, ComponentAsync),
-            new ToolSpec("list_environments", "Environments", "The environments of the component library (hidden ones included and marked), by order, each with its rev, and the file's rev (fileRev: pass it to move_environment). Empty when none were added yet.", NoArgs, true, false, EnvironmentsAsync)
+            new ToolSpec("get_component", "Component", "One component file of the library as stored (definition and blocks: field groups and tables; get_component_definition shows it as the builder does).", Schema.Object(new[] { ("componentId", Schema.Str("Component id (cmp_xxxxxxxx)")) }, "componentId"), true, false, ComponentAsync)
         };
 
         private static JsObject Ok(params (string, JsValue?)[] props)
@@ -202,24 +201,6 @@ namespace VersionTracker.Mcp.Tools.Read
             string id = ctx.Args.Id("componentId", "cmp");
             JsObject doc = await DataReader.ReadRequiredAsync(ctx.Api, "components/" + id + ".json", "Component " + id).ConfigureAwait(false);
             return Ok(("component", doc));
-        }
-
-        private static async Task<JsObject> EnvironmentsAsync(ToolContext ctx)
-        {
-            ReadDoc d = await DataReader.ReadAsync(ctx.Api, DataReader.EnvironmentsPath).ConfigureAwait(false);
-            if (d.State == "missing") return Ok(("environments", new JsArray()), ("fileRev", null));
-            if (d.State != "ok") throw new ToolFailure("failed", "The environments file is " + d.State + ".");
-            var envs = new List<(double Order, JsObject Row)>();
-            if (d.Doc!.Get("environments") is JsObject map)
-            {
-                foreach (string id in map.Keys)
-                {
-                    if (!IdFactory.IsId(id, "env")) continue;
-                    JsValue? el = map.Get(id);
-                    envs.Add((Js.ToNumber(Js.Get(el, "order")), Js.Obj(("id", id), ("label", Js.Get(el, "label")), ("order", Js.Get(el, "order")), ("hidden", Js.Truthy(Js.Get(el, "hidden"))), ("rev", Js.Get(el, "rev")))));
-                }
-            }
-            return Ok(("environments", new JsArray(envs.OrderBy(e => e.Order).Select(e => (JsValue)e.Row))), ("fileRev", d.Doc.Get("rev")));
         }
     }
 }

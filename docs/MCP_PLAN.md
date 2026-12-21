@@ -1,6 +1,6 @@
 # תוכנית: שרת MCP מעל שרת ה־C# (סוכן AI שפועל בשם המשתמש)
 
-סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 6ב, 7 ו־8 נבנו 2026-12-20 (130 כלים; כלי הרכיבים נבנו מחדש לבונה החופשי, 121 כלים: §26; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23, ‏§24, ‏§25 ו־§26). כל שלבי התוכנית נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
+סטטוס: **אושר בידי בעל המוצר 2026-12-20, כולל ההמלצות ב־§14 ("תבנה את הכל"). שלבים 1א, 1ב, 2, 3, 4, 4ב, 5, 6א, 6ב, 7 ו־8 נבנו 2026-12-20 (130 כלים; כלי הרכיבים נבנו מחדש לבונה החופשי: §26; כלי הסביבות והסטטוסים הוסרו 2026-12-21, 115 כלים: §27; SPEC §5.15; מה שונה מהתוכנית: §15, ‏§16, ‏§17, ‏§18, ‏§19, ‏§20, ‏§21, ‏§22, ‏§23, ‏§24, ‏§25, ‏§26 ו־§27). כל שלבי התוכנית נבנו (בעל המוצר ויתר על אישור תוכנית מפורטת לכל שלב; לכל שלב `MCP_STAGE<N>_PLAN.md` משלו, לפי ההמלצות ב־docs/MCP_STAGE5_PLAN.md §6).**
 
 ## 1. החלטות בעל המוצר (2026-12-20)
 
@@ -108,7 +108,7 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 | `get_archived_version` | `path` | כמו `get_version`, לפי תמונת המצב של הרכיבים |
 | `list_components` | `includeHidden?` | רכיבי הספרייה: מזהה, שם, סוג, תיאור, מספר תבניות, חלקים או שדות נוספים |
 | `get_component` | `componentId` | הגדרת הרכיב המלאה |
-| `list_environments` | — | הסביבות (כולל מוסתרות, מסומנות) |
+| `list_environments` | — | הוסר 2026-12-21 (§27) |
 
 מסך "הרשאות" לא נחשף, כי ניהול הרשאות לא נעשה דרך הסוכן (החלטה 10, ‏§14 ה).
 
@@ -461,3 +461,10 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 - **הקוד:** בדומיין `Components/ComponentBlocks` ו־`ComponentData` (העתק מ־`componentBlocks.js` ו־`componentData.js`) במקום `ComponentForm`, ‏`ComponentCatalog`, ‏`PlanRecords`, ‏`PlanCopy`, ‏`FormData`. ב־MCP: `ComponentBlockTools`, ‏`ComponentBlockListTools`, ‏`ComponentValueTools`, ‏`ComponentRowTools`.
 - **בדיקות:** parity חדש (`componentCases.js` 205 מקרים, ‏`versionComponentCases.js` 669), קובצי golden חדשים שנבדקים בדף (`tests/mcpComponents.test.js`, ‏`tests/mcpVersionComponents.test.js`), 14 בדיקות MCP שדולגו הופעלו, ו־`tests/smoke/mcpSmoke.js` (121 כלים).
 - **לא נבדק:** לקוח MCP אמיתי ופתיחה בדפדפן אצל בעל המוצר.
+
+## 27. הסרת הסביבות והסטטוסים הפשוטים (2026-12-21)
+
+בבקשת בעל המוצר הוסרו מכל המערכת רשימת הסביבות הקבועה (`components/environments.json`) ועמודות הסטטוס בטבלאות הרכיבים (SPEC §5.13). מי שצריך סביבות מוסיף עמודה או שדה מסוג בחירה.
+- **כלים שהוסרו (6):** `list_environments`, ‏`add_environment`, ‏`update_environment`, ‏`set_environment_hidden`, ‏`move_environment`, ‏`set_component_statuses`. נשארו 115 כלים (6א: 12, ‏6ב: 8).
+- **שינויי צורה:** `add_component_block` בלי `statuses`; `update_version_component_row` בלי `status`; `get_component_definition` ו־`get_version_component` בלי סטטוסים וסביבות; `get_component_block_types` בלי המגבלה `statusesPerTable`; `componentSnapshot` הוא בדיוק `{at, components}`.
+- **בלי תאימות לאחור:** המערכת עוד לא רצה בייצור, ולכן אין טיפול בקבצים או שורות בצורה הישנה: המאשר דוחה `status` בשורה, `statuses` בטבלה ו־`environments` בתמונת המצב.

@@ -11,15 +11,14 @@
   const newState = () => ({ showHidden: false });
 
   /**
-   * @param {{cmpId:string, def:Object, envs:Object[], session:Object, ctx:Object, editable:boolean, why:string, state:{showHidden:boolean}, onChange:()=>void, isStale?:(path:string)=>boolean,
-   *   fullScreen?:{get:()=>boolean, set:(on:boolean)=>void}|null, onRemove?:(()=>void)|null, onOpenLibrary?:(()=>void)|null, onEditComponent?:(()=>void)|null, preview?:boolean}} o
-   *   envs: every environment (hidden ones are left out here); editable: the user may edit now; why: the line shown when the tab is read-only for a reason the user should know ('' for none);
-   *   onRemove: "הסרת הרכיב מהגירסה" (null when the user may not); onOpenLibrary / onEditComponent: links to the library and to this component's editor (components.manage holders, null otherwise); preview: the builder's preview (no tools)
+   * @param {{cmpId:string, def:Object, session:Object, ctx:Object, editable:boolean, why:string, state:{showHidden:boolean}, onChange:()=>void, isStale?:(path:string)=>boolean,
+   *   fullScreen?:{get:()=>boolean, set:(on:boolean)=>void}|null, onRemove?:(()=>void)|null, onEditComponent?:(()=>void)|null, preview?:boolean}} o
+   *   editable: the user may edit now; why: the line shown when the tab is read-only for a reason the user should know ('' for none);
+   *   onRemove: "הסרת הרכיב מהגירסה" (null when the user may not); onEditComponent: a link to this component's editor (components.manage holders, null otherwise); preview: the builder's preview (no tools)
    * @returns {{el:HTMLElement, update:()=>void}}
    */
   function create(o) {
     const { cmpId, def, session, ctx, state } = o;
-    const envs = CL.visibleEnvironments(o.envs);
     const blocks = CL.visibleBlocks(def);
     const focus = { nodes: {} };
     const isStale = o.isStale || (() => false);
@@ -78,15 +77,11 @@
     const tables = [];
     const blockEls = blocks.map((b) => {
       if (b.type === 'fields') return fieldsBlock(b);
-      const t = root.VT.ui.componentTable.create({ cmpId, block: b, envs, session, ctx, editable: o.editable, showHidden: () => state.showHidden, onChange: o.onChange, isStale, focus });
+      const t = root.VT.ui.componentTable.create({ cmpId, block: b, session, ctx, editable: o.editable, showHidden: () => state.showHidden, onChange: o.onChange, isStale, focus });
       tables.push(t);
       return t.el;
     });
 
-    const needsEnvs = !envs.length && blocks.some((b) => b.type === 'table' && CB.hasStatus(b));
-    const noEnvs = needsEnvs ? h('div', { class: 'cmp-callout', role: 'note' }, C.icon('info'),
-      h('div', null, h('strong', null, 'עדיין לא הוגדרו סביבות'), h('div', { class: 'muted' }, 'עמודות הסטטוס יופיעו אחרי שיוגדרו סביבות בספריית הרכיבים.')),
-      o.onOpenLibrary ? h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: o.onOpenLibrary }, 'לספריית הרכיבים') : null) : null;
     const noBlocks = blocks.length ? null : C.emptyState({
       icon: 'components', title: 'ברכיב עדיין אין תוכן', text: 'השדות והטבלאות מוגדרים בספריית הרכיבים, ומשם הם מופיעים בכל הגירסאות.',
       action: o.onEditComponent ? h('button', { type: 'button', class: 'btn btn-secondary', onClick: o.onEditComponent }, 'עריכת הרכיב') : null
@@ -97,7 +92,7 @@
       h('div', { class: 'cmp-tab-head' },
         h('div', { class: 'cmp-tab-title-row' }, h('div', { class: 'cmp-tab-titles' }, h('h3', { class: 'cmp-tab-name' }, def.name || 'רכיב'), def.description ? h('p', { class: 'cmp-tab-desc muted' }, def.description) : null), tools),
         o.why ? h('div', { class: 'cmp-tab-readonly', role: 'note' }, C.icon('info'), h('span', null, o.why)) : null),
-      h('div', { class: 'cmp-tab-body' }, skipped, noEnvs, noBlocks, blockEls));
+      h('div', { class: 'cmp-tab-body' }, skipped, noBlocks, blockEls));
 
     function update() {
       if (fullBtn) {

@@ -173,7 +173,7 @@ namespace VersionTracker.Mcp.Tools.Read
                 }
             }
             JsObject view = VersionView.Build(doc, world, ctx.Now(), Js.Obj(("path", path)), library, true);
-            if (snap is JsObject s) view.Set("snapshot", Js.Obj(("at", s.Get("at") ?? JsNull.Instance), ("environments", VersionView.Slim(s.Get("environments")) ?? new JsArray())));
+            if (snap is JsObject s) view.Set("snapshot", Js.Obj(("at", s.Get("at") ?? JsNull.Instance)));
             return Ok(("version", view));
         }
     }

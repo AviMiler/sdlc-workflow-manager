@@ -17,17 +17,7 @@
       }
     ],
     "addable": [],
-    "suggestion": null,
-    "environments": [
-      {
-        "id": "env_szbb8lg0",
-        "label": "בדיקות"
-      },
-      {
-        "id": "env_uq2v2z08",
-        "label": "ייצור"
-      }
-    ]
+    "suggestion": null
   },
   "component": {
     "status": "ok",
@@ -38,25 +28,15 @@
       "description": "",
       "entryRev": 1,
       "locked": false,
-      "environments": [
-        {
-          "id": "env_szbb8lg0",
-          "label": "בדיקות"
-        },
-        {
-          "id": "env_uq2v2z08",
-          "label": "ייצור"
-        }
-      ],
       "blocks": [
         {
-          "id": "blk_urcepgwo",
+          "id": "blk_szbb8lg0",
           "type": "fields",
           "title": "פרטים",
           "layout": 2,
           "fields": [
             {
-              "id": "fld_x0kso00i",
+              "id": "fld_60vklslv",
               "label": "מספר build",
               "type": "text",
               "typeLabel": "טקסט",
@@ -76,18 +56,18 @@
               }
             },
             {
-              "id": "fld_al6ndycc",
+              "id": "fld_d9s7j8il",
               "label": "שלב",
               "type": "select",
               "typeLabel": "בחירה",
               "wide": false,
               "options": [
                 {
-                  "id": "opt_60vklslv",
+                  "id": "opt_uq2v2z08",
                   "label": "פיתוח"
                 },
                 {
-                  "id": "opt_d9s7j8il",
+                  "id": "opt_urcepgwo",
                   "label": "בדיקות"
                 }
               ],
@@ -101,12 +81,12 @@
                 "at": "2026-12-20T09:00:00.000Z",
                 "note": "",
                 "data": {
-                  "selected": "opt_d9s7j8il"
+                  "selected": "opt_urcepgwo"
                 }
               }
             },
             {
-              "id": "fld_3m58qvf1",
+              "id": "fld_x0kso00i",
               "label": "שרתים",
               "type": "number",
               "typeLabel": "מספר",
@@ -126,7 +106,7 @@
               }
             },
             {
-              "id": "fld_57it7tol",
+              "id": "fld_al6ndycc",
               "label": "אושר",
               "type": "checkbox",
               "typeLabel": "תיבת סימון",
@@ -146,7 +126,7 @@
               }
             },
             {
-              "id": "fld_9rhov306",
+              "id": "fld_3m58qvf1",
               "label": "נוהל",
               "type": "link",
               "typeLabel": "קישור",
@@ -169,70 +149,55 @@
           ]
         },
         {
-          "id": "blk_zd9zmyie",
+          "id": "blk_57it7tol",
           "type": "table",
           "title": "שלבים",
           "numbered": true,
           "columns": [
             {
-              "id": "col_xf3x39v1",
+              "id": "col_9rhov306",
               "label": "שם",
               "kind": "text",
               "options": null
             },
             {
-              "id": "col_ljmhh7bh",
+              "id": "col_zd9zmyie",
               "label": "כמות",
               "kind": "number",
               "options": null
             },
             {
-              "id": "col_xkemhnhz",
+              "id": "col_xf3x39v1",
               "label": "סוג",
               "kind": "select",
               "options": [
                 {
-                  "id": "opt_mz9clfe7",
+                  "id": "opt_ljmhh7bh",
                   "label": "ידני"
                 },
                 {
-                  "id": "opt_p4wrpriz",
+                  "id": "opt_xkemhnhz",
                   "label": "אוטומטי"
                 }
               ]
             },
             {
-              "id": "col_wf3bhior",
+              "id": "col_mz9clfe7",
               "label": "קישור",
               "kind": "link",
               "options": null
             },
             {
-              "id": "col_2s21kvx9",
+              "id": "col_p4wrpriz",
               "label": "אחראי",
               "kind": "person",
               "options": null
             }
           ],
-          "statuses": [
-            {
-              "id": "sts_x4a3zif5",
-              "label": "לא בוצע",
-              "hidden": false,
-              "isDefault": true
-            },
-            {
-              "id": "sts_5fsdajr6",
-              "label": "בוצע",
-              "hidden": false,
-              "isDefault": false
-            }
-          ],
-          "hasStatus": true,
           "visibleRows": 2,
           "rows": [
             {
-              "id": "rec_0x62qbgj",
+              "id": "rec_5fsdajr6",
               "number": 1,
               "rev": 2,
               "by": {
@@ -243,30 +208,18 @@
               "hidden": false,
               "order": 10,
               "cells": {
-                "col_xf3x39v1": "התקנת שרת",
-                "col_ljmhh7bh": 3,
-                "col_xkemhnhz": "opt_mz9clfe7",
-                "col_wf3bhior": {
+                "col_9rhov306": "התקנת שרת",
+                "col_zd9zmyie": 3,
+                "col_xf3x39v1": "opt_ljmhh7bh",
+                "col_mz9clfe7": {
                   "url": "https://wiki.example/install",
                   "label": "נוהל"
                 },
-                "col_2s21kvx9": "usr_dana0001"
-              },
-              "status": {
-                "env_szbb8lg0": {
-                  "id": "sts_x4a3zif5",
-                  "label": "לא בוצע",
-                  "stored": false
-                },
-                "env_uq2v2z08": {
-                  "id": "sts_5fsdajr6",
-                  "label": "בוצע",
-                  "stored": true
-                }
+                "col_p4wrpriz": "usr_dana0001"
               }
             },
             {
-              "id": "rec_0wz55vpr",
+              "id": "rec_2eq1k5h4",
               "number": null,
               "rev": 2,
               "by": {
@@ -277,23 +230,11 @@
               "hidden": true,
               "order": 20,
               "cells": {
-                "col_xf3x39v1": "גיבוי"
-              },
-              "status": {
-                "env_szbb8lg0": {
-                  "id": "sts_x4a3zif5",
-                  "label": "לא בוצע",
-                  "stored": false
-                },
-                "env_uq2v2z08": {
-                  "id": "sts_x4a3zif5",
-                  "label": "לא בוצע",
-                  "stored": false
-                }
+                "col_9rhov306": "גיבוי"
               }
             },
             {
-              "id": "rec_n6th8lss",
+              "id": "rec_aiatdcnt",
               "number": 2,
               "rev": 1,
               "by": {
@@ -304,48 +245,34 @@
               "hidden": false,
               "order": 30,
               "cells": {
-                "col_xf3x39v1": "פריסה לייצור"
-              },
-              "status": {
-                "env_szbb8lg0": {
-                  "id": "sts_x4a3zif5",
-                  "label": "לא בוצע",
-                  "stored": false
-                },
-                "env_uq2v2z08": {
-                  "id": "sts_5fsdajr6",
-                  "label": "בוצע",
-                  "stored": true
-                }
+                "col_9rhov306": "פריסה לייצור"
               }
             }
           ]
         },
         {
-          "id": "blk_2eq1k5h4",
+          "id": "blk_wf3bhior",
           "type": "table",
           "title": "בדיקות",
           "numbered": false,
           "columns": [
             {
-              "id": "col_aiatdcnt",
+              "id": "col_2s21kvx9",
               "label": "בדיקה",
               "kind": "text",
               "options": null
             },
             {
-              "id": "col_7mukgezd",
+              "id": "col_x4a3zif5",
               "label": "עבר",
               "kind": "bool",
               "options": null
             }
           ],
-          "statuses": [],
-          "hasStatus": false,
           "visibleRows": 1,
           "rows": [
             {
-              "id": "rec_ry5np6po",
+              "id": "rec_7mukgezd",
               "number": 1,
               "rev": 1,
               "by": {
@@ -356,8 +283,8 @@
               "hidden": false,
               "order": 10,
               "cells": {
-                "col_aiatdcnt": "כניסה למערכת",
-                "col_7mukgezd": true
+                "col_2s21kvx9": "כניסה למערכת",
+                "col_x4a3zif5": true
               }
             }
           ]

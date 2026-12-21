@@ -1,4 +1,4 @@
-// The component library index as a version reads it (port of fromEntries, definitions, entryOf, visibleBlocks and visibleEnvironments in js/model/componentLibrary.js): every component file of a components/ listing as ok (with its normalized definition), damaged or newer, and the environments.
+// The component library index as a version reads it (port of fromEntries, definitions, entryOf and visibleBlocks in js/model/componentLibrary.js): every component file of a components/ listing as ok (with its normalized definition), damaged or newer.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,21 +14,17 @@ namespace VersionTracker.Domain.Components
     /// <summary>A file of a components/ listing: its name, read state and document.</summary>
     public sealed record LibraryFile(string File, string State, JsObject? Doc);
 
-    /// <summary>The library: components by id and every environment (hidden ones too), sorted.</summary>
+    /// <summary>The library: components by id.</summary>
     public sealed class ComponentIndex
     {
         /// <summary>Creates the index.</summary>
-        public ComponentIndex(Dictionary<string, LibraryEntry> components, JsArray environments)
+        public ComponentIndex(Dictionary<string, LibraryEntry> components)
         {
             Components = components;
-            Environments = environments;
         }
 
         /// <summary>Components by id.</summary>
         public Dictionary<string, LibraryEntry> Components { get; }
-
-        /// <summary>Every environment as {id, label, order, hidden}.</summary>
-        public JsArray Environments { get; }
     }
 
     /// <summary>Same behaviour as the index half of js/model/componentLibrary.js.</summary>
@@ -40,14 +36,8 @@ namespace VersionTracker.Domain.Components
         public static ComponentIndex FromEntries(IEnumerable<LibraryFile> files)
         {
             var components = new Dictionary<string, LibraryEntry>(StringComparer.Ordinal);
-            JsArray environments = new JsArray();
             foreach (LibraryFile e in files)
             {
-                if (e.File == ComponentLibrary.EnvFile)
-                {
-                    if (e.State == "ok") environments = ComponentLibrary.EnvironmentsOf(e.Doc);
-                    continue;
-                }
                 if (!IsComponentFile(e.File)) continue;
                 string id = e.File.Substring(0, e.File.Length - 5);
                 if (e.State == "newer")
@@ -58,7 +48,7 @@ namespace VersionTracker.Domain.Components
                 JsObject? def = e.State == "ok" && e.Doc is not null && Js.StrictEquals(e.Doc.Get("id"), new JsString(id)) ? ComponentLibrary.Normalize(e.Doc) : null;
                 components[id] = def is null ? new LibraryEntry("damaged", null, "") : new LibraryEntry("ok", def, Js.AsString(def.Get("name")) ?? "");
             }
-            return new ComponentIndex(components, environments);
+            return new ComponentIndex(components);
         }
 
         /// <summary>entryOf: the entry of a component id, or null.</summary>
@@ -83,8 +73,5 @@ namespace VersionTracker.Domain.Components
 
         /// <summary>visibleBlocks: a definition's visible blocks in order.</summary>
         public static List<JsObject> VisibleBlocks(JsObject def) => ((JsArray)def.Get("blocks")!).Items.OfType<JsObject>().Where(b => !Js.Truthy(b.Get("hidden"))).ToList();
-
-        /// <summary>visibleEnvironments: the visible environments in order.</summary>
-        public static List<JsObject> VisibleEnvironments(JsArray? environments) => (environments?.Items ?? Enumerable.Empty<JsValue>()).OfType<JsObject>().Where(e => !Js.Truthy(e.Get("hidden"))).ToList();
     }
 }

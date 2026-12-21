@@ -15,7 +15,7 @@ const el = (c) => E.newElement(c, DANA, T0);
 
 function componentDoc() {
   const doc = CL.newComponent({ name: 'טופס עלייה', description: 'ד' }, DANA, T0, seq());
-  doc.blocks.blk_tbl00001 = el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: 'col_text0001', label: 'פעולה', kind: 'text' }, { id: 'col_bool0001', label: 'נבדק', kind: 'bool', hidden: true }], numbered: true, statuses: [{ id: 'sts_todo0001', label: 'לא בוצע', hidden: true }, { id: 'sts_done0001', label: 'בוצע' }] } });
+  doc.blocks.blk_tbl00001 = el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: 'col_text0001', label: 'פעולה', kind: 'text' }, { id: 'col_bool0001', label: 'נבדק', kind: 'bool', hidden: true }], numbered: true } });
   doc.blocks.blk_fld00001 = el({ type: 'fields', title: '', order: 10, hidden: false, config: { layout: 2, fields: [{ id: 'fld_text0001', label: 'build', type: 'text' }, { id: 'fld_chk00001', label: 'נבדק', type: 'checkbox', hidden: true }] } });
   doc.blocks.blk_old00001 = el({ type: 'heading', title: 'x', order: 5, hidden: false, config: {} });
   return doc;
@@ -30,7 +30,7 @@ test('a new component is empty (no kind, no blocks); a new block is empty and go
   const n = CL.newBlock(full, 'fields', seq());
   assert.ok(/^blk_[a-z0-9]{8}$/.test(n.id));
   assert.deepStrictEqual(n.content, { type: 'fields', title: '', order: 30, hidden: false, config: { layout: 1, fields: [] } });
-  assert.deepStrictEqual(CB.newBlockContent('table', 10).config, { columns: [], numbered: false, statuses: [] });
+  assert.deepStrictEqual(CB.newBlockContent('table', 10).config, { columns: [], numbered: false });
   assert.throws(() => CB.newBlockContent('heading', 10), /Unknown block type/);
   const def = CL.normalize(full);
   assert.deepStrictEqual(def.blocks.map((b) => b.id), ['blk_fld00001', 'blk_tbl00001'], 'by order; the unknown "heading" block is left out');
@@ -56,12 +56,12 @@ test('cloning keeps the blocks (new block ids, same parts) under "(עותק)"; t
   assert.deepStrictEqual(lib.components.cmp_new00001, { state: 'newer', name: 'חדש' });
 });
 
-test('block problems: names of visible fields, columns and statuses; a select needs a visible option; hidden parts are not checked', () => {
+test('block problems: names of visible fields and columns; a select needs a visible option; hidden parts are not checked', () => {
   assert.deepStrictEqual(CB.blockProblems({ type: 'fields', config: { fields: [{ id: 'fld_a', label: ' ', type: 'text' }, { id: 'fld_b', label: 'ב', type: 'select', options: [{ id: 'opt_a', label: 'x', hidden: true }] }, { id: 'fld_c', label: '', type: 'text', hidden: true }] } }),
     ['לכל שדה חייב להיות שם', 'בשדה הבחירה "ב" יש להגדיר לפחות אפשרות אחת']);
-  assert.deepStrictEqual(CB.blockProblems({ type: 'table', config: { columns: [{ id: 'col_a', label: '', kind: 'text' }, { id: 'col_b', label: 'ב', kind: 'select', options: [] }], statuses: [{ id: 'sts_a', label: '' }] } }),
-    ['לכל עמודה חייב להיות שם', 'בעמודת הבחירה "ב" יש להגדיר לפחות אפשרות אחת', 'לכל סטטוס חייב להיות שם']);
-  assert.deepStrictEqual(CB.blockProblems({ type: 'table', config: { columns: [], numbered: false, statuses: [] } }), []);
+  assert.deepStrictEqual(CB.blockProblems({ type: 'table', config: { columns: [{ id: 'col_a', label: '', kind: 'text' }, { id: 'col_b', label: 'ב', kind: 'select', options: [] }] } }),
+    ['לכל עמודה חייב להיות שם', 'בעמודת הבחירה "ב" יש להגדיר לפחות אפשרות אחת']);
+  assert.deepStrictEqual(CB.blockProblems({ type: 'table', config: { columns: [], numbered: false } }), []);
   const f = CB.newField('textarea', 'הערות', seq());
   assert.deepStrictEqual(Object.assign({}, f, { id: 'x' }), { id: 'x', label: 'הערות', type: 'textarea', wide: true });
   assert.deepStrictEqual(CB.newField('select', 'ב', seq()).options, []);
@@ -76,24 +76,20 @@ test('a field as a field item: the checkbox edits through the "task" type, a sel
   assert.ok(CB.COLUMN_KINDS.some((k) => k.id === 'bool'));
 });
 
-test('rows of a table: in order, per table, numbered without hidden ones; a new row goes last; a status falls back to the first visible one', () => {
+test('rows of a table: in order, per table, numbered without hidden ones; a new row goes last and has no status', () => {
   const doc = { componentData: { cmp_a: { records: {
-    rec_aaaaaaa1: el({ blockId: 'blk_tbl00001', cells: {}, status: {}, order: 20, hidden: false }),
-    rec_aaaaaaa2: el({ blockId: 'blk_tbl00001', cells: {}, status: { env_a: 'sts_todo0001' }, order: 10, hidden: false }),
-    rec_aaaaaaa3: el({ blockId: 'blk_tbl00001', cells: {}, status: {}, order: 15, hidden: true }),
-    rec_aaaaaaa4: el({ blockId: 'blk_other001', cells: {}, status: {}, order: 1, hidden: false }),
+    rec_aaaaaaa1: el({ blockId: 'blk_tbl00001', cells: {}, order: 20, hidden: false }),
+    rec_aaaaaaa2: el({ blockId: 'blk_tbl00001', cells: {}, order: 10, hidden: false }),
+    rec_aaaaaaa3: el({ blockId: 'blk_tbl00001', cells: {}, order: 15, hidden: true }),
+    rec_aaaaaaa4: el({ blockId: 'blk_other001', cells: {}, order: 1, hidden: false }),
     rec_broken01: { blockId: 'nope' }
   }, fields: { fld_text0001: el({ data: { text: '1.2' } }) } } } };
   assert.deepStrictEqual(CD.rows(doc, 'cmp_a', 'blk_tbl00001').map((r) => r.id), ['rec_aaaaaaa2', 'rec_aaaaaaa1']);
   const all = CD.rows(doc, 'cmp_a', 'blk_tbl00001', { includeHidden: true });
   assert.deepStrictEqual(CD.numbers(all), { rec_aaaaaaa2: 1, rec_aaaaaaa1: 2 });
   assert.strictEqual(CD.skippedCount(doc, 'cmp_a'), 1);
-  assert.deepStrictEqual(CD.newRow(doc, 'cmp_a', 'blk_tbl00001', seq()).content, { blockId: 'blk_tbl00001', cells: {}, status: {}, order: 30, hidden: false });
-  const table = CL.normalize(componentDoc()).blocks.find((b) => b.type === 'table');
-  assert.strictEqual(CD.statusOf(table, all[0], 'env_a'), 'sts_todo0001', 'a stored (even hidden) status is kept');
-  assert.strictEqual(CD.statusOf(table, all[1], 'env_a'), 'sts_done0001', 'else the first visible status');
-  assert.strictEqual(CD.statusLabel(table, 'sts_done0001'), 'בוצע');
-  assert.strictEqual(CD.statusOf({ config: { statuses: [] } }, all[1], 'env_a'), null);
+  assert.deepStrictEqual(CD.newRow(doc, 'cmp_a', 'blk_tbl00001', seq()).content, { blockId: 'blk_tbl00001', cells: {}, order: 30, hidden: false });
+  assert.strictEqual(CD.statusOf, undefined);
   assert.deepStrictEqual(CD.valueOf(doc, 'cmp_a', 'fld_text0001'), { text: '1.2' });
   assert.deepStrictEqual(CD.valueOf(doc, 'cmp_a', 'fld_none0001'), {});
   assert.strictEqual(CD.ROW_PATH('cmp_a', 'rec_b'), 'cmp:cmp_a.rec:rec_b');
@@ -113,13 +109,14 @@ test('the version list: tabs, what "+" offers (the template first) and the sugge
 
 test('the archive snapshot keeps the definitions with their blocks and is read back first', () => {
   const a = componentDoc();
-  const lib = CL.fromEntries([{ file: a.id + '.json', state: 'ok', doc: a }, { file: CL.ENV_FILE, state: 'ok', doc: { environments: { env_test0001: { label: 'בדיקות', order: 10 } } } }]);
+  const lib = CL.fromEntries([{ file: a.id + '.json', state: 'ok', doc: a }, { file: 'environments.json', state: 'ok', doc: { environments: {} } }]);
+  assert.deepStrictEqual(Object.keys(lib), ['components'], 'no environments in the library index');
   const snap = CL.snapshotOf([a.id], lib, T0);
   assert.deepStrictEqual(Object.keys(snap.components), [a.id]);
   assert.strictEqual(snap.components[a.id].blocks.length, 2);
-  const shown = CL.withSnapshot(snap, { components: {}, environments: [] });
+  assert.deepStrictEqual(Object.keys(snap).sort(), ['at', 'components']);
+  const shown = CL.withSnapshot(snap, { components: {} });
   assert.strictEqual(shown.snapshot, true);
   assert.strictEqual(shown.components[a.id].state, 'ok');
-  assert.deepStrictEqual(shown.environments.map((e) => e.id), ['env_test0001']);
-  assert.strictEqual(CL.withSnapshot({ components: { [a.id]: { name: 'x' } }, environments: [] }, { components: {}, environments: [] }).components[a.id], undefined, 'a snapshot entry without blocks is not used');
+  assert.strictEqual(CL.withSnapshot({ components: { [a.id]: { name: 'x' } } }, { components: {} }).components[a.id], undefined, 'a snapshot entry without blocks is not used');
 });

@@ -76,7 +76,7 @@ namespace VersionTracker.Mcp.Tests
             doc.Set("meta", Meta("ישנה", number, "2026-01-01", "released"));
             ((JsObject)((JsObject)doc.Get("meta")!).Get("status")!).Set("at", at);
             doc.Set("components", Js.Obj(("cmp_aaaa0001", El(Js.Obj(("order", 10), ("hidden", false))))));
-            doc.Set("componentSnapshot", Js.Obj(("at", at), ("environments", Arr(Js.Obj(("id", "env_aaaa0001"), ("label", "Prod")))),
+            doc.Set("componentSnapshot", Js.Obj(("at", at),
                 ("components", Js.Obj(("cmp_aaaa0001", Js.Obj(("id", "cmp_aaaa0001"), ("name", "תוכנית"), ("description", ""), ("hidden", false), ("blocks", new JsArray())))))));
             return doc;
         }
@@ -202,7 +202,7 @@ namespace VersionTracker.Mcp.Tests
             JsObject cmp = (JsObject)((JsArray)v.Get("components")!)[0];
             Assert.Equal("snapshot", Js.AsString(cmp.Get("source")));
             Assert.Equal("תוכנית", Js.AsString(cmp.Get("name")));
-            Assert.Equal(1.0, Js.ToNumber(Js.Get(Js.Get(v.Get("snapshot"), "environments"), "length")));
+            Assert.Equal("2026-01-15T10:00:00.000Z", Js.AsString(Js.Get(v.Get("snapshot"), "at")));
             await h.FailAsync("get_archived_version", Js.Obj(("path", "versions/" + V1)), "invalid");
             await h.FailAsync("get_archived_version", Js.Obj(("path", "archive/2026/none.json")), "not-found");
         }

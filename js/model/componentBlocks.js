@@ -1,4 +1,4 @@
-// Component blocks (SPEC 5.13, pure): what a free-form component is built from. A block is a group of fields (1, 2 or 3 columns; a field takes one column or the full row) or a simple table (user-defined columns, optional row numbers, optional simple statuses with a status column per visible environment). Block and field types, their Hebrew labels, new blocks / fields / columns / statuses, the problems that block saving, and a field as a field item for the field-type engine.
+// Component blocks (SPEC 5.13, pure): what a free-form component is built from. A block is a group of fields (1, 2 or 3 columns; a field takes one column or the full row) or a simple table (user-defined columns, optional row numbers). Block and field types, their Hebrew labels, new blocks / fields / columns, the problems that block saving, and a field as a field item for the field-type engine.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -9,7 +9,7 @@
   /** @type {{id:string, label:string, description:string, icon:string}[]} the block types, in picker order */
   const BLOCK_TYPES = [
     { id: 'fields', label: 'קבוצת שדות', description: 'שדות למילוי בגירסה: טקסט, מספר, תאריך, משתמש, בחירה, קישור ותיבת סימון.', icon: 'info' },
-    { id: 'table', label: 'טבלה', description: 'טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה. אפשר להוסיף סטטוס לכל סביבה.', icon: 'flow' }
+    { id: 'table', label: 'טבלה', description: 'טבלה עם עמודות שאתם מגדירים, ושורות שמוסיפים בגירסה.', icon: 'flow' }
   ];
   /** @type {{id:string, label:string, renderAs:string}[]} the field types of a field group (renderAs = the field-type engine's type that edits it) */
   const FIELD_TYPES = [
@@ -49,7 +49,7 @@
    */
   function newBlockContent(type, order) {
     if (!isBlockType(type)) throw new Error('Unknown block type: ' + type);
-    const config = type === 'fields' ? { layout: 1, fields: [] } : { columns: [], numbered: false, statuses: [] };
+    const config = type === 'fields' ? { layout: 1, fields: [] } : { columns: [], numbered: false };
     return { type, title: '', order, hidden: false, config };
   }
 
@@ -70,18 +70,11 @@
     return L.newColumn(kind);
   }
 
-  /** @param {string} label @param {()=>number} [rng] @returns {{id:string, label:string}} a new table status */
-  const newStatus = (label, rng) => ({ id: IDS.newId('sts', rng), label: String(label || '').trim() });
-
   const visible = (list) => (list || []).filter((x) => !x.hidden);
   /** @param {Object} block @returns {Object[]} the visible fields of a field group */
   const visibleFields = (block) => visible(block.config && block.config.fields);
   /** @param {Object} block @returns {Object[]} the visible columns of a table */
   const visibleColumns = (block) => visible(block.config && block.config.columns);
-  /** @param {Object} block @returns {Object[]} the visible statuses of a table (none = the table has no status columns) */
-  const visibleStatuses = (block) => visible(block.config && block.config.statuses);
-  /** @param {Object} block @returns {boolean} the table has status columns (at least one visible status) */
-  const hasStatus = (block) => visibleStatuses(block).length > 0;
 
   const optionsMissing = (options) => !visible(options).some((o) => nonBlank(o.label));
 
@@ -101,7 +94,6 @@
         if (!nonBlank(col.label)) out.push('לכל עמודה חייב להיות שם');
         else if (col.kind === 'select' && optionsMissing(col.options)) out.push('בעמודת הבחירה "' + col.label.trim() + '" יש להגדיר לפחות אפשרות אחת');
       });
-      if (visible(c.statuses).some((s) => !nonBlank(s.label))) out.push('לכל סטטוס חייב להיות שם');
     } else out.push('סוג בלוק לא מוכר');
     return out.filter((x, i, all) => all.indexOf(x) === i);
   }
@@ -123,8 +115,8 @@
   const tableColumns = (block) => L.columnsFor('list_table', { columns: visibleColumns(block) });
 
   const api = {
-    BLOCK_TYPES, FIELD_TYPES, COLUMN_KINDS, LAYOUTS, isBlockType, blockLabel, isFieldType, fieldLabel, columnLabel, newBlockContent, nextBlockOrder, newField, newColumn, newStatus,
-    visibleFields, visibleColumns, visibleStatuses, hasStatus, blockProblems, fieldItem, tableColumns
+    BLOCK_TYPES, FIELD_TYPES, COLUMN_KINDS, LAYOUTS, isBlockType, blockLabel, isFieldType, fieldLabel, columnLabel, newBlockContent, nextBlockOrder, newField, newColumn,
+    visibleFields, visibleColumns, blockProblems, fieldItem, tableColumns
   };
   const VT = (root.VT = root.VT || {});
   VT.componentBlocks = api;

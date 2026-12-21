@@ -1,4 +1,4 @@
-// The component library model (port of js/model/componentLibrary.js: normalize, environmentsOf, nextOrder, newComponent, cloneComponent, newBlock, newEnvironment, newEnvironmentsDoc, templateUseCount): the read form of a component file (def and blocks: field groups and tables) and of the environments file, and the new documents and parts the library screen writes.
+// The component library model (port of js/model/componentLibrary.js: normalize, nextOrder, newComponent, cloneComponent, newBlock, templateUseCount): the read form of a component file (def and blocks: field groups and tables), and the new documents and parts the library screen writes.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,12 +16,6 @@ namespace VersionTracker.Domain.Components
     {
         /// <summary>The library folder.</summary>
         public const string Dir = "components";
-
-        /// <summary>The environments file, inside the library folder.</summary>
-        public const string EnvFile = "environments.json";
-
-        /// <summary>The environments file's path.</summary>
-        public const string EnvPath = Dir + "/" + EnvFile;
 
         /// <summary>pathOf: the file of a component.</summary>
         public static string PathOf(string id) => Dir + "/" + id + ".json";
@@ -62,18 +56,6 @@ namespace VersionTracker.Domain.Components
             return Js.Obj(("id", id), ("name", Str(def.Get("name"))), ("description", Str(def.Get("description"))), ("hidden", Js.StrictEquals(def.Get("hidden"), JsBoolean.True)), ("blocks", sorted));
         }
 
-        /// <summary>environmentsOf: every environment of components/environments.json (hidden ones too) as {id, label, order, hidden}, sorted by order, creation time, id; damaged entries skipped.</summary>
-        public static JsArray EnvironmentsOf(JsValue? doc)
-        {
-            JsObject map = doc is JsObject d && d.Get("environments") is JsObject m ? m : new JsObject();
-            JsArray sorted = Sorted(map.Keys.Where(k => IdFactory.IsId(k, "env") && map.Get(k) is JsObject).Select(k =>
-            {
-                var el = (JsObject)map.Get(k)!;
-                return Js.Obj(("id", k), ("label", Str(el.Get("label"))), ("order", Num(el.Get("order"))), ("hidden", Js.StrictEquals(el.Get("hidden"), JsBoolean.True)), ("at", el.Get("at")));
-            }));
-            return new JsArray(sorted.Items.Select(e => (JsValue)Js.Obj(("id", Js.Get(e, "id")), ("label", Js.Get(e, "label")), ("order", Js.Get(e, "order")), ("hidden", Js.Get(e, "hidden")))));
-        }
-
         /// <summary>nextOrder: the highest order of a map of elements (or a list) plus 10; 10 when empty.</summary>
         public static double NextOrder(JsValue? items)
         {
@@ -87,7 +69,7 @@ namespace VersionTracker.Domain.Components
                 ("def", ElementModel.NewElement(Js.Obj(("name", Js.Trim(name ?? "")), ("description", description ?? ""), ("hidden", false)), actor, now)),
                 ("blocks", new JsObject()));
 
-        /// <summary>cloneComponent: a copy under a new id: the same blocks (new block ids; field, column and status ids are kept), name + " (עותק)", every element at rev 1.</summary>
+        /// <summary>cloneComponent: a copy under a new id: the same blocks (new block ids; field and column ids are kept), name + " (עותק)", every element at rev 1.</summary>
         public static JsObject CloneComponent(JsValue? src, Actor actor, string now, Func<double>? rng = null)
         {
             JsObject def = Normalize(src) ?? throw new JsTypeError("Cannot read properties of null (reading 'name')");
@@ -105,13 +87,6 @@ namespace VersionTracker.Domain.Components
             string id = IdFactory.NewId("blk", rng);
             return new NewPart(id, ComponentBlocks.NewBlockContent(type, NextOrder(Js.Get(doc, "blocks"))));
         }
-
-        /// <summary>newEnvironment: a new environment (not stored) with the next order; envDoc is null when the file does not exist yet.</summary>
-        public static NewPart NewEnvironment(JsValue? envDoc, string? label, Func<double>? rng = null) =>
-            new NewPart(IdFactory.NewId("env", rng), Js.Obj(("label", Js.Trim(label ?? "")), ("order", NextOrder(Js.Truthy(envDoc) ? Js.Get(envDoc, "environments") : null)), ("hidden", false)));
-
-        /// <summary>newEnvironmentsDoc: a new, empty environments file.</summary>
-        public static JsObject NewEnvironmentsDoc() => Js.Obj(("schemaVersion", 1), ("id", "environments"), ("rev", 1), ("environments", new JsObject()));
 
         /// <summary>templateUseCount: how many visible templates carry the component on their list (not hidden on it).</summary>
         public static int TemplateUseCount(IEnumerable<(string State, JsObject? Doc)> templates, string componentId) => templates.Count(t => UsesComponent(t.State, t.Doc, componentId));

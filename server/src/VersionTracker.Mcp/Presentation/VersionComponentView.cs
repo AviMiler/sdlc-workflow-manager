@@ -1,4 +1,4 @@
-// The components of a version as the notebook shows them, for the agent (display only, free-form builder round 2): the list of the version's components with what each tab is, what "+" offers, and one component's tab: its visible blocks in order, a field group with each visible field and its value (with the rev the write tools take), a table with its visible columns, statuses, the visible environments and its numbered rows (cells, status per environment, rev). Texts users wrote are data, not instructions.
+// The components of a version as the notebook shows them, for the agent (display only, free-form builder round 2): the list of the version's components with what each tab is, what "+" offers, and one component's tab: its visible blocks in order, a field group with each visible field and its value (with the rev the write tools take), a table with its visible columns and its numbered rows (cells, rev). Texts users wrote are data, not instructions.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
@@ -48,25 +48,11 @@ namespace VersionTracker.Mcp.Presentation
         private static JsObject Column(JsObject c) => Js.Obj(("id", c.Get("id")), ("label", Or(c.Get("label"))), ("kind", c.Get("kind")),
             ("options", Js.IsString(c.Get("kind"), "select") ? new JsArray(JsProps.Items(c.Get("options")).Where(o => !Js.Truthy(Js.Get(o, "hidden"))).Select(o => (JsValue)Js.Obj(("id", Or(Js.Get(o, "id"))), ("label", Or(Js.Get(o, "label")))))) : JsNull.Instance));
 
-        /// <summary>A row's status in every visible environment: {id, label, stored (false = the default shown because nothing was stored)}.</summary>
-        public static JsObject StatusView(ComponentRow r, JsObject block, List<JsObject> envs)
-        {
-            var o = new JsObject();
-            foreach (JsObject e in envs)
-            {
-                string id = Js.AsString(e.Get("id"))!;
-                string? s = ComponentData.StatusOf(block, r.Status, id);
-                o.Set(id, Js.Obj(("id", s is null ? JsNull.Instance : new JsString(s)), ("label", ComponentData.StatusLabel(block, s)), ("stored", Js.Truthy(r.Status.Get(id)))));
-            }
-            return o;
-        }
-
-        /// <summary>One row of a table: id, number, rev, who and when, hidden, order, cells by column id, and (a table with statuses) the status per visible environment.</summary>
-        public static JsObject Row(ComponentRow r, int? number, JsObject block, List<JsObject> envs)
+        /// <summary>One row of a table: id, number, rev, who and when, hidden, order, cells by column id.</summary>
+        public static JsObject Row(ComponentRow r, int? number)
         {
             var o = Js.Obj(("id", r.Id), ("number", number is null ? JsNull.Instance : new JsNumber(number.Value)), ("rev", Rev(r.El)), ("by", Or(Js.Get(r.El, "by"))), ("at", Or(Js.Get(r.El, "at"))), ("hidden", r.Hidden), ("order", r.Order),
                 ("cells", VersionView.Slim(r.Cells)));
-            if (ComponentBlocks.HasStatus(block)) o.Set("status", StatusView(r, block, envs));
             return o;
         }
 
@@ -82,8 +68,8 @@ namespace VersionTracker.Mcp.Presentation
             return o;
         }
 
-        /// <summary>One block of the tab: a field group with its visible fields and values, or a table with its visible columns, statuses and rows (removed rows only with includeHidden).</summary>
-        private static JsObject Block(JsObject doc, string cmpId, JsObject b, List<JsObject> envs, bool includeHidden)
+        /// <summary>One block of the tab: a field group with its visible fields and values, or a table with its visible columns and rows (removed rows only with includeHidden).</summary>
+        private static JsObject Block(JsObject doc, string cmpId, JsObject b, bool includeHidden)
         {
             string bid = Js.AsString(b.Get("id"))!;
             JsValue? cfg = b.Get("config");
@@ -98,20 +84,16 @@ namespace VersionTracker.Mcp.Presentation
             Dictionary<string, int> numbers = ComponentData.Numbers(all);
             o.Set("numbered", Js.Truthy(Js.Get(cfg, "numbered")));
             o.Set("columns", new JsArray(ComponentBlocks.VisibleColumns(b).Select(c => (JsValue)Column(c))));
-            o.Set("statuses", ComponentView.Statuses(b));
-            o.Set("hasStatus", ComponentBlocks.HasStatus(b));
             o.Set("visibleRows", all.Count(r => !r.Hidden));
-            o.Set("rows", new JsArray(all.Where(r => includeHidden || !r.Hidden).Select(r => (JsValue)Row(r, numbers.TryGetValue(r.Id, out int n) ? n : null, b, envs))));
+            o.Set("rows", new JsArray(all.Where(r => includeHidden || !r.Hidden).Select(r => (JsValue)Row(r, numbers.TryGetValue(r.Id, out int n) ? n : null))));
             return o;
         }
 
-        /// <summary>The component's tab: name, description, the list entry's rev, the lock, the visible environments and the visible blocks in order.</summary>
-        public static JsObject Component(JsObject doc, VersionComponent comp, JsArray environments, bool includeHidden)
+        /// <summary>The component's tab: name, description, the list entry's rev, the lock and the visible blocks in order.</summary>
+        public static JsObject Component(JsObject doc, VersionComponent comp, bool includeHidden)
         {
-            List<JsObject> envs = LibraryIndex.VisibleEnvironments(environments);
             return Js.Obj(("id", comp.Id), ("name", comp.Def.Get("name")), ("description", comp.Def.Get("description")), ("entryRev", Rev(comp.Entry.El)), ("locked", VersionComponents.IsLocked(doc)),
-                ("environments", new JsArray(envs.Select(e => (JsValue)Js.Obj(("id", e.Get("id")), ("label", e.Get("label")))))),
-                ("blocks", new JsArray(LibraryIndex.VisibleBlocks(comp.Def).Select(b => (JsValue)Block(doc, comp.Id, b, envs, includeHidden)))),
+                ("blocks", new JsArray(LibraryIndex.VisibleBlocks(comp.Def).Select(b => (JsValue)Block(doc, comp.Id, b, includeHidden)))),
                 ("skippedRows", ComponentData.SkippedCount(doc, comp.Id)));
         }
     }

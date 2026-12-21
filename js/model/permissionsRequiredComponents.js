@@ -1,4 +1,4 @@
-// Component library requirement rules (pure, SPEC 5.13): content checks and requirements of the component paths (a version's `component:<cmp>` list entries, `cmp:<cmp>.rec:<rec>` table rows and `cmp:<cmp>.field:<fld>` field values: the member-or-manager tier; a template's list: template.edit; component files (def and blocks) and components/environments.json: components.manage), the released/cancelled lock that holds even with enforcement off, the new-version rule (a copy of the template's list, no data), and the shape of an archived version's snapshot.
+// Component library requirement rules (pure, SPEC 5.13): content checks and requirements of the component paths (a version's `component:<cmp>` list entries, `cmp:<cmp>.rec:<rec>` table rows and `cmp:<cmp>.field:<fld>` field values: the member-or-manager tier; a template's list: template.edit; component files (def and blocks): components.manage), the released/cancelled lock that holds even with enforcement off, the new-version rule (a copy of the template's list, no data), and the shape of an archived version's snapshot.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -10,15 +10,12 @@
   const B = isNode ? require('./componentBlocks.js') : root.VT.componentBlocks;
 
   const ENTRY_KEYS = ['order', 'hidden'];
-  const RECORD_KEYS = ['blockId', 'cells', 'status', 'order', 'hidden'];
+  const RECORD_KEYS = ['blockId', 'cells', 'order', 'hidden'];
   const DEF_KEYS = ['name', 'description', 'hidden'];
   const BLOCK_KEYS = ['type', 'title', 'order', 'hidden', 'config'];
   const FIELD_KEYS = ['id', 'label', 'type', 'wide', 'hidden', 'options'];
   const COLUMN_KEYS = ['id', 'label', 'kind', 'hidden', 'options'];
-  const STATUS_KEYS = ['id', 'label', 'hidden'];
-  const ENV_KEYS = ['label', 'order', 'hidden'];
-  const SNAPSHOT_KEYS = ['at', 'environments', 'components'];
-  const MAX_STATUSES = 50;
+  const SNAPSHOT_KEYS = ['at', 'components'];
   const MAX_FIELDS = 100;
   const MAX_COLUMNS = 50;
   const MAX_BLOCKS = 100;
@@ -26,7 +23,6 @@
   const MAX_CELLS = 100;
   const MAX_TEXT = 10000;
   const COMPONENT_PATH = /^components\/(cmp_[a-z0-9]{8})\.json$/;
-  const ENV_PATH = 'components/environments.json';
 
   const has = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -37,9 +33,8 @@
   const nonBlank = (s, max) => typeof s === 'string' && s.trim() !== '' && s.length <= (max || 200);
   const memberTier = (V, TI) => ({ tier: 'member-or-manager', scope: V, team: TI });
 
-  /** @param {string} path @returns {'component'|'environments'|null} a library file kind */
+  /** @param {string} path @returns {'component'|null} a library file kind */
   function libraryFileKind(path) {
-    if (path === ENV_PATH) return 'environments';
     return COMPONENT_PATH.test(path) ? 'component' : null;
   }
 
@@ -58,14 +53,13 @@
 
   /**
    * @param {*} c the new row content @param {Object|null} stored the stored row element
-   * @returns {boolean} exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, a status per env_ id given as a sts_ id, a numeric order, hidden
+   * @returns {boolean} exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, a numeric order, hidden
    */
   function recordOk(c, stored) {
-    if (!allKeys(c, RECORD_KEYS) || !IDS.isId(c.blockId, 'blk') || !isPlain(c.cells) || !isPlain(c.status) || !isNum(c.order) || !isBool(c.hidden)) return false;
+    if (!allKeys(c, RECORD_KEYS) || !IDS.isId(c.blockId, 'blk') || !isPlain(c.cells) || !isNum(c.order) || !isBool(c.hidden)) return false;
     if (isPlain(stored) && stored.blockId !== c.blockId) return false;
     const cellKeys = Object.keys(c.cells);
-    if (cellKeys.length > MAX_CELLS || !cellKeys.every((k) => IDS.isId(k, 'col') && cellOk(c.cells[k]))) return false;
-    return Object.keys(c.status).every((k) => IDS.isId(k, 'env') && IDS.isId(c.status[k], 'sts'));
+    return cellKeys.length <= MAX_CELLS && cellKeys.every((k) => IDS.isId(k, 'col') && cellOk(c.cells[k]));
   }
 
   /** @returns {boolean} the value of a component field: exactly {data}, a plain object of a sane size */
@@ -77,7 +71,7 @@
   const optionalBool = (o, k) => !has(o, k) || isBool(o[k]);
 
   /**
-   * One list of a block's config (fields, columns or statuses): an array of at most `max` entries that each pass `ok`, with distinct ids, and every saved entry still there with the same `same` key (a saved one is hidden, never dropped).
+   * One list of a block's config (fields or columns): an array of at most `max` entries that each pass `ok`, with distinct ids, and every saved entry still there with the same `same` key (a saved one is hidden, never dropped).
    * @param {*} list @param {*} storedList @param {number} max @param {(x:*)=>boolean} ok @param {string|null} same the key a saved entry keeps (type / kind), null for none @returns {boolean}
    */
   function partsOk(list, storedList, max, ok, same) {
@@ -100,12 +94,9 @@
     return c.kind === 'select' ? SLR.optionsOk(c.options) : !has(c, 'options');
   }
 
-  /** @returns {boolean} a table status: sts_ id, a label, optional hidden */
-  const statusOk = (s) => onlyKeys(s, STATUS_KEYS) && IDS.isId(s.id, 'sts') && nonBlank(s.label) && optionalBool(s, 'hidden');
-
   /**
    * @param {*} c the new block content @param {Object|null} stored the stored block element
-   * @returns {boolean} exactly the block keys: a known type (never changed once stored), a title (may be empty), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered, statuses}. Saved fields keep their type, saved columns their kind, and no saved field, column or status is dropped.
+   * @returns {boolean} exactly the block keys: a known type (never changed once stored), a title (may be empty), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. Saved fields keep their type, saved columns their kind, and no saved field or column is dropped.
    */
   function blockOk(c, stored) {
     if (!allKeys(c, BLOCK_KEYS) || !B.isBlockType(c.type) || typeof c.title !== 'string' || c.title.length > 200 || !isNum(c.order) || !isBool(c.hidden) || !isPlain(c.config)) return false;
@@ -114,11 +105,8 @@
     const wasCfg = was && isPlain(was.config) ? was.config : {};
     const k = c.config;
     if (c.type === 'fields') return allKeys(k, ['layout', 'fields']) && B.LAYOUTS.indexOf(k.layout) !== -1 && partsOk(k.fields, wasCfg.fields, MAX_FIELDS, fieldOk, 'type');
-    return allKeys(k, ['columns', 'numbered', 'statuses']) && isBool(k.numbered) && partsOk(k.columns, wasCfg.columns, MAX_COLUMNS, columnOk, 'kind') && partsOk(k.statuses, wasCfg.statuses, MAX_STATUSES, statusOk, null);
+    return allKeys(k, ['columns', 'numbered']) && isBool(k.numbered) && partsOk(k.columns, wasCfg.columns, MAX_COLUMNS, columnOk, 'kind');
   }
-
-  /** @returns {boolean} an environment: label, order, hidden */
-  const envOk = (c) => allKeys(c, ENV_KEYS) && nonBlank(c.label) && isNum(c.order) && isBool(c.hidden);
 
   // ---------- saves ----------
 
@@ -149,16 +137,14 @@
   }
 
   /**
-   * A save of a component file (def, block:<blk>) or of the environments file (env:<env>): components.manage, after the content check.
-   * @param {'component'|'environments'} kind
+   * A save of a component file (def, block:<blk>): components.manage, after the content check.
    */
-  function libraryRequirement(res, path, p, entry, fresh, kind) {
+  function libraryRequirement(res, path, p, entry, fresh) {
     const refuse = (reason) => res.invalid.push({ path, reason });
     const c = entry.newContent;
     const stored = P.getAt(fresh, path);
     let ok;
-    if (kind === 'environments') ok = p.kind === 'env' ? envOk(c) : null;
-    else if (p.kind === 'templateDef') ok = defOk(c);
+    if (p.kind === 'templateDef') ok = defOk(c);
     else if (p.kind === 'block') ok = blockOk(c, stored);
     else ok = null;
     if (ok === null) { refuse('unknown-path'); return; }
@@ -186,20 +172,12 @@
     return isPlain(blocks) && Object.keys(blocks).length <= MAX_BLOCKS && Object.keys(blocks).every((k) => IDS.isId(k, 'blk') && isPlain(blocks[k]) && blockOk(E.contentOf(blocks[k]), null));
   }
 
-  /** @param {Object} doc the environments file being created @returns {boolean} schemaVersion 1 and sound environments */
-  function environmentsDocOk(doc) {
-    if (!isPlain(doc) || doc.schemaVersion !== 1 || (has(doc, 'environments') && !isPlain(doc.environments))) return false;
-    const m = doc.environments || {};
-    return Object.keys(m).every((k) => IDS.isId(k, 'env') && isPlain(m[k]) && envOk(E.contentOf(m[k])));
-  }
-
   /**
    * A new library file: components.manage, when sound.
    * @param {{requirements:Object[], invalid:Object[]}} res @param {string} file @param {Object} doc
    */
   function createRequirement(res, file, doc) {
-    const kind = libraryFileKind(file);
-    const ok = kind === 'environments' ? environmentsDocOk(doc) : kind === 'component' ? componentDocOk(doc, file) : false;
+    const ok = libraryFileKind(file) === 'component' && componentDocOk(doc, file);
     if (!ok) { res.invalid.push({ path: file, reason: 'forbidden-content' }); return; }
     res.requirements.push({ path: file, anyOf: [{ object: 'components.manage', scope: null }] });
   }
@@ -226,14 +204,14 @@
     return keys.every((k) => has(want, k) && isPlain(m[k]) && E.contentEquals(E.contentOf(m[k]), want[k]));
   }
 
-  /** @param {*} snap an archived version's componentSnapshot @returns {boolean} the expected shape: {at, environments:[], components:{cmp_ -> definition}} (it is shown, never written back) */
+  /** @param {*} snap an archived version's componentSnapshot @returns {boolean} the expected shape: {at, components:{cmp_ -> definition}} (it is shown, never written back) */
   function snapshotOk(snap) {
-    if (!onlyKeys(snap, SNAPSHOT_KEYS) || typeof snap.at !== 'string' || !Array.isArray(snap.environments) || !isPlain(snap.components)) return false;
+    if (!allKeys(snap, SNAPSHOT_KEYS) || typeof snap.at !== 'string' || !isPlain(snap.components)) return false;
     return Object.keys(snap.components).every((k) => IDS.isId(k, 'cmp') && isPlain(snap.components[k]));
   }
 
   const api = {
-    libraryFileKind, entryOk, recordOk, fieldValueOk, defOk, fieldOk, columnOk, statusOk, blockOk, envOk, versionRequirement, templateRequirement, libraryRequirement, lockedPaths,
+    libraryFileKind, entryOk, recordOk, fieldValueOk, defOk, fieldOk, columnOk, blockOk, versionRequirement, templateRequirement, libraryRequirement, lockedPaths,
     createRequirement, templateDocOk, newVersionOk, snapshotOk
   };
   const VT = (root.VT = root.VT || {});

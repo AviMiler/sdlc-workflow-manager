@@ -1,4 +1,4 @@
-// The component library tools against the real API over a temp folder (docs/MCP_STAGE6A_PLAN.md, free-form builder round 2): get_component_definition and get_component_block_types, create / clone / rename / hide components, blocks (field groups and tables: add, settings, hide, move), the field, column and status lists of a block (saved ones kept hidden, a saved field type and column kind locked, select options), environments (the file is created with the first one), order moves with stale, dry runs that change no byte, revs and conflicts, and the authorizer (components.manage, with its content checks on: every write below runs with enforcement on).
+// The component library tools against the real API over a temp folder (docs/MCP_STAGE6A_PLAN.md, free-form builder round 2): get_component_definition and get_component_block_types, create / clone / rename / hide components, blocks (field groups and tables: add, settings, hide, move), the field and column lists of a block (saved ones kept hidden, a saved field type and column kind locked, select options), order moves with stale, dry runs that change no byte, revs and conflicts, and the authorizer (components.manage, with its content checks on: every write below runs with enforcement on).
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -57,10 +57,7 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal(new[] { "fields", "table" }, ((JsArray)types.Get("blockTypes")!).Items.Select(k => Js.AsString(Js.Get(k, "id"))));
             Assert.Equal(8, ((JsArray)types.Get("fieldTypes")!).Count);
             Assert.Equal(7, ((JsArray)types.Get("columnKinds")!).Count);
-            Assert.Equal(50, Js.ToNumber(At(types, "limits", "statusesPerTable")));
-            JsObject envs = await h.OkAsync("list_environments");
-            Assert.Empty(((JsArray)envs.Get("environments")!).Items);
-            Assert.Null(envs.Get("fileRev"));
+            Assert.Null(At(types, "limits", "statusesPerTable"));
             await h.FailAsync("get_component_definition", Js.Obj(("componentId", "cmp_none0001")), "not-found");
             await h.FailAsync("get_component_definition", Js.Obj(("componentId", "nope")), "invalid");
         }
@@ -126,7 +123,7 @@ namespace VersionTracker.Mcp.Tests
             await using McpHost h = await HostAsync();
             string id = await CreateAsync(h);
             string b1 = await AddBlockAsync(h, id, "fields", Js.Obj(("title", " פרטים "), ("layout", 2), ("fields", Arr(Js.Obj(("label", "שם"), ("type", "text")), Js.Obj(("label", "הערות"), ("type", "textarea"))))));
-            string b2 = await AddBlockAsync(h, id, "table", Js.Obj(("title", "שלבים"), ("numbered", true), ("columns", Arr(Col("פעולה", "text"), Col("בוצע", "bool"))), ("statuses", Arr(Js.Obj(("label", "לא בוצע")), Js.Obj(("label", "בוצע"))))));
+            string b2 = await AddBlockAsync(h, id, "table", Js.Obj(("title", "שלבים"), ("numbered", true), ("columns", Arr(Col("פעולה", "text"), Col("בוצע", "bool")))));
             string b3 = await AddBlockAsync(h, id, "table");
             JsObject def = await DefAsync(h, id);
             Assert.Equal(new[] { b1, b2, b3 }, ((JsArray)def.Get("blocks")!).Items.Select(b => Js.AsString(Js.Get(b, "id"))!).ToArray());
@@ -140,7 +137,7 @@ namespace VersionTracker.Mcp.Tests
             JsObject table = Part(def, "blocks", b2);
             Assert.True(Js.Truthy(table.Get("numbered")));
             Assert.Equal("bool", Js.AsString(At(table, "columns", "1", "kind")));
-            Assert.True(Js.Truthy(At(table, "statuses", "0", "isDefault")));
+            Assert.Null(table.Get("statuses"));
             Assert.Equal(1, Js.ToNumber(table.Get("rev")));
             Assert.Equal(JsonWriter.Stringify(Js.Obj(("blocks", 3), ("fields", 2), ("tables", 2))), JsonWriter.Stringify(def.Get("counts")));
 
@@ -245,7 +242,7 @@ namespace VersionTracker.Mcp.Tests
         }
 
         [Fact]
-        public async Task TableColumnsAndStatusesKeepSavedOnesHidden()
+        public async Task TableColumnsKeepSavedOnesHidden()
         {
             await using McpHost h = await HostAsync();
             string id = await CreateAsync(h);
@@ -254,7 +251,6 @@ namespace VersionTracker.Mcp.Tests
             string nameCol = Js.AsString(At(block, "columns", "0", "id"))!;
             string pickCol = Js.AsString(At(block, "columns", "1", "id"))!;
             Assert.StartsWith("col_", nameCol);
-            Assert.Empty(((JsArray)block.Get("statuses")!).Items); // no statuses = no status columns
 
             // a column left out is kept hidden, a saved column's kind is locked, a new column is added
             JsObject upd = Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("columns", Arr(Col("שם מלא", "text", nameCol), Col("תאריך", "date"), Col("אושר", "bool"))));
@@ -273,73 +269,7 @@ namespace VersionTracker.Mcp.Tests
             Assert.Contains("kind", Js.AsString(kind.Get("message")) + JsonWriter.Stringify(kind.Get("problems")));
             await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 2), ("columns", Arr(Col("x", "text", "col_dup00001"), Col("y", "text", "col_dup00001")))), "invalid");
             await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("columns", new JsArray())), "conflict");
-
-            // statuses: added, one left out stays hidden, an empty list removes the status columns (the saved ones stay, hidden)
-            JsObject add = await h.OkAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 2), ("statuses", Arr(Js.Obj(("label", "לא בוצע")), Js.Obj(("label", "  בעבודה ")), Js.Obj(("label", "בוצע"))))), "saved");
-            Assert.Equal(3, Js.ToNumber(add.Get("rev")));
-            block = Part(await DefAsync(h, id), "blocks", b);
-            Assert.Equal(new[] { "לא בוצע", "בעבודה", "בוצע" }, Labels(block, "statuses"));
-            string todo = Js.AsString(At(block, "statuses", "0", "id"))!;
-            string working = Js.AsString(At(block, "statuses", "1", "id"))!;
-            string done = Js.AsString(At(block, "statuses", "2", "id"))!;
-            JsObject kept = await h.OkAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("statuses", Arr(Js.Obj(("id", done), ("label", "בוצע")), Js.Obj(("id", todo), ("label", "לא בוצע"))))), "saved");
-            Assert.Equal(working, Js.AsString(At(kept, "keptHidden", "0", "id")));
-            block = Part(await DefAsync(h, id), "blocks", b);
-            Assert.True(Js.Truthy(Part(block, "statuses", working).Get("hidden")));
-            Assert.True(Js.Truthy(Part(block, "statuses", done).Get("isDefault"))); // the first visible one
-            await h.OkAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 4), ("statuses", Arr(Js.Obj(("id", done), ("label", "בוצע")), Js.Obj(("id", todo), ("label", "לא בוצע"))))), "unchanged");
-            await h.FailAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 4), ("statuses", Arr(Js.Obj(("id", todo), ("label", " "))))), "invalid");
-            await h.FailAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 4), ("statuses", Arr(Js.Obj(("id", "sts_zzzz0009"), ("label", "x"))))), "invalid");
-            await h.FailAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 4), ("statuses", Arr(Js.Obj(("label", "a"), ("colour", "red"))))), "invalid");
-            await h.OkAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 4), ("statuses", new JsArray())), "saved");
-            block = Part(await DefAsync(h, id), "blocks", b);
-            Assert.Equal(3, ((JsArray)block.Get("statuses")!).Count);
-            Assert.All(((JsArray)block.Get("statuses")!).Items, s => Assert.True(Js.Truthy(Js.Get(s, "hidden"))));
-        }
-
-        [Fact]
-        public async Task EnvironmentsAreAddedRenamedHiddenAndMoved()
-        {
-            await using McpHost h = await HostAsync();
-            JsObject dry = await h.OkAsync("add_environment", Js.Obj(("label", "פיתוח"), ("dry_run", true)), "dry-run");
-            Assert.NotNull(dry.Get("document"));
-            Assert.False(h.Exists("components/environments.json"));
-            JsObject first = await h.OkAsync("add_environment", Js.Obj(("label", " פיתוח ")), "created");
-            Assert.True(h.Exists("components/environments.json"));
-            string dev = Js.AsString(first.Get("environmentId"))!;
-            string qa = Js.AsString((await h.OkAsync("add_environment", Js.Obj(("label", "בדיקות")), "saved")).Get("environmentId"))!;
-            string prod = Js.AsString((await h.OkAsync("add_environment", Js.Obj(("label", "ייצור")), "saved")).Get("environmentId"))!;
-            JsObject list = await h.OkAsync("list_environments");
-            Assert.Equal(new[] { "פיתוח", "בדיקות", "ייצור" }, ((JsArray)list.Get("environments")!).Items.Select(e => Js.AsString(Js.Get(e, "label"))));
-            Assert.Equal(new[] { 10.0, 20.0, 30.0 }, ((JsArray)list.Get("environments")!).Items.Select(e => Js.ToNumber(Js.Get(e, "order"))));
-            Assert.Equal(3, Js.ToNumber(list.Get("fileRev")));
-            await h.FailAsync("add_environment", Js.Obj(("label", "  ")), "invalid");
-
-            // rename
-            await h.OkAsync("update_environment", Js.Obj(("environmentId", qa), ("rev", 1), ("label", "בדיקות")), "unchanged");
-            await h.OkAsync("update_environment", Js.Obj(("environmentId", qa), ("rev", 1), ("label", "QA")), "saved");
-            await h.FailAsync("update_environment", Js.Obj(("environmentId", qa), ("rev", 1), ("label", "אחר")), "conflict");
-            await h.FailAsync("update_environment", Js.Obj(("environmentId", "env_none0001"), ("rev", 1), ("label", "x")), "not-found");
-
-            // hide, restore
-            await h.OkAsync("set_environment_hidden", Js.Obj(("environmentId", prod), ("rev", 1), ("hidden", true)), "saved");
-            JsObject listed = await h.OkAsync("list_environments");
-            Assert.True(Js.Truthy(Js.Get(((JsArray)listed.Get("environments")!).Items.Single(e => Js.IsString(Js.Get(e, "id"), prod)), "hidden")));
-            await h.OkAsync("set_environment_hidden", Js.Obj(("environmentId", prod), ("rev", 2), ("hidden", true)), "unchanged");
-            await h.OkAsync("set_environment_hidden", Js.Obj(("environmentId", prod), ("rev", 2), ("hidden", false)), "saved");
-
-            // move: stale, then the real move among the visible ones
-            int fileRev = (int)Js.ToNumber((await h.OkAsync("list_environments")).Get("fileRev"));
-            await h.OkAsync("move_environment", Js.Obj(("fileRev", fileRev), ("environmentId", prod), ("toIndex", 0)), "saved");
-            JsObject after = await h.OkAsync("list_environments");
-            Assert.Equal(new[] { "ייצור", "פיתוח", "QA" }, ((JsArray)after.Get("environments")!).Items.Select(e => Js.AsString(Js.Get(e, "label"))));
-            await h.FailAsync("move_environment", Js.Obj(("fileRev", fileRev), ("environmentId", dev), ("toIndex", 0)), "stale");
-            await h.OkAsync("move_environment", Js.Obj(("fileRev", Js.ToNumber(after.Get("fileRev"))), ("environmentId", prod), ("toIndex", 0)), "unchanged");
-            await h.FailAsync("move_environment", Js.Obj(("fileRev", Js.ToNumber(after.Get("fileRev"))), ("environmentId", prod), ("toIndex", 3)), "invalid");
-
-            // nothing without a file
-            await using McpHost empty = await HostAsync();
-            await empty.FailAsync("update_environment", Js.Obj(("environmentId", dev), ("rev", 1), ("label", "x")), "not-found");
+            Assert.Equal(new[] { "columns", "numbered" }, ((JsObject)At(h.ReadFile("components/" + id + ".json"), "blocks", b, "config")!).Keys.ToArray()); // a table's config is exactly {columns, numbered}
         }
 
         [Fact]
@@ -379,11 +309,10 @@ namespace VersionTracker.Mcp.Tests
 
             JsObject create = await h.FailAsync("create_component", Js.Obj(("name", "x"), ("dry_run", true)), "forbidden");
             Assert.Contains("components.manage", Js.AsString(create.Get("message")));
-            await h.FailAsync("add_environment", Js.Obj(("label", "x"), ("dry_run", true)), "forbidden");
             await h.FailAsync("update_component", Js.Obj(("componentId", id), ("rev", 1), ("name", "x"), ("dry_run", true)), "forbidden");
             await h.FailAsync("update_component", Js.Obj(("componentId", id), ("rev", 1), ("name", "x")), "forbidden");
             await h.FailAsync("add_component_block", Js.Obj(("componentId", id), ("type", "fields")), "forbidden");
-            await h.FailAsync("set_component_statuses", Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("statuses", Arr(Js.Obj(("label", "x"))))), "forbidden");
+            await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("columns", Arr(Col("x", "text")))), "forbidden");
             Assert.Equal(before, h.FileText("components/" + id + ".json"));
             Assert.Single(Directory.GetFiles(Path.Combine(h.Data, "components")));
 
@@ -416,13 +345,11 @@ namespace VersionTracker.Mcp.Tests
             Directory.CreateDirectory(Path.Combine(h.Data, "components"));
             File.WriteAllText(Path.Combine(h.Data, "components", "cmp_bad00001.json"), "{ not json");
             h.WriteFile("components/cmp_newr0001.json", Js.Obj(("schemaVersion", 9), ("id", "cmp_newr0001"), ("rev", 1), ("def", ElementModel.NewElement(Js.Obj(("name", "חדש"), ("description", ""), ("hidden", false)), McpHost.Dana, McpHost.T0)), ("blocks", new JsObject())));
-            h.WriteFile("components/environments.json", Js.Obj(("schemaVersion", 9), ("id", "environments"), ("rev", 1), ("environments", new JsObject())));
             string damaged = h.FileText("components/cmp_bad00001.json");
             await h.FailAsync("get_component_definition", Js.Obj(("componentId", "cmp_bad00001")), "failed");
             await h.FailAsync("update_component", Js.Obj(("componentId", "cmp_bad00001"), ("rev", 1), ("name", "x")), "failed");
             await h.FailAsync("get_component_definition", Js.Obj(("componentId", "cmp_newr0001")), "failed");
             await h.FailAsync("set_component_hidden", Js.Obj(("componentId", "cmp_newr0001"), ("rev", 1), ("hidden", true)), "failed");
-            await h.FailAsync("add_environment", Js.Obj(("label", "x")), "failed");
             Assert.Equal(damaged, h.FileText("components/cmp_bad00001.json"));
         }
     }

@@ -1,4 +1,4 @@
-// Version component parity fixture generator (free-form builder round 2): runs the library index (componentLibrary.fromEntries / definitions), the version's component list (versionComponents entries / nextOrder / isLocked / tabs / addable / suggestion / idsOf) and a component's data in a version (componentData rows / skippedCount / numbers / newRow / statusOf / statusLabel / valueOf / fieldItem) over fixed documents and writes input + JS result to server/tests/parity/version-components.json. Usage: TZ=Asia/Jerusalem node tools/parity/versionComponentCases.js
+// Version component parity fixture generator (free-form builder round 2): runs the library index (componentLibrary.fromEntries / definitions), the version's component list (versionComponents entries / nextOrder / isLocked / tabs / addable / suggestion / idsOf) and a component's data in a version (componentData rows / skippedCount / numbers / newRow / valueOf / fieldItem) over fixed documents and writes input + JS result to server/tests/parity/version-components.json. Usage: TZ=Asia/Jerusalem node tools/parity/versionComponentCases.js
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,20 +44,15 @@ const fld = (id, label, type, extra) => Object.assign({ id, label, type, wide: f
 
 // ---------- the library ----------
 
-const STATUSES = [{ id: 'sts_todo0001', label: 'לא בוצע' }, { id: 'sts_done0001', label: 'בוצע' }, { id: 'sts_old00001', label: 'ישן', hidden: true }];
 const BLOCKS = {
   blk_flds0001: el({ type: 'fields', title: 'פרטים', order: 10, hidden: false, config: { layout: 2, fields: [fld('fld_text0001', 'הערה', 'text'), fld('fld_pick0001', 'סביבה', 'select', { options: [{ id: 'opt_xtra0001', label: 'ייצור' }] }), fld('fld_chk00001', 'סומן', 'checkbox'), fld('fld_old00001', 'ישן', 'date', { hidden: true })] } }, T0),
-  blk_tabl0001: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [col('col_name0001', 'שם', 'text'), col('col_qty00001', 'כמות', 'number'), col('col_old00001', 'ישנה', 'date', { hidden: true })], numbered: true, statuses: STATUSES } }, T0),
-  blk_tabl0002: el({ type: 'table', title: 'בלי סטטוסים', order: 30, hidden: false, config: { columns: [col('col_name0001', 'שם', 'text'), col('col_done0001', 'בוצע', 'bool')], numbered: false, statuses: [] } }, T0),
-  blk_tabl0003: el({ type: 'table', title: 'מוסתרת', order: 40, hidden: true, config: { columns: [], numbered: false, statuses: STATUSES } }, T0),
+  blk_tabl0001: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [col('col_name0001', 'שם', 'text'), col('col_qty00001', 'כמות', 'number'), col('col_old00001', 'ישנה', 'date', { hidden: true })], numbered: true } }, T0),
+  blk_tabl0002: el({ type: 'table', title: 'טבלה שנייה', order: 30, hidden: false, config: { columns: [col('col_name0001', 'שם', 'text'), col('col_done0001', 'בוצע', 'bool')], numbered: false } }, T0),
+  blk_tabl0003: el({ type: 'table', title: 'מוסתרת', order: 40, hidden: true, config: { columns: [], numbered: false } }, T0),
   blk_bad00001: 'junk'
 };
 
 const compFile = (id, name, hidden, blocks) => ({ schemaVersion: 1, id, rev: 1, def: el({ name, description: '', hidden }), blocks: blocks || {} });
-
-const ENV_DOC = { schemaVersion: 1, id: 'environments', rev: 1, environments: {
-  env_dev00001: el({ label: 'פיתוח', order: 10, hidden: false }, T0), env_qa000001: el({ label: 'בדיקות', order: 20, hidden: false }, T0),
-  env_prod0001: el({ label: 'ייצור', order: 30, hidden: true }, T0), bad_key: el({ label: 'x', order: 1, hidden: false }) } };
 
 const LIBS = {
   mixed: [
@@ -71,33 +66,32 @@ const LIBS = {
     { file: 'cmp_idm00001.json', state: 'ok', doc: compFile('cmp_other001', 'שם אחר', false) },
     { file: 'cmp_nod00001.json', state: 'ok', doc: { schemaVersion: 1, id: 'cmp_nod00001', rev: 1 } },
     { file: 'cmp_old00001.json', state: 'ok', doc: Object.assign(compFile('cmp_old00001', 'מבנה ישן', false), { def: el({ kind: 'plan', name: 'מבנה ישן', description: '', hidden: false }), sections: {} }) },
-    { file: 'environments.json', state: 'ok', doc: ENV_DOC },
     { file: 'cmp_short.json', state: 'ok', doc: compFile('cmp_short', 'x', false) },
     { file: 'notes.txt', state: 'ok', doc: {} }
   ],
-  noEnv: [{ file: 'cmp_main0001.json', state: 'ok', doc: compFile('cmp_main0001', 'עלייה', false, BLOCKS) }, { file: 'environments.json', state: 'corrupt' }],
+  single: [{ file: 'cmp_main0001.json', state: 'ok', doc: compFile('cmp_main0001', 'עלייה', false, BLOCKS) }],
   empty: []
 };
 
 // ---------- version documents ----------
 
-const rec = (blockId, cells, status, order, hidden, at) => el({ blockId, cells, status, order, hidden }, at || T0);
+const rec = (blockId, cells, order, hidden, at) => el({ blockId, cells, order, hidden }, at || T0);
 
 function versionDocs() {
   const records = {
-    rec_aaaa0001: rec('blk_tabl0001', { col_name0001: 'שרת א', col_qty00001: 2 }, { env_dev00001: 'sts_done0001' }, 10, false),
-    rec_aaaa0002: rec('blk_tabl0001', { col_name0001: 'שרת ב' }, { env_dev00001: 'sts_todo0001', env_qa000001: 'sts_done0001' }, 20, false),
-    rec_aaaa0003: rec('blk_tabl0001', { col_name0001: 'מוסתרת' }, {}, 30, true),
-    rec_aaaa0004: rec('blk_tabl0001', { col_name0001: 'אותו סדר, מאוחר' }, { env_dev00001: 'sts_old00001' }, 20, false, T1),
-    rec_aaaa0005: rec('blk_tabl0002', { col_name0001: 'בלי סטטוס', col_done0001: true }, { env_dev00001: 'sts_done0001' }, 10, false),
-    rec_aaaa0006: rec('blk_tabl0001', { col_unknown1: 'x' }, { env_dev00001: 'sts_gone0001', env_prod0001: 'sts_done0001' }, 5, false),
-    rec_aaaa0007: rec('blk_tabl0003', { col_name0001: 'בטבלה מוסתרת' }, {}, 10, false),
-    rec_aaaa0008: rec('blk_zzzz0009', { col_name0001: 'בטבלה שאינה בהגדרה' }, {}, 10, false),
-    rec_aaaa0009: rec('blk_tabl0001', { col_name0001: 'אחרונה' }, 'junk', 'x', 'yes'),
+    rec_aaaa0001: rec('blk_tabl0001', { col_name0001: 'שרת א', col_qty00001: 2 }, 10, false),
+    rec_aaaa0002: rec('blk_tabl0001', { col_name0001: 'שרת ב' }, 20, false),
+    rec_aaaa0003: rec('blk_tabl0001', { col_name0001: 'מוסתרת' }, 30, true),
+    rec_aaaa0004: rec('blk_tabl0001', { col_name0001: 'אותו סדר, מאוחר' }, 20, false, T1),
+    rec_aaaa0005: rec('blk_tabl0002', { col_name0001: 'שורה', col_done0001: true }, 10, false),
+    rec_aaaa0006: rec('blk_tabl0001', { col_unknown1: 'x' }, 5, false),
+    rec_aaaa0007: rec('blk_tabl0003', { col_name0001: 'בטבלה מוסתרת' }, 10, false),
+    rec_aaaa0008: rec('blk_zzzz0009', { col_name0001: 'בטבלה שאינה בהגדרה' }, 10, false),
+    rec_aaaa0009: rec('blk_tabl0001', { col_name0001: 'אחרונה' }, 'x', 'yes'),
     rec_bad00001: 'junk',
     rec_bad00002: el({ cells: {}, order: 1 }),
     rec_bad00003: el({ blockId: 'nope', cells: {}, order: 1 }),
-    bad_key: rec('blk_tabl0001', {}, {}, 1, false)
+    bad_key: rec('blk_tabl0001', {}, 1, false)
   };
   const comps = {
     cmp_info0001: el({ order: 10, hidden: false }, T0),
@@ -136,7 +130,7 @@ const libOf = (name) => CL.fromEntries(clone(LIBS[name]));
 // ---------- cases ----------
 
 const tag = (fn, props, result) => Object.assign({ fn }, props, result);
-const sum = (r) => ({ id: r.id, blockId: r.blockId, cells: r.cells, status: r.status, order: r.order, hidden: r.hidden });
+const sum = (r) => ({ id: r.id, blockId: r.blockId, cells: r.cells, order: r.order, hidden: r.hidden });
 
 function libraryCases() {
   const out = [];
@@ -171,7 +165,6 @@ function dataCases() {
   const out = [];
   const cmpId = 'cmp_main0001';
   const def = () => libOf('mixed').components[cmpId].def;
-  const blockOf = (id) => def().blocks.find((b) => b.id === id);
   const tables = ['blk_tabl0001', 'blk_tabl0002', 'blk_tabl0003', 'blk_zzzz0009'];
   ['v1', 'noRecords', 'empty', 'notObjects', 'emptyMaps'].forEach((docName) => {
     out.push(tag('componentData.skippedCount', { docName, cmpId }, capture(() => CD.skippedCount(clone(DOCS[docName]), cmpId))));
@@ -182,11 +175,6 @@ function dataCases() {
     ['fld_text0001', 'fld_pick0001', 'fld_chk00001', 'fld_old00001', 'fld_none0001'].forEach((fieldId) => out.push(tag('componentData.valueOf', { docName, cmpId, fieldId }, capture(() => CD.valueOf(clone(DOCS[docName]), cmpId, fieldId)))));
     def().blocks.filter((b) => b.type === 'fields').forEach((b) => b.config.fields.forEach((field) => out.push(tag('componentData.fieldItem', { docName, cmpId, field }, capture(() => CD.fieldItem(clone(DOCS[docName]), cmpId, clone(field)))))));
   });
-  const all = (blockId) => CD.rows(clone(DOCS.v1), cmpId, blockId, { includeHidden: true });
-  ['blk_tabl0001', 'blk_tabl0002'].forEach((blockId) => all(blockId).forEach((r) => ['env_dev00001', 'env_qa000001', 'env_prod0001', 'env_nope0001'].forEach((envId) => {
-    ['blk_tabl0001', 'blk_tabl0002', 'blk_tabl0003'].forEach((statusBlock) => out.push(tag('componentData.statusOf', { docName: 'v1', cmpId, blockId, recId: r.id, envId, statusBlock }, capture(() => CD.statusOf(blockOf(statusBlock), all(blockId).find((x) => x.id === r.id), envId)))));
-  })));
-  ['sts_todo0001', 'sts_done0001', 'sts_old00001', 'sts_nope0001', null].forEach((statusId) => ['blk_tabl0001', 'blk_tabl0002'].forEach((statusBlock) => out.push(tag('componentData.statusLabel', { statusBlock, statusId }, capture(() => CD.statusLabel(blockOf(statusBlock), statusId))))));
   let seed = 7;
   ['v1', 'empty', 'noRecords'].forEach((docName) => tables.forEach((blockId) => out.push(tag('componentData.newRow', { docName, cmpId, blockId }, seeded(seed++, (rng) => CD.newRow(clone(DOCS[docName]), cmpId, blockId, rng))))));
   return out;

@@ -34,7 +34,7 @@ namespace VersionTracker.Domain.Permissions
             new CatalogObject("template.edit", Groups[2], "עריכת תבניות", "עריכה, הסתרה ושחזור של תבנית", "G"),
             new CatalogObject("products.manage", Groups[3], "ניהול מערכות ותגיות", "הוספה, שינוי שם והסתרה של מערכת; קביעת כלל הסיכון של מערכת; הוספה, שינוי שם ומחיקה של תגית", "G"),
             new CatalogObject("settings.manage", Groups[3], "ניהול תפקידים והגדרות", "תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים", "G"),
-            new CatalogObject("components.manage", Groups[3], "ניהול ספריית רכיבים", "יצירה, עריכה והסתרה של רכיבים בספרייה, וניהול רשימת הסביבות", "G"),
+            new CatalogObject("components.manage", Groups[3], "ניהול ספריית רכיבים", "יצירה, עריכה והסתרה של רכיבים בספרייה", "G"),
             new CatalogObject("permissions.manage", Groups[4], "ניהול הרשאות", "רולים, אובייקטי רול, תפקיד לרול, משתמשים ואכיפה", "G"),
             new CatalogObject("members.manage", Groups[4], "ניהול חברות", "שיוך משתמשים למערכת", "PV"),
             new CatalogObject("scope.all", Groups[4], "גישה לכל המערכות והגירסאות", "עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)", "G")

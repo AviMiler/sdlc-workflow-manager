@@ -23,7 +23,7 @@ namespace VersionTracker.Infrastructure.Tests.Files
         [InlineData("versions/p__4.2__abcd.json")]
         [InlineData("archive/2026/x.json")]
         [InlineData("templates/tpl_a.JSON")]
-        [InlineData("components/environments.json")]
+        [InlineData("components/cmp_abcdefgh.json")]
         [InlineData("versions/גבייה.json")]
         public void GuardAcceptsDocuments(string path) => Assert.NotEmpty(PathGuard.CheckFile(path));
 

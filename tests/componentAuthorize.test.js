@@ -23,10 +23,10 @@ const LIBRARIAN = actor('usr_library1');
 const CMP = 'cmp_form0001';
 const BLK = 'blk_tbl00001';
 const REC = 'cmp:' + CMP + '.rec:rec_aaaaaaa1';
-const ROW = { blockId: BLK, cells: { col_text0001: 'גיבוי', col_bool0001: true }, status: { env_test0001: 'sts_done0001' }, order: 10, hidden: false };
+const ROW = { blockId: BLK, cells: { col_text0001: 'גיבוי', col_bool0001: true }, order: 10, hidden: false };
 const VALUE = 'cmp:' + CMP + '.field:fld_text0001';
 const ENTRY = { order: 10, hidden: false };
-const TABLE = { type: 'table', title: 'שלבים', order: 10, hidden: false, config: { columns: [{ id: 'col_text0001', label: 'פעולה', kind: 'text' }, { id: 'col_bool0001', label: 'נבדק', kind: 'bool' }], numbered: true, statuses: [{ id: 'sts_todo0001', label: 'לא בוצע' }, { id: 'sts_done0001', label: 'בוצע' }] } };
+const TABLE = { type: 'table', title: 'שלבים', order: 10, hidden: false, config: { columns: [{ id: 'col_text0001', label: 'פעולה', kind: 'text' }, { id: 'col_bool0001', label: 'נבדק', kind: 'bool' }], numbered: true } };
 const FIELDS = { type: 'fields', title: '', order: 20, hidden: false, config: { layout: 2, fields: [{ id: 'fld_text0001', label: 'מספר build', type: 'text' }, { id: 'fld_sel00001', label: 'סביבה', type: 'select', options: [{ id: 'opt_aaaaaaaa', label: 'א' }] }] } };
 
 function world(o) {
@@ -63,7 +63,7 @@ test('a member of the version team adds the component, a table row and a field v
   assert.deepStrictEqual(E.contentOf(disk.componentData[CMP].fields.fld_text0001), { data: { text: '1.2.3' } });
 });
 
-test('row content is checked: exact keys (no responsible), a blk_ table that never changes, col_ cells (a checkbox cell is a boolean), env_ -> sts_ statuses; list rows of a field and rows of an unlisted component are refused', async () => {
+test('row content is checked: exact keys (no responsible), a blk_ table that never changes, col_ cells (a checkbox cell is a boolean), no status key; list rows of a field and rows of an unlisted component are refused', async () => {
   const w = world();
   const bad = [
     Object.assign({}, ROW, { extra: 1 }),
@@ -71,7 +71,7 @@ test('row content is checked: exact keys (no responsible), a blk_ table that nev
     Object.assign({}, ROW, { blockId: 'sec_aaaaaaaa' }),
     Object.assign({}, ROW, { cells: { notacol: 'x' } }),
     Object.assign({}, ROW, { cells: { col_text0001: { a: 1 } } }),
-    Object.assign({}, ROW, { status: { env_test0001: 'done' } }),
+    Object.assign({}, ROW, { status: {} }),
     Object.assign({}, ROW, { order: 'x' })
   ];
   for (const c of bad) assert.strictEqual((await saveAs(w, MEMBER, { [REC]: c })).status, 'forbidden', JSON.stringify(c));
@@ -122,9 +122,9 @@ test('library files: creating a component and saving its blocks needs components
   assert.strictEqual((await saveAs(w, ADMIN, { ['block:' + BLK]: TABLE, 'block:blk_fld00001': FIELDS }, path, doc)).status, 'saved', 'permissions.manage brings components.manage');
   assert.throws(() => require('../js/core/paths.js').parsePath('section:sec_aaaaaaaa'), /Unknown path/, 'no sections any more');
   assert.strictEqual((await saveAs(w, LIBRARIAN, { def: { name: ' ', description: '', hidden: false } }, path, w.fs.peek(path))).status, 'forbidden', 'a name is required');
-  const envs = CL.newEnvironmentsDoc();
-  envs.environments.env_test0001 = el({ label: 'בדיקות', order: 10, hidden: false });
-  assert.strictEqual((await w.store.createDocument(CL.ENV_PATH, envs, { actor: LIBRARIAN })).status, 'created');
+  const envs = { schemaVersion: 1, id: 'environments', rev: 1, environments: {} };
+  assert.notStrictEqual((await w.store.createDocument('components/environments.json', envs, { actor: LIBRARIAN })).status, 'created', 'there is no environments file any more');
+  assert.throws(() => require('../js/core/paths.js').parsePath('env:env_aaaaaaaa'), /Unknown path/, 'no environment paths');
 });
 
 test('block content: type fixed once saved; saved fields keep their type, saved columns their kind; nothing saved is dropped (hidden instead); exact keys and known types', async () => {
@@ -142,7 +142,7 @@ test('block content: type fixed once saved; saved fields keep their type, saved 
     [T, Object.assign({}, TABLE, { type: 'fields', config: { layout: 1, fields: [] } })],
     [T, withCfg(TABLE, { columns: [TABLE.config.columns[0]] })],
     [T, withCfg(TABLE, { columns: [Object.assign({}, TABLE.config.columns[0], { kind: 'number' }), TABLE.config.columns[1]] })],
-    [T, withCfg(TABLE, { statuses: [TABLE.config.statuses[0]] })],
+    [T, withCfg(TABLE, { statuses: [] })],
     [T, withCfg(TABLE, { columns: TABLE.config.columns.concat([{ id: 'col_x0000001', label: 'x', kind: 'datetime' }]) })],
     [T, withCfg(TABLE, { numbered: 'yes' })],
     [T, Object.assign({}, TABLE, { extra: 1 })],
@@ -154,8 +154,8 @@ test('block content: type fixed once saved; saved fields keep their type, saved 
     [F, withCfg(FIELDS, { fields: FIELDS.config.fields.concat([{ id: 'fld_new00001', label: 'x', type: 'text', help: 'עזרה' }]) })]
   ];
   for (const [p, c] of bad) assert.strictEqual((await save(p, c)).status, 'forbidden', JSON.stringify(c));
-  const hidden = withCfg(TABLE, { columns: TABLE.config.columns.map((c) => Object.assign({}, c, { hidden: true })), statuses: TABLE.config.statuses.map((s) => Object.assign({}, s, { hidden: true })) });
-  assert.strictEqual((await save(T, hidden)).status, 'saved', 'hiding a saved column or status is fine, also all of them (no statuses = no status columns)');
+  const hidden = withCfg(TABLE, { columns: TABLE.config.columns.map((c) => Object.assign({}, c, { hidden: true })) });
+  assert.strictEqual((await save(T, hidden)).status, 'saved', 'hiding a saved column is fine, also all of them');
 });
 
 test('a new version must carry exactly the template\'s visible components and no component data', async () => {
@@ -174,7 +174,7 @@ test('archive: the copy keeps a snapshot of the component definitions; restoring
   const doc = w.fs.peek(VFILE);
   doc.meta.status = Object.assign(el({ value: 'released' }), { at: '2026-01-01T00:00:00.000Z' });
   w.fs.put(VFILE, JSON.stringify(doc));
-  const snap = { at: NOW, environments: [{ id: 'env_test0001', label: 'בדיקות', order: 10, hidden: false }], components: { [CMP]: { id: CMP, name: 'טופס', description: '', hidden: false, blocks: [] } } };
+  const snap = { at: NOW, components: { [CMP]: { id: CMP, name: 'טופס', description: '', hidden: false, blocks: [] } } };
   const r = await ARC.archiveVersion(w.store, VFILE.slice('versions/'.length), { now: NOW, days: 30, actor: MEMBER, snapshotFor: () => snap });
   assert.strictEqual(r.status, 'archived');
   assert.deepStrictEqual(w.fs.peek(r.path).componentSnapshot, snap);

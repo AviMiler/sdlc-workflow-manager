@@ -18,7 +18,7 @@ namespace VersionTracker.Domain.Paths
     {
         private static bool IsMapKind(string kind) =>
             kind == "screen" || kind == "sideList" || kind == "team" || kind == "manager" || kind == "owner" || kind == "membership"
-            || kind == "positionRole" || kind == "component" || kind == "block" || kind == "env";
+            || kind == "positionRole" || kind == "component" || kind == "block";
 
         private static MapSlot SlotOf(ParsedPath p)
         {

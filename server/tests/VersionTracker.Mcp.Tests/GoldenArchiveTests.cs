@@ -30,7 +30,7 @@ namespace VersionTracker.Mcp.Tests
             await using McpHost h = w.H;
             JsObject doc = w.Doc();
             ((JsObject)doc.Get("meta")!).Set("status", ElementModel.NewElement(Js.Obj(("value", "cancelled")), McpHost.Dana, StatusAt));
-            doc.Set("componentSnapshot", Js.Obj(("at", StatusAt), ("environments", new JsArray()), ("components", new JsObject())));
+            doc.Set("componentSnapshot", Js.Obj(("at", StatusAt), ("components", new JsObject())));
             string archive = "archive/2026/" + w.File;
             h.WriteFile(archive, doc);
             File.Delete(Path.Combine(h.Data, "versions", w.File));
