@@ -19,7 +19,7 @@ Version Tracker: single-HTML dashboard + dynamic version forms; JSON files in a 
 | `docs/MCP_STAGE4_PLAN.md` | MCP stage 4 design (lifecycle and version details; the owner waived the plan approval, every decision marked builder's choice): the "⋯" menu and details drawer as tools, built 2026-12-20 (MCP_PLAN §19). |
 | `docs/MCP_STAGE2_PLAN.md` | Detailed plan for MCP stage 2 (create version with team, team/manager tools, pull from template): approved by the owner 2026-12-20 and built (what differs: MCP_PLAN §17). |
 | `docs/VERSION_TEAM_DESIGN.md` | Layer B as built (2026-12-04): field -> positions (`performers`), version `team` = position -> users, approval "any"/"all" per position, go/no-go per position, unstaffed positions lock fields for everyone, no join requests, no migration (schemaVersion 3), catalog 16 (no `version.fill`). Wins over VERSION_ACCESS_DESIGN. |
-| `docs/FEATURES_DRAFT.md` | Feature drafts A/B/C/D; A and C built; B's permissions part is superseded by PERMISSIONS_DESIGN; D (version info/plan/TFS tasks layer in the side pane) is an unapproved draft with open questions. |
+| `docs/FEATURES_DRAFT.md` | Feature drafts A/B/C/D; A and C built; B's permissions part is superseded by PERMISSIONS_DESIGN; D (version info/plan/TFS tasks layer in the side pane): the TFS part is deferred by the owner (2026-12-21; if needed, a separate plugin). |
 | `probe/probe.html` | Phase 0 probe page (Chrome): folder pick, read-perf test, writer/verify modes, report, cleanup. |
 | `probe/probe.js` | Probe UI and File System Access logic. Writes only under `<chosen>/_probe/`. |
 | `probe/probe-lib.js` | Probe pure helpers (no DOM/FS API). |
