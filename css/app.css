@@ -84,8 +84,8 @@
   --c-input-border: #cfd3da;
   --c-text: #16191e;
   --c-text-2: #383e48;
-  --c-muted: #646b76;
-  --c-faint: #6e7580;
+  --c-muted: #5b626d;
+  --c-faint: #5f6671;
   --c-hover: #f5f7fa;
   --c-pressed: #e8ebef;
   --c-btn-bg: #eef1f5;           /* secondary button: tinted, never white */
@@ -548,6 +548,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
   transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 a.btn, a.btn:hover { color: var(--c-text); text-decoration: none; } /* a link styled as a button (QA 43) */
+a.btn-primary, a.btn-primary:hover { color: var(--c-btn-primary-ink); }
 .btn .icon { color: var(--c-muted); }
 .btn:hover:not(:disabled) { background: var(--c-btn-bg-hover); border-color: var(--c-muted); }
 .btn:active:not(:disabled) { background: var(--c-btn-bg-active); }
@@ -834,7 +835,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
   gap: var(--sp-3-5);
   max-width: calc(100vw - 2 * var(--sp-4));
   height: 54px;
-  padding: 0 var(--sp-2) 0 var(--sp-5);
+  padding-block: 0;
+  padding-inline: var(--sp-5) var(--sp-2);
   background: var(--c-btn-primary);
   color: var(--c-btn-primary-ink);
   border-radius: var(--radius-xl);
@@ -939,12 +941,13 @@ tr.is-hidden { opacity: .55; }
 @media (max-width: 560px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
 .settings-table { table-layout: fixed; }
 .settings-table td.settings-name { white-space: normal; overflow-wrap: anywhere; }
-.settings-table th.settings-name { width: 34%; }
-.settings-table th.settings-id { width: 24%; }
-.settings-table th.settings-status { width: 14%; }
+.settings-table th.settings-name { width: 30%; }
+.settings-table th.settings-id { width: 18%; }
+.settings-table th.settings-status { width: 10%; }
 .settings-table th.settings-actions { width: auto; }
 .settings-actions-row { display: flex; gap: var(--sp-2); justify-content: flex-start; flex-wrap: nowrap; }
-.settings-delete { color: var(--c-danger); }
+.settings-delete { color: var(--c-danger-dark); }
+.settings-panel .table-wrap + .list-row { margin-top: var(--sp-3); }
 
 /* ---------- message bars ---------- */
 .banner {
@@ -1056,7 +1059,7 @@ tr.is-hidden { opacity: .55; }
 .print-only { display: none; }
 /* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */
 .print-block { display: none; }
-.settings-systems td { vertical-align: top; }
+table.data.settings-systems td { vertical-align: middle; padding-block: var(--sp-1-5); }
 
 /* ---------- user picker (VT.ui.userPicker, QA 50): one search input, the same listbox as the combo; position beside the name ---------- */
 .up-input { width: 100%; }

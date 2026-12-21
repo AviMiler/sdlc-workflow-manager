@@ -237,14 +237,14 @@ const openTemplates = async (objects) => { const app = await as(objects); click(
 
 test('templates: new card needs template.create; the card menu offers clone (create) and rename/hide (edit) accordingly', async () => {
   const view = await openTemplates(['template.view']);
-  assert.ok(!buttonText(view, '+ תבנית חדשה'));
+  assert.ok(!buttonText(view, 'תבנית חדשה'));
   assert.strictEqual(menuTrigger(view), undefined);
   const create = await openTemplates(['template.view', 'template.create']);
-  assert.ok(buttonText(create, '+ תבנית חדשה'));
+  assert.ok(buttonText(create, 'תבנית חדשה'));
   click(menuTrigger(create));
   assert.ok(H.menuItem(create.$('view'), 'שכפול') && !H.menuItem(create.$('view'), 'שינוי שם') && !H.menuItem(create.$('view'), 'הסתרה'));
   const edit = await openTemplates(['template.view', 'template.edit']);
-  assert.ok(!buttonText(edit, '+ תבנית חדשה'));
+  assert.ok(!buttonText(edit, 'תבנית חדשה'));
   click(menuTrigger(edit));
   assert.ok(!H.menuItem(edit.$('view'), 'שכפול') && H.menuItem(edit.$('view'), 'שינוי שם') && H.menuItem(edit.$('view'), 'הסתרה'));
 });

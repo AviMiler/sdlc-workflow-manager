@@ -39,7 +39,7 @@
 }
 .task-input:checked + .task-box { background: var(--c-ok); border-color: var(--c-ok); }
 .task-input:checked + .task-box::after { opacity: 1; }
-.task-input:checked ~ .task-text { color: var(--c-ok); }
+.task-input:checked ~ .task-text { color: var(--c-ok-ink); }
 .task-input:focus-visible + .task-box { outline: none; box-shadow: var(--ring); }
 
 /* ---------- segmented control (status) ---------- */
@@ -66,8 +66,8 @@
 .fseg-btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .fseg-btn:disabled { opacity: .55; cursor: not-allowed; }
 .fseg-btn.is-on { font-weight: var(--fw-semibold); box-shadow: var(--shadow-xs); border-color: currentColor; }
-.fseg-btn.is-on.tone-ok { background: var(--bg-ok); color: var(--c-ok); }
-.fseg-btn.is-on.tone-danger { background: var(--bg-error); color: var(--c-danger); }
+.fseg-btn.is-on.tone-ok { background: var(--bg-ok); color: var(--c-ok-ink); }
+.fseg-btn.is-on.tone-danger { background: var(--bg-error); color: var(--c-danger-dark); }
 .fseg-btn.is-on.tone-warn { background: var(--bg-warn); color: var(--c-warn); }
 .fseg-btn.is-on.tone-primary { background: var(--c-primary-tint); color: var(--c-primary); }
 .fseg-btn.is-on.tone-muted { background: var(--c-surface); color: var(--c-text); }
@@ -91,11 +91,12 @@
 .chip-toggle.is-on::before { content: "✓ "; }
 
 /* ---------- checklist ---------- */
-.checklist { display: grid; gap: var(--sp-2); }
+.checklist { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
 .check-meter { display: flex; align-items: center; gap: var(--sp-2-5); font-size: var(--fs-xs); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 .check-track { display: block; flex: 0 1 160px; height: 6px; border-radius: var(--radius-full); background: var(--c-hover); overflow: hidden; }
 .check-fill { display: block; height: 100%; border-radius: var(--radius-full); background: var(--c-ok); }
-.check-list { display: grid; gap: var(--sp-1-5); }
+.check-text { min-width: 0; overflow-wrap: anywhere; }
+.check-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1-5); }
 .check-item {
   position: relative;
   display: flex;
@@ -151,17 +152,18 @@
 .decision.decision-card.decided { padding: var(--sp-3) var(--sp-3-5); border-radius: var(--radius-lg); }
 .decision.decision-card.decided.state-ok { border: 2px solid var(--c-ok); background: var(--bg-ok); }
 .decision.decision-card.decided.state-danger { border: 2px solid var(--c-danger); background: var(--bg-error); }
-.decision-badge { font-size: var(--fs-lg); font-weight: 700; padding: var(--sp-1) var(--sp-3); }
+.decision-badge { height: auto; margin: 0; padding: 0; background: none; font-size: var(--fs-lg); font-weight: 700; line-height: var(--lh-head); }
+.decision-badge::before { display: none; } /* the text already starts with ✓ / ✕ */
 .decision-by { font-size: var(--fs-sm); color: var(--c-text); }
-.decision-undo { justify-self: start; padding: 0; border: 0; background: none; color: var(--c-primary); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--fs-sm); }
+.decision-undo { justify-self: start; min-height: 24px; padding: 0; border: 0; background: none; color: var(--c-primary); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--fs-sm); }
 .decision-card.decision-flat { max-width: none; padding: 0; border: 0; background: transparent; }
 .decision-head { display: flex; align-items: center; gap: var(--sp-2-5); flex-wrap: wrap; }
 .decision-hint { font-size: var(--fs-xs); color: var(--c-muted); }
 .decision-comment { width: 100%; min-height: var(--input-h); height: var(--input-h); padding-block: var(--sp-2); resize: none; overflow: hidden; field-sizing: content; line-height: var(--lh-body); }
 .decision-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-.decision-btn.tone-ok { color: var(--c-ok); border-color: var(--c-ok); background: var(--c-surface); }
+.decision-btn.tone-ok { color: var(--c-ok-ink); border-color: var(--c-ok); background: var(--c-surface); }
 .decision-btn.tone-ok:hover:not(:disabled) { background: var(--bg-ok); }
-.decision-btn.tone-danger { color: var(--c-danger); border-color: var(--c-danger); background: var(--c-surface); }
+.decision-btn.tone-danger { color: var(--c-danger-dark); border-color: var(--c-danger); background: var(--c-surface); }
 .decision-btn.tone-danger:hover:not(:disabled) { background: var(--bg-error); }
 .decision-btn.tone-ghost { color: var(--c-muted); background: transparent; }
 .gonogo, .approval-all { display: grid; gap: var(--sp-2); max-width: 640px; }
@@ -181,19 +183,20 @@
 .gonogo > .list-row > strong, .approval-all > .list-row > strong { padding-top: var(--sp-0-5); }
 
 /* ---------- number with unit, link row ---------- */
-.unit-input { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.unit-input { display: inline-flex; max-width: 100%; align-items: center; gap: var(--sp-2); }
 .unit-input .unit { padding: 0 var(--sp-2-5); line-height: 24px; border-radius: var(--radius-full); background: var(--c-hover); color: var(--c-muted); font-size: var(--fs-xs); }
+.unit-input input { min-width: 0; }
 /* link widget (js/ui/linkButton.js): a valid web url is a button, anything else is text + "העתק"; "שינוי" reveals the inputs; print shows only the plain url text */
 /* one line: url text (ltr, ellipsis) + compact actions; inputs shrink (min-width 0) so a narrow cell or pane never wraps or overlaps the actions */
 .link-widget { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; }
 .link-edit, .link-view { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1 1 auto; }
 .link-edit { flex-wrap: wrap; }
 .link-edit input { flex: 1 1 120px; min-width: 0; }
-.link-btn { flex: 0 1 auto; min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; display: inline-block; line-height: var(--control-h-sm); }
-.link-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-open { flex: 0 1 auto; min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; display: inline-block; line-height: var(--control-h-sm); }
+.link-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-copy, .link-change { flex: none; white-space: nowrap; cursor: pointer; }
 .link-empty { flex: none; }
-.link-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
+.link-note { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
 .field-text { width: 100%; max-width: 640px; }
 .status-reason { margin-top: var(--sp-1-5); color: var(--c-danger-dark); overflow-wrap: anywhere; white-space: pre-wrap; }
 .tr-warn { font-size: var(--fs-xs); }
@@ -259,7 +262,7 @@
   font-weight: 700;
 }
 .callout-warning .callout-icon::before { content: "!"; background: var(--c-warn); }
-.callout-text { white-space: pre-wrap; }
+.callout-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- print: marks must not depend on hover or background colors ---------- */
 @media print {
@@ -290,16 +293,19 @@
 .lw-add, .lw-foot .btn { flex: none; white-space: nowrap; }
 .lw-table td input[type="text"], .lw-table td input[type="number"], .lw-table td input[type="date"], .lw-table td input[type="datetime-local"], .lw-table td select { width: 100%; min-width: 90px; }
 .lw-table td.lw-kind-bool { width: 1%; text-align: center; }
-.lw-table td.lw-kind-number input { min-width: 70px; }
-.lw-table td.lw-kind-select, .lw-table td.lw-kind-enum { min-width: 150px; }
-.lw-table td.lw-kind-select select, .lw-table td.lw-kind-enum select { min-width: 140px; }
+.lw-table td.lw-kind-number input { min-width: 104px; }
+.lw-table td.lw-seq input { min-width: 64px; }
+.lw-table td.lw-kind-person { min-width: 9rem; }
 /* list_table / every list field: a real table, ONE compact line per row (headers once on top); the select shows its whole value, the link cell keeps its two inputs side by side, the remove button is the small last cell. Only when the field is too narrow the table scrolls inside its own container (padding keeps both edges visible). */
 table.data.lw-table { table-layout: auto; }
 table.data.lw-table th, table.data.lw-table td { box-sizing: border-box; height: 44px; padding: 0 var(--sp-2); white-space: nowrap; }
 table.data.lw-table th:first-child, table.data.lw-table td:first-child { padding-inline-start: var(--sp-3); }
 table.data.lw-table th:last-child, table.data.lw-table td:last-child { padding-inline-end: var(--sp-3); }
-.lw-table td.lw-kind-select, .lw-table td.lw-kind-enum { min-width: 13rem; }
-.lw-table td.lw-kind-select select, .lw-table td.lw-kind-enum select { min-width: 12rem; text-overflow: clip; }
+.lw-table td.lw-kind-select { min-width: 13rem; }
+.lw-table td.lw-kind-enum { min-width: 8.5rem; }
+.lw-table td.lw-kind-select select { min-width: 12rem; text-overflow: clip; }
+.lw-table td.lw-kind-enum select { min-width: 7.5rem; text-overflow: clip; } /* fixed short values: the whole row fits the field */
+.lw-table td input:not([type="checkbox"]), .lw-table td select { height: 36px; }
 .lw-table td.lw-kind-text:not(.lw-main) { min-width: 12rem; }
 .lw-table td.lw-kind-link { min-width: 24rem; }
 .lw-table td.lw-kind-link .link-widget, .lw-table td.lw-kind-link .link-edit, .lw-table td.lw-kind-link .link-view { flex-wrap: nowrap; width: 100%; }
@@ -320,7 +326,9 @@ table.data.lw-table th:last-child, table.data.lw-table td:last-child { padding-i
 .lw-table td.lw-actions { z-index: 1; background: var(--c-surface); }
 .lw-table th.lw-actions { z-index: 3; }
 /* QA 37: the main text column takes the room, the short ones (date, number, person, choice, tick) stay tight */
-.lw-table td.lw-main, .lw-table th.lw-main { width: 60%; min-width: 260px; }
+.lw-table td.lw-main, .lw-table th.lw-main { width: 60%; min-width: 220px; }
+.lw-table .link-why { display: none; } /* a cell keeps one line: only "לא לחיץ", the reason stays in the tooltip */
+.lw-table .link-text { max-width: 20rem; }
 .lw-table td:not(.lw-main):not(.lw-kind-text):not(.lw-kind-link):not(.lw-kind-url):not(.lw-actions) { width: 1%; white-space: nowrap; }
 .lw-url { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .lw-row.is-hidden td:not(.lw-actions) { opacity: .55; }
@@ -346,3 +354,5 @@ table.data.lw-table th:last-child, table.data.lw-table td:last-child { padding-i
 .embed-frame.is-overlay { position: fixed; inset: 0; z-index: 90; border: 0; border-radius: 0; background: var(--c-surface); }
 .embed-frame.is-overlay .embed-iframe, .embed-frame.is-fullscreen .embed-iframe { flex: 1 1 auto; height: 100% !important; min-height: 0; }
 .embed-frame.is-fullscreen { height: 100%; border-radius: 0; }
+
+.field-empty { margin: 0; font-size: var(--fs-sm); }

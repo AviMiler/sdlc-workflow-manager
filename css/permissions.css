@@ -110,6 +110,8 @@ table.perm-users th { position: static; }
 @media (max-width: 900px) {
   .perm-split { grid-template-columns: minmax(0, 1fr); }
   .perm-roles-list { position: static; max-height: none; }
+}
+@media (max-width: 1200px) { /* beside the roles list there is no room for three columns: the description goes under the name */
   .obj-row { grid-template-columns: minmax(0, 1fr) auto; }
   .obj-desc { grid-column: 1 / -1; order: 3; }
 }
@@ -131,14 +133,18 @@ table.pm-table th.pm-rowhead {
 
 
 /* ---------- MCP tools screen and AI approvals (SPEC 5.16) ---------- */
-.mcp-filters { gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.mcp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); }
 .mcp-group { margin-bottom: var(--sp-5); }
+table.data.mcp-tools { table-layout: fixed; } /* the same column edges in every category */
 .mcp-tools td { vertical-align: top; }
-.mcp-tools td:first-child { width: 50%; }
+.mcp-filters .dash-search { flex: 0 1 360px; max-width: 360px; margin-inline-start: 0; }
+.mcp-tools .mcp-col-tool { width: 52%; } /* on <col>: the header row is visually hidden and out of the table */
+.mcp-tools .mcp-col-on { width: 18%; }
+table.data.mcp-tools td.mcp-tool-name { white-space: normal; }
 .mcp-tool.is-off .mcp-tool-name b { color: var(--c-muted); text-decoration: line-through; }
 .mcp-tool.is-changed { box-shadow: inset 3px 0 0 var(--c-primary); }
 .mcp-tool textarea { display: block; width: 100%; margin-top: var(--sp-2); }
-.mcp-code { margin-inline-start: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--c-muted); }
+.mcp-code { margin-inline: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--c-muted); }
 .mcp-args { max-height: 240px; overflow: auto; padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius); font-size: var(--fs-sm); white-space: pre-wrap; text-align: left; }
 .mcp-request { margin-bottom: var(--sp-4); }
 .mcp-request-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

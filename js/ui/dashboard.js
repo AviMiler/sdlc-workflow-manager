@@ -106,11 +106,12 @@
   function subtitleParts(nar, today, onAttention) {
     if (!nar.active) return ['אין גירסאות פעילות.'];
     const out = [(nar.active === 1 ? 'גירסה פעילה אחת. ' : nar.active + ' גירסאות פעילות. ')];
-    const nextText = nar.next ? 'השחרור הבא ' + FMT.dueText(nar.next.plannedRelease, today) + ' (' + nar.next.versionNumber + ').' : '';
+    const nextParts = nar.next ? ['השחרור הבא ' + FMT.dueText(nar.next.plannedRelease, today) + ' (', h('bdi', { dir: 'ltr' }, nar.next.versionNumber), ').'] : null;
     if (nar.attention) {
       const text = nar.attention === 1 ? 'אחת דורשת טיפול' : nar.attention + ' דורשות טיפול';
-      out.push(onAttention ? h('button', { type: 'button', class: 'link-btn text-danger dash-attention-link', onClick: onAttention }, text) : h('b', { class: 'text-danger' }, text), nextText ? ', ו' + nextText : '.');
-    } else if (nextText) out.push(nextText);
+      out.push(onAttention ? h('button', { type: 'button', class: 'link-btn text-danger dash-attention-link', onClick: onAttention }, text) : h('b', { class: 'text-danger' }, text));
+      if (nextParts) out.push(', ו' + nextParts[0], nextParts[1], nextParts[2]); else out.push('.');
+    } else if (nextParts) out.push(...nextParts);
     return out;
   }
 

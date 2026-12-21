@@ -38,7 +38,7 @@
       const stale = !TC.holds(ctx, userId, positionId);
       const name = TC.userName(ctx, userId);
       return h('span', { class: 'team-user' + (stale ? ' is-lost' : '') },
-        avatar(name, userId), h('span', { class: 'team-user-name' }, name),
+        avatar(name, userId), h('span', { class: 'team-user-name', title: name }, name),
         stale ? h('span', { class: 'badge badge-warn team-lost' }, 'אינו מחזיק עוד בתפקיד') : null,
         edit ? h('button', { type: 'button', class: 'link-btn team-remove', 'aria-label': 'הסרת ' + name + ' מ' + TC.label(ctx, positionId), onClick: () => unassign(positionId, userId) }, '\u00d7') : null);
     }
@@ -63,7 +63,7 @@
       if (combo) combos[positionId] = combo; else delete combos[positionId];
       const add = edit && used ? h('span', { class: 'team-add-wrap' + (unstaffed ? ' is-need' : '') }, combo,
         me ? h('button', { type: 'button', class: 'btn btn-small team-me', onClick: () => assign(positionId, me) }, 'שבצו אותי') : null,
-        combo || me ? null : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה')) : null;
+        combo || me ? null : h('span', { class: 'muted' }, users.length ? 'אין משתמשים נוספים בתפקיד' : 'אין משתמשים בתפקיד זה')) : null;
       const count = used ? (unstaffed ? 'לא משובץ · ' + (locked === 1 ? 'שדה אחד נעול' : locked + ' שדות נעולים') : fields === 1 ? 'שדה אחד' : fields + ' שדות') : '';
       return h('div', { class: 'team-row' + (unstaffed ? ' is-unstaffed' : '') + (used ? '' : ' is-unused'), dataset: { position: positionId } },
         h('div', { class: 'team-pos' }, h('strong', { class: 'team-pos-name' }, TC.label(ctx, positionId)),

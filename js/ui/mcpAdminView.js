@@ -125,6 +125,7 @@
         VT.dom.mount(list, gs.length ? gs.map((g) => h('section', { class: 'mcp-group' },
           h('div', { class: 'vgroup-head' }, g.category, h('span', { class: 'vgroup-n' }, String(g.tools.length))),
           h('table', { class: 'data mcp-tools' },
+            h('colgroup', null, h('col', { class: 'mcp-col-tool' }), h('col', { class: 'mcp-col-on' }), h('col')),
             h('thead', { class: 'visually-hidden' }, h('tr', null, ['כלי', 'פעיל', 'אישור'].map((x) => h('th', null, x)))),
             h('tbody', null, g.tools.map(toolRow))))) : h('div', { class: 'card' }, C.emptyState({ icon: 'search', title: 'אין כלים שמתאימים לחיפוש.' })));
       }
