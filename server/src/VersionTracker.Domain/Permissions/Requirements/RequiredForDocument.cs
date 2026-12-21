@@ -1,4 +1,4 @@
-// What a whole-file operation needs (port of requiredForDocument / createTemplate in the former js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage) or a config file (permissions.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk.
+// What a whole-file operation needs (port of requiredForDocument / createTemplate in the former js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage), a config file (permissions.manage) or config/mcp-admin.json (mcp.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk.
 using System.Linq;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
@@ -34,6 +34,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 else if (kind == "template") CreateTemplate(res, file, doc);
                 else if (kind == "component") ComponentRules.CreateRequirement(res, file, doc);
                 else if (kind == "settings" || kind == "users" || kind == "permissions") res.Need(file, new ObjectAlternative("permissions.manage", null));
+                else if (kind == "mcpAdmin") res.Need(file, new ObjectAlternative("mcp.manage", null));
                 else Bad();
             }
             else if (op == "write") Write(res, file, kind, doc, actor, f);

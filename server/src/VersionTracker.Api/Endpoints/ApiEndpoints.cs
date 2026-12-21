@@ -1,4 +1,4 @@
-// HTTP routes: GET /api/health -> {ok, mode:'server', version}; POST /api/<method> -> the method's JSON result, or an error envelope. Reads X-VT-User; a write sent with X-VT-Client: mcp gets an info log line (user, method, path, outcome); writes JSON with the JSON.stringify-equivalent writer.
+// HTTP routes: GET /api/health -> {ok, mode:'server', version}; POST /api/<method> -> the method's JSON result, or an error envelope. Reads X-VT-User; a write sent with X-VT-Client: mcp gets an info log line (user, method, path, outcome) and is marked as from the MCP server for the authorizer; writes JSON with the JSON.stringify-equivalent writer.
 using System;
 using System.IO;
 using System.Text;
@@ -18,7 +18,7 @@ namespace VersionTracker.Api.Endpoints
         /// <summary>The identity header.</summary>
         public const string UserHeader = "X-VT-User";
 
-        /// <summary>The client header: "mcp" from the MCP server (docs/MCP_PLAN.md §4.5); only used for the log line.</summary>
+        /// <summary>The client header: "mcp" from the MCP server (docs/MCP_PLAN.md §4.5): the log line, and the authorizer's MCP admin and request rules (SPEC §5.16).</summary>
         public const string ClientHeader = "X-VT-Client";
 
         /// <summary>The server version reported by /api/health.</summary>
@@ -48,7 +48,8 @@ namespace VersionTracker.Api.Endpoints
             }
             JsValue result;
             string? user = ctx.Request.Headers[UserHeader];
-            bool logMcp = StoreMethods.IsWrite(method) && string.Equals(ctx.Request.Headers[ClientHeader], "mcp", StringComparison.Ordinal);
+            bool viaMcp = string.Equals(ctx.Request.Headers[ClientHeader], "mcp", StringComparison.Ordinal);
+            bool logMcp = StoreMethods.IsWrite(method) && viaMcp;
             RequestBody? body = null;
             try
             {
@@ -58,7 +59,7 @@ namespace VersionTracker.Api.Endpoints
                     text = await reader.ReadToEndAsync();
                 }
                 body = RequestBody.Parse(text);
-                result = await methods.InvokeAsync(method, body, string.IsNullOrEmpty(user) ? null : user);
+                result = await methods.InvokeAsync(method, body, string.IsNullOrEmpty(user) ? null : user, viaMcp);
             }
             catch (Exception e)
             {

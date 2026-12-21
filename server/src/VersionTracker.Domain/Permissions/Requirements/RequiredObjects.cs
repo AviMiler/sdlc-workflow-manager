@@ -1,4 +1,4 @@
-// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in the former js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules).
+// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in the former js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules; config/mcp-admin.json entries = mcp.manage).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,6 +57,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     case "users": ConfigFileRules.UserPath(res, path, p, entry, fresh, actor is null ? null : new JsString(actor.Id)); break;
                     case "permissions": ConfigFileRules.PermissionsPath(res, path, p); break;
                     case "component": ComponentRules.LibraryRequirement(res, path, p, entry, fresh); break;
+                    case "mcpAdmin": res.Need(path, new ObjectAlternative("mcp.manage", null)); break; // the entry shape is checked by the authorizer in every mode (Mcp/McpAdmin.Judge)
                     default: res.Refuse(path, "unknown-path"); break;
                 }
             }

@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts (permissions: waiting registration requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, AI approvals, settings, permissions, MCP tools) with live counts (permissions: waiting registration requests; AI approvals: the user's pending requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,8 +10,10 @@
     { id: 'templates', label: 'תבניות' },
     { id: 'components', label: 'ספריית רכיבים' },
     { id: 'archive', label: 'ארכיון' },
+    { id: 'aiApprovals', label: 'אישורי AI' },
     { id: 'settings', label: 'הגדרות' },
-    { id: 'permissions', label: 'הרשאות' }
+    { id: 'permissions', label: 'הרשאות' },
+    { id: 'mcp', label: 'MCP' }
   ];
   const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'אוטומטי', icon: 'monitor' }];
 
@@ -21,6 +23,7 @@
     if (tabId === 'templates') return A.canAnywhere(ctx, 'template.view');
     if (tabId === 'settings') return A.canAnywhere(ctx, 'products.manage') || A.canAnywhere(ctx, 'settings.manage');
     if (tabId === 'permissions') return A.can(ctx, 'permissions.manage');
+    if (tabId === 'mcp') return A.can(ctx, 'mcp.manage');
     return true;
   }
 
@@ -81,6 +84,8 @@
   /** Last numbers given to setCounts; render paints them again so they do not vanish on every navigation. */
   let counts = null;
   let currentView = '';
+  /** The signed-in user's pending AI approval requests (aiApprovalsView.refreshCount), painted again by every render. */
+  let approvals = 0;
 
   /** Shows `n` on a rail button through its data-count attribute (CSS prints it; the button text stays the plain label). Zero or missing shows nothing. */
   function paintCount(el, n) {
@@ -105,6 +110,12 @@
     const manager = !!(ctx.access && ctx.access.objects && ctx.access.objects.includes('permissions.manage'));
     const n = manager && ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc).filter((u) => u.status === 'pending').length : 0;
     paintCount(countEls.tabs.permissions, n);
+  }
+
+  /** Paints the number of the signed-in user's AI approval requests that wait for them on the "אישורי AI" tab. @param {number} n @returns {void} */
+  function paintApprovals(n) {
+    approvals = n;
+    paintCount(countEls.tabs.aiApprovals, n);
   }
 
   /** Marks the system button that matches the dashboard's saved product filter (only while the dashboard is shown). @returns {void} */
@@ -164,6 +175,7 @@
       ctx.user ? h('div', { class: 'rail-me' }, userMenu(ctx, safe)) : null);
     if (counts) setCounts(counts);
     paintRequests(ctx);
+    paintCount(countEls.tabs.aiApprovals, approvals);
     syncSystem();
   }
 
@@ -171,11 +183,12 @@
   function clear() {
     openMenu = null;
     counts = null;
+    approvals = 0;
     countEls = { tabs: {}, sys: {} };
     root.VT.dom.clear(root.document.getElementById('topbar'));
   }
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.topbar = { TABS, render, clear, initials, tabAllowed, setCounts, paintRequests, syncSystem };
+  VT.ui.topbar = { TABS, render, clear, initials, tabAllowed, setCounts, paintRequests, paintApprovals, syncSystem };
 })(window);

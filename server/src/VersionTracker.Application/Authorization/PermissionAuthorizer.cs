@@ -1,10 +1,11 @@
-// The real authorizer (port of check/finalize in the former js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
+// The real authorizer (port of check/finalize in the former js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the MCP request-file rules and the MCP admin-file rules (SPEC §5.16) and the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Mcp;
 using VersionTracker.Domain.Permissions;
 using VersionTracker.Domain.Permissions.Requirements;
 using VersionTracker.Domain.Schema;
@@ -35,9 +36,17 @@ namespace VersionTracker.Application.Authorization
             IAuthorizerIo io = req.Io;
             string? folded = FileKinds.CaseVariantOf(req.Path);
             if (folded is not null) return PathCaseVerdict(req.Path, folded);
+            string kind = FileKinds.Of(req.Path);
+            // SPEC §5.16: the approval requests are judged here alone, in every mode (only the requester; decisions never from the MCP client)
+            if (kind == "mcpRequests") return McpVerdict(McpRequests.Judge(req.Op, req.Path, req.Actor?.Id, req.ViaMcp, req.Dirty, req.Fresh, req.Doc));
+            if (kind == "mcpAdmin")
+            {
+                Verdict shape = McpVerdict(McpAdmin.Judge(req.Op, req.Dirty, req.Doc, req.ViaMcp)); // in every mode; mcp.manage follows the enforcement mode below
+                if (!shape.Ok) return shape;
+            }
             bool save = req.Op == "save";
             // מ12: a released or cancelled version keeps its components read-only for everyone, also with enforcement off or no permissions file
-            List<string> locked = save && FileKinds.Of(req.Path) == "version" ? ComponentRules.LockedPaths(req.Dirty, req.Fresh) : new List<string>();
+            List<string> locked = save && kind == "version" ? ComponentRules.LockedPaths(req.Dirty, req.Fresh) : new List<string>();
             if (locked.Count > 0) return LockedVersionVerdict(locked);
             PermsRead perms = save && req.Path == PermsPath ? ShapeChecked(req.Fresh) : await ReadPermissions(io).ConfigureAwait(false);
             string mode = PermissionRules.EnforcementOf(perms.Doc, perms.State);
@@ -84,6 +93,11 @@ namespace VersionTracker.Application.Authorization
         private static Verdict PathCaseVerdict(string path, string kind) =>
             new Verdict(false, "path-case", new[] { new DeniedItem(path, new string[0], "path-case") },
                 "Refused: " + path + " differs only in letter case from a " + kind + " file path; use the exact lower-case form");
+
+        /// <summary>The verdict of the MCP admin / request rules: allow when nothing was refused, else forbidden with each refused path and its reason.</summary>
+        private static Verdict McpVerdict(IReadOnlyList<McpDenial> denied) => denied.Count == 0 ? Verdict.Allow
+            : new Verdict(false, "forbidden", denied.Select(d => new DeniedItem(d.Path, new string[0], d.Reason)).ToList(),
+                "Refused: " + string.Join("; ", denied.Select(d => d.Path + " (" + d.Reason + ")")));
 
         /// <summary>The component lock: every component path of a released or cancelled version is refused with 'locked-version'.</summary>
         private static Verdict LockedVersionVerdict(IReadOnlyList<string> locked) =>

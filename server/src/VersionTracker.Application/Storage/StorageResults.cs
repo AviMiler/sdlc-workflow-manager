@@ -9,7 +9,7 @@ using VersionTracker.Domain.Merge;
 namespace VersionTracker.Application.Storage
 {
     /// <summary>save(path, {base, dirty, actor, resolutions?, requireNoteOnOverride?}). RequireNoteOnOverride: C# null = not given (then the document's rules decide).</summary>
-    public sealed record SaveRequest(JsValue? Base, JsObject Dirty, Actor Actor, JsObject? Resolutions = null, JsValue? RequireNoteOnOverride = null);
+    public sealed record SaveRequest(JsValue? Base, JsObject Dirty, Actor Actor, JsObject? Resolutions = null, JsValue? RequireNoteOnOverride = null, bool ViaMcp = false);
 
     /// <summary>The result of save (checkSave: 'ok' instead of 'saved', never 'failed' after a write): status 'saved' | 'conflicts' | 'edit' | 'needs-note' | 'forbidden' | 'missing' | 'corrupt' | 'readonly' | 'failed'.</summary>
     public sealed class SaveResult

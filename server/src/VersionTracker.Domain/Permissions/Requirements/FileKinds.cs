@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>File kinds: version | archivedVersion | template | settings | users | permissions | component | unknown.</summary>
+    /// <summary>File kinds: version | archivedVersion | template | settings | users | permissions | component | mcpAdmin (config/mcp-admin.json) | mcpRequests (config/mcp-requests/&lt;user&gt;.json) | unknown.</summary>
     public static class FileKinds
     {
         private const RegexOptions Opt = RegexOptions.CultureInvariant;
@@ -11,6 +11,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         private static readonly Regex VersionFile = new Regex(@"^versions/[^/]+\.json\z", Opt);
         private static readonly Regex ArchiveFile = new Regex(@"^archive/[0-9]{4}/[^/]+\.json\z", Opt);
         private static readonly Regex TemplateFile = new Regex(@"^templates/[^/]+\.json\z", Opt);
+        private static readonly Regex McpRequestsFile = new Regex(@"^config/mcp-requests/[a-z0-9_]{1,64}\.json\z", Opt);
 
         /// <summary>fileKind: the kind of a path by its exact shape (case-sensitive, like the JS).</summary>
         public static string Of(string path)
@@ -22,6 +23,8 @@ namespace VersionTracker.Domain.Permissions.Requirements
             if (path == "config/settings.json") return "settings";
             if (path == "config/users.json") return "users";
             if (path == "config/permissions.json") return "permissions";
+            if (path == "config/mcp-admin.json") return "mcpAdmin";
+            if (McpRequestsFile.IsMatch(path)) return "mcpRequests";
             return "unknown";
         }
 
@@ -43,6 +46,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         private static readonly Regex VersionFileUpper = new Regex(@"^VERSIONS/[^/]+\.JSON\z", Opt);
         private static readonly Regex ArchiveFileUpper = new Regex(@"^ARCHIVE/[0-9]{4}/[^/]+\.JSON\z", Opt);
         private static readonly Regex TemplateFileUpper = new Regex(@"^TEMPLATES/[^/]+\.JSON\z", Opt);
+        private static readonly Regex McpRequestsFileUpper = new Regex(@"^CONFIG/MCP-REQUESTS/[A-Z0-9_]{1,64}\.JSON\z", Opt);
 
         private static string OfFolded(string upper)
         {
@@ -53,6 +57,8 @@ namespace VersionTracker.Domain.Permissions.Requirements
             if (upper == "CONFIG/SETTINGS.JSON") return "settings";
             if (upper == "CONFIG/USERS.JSON") return "users";
             if (upper == "CONFIG/PERMISSIONS.JSON") return "permissions";
+            if (upper == "CONFIG/MCP-ADMIN.JSON") return "mcpAdmin";
+            if (McpRequestsFileUpper.IsMatch(upper)) return "mcpRequests";
             return "unknown";
         }
     }

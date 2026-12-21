@@ -150,6 +150,8 @@
       loadTemplates: (c) => loadDir('templates', c),
       list: (dir) => call('list', { dir }),
       exists: (path) => call('exists', { path }),
+      /** @returns {Promise<{categories:string[], tools:{name:string, category:string, label:string, write:boolean}[]}>} the Hebrew catalog of the MCP tools (SPEC 5.16) */
+      mcpToolCatalog: () => call('mcpToolCatalog', {}),
       remove,
       isNotFound
     };

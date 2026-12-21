@@ -1,4 +1,4 @@
-// The permission catalog (port of the constants of js/model/permissions.js): the 17 objects with their group, Hebrew label, description and scope, the implied objects (components.manage comes with permissions.manage), the seed roles and a fresh config/permissions.json.
+// The permission catalog (port of the constants of js/model/permissions.js): the 18 objects with their group, Hebrew label, description and scope, the implied objects (components.manage and mcp.manage come with permissions.manage), the seed roles and a fresh config/permissions.json.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;
@@ -18,7 +18,7 @@ namespace VersionTracker.Domain.Permissions
         /// <summary>The five groups.</summary>
         public static readonly string[] Groups = { "גירסאות", "ארכיון", "תבניות", "הגדרות", "הרשאות" };
 
-        /// <summary>The 17 objects in catalog order.</summary>
+        /// <summary>The 18 objects in catalog order.</summary>
         public static readonly IReadOnlyList<CatalogObject> Catalog = new[]
         {
             new CatalogObject("version.meta.edit", Groups[0], "עריכת פרטי גירסה", "שם, מספר, תאריכים והערות, Jira", "V"),
@@ -36,6 +36,7 @@ namespace VersionTracker.Domain.Permissions
             new CatalogObject("settings.manage", Groups[3], "ניהול תפקידים והגדרות", "תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים", "G"),
             new CatalogObject("components.manage", Groups[3], "ניהול ספריית רכיבים", "יצירה, עריכה והסתרה של רכיבים בספרייה", "G"),
             new CatalogObject("permissions.manage", Groups[4], "ניהול הרשאות", "רולים, אובייקטי רול, תפקיד לרול, משתמשים ואכיפה", "G"),
+            new CatalogObject("mcp.manage", Groups[4], "ניהול כלי AI (MCP)", "הדלקה וכיבוי של כלי ה־MCP, סימון כלים שדורשים אישור והסבר לכל אחד", "G"),
             new CatalogObject("members.manage", Groups[4], "ניהול חברות", "שיוך משתמשים למערכת", "PV"),
             new CatalogObject("scope.all", Groups[4], "גישה לכל המערכות והגירסאות", "עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)", "G")
         };
@@ -44,7 +45,7 @@ namespace VersionTracker.Domain.Permissions
         public static readonly IReadOnlyList<string> ObjectIds = Catalog.Select(o => o.Id).ToList();
 
         /// <summary>Objects a role holds automatically with another: object -> the object that grants it.</summary>
-        public static readonly IReadOnlyList<KeyValuePair<string, string>> Implied = new[] { new KeyValuePair<string, string>("components.manage", "permissions.manage") };
+        public static readonly IReadOnlyList<KeyValuePair<string, string>> Implied = new[] { new KeyValuePair<string, string>("components.manage", "permissions.manage"), new KeyValuePair<string, string>("mcp.manage", "permissions.manage") };
 
         /// <summary>The four seed roles.</summary>
         public static readonly IReadOnlyList<SeedRole> SeedRoles = new[]

@@ -59,8 +59,8 @@ namespace VersionTracker.Application.Storage
         /// <summary>True for an existing document or folder.</summary>
         public Task<bool> ExistsAsync(string path) => store.ExistsAsync(path);
 
-        private Task<Verdict> AuthorizeAsync(string op, string path, JsValue? doc, Actor? actor) =>
-            authorizer.CheckAsync(new AuthorizationRequest(op, path, actor, null, null, doc, this));
+        private Task<Verdict> AuthorizeAsync(string op, string path, JsValue? doc, Actor? actor, bool viaMcp) =>
+            authorizer.CheckAsync(new AuthorizationRequest(op, path, actor, null, null, doc, this, viaMcp));
 
         /// <summary>Writes (or creates) and re-reads without asking the authorizer.</summary>
         private async Task<WriteResult> WriteRawAsync(string path, JsValue doc, bool createOnly)
@@ -81,20 +81,20 @@ namespace VersionTracker.Application.Storage
         }
 
         /// <summary>Writes a JSON document and re-reads it to confirm the content landed. Authorized (op 'write').</summary>
-        public async Task<WriteResult> WriteVerifiedAsync(string path, JsValue doc, Actor? actor)
+        public async Task<WriteResult> WriteVerifiedAsync(string path, JsValue doc, Actor? actor, bool viaMcp = false)
         {
             using IDisposable held = await locks.AcquireAsync(path).ConfigureAwait(false);
-            Verdict v = await AuthorizeAsync("write", path, doc, actor).ConfigureAwait(false);
+            Verdict v = await AuthorizeAsync("write", path, doc, actor, viaMcp).ConfigureAwait(false);
             if (!v.Ok) return new WriteResult(false, "forbidden", null, v.Reason, v.DeniedJs(), v.Error);
             return await WriteRawAsync(path, doc, false).ConfigureAwait(false);
         }
 
         /// <summary>Creates a new file only if nothing exists at path (a corrupt file counts as existing). Authorized (op 'create') after the exists check.</summary>
-        public async Task<CreateResult> CreateDocumentAsync(string path, JsValue doc, Actor? actor)
+        public async Task<CreateResult> CreateDocumentAsync(string path, JsValue doc, Actor? actor, bool viaMcp = false)
         {
             using IDisposable held = await locks.AcquireAsync(path).ConfigureAwait(false);
             if (await store.ExistsAsync(path).ConfigureAwait(false)) return new CreateResult("exists");
-            Verdict v = await AuthorizeAsync("create", path, doc, actor).ConfigureAwait(false);
+            Verdict v = await AuthorizeAsync("create", path, doc, actor, viaMcp).ConfigureAwait(false);
             if (!v.Ok) return new CreateResult("forbidden", v.Reason, v.DeniedJs(), v.Error);
             WriteResult w = await WriteRawAsync(path, doc, true).ConfigureAwait(false);
             if (w.Ok) return new CreateResult("created");
@@ -118,7 +118,7 @@ namespace VersionTracker.Application.Storage
                 if (r.State == "unreadable") { lastError = r.Error ?? lastError; continue; }
 
                 JsObject fresh = r.Doc!;
-                Verdict verdict = await authorizer.CheckAsync(new AuthorizationRequest("save", path, req.Actor, req.Dirty, fresh, null, this)).ConfigureAwait(false);
+                Verdict verdict = await authorizer.CheckAsync(new AuthorizationRequest("save", path, req.Actor, req.Dirty, fresh, null, this, req.ViaMcp)).ConfigureAwait(false);
                 if (!verdict.Ok) return SaveResult.Forbidden(verdict);
                 bool requireNote = req.RequireNoteOnOverride is not null
                     ? Js.Truthy(req.RequireNoteOnOverride)
@@ -166,7 +166,7 @@ namespace VersionTracker.Application.Storage
             if (r.State == "unreadable") return new SaveResult { Status = "failed", Error = r.Error };
             JsObject fresh = r.Doc!;
             if (req.Dirty.Count == 0) return new SaveResult { Status = "ok", Doc = fresh, Applied = Array.Empty<Applied>(), Dropped = Array.Empty<string>() };
-            Verdict verdict = await authorizer.CheckAsync(new AuthorizationRequest("save", path, req.Actor, req.Dirty, fresh, null, this)).ConfigureAwait(false);
+            Verdict verdict = await authorizer.CheckAsync(new AuthorizationRequest("save", path, req.Actor, req.Dirty, fresh, null, this, req.ViaMcp)).ConfigureAwait(false);
             if (!verdict.Ok) return SaveResult.Forbidden(verdict);
             bool requireNote = req.RequireNoteOnOverride is not null
                 ? Js.Truthy(req.RequireNoteOnOverride)
@@ -182,17 +182,17 @@ namespace VersionTracker.Application.Storage
         }
 
         /// <summary>A dry run of createDocument: 'exists' when something is at path, 'forbidden' when the authorizer refuses, else 'ok'. Nothing is written.</summary>
-        public async Task<CreateResult> CheckCreateAsync(string path, JsValue doc, Actor? actor)
+        public async Task<CreateResult> CheckCreateAsync(string path, JsValue doc, Actor? actor, bool viaMcp = false)
         {
             if (await store.ExistsAsync(path).ConfigureAwait(false)) return new CreateResult("exists");
-            Verdict v = await AuthorizeAsync("create", path, doc, actor).ConfigureAwait(false);
+            Verdict v = await AuthorizeAsync("create", path, doc, actor, viaMcp).ConfigureAwait(false);
             return v.Ok ? new CreateResult("ok") : new CreateResult("forbidden", v.Reason, v.DeniedJs(), v.Error);
         }
 
         /// <summary>A dry run of writeVerified (op 'write', as for a restore): 'forbidden' (with the verdict) when the authorizer refuses, else ok. Nothing is written and no lock is taken.</summary>
-        public async Task<WriteResult> CheckWriteAsync(string path, JsValue doc, Actor? actor)
+        public async Task<WriteResult> CheckWriteAsync(string path, JsValue doc, Actor? actor, bool viaMcp = false)
         {
-            Verdict v = await AuthorizeAsync("write", path, doc, actor).ConfigureAwait(false);
+            Verdict v = await AuthorizeAsync("write", path, doc, actor, viaMcp).ConfigureAwait(false);
             return v.Ok ? new WriteResult(true) : new WriteResult(false, "forbidden", null, v.Reason, v.DeniedJs(), v.Error);
         }
 
@@ -240,13 +240,13 @@ namespace VersionTracker.Application.Storage
         }
 
         /// <summary>Removes a file. Authorized (op 'remove', shown the document about to go). Throws ForbiddenException when refused, DocumentNotFoundException when absent.</summary>
-        public async Task RemoveAsync(string path, Actor? actor)
+        public async Task RemoveAsync(string path, Actor? actor, bool viaMcp = false)
         {
             using IDisposable held = await locks.AcquireAsync(path).ConfigureAwait(false);
             ReadOutcome r = await ReadJsonAsync(path).ConfigureAwait(false);
             if (r.State != "missing")
             {
-                Verdict v = await AuthorizeAsync("remove", path, r.Doc, actor).ConfigureAwait(false);
+                Verdict v = await AuthorizeAsync("remove", path, r.Doc, actor, viaMcp).ConfigureAwait(false);
                 if (!v.Ok) throw new ForbiddenException(string.IsNullOrEmpty(v.Error) ? "Not allowed to remove " + path : v.Error!, v);
             }
             await store.RemoveAsync(path).ConfigureAwait(false);

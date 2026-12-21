@@ -11,6 +11,8 @@ VersionTracker/
   versions/<versionFile>.json    ← גירסה פעילה לכל קובץ
   archive/<YYYY>/<versionFile>.json
   components/<cmpId>.json        ← רכיב בספריית הרכיבים (§12, SPEC §5.13)
+  config/mcp-admin.json          ← כלי ה־MCP: פעיל, דורש אישור, הסבר (§13, SPEC §5.16; נוצר בשמירה הראשונה)
+  config/mcp-requests/<userId>.json ← בקשות האישור של הסוכן של כל משתמש (§13)
 ```
 - שם קובץ גירסה: `<productId>__<versionNumber>__<rand4>.json` (תווים לא חוקיים מוחלפים ב־`_`).
   לפני יצירה בודקים שאין גירסה עם אותה מערכת ומספר, ואם יש מציגים אזהרה.
@@ -312,3 +314,7 @@ VersionTracker/
   - נתיבים: `def` (בדיוק `{name, description, hidden}`) ו־`block:<blkId>` (בדיוק `{type, title, order, hidden, config}`). `type` הוא `fields` או `table` ולא משתנה. שדה: `{id, label, type, wide?, hidden?, options?}`, `type` אחד מ־`text, textarea, number, date, person, select, link, checkbox` (‏`options` תמיד בבחירה; בסוג אחר רק כשנשמרו מהזמן שהיה בחירה); `layout` 1, 2 או 3. עמודה: `{id, label, kind, hidden?, options?}`, `kind` מסוגי `list_table` או `bool`; `config` של טבלה הוא בדיוק `{columns, numbered}`. מזהים ייחודיים; שדה ועמודה שמורים לא נמחקים, ו־`type` של שדה / `kind` של עמודה שמורים יכולים להשתנות (2026-12-21; ערכים קיימים לא מומרים, ר׳ `kinds` / `kind` בנתוני הגירסה, §6). עד 100 שדות, 50 עמודות, 100 בלוקים.
   - קובץ פגום, מ־`schemaVersion` חדש יותר או עם `id` שלא תואם לשם: מוצג כהודעה, לא נדרס, וטאב הרכיב בגירסאות מציג "הגדרת הרכיב אינה זמינה". בלוק מסוג לא מוכר לא נקרא. אין מעבר מהמודל הקודם (`kind`, `sections`, `statuses`, `fields`).
 - **הרשאה:** יצירה ושמירה של קובץ רכיב דורשות `components.manage` (G). אין קובץ סביבות (הוסר 2026-12-21).
+
+## 13. ניהול כלי ה־AI ואישורים (נבנה 2026-12-21; SPEC §5.16)
+- `config/mcp-admin.json`: `{schemaVersion: 1, tools: {<שם כלי>: {rev, by, at, note, history, enabled, approval, explanation}}}`. נתיב אלמנט `mcpTool:<כלי>` (מפתח `^[a-z][a-z0-9_]*$`, כלי מוכר בלבד). חסר = פעיל ובלי אישור.
+- `config/mcp-requests/<userId>.json`: `{schemaVersion: 1, requests: {<apr_xxxxxxxx>: {rev, by, at, note, history, tool, label, explanation, args, argsKey, createdAt, status, reason?}}}`. נתיב אלמנט `mcpRequest:<apr_…>`. `status`: `pending` / `approved` / `rejected` / `cancelled` / `used`; "פג תוקף" נגזר (24 שעות מ־`createdAt`). `argsKey` = JSON קנוני של `args` בלי `dry_run`. מזהה `apr_` חדש ב־IdFactory וב־`js/core/ids.js`.

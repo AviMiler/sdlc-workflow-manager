@@ -169,7 +169,8 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal(passes ? "ok" : "not-active", Js.AsString(Js.Get(sc, "status")));
             Assert.Equal(!passes, Js.Truthy(Js.Get(r.Get("result"), "isError")));
             if (!passes) Assert.Equal(userStatus, Js.AsString(Js.Get(sc, "userStatus")));
-            Assert.Equal(new[] { "readJson config/users.json" }, api.Calls);
+            // a user who passes: then the MCP admin file (SPEC §5.16); list_users uses the gate's read
+            Assert.Equal(passes ? new[] { "readJson config/users.json", "readJson config/mcp-admin.json" } : new[] { "readJson config/users.json" }, api.Calls);
         }
 
         [Fact]

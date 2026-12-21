@@ -116,6 +116,7 @@
     state.params = params || {};
     VT.ui.topbar.render(ctx, name, state.params);
     refreshRequests();
+    VT.ui.aiApprovalsView.refreshCount(ctx);
     try {
       const cleanup = await render(container, ctx, params || {});
       if (token !== state.token) { if (typeof cleanup === 'function') cleanup(); return true; } // a newer navigation owns the hash
