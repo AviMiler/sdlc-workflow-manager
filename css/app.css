@@ -780,6 +780,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .menu-align-start { inset-inline-end: auto; inset-inline-start: 0; }
 .menu.is-up, .user-menu.is-up { top: auto; bottom: calc(100% + 6px); }
 .user-menu.is-up { inset-inline-end: auto; inset-inline-start: 0; }
+/* menu() sets top/left inline from the trigger rect; fixed so no overflow:auto ancestor clips it */
+.menu.is-fixed { position: fixed; inset-inline: auto; bottom: auto; }
 .menu-item {
   display: flex;
   align-items: center;
