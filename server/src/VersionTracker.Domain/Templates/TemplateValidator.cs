@@ -135,6 +135,8 @@ namespace VersionTracker.Domain.Templates
             if (!FieldTypeCatalog.IsKnown(type)) return;
             bool display = FieldTypeCatalog.IsDisplayOnly(type);
             foreach (string e in FieldConfigRules.ValidateItemDef(def)) add(del, "field", e);
+            string? typeName = Js.AsString(type);
+            foreach (string e in ConfigControlRules.Validate(typeName, FieldConfigRules.Clean(typeName, Js.Or(Js.Get(def, "config"), () => new JsObject())), positions)) add(del, "field-config", e);
             if (Js.Get(def, "order") is not JsNumber) add(del, "order", "order must be a number");
             if (display)
             {
