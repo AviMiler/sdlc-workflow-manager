@@ -1,0 +1,484 @@
+{
+  "forEli": {
+    "status": "ok",
+    "file": "prd_aaaa0001__9.0__5xx1.json",
+    "lists": [
+      {
+        "id": "lst_hbt0fpd1",
+        "name": "משימות צוות",
+        "type": "list_tasks",
+        "scope": "shared",
+        "hidden": false,
+        "order": 10,
+        "rev": 1,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "title",
+          "assignee",
+          "dueDate",
+          "status"
+        ],
+        "counted": 2,
+        "rows": [
+          {
+            "rowId": "row_szbb8lg0",
+            "title": "להכין סביבה",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "title": "להכין סביבה",
+              "assignee": "usr_dana0001",
+              "dueDate": "2026-12-24",
+              "status": "open"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          },
+          {
+            "rowId": "row_uq2v2z08",
+            "title": "לסגור באג",
+            "hidden": false,
+            "order": 20,
+            "counted": true,
+            "closed": true,
+            "data": {
+              "title": "לסגור באג",
+              "assignee": "usr_eli00001",
+              "dueDate": null,
+              "status": "done"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          },
+          {
+            "rowId": "row_urcepgwo",
+            "title": "הוסר",
+            "hidden": true,
+            "order": 30,
+            "counted": false,
+            "closed": false,
+            "data": {
+              "title": "הוסר",
+              "assignee": null,
+              "dueDate": null,
+              "status": "open"
+            },
+            "rev": 2,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_60vklslv",
+        "name": "הערות שלי",
+        "type": "list_text",
+        "scope": "personal",
+        "hidden": false,
+        "order": 20,
+        "rev": 1,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "text"
+        ],
+        "counted": 1,
+        "rows": [
+          {
+            "rowId": "row_d9s7j8il",
+            "title": "לא לשתף",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "text": "לא לשתף"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_x0kso00i",
+        "name": "משימות פרטיות",
+        "type": "list_tasks",
+        "scope": "personal",
+        "hidden": false,
+        "order": 30,
+        "rev": 1,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "title",
+          "assignee",
+          "dueDate",
+          "status"
+        ],
+        "counted": 1,
+        "rows": [
+          {
+            "rowId": "row_al6ndycc",
+            "title": "משימה אישית של דנה",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "title": "משימה אישית של דנה",
+              "assignee": "usr_dana0001",
+              "dueDate": null,
+              "status": "open"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_xf3x39v1",
+        "name": "סביבות",
+        "type": "list_table",
+        "scope": "shared",
+        "hidden": false,
+        "order": 40,
+        "rev": 2,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {
+          "columns": [
+            {
+              "id": "col_3m58qvf1",
+              "label": "שם הסביבה",
+              "kind": "text"
+            },
+            {
+              "id": "col_57it7tol",
+              "label": "סוג",
+              "kind": "select",
+              "options": [
+                {
+                  "id": "opt_9rhov306",
+                  "label": "בדיקות"
+                },
+                {
+                  "id": "opt_zd9zmyie",
+                  "label": "ייצור"
+                }
+              ],
+              "hidden": true
+            }
+          ]
+        },
+        "rowKeys": [
+          "cells"
+        ],
+        "counted": 1,
+        "rows": [
+          {
+            "rowId": "row_ljmhh7bh",
+            "title": "סטייג'ינג",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "cells": {
+                "col_3m58qvf1": "סטייג'ינג",
+                "col_57it7tol": "opt_9rhov306"
+              }
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_xkemhnhz",
+        "name": "ישנה",
+        "type": "list_links",
+        "scope": "shared",
+        "hidden": true,
+        "order": 50,
+        "rev": 2,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "url",
+          "label"
+        ],
+        "counted": 0,
+        "rows": []
+      }
+    ],
+    "hiddenLists": 1,
+    "skipped": 0
+  },
+  "forDana": {
+    "status": "ok",
+    "file": "prd_aaaa0001__9.0__5xx1.json",
+    "lists": [
+      {
+        "id": "lst_hbt0fpd1",
+        "name": "משימות צוות",
+        "type": "list_tasks",
+        "scope": "shared",
+        "hidden": false,
+        "order": 10,
+        "rev": 1,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "title",
+          "assignee",
+          "dueDate",
+          "status"
+        ],
+        "counted": 2,
+        "rows": [
+          {
+            "rowId": "row_szbb8lg0",
+            "title": "להכין סביבה",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "title": "להכין סביבה",
+              "assignee": "usr_dana0001",
+              "dueDate": "2026-12-24",
+              "status": "open"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          },
+          {
+            "rowId": "row_uq2v2z08",
+            "title": "לסגור באג",
+            "hidden": false,
+            "order": 20,
+            "counted": true,
+            "closed": true,
+            "data": {
+              "title": "לסגור באג",
+              "assignee": "usr_eli00001",
+              "dueDate": null,
+              "status": "done"
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          },
+          {
+            "rowId": "row_urcepgwo",
+            "title": "הוסר",
+            "hidden": true,
+            "order": 30,
+            "counted": false,
+            "closed": false,
+            "data": {
+              "title": "הוסר",
+              "assignee": null,
+              "dueDate": null,
+              "status": "open"
+            },
+            "rev": 2,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_xf3x39v1",
+        "name": "סביבות",
+        "type": "list_table",
+        "scope": "shared",
+        "hidden": false,
+        "order": 40,
+        "rev": 2,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {
+          "columns": [
+            {
+              "id": "col_3m58qvf1",
+              "label": "שם הסביבה",
+              "kind": "text"
+            },
+            {
+              "id": "col_57it7tol",
+              "label": "סוג",
+              "kind": "select",
+              "options": [
+                {
+                  "id": "opt_9rhov306",
+                  "label": "בדיקות"
+                },
+                {
+                  "id": "opt_zd9zmyie",
+                  "label": "ייצור"
+                }
+              ],
+              "hidden": true
+            }
+          ]
+        },
+        "rowKeys": [
+          "cells"
+        ],
+        "counted": 1,
+        "rows": [
+          {
+            "rowId": "row_ljmhh7bh",
+            "title": "סטייג'ינג",
+            "hidden": false,
+            "order": 10,
+            "counted": true,
+            "closed": false,
+            "data": {
+              "cells": {
+                "col_3m58qvf1": "סטייג'ינג",
+                "col_57it7tol": "opt_9rhov306"
+              }
+            },
+            "rev": 1,
+            "by": {
+              "id": "usr_eli00001",
+              "name": "אלי"
+            },
+            "at": "2026-12-20T09:00:00.000Z",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "lst_xkemhnhz",
+        "name": "ישנה",
+        "type": "list_links",
+        "scope": "shared",
+        "hidden": true,
+        "order": 50,
+        "rev": 2,
+        "by": {
+          "id": "usr_eli00001",
+          "name": "אלי"
+        },
+        "at": "2026-12-20T09:00:00.000Z",
+        "config": {},
+        "rowKeys": [
+          "url",
+          "label"
+        ],
+        "counted": 0,
+        "rows": []
+      }
+    ],
+    "hiddenLists": 1,
+    "skipped": 0
+  },
+  "screens": {
+    "status": "ok",
+    "file": "prd_aaaa0001__9.0__5xx1.json",
+    "screens": [
+      {
+        "id": "scr_hbt0fpd1",
+        "name": "ג'ירה",
+        "url": "https://jira.example/browse/VT-1",
+        "hidden": false,
+        "order": 10,
+        "rev": 1,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-12-20T09:00:00.000Z"
+      },
+      {
+        "id": "scr_szbb8lg0",
+        "name": "ישן",
+        "url": "http://old.example",
+        "hidden": true,
+        "order": 20,
+        "rev": 2,
+        "by": {
+          "id": "usr_dana0001",
+          "name": "דנה כהן"
+        },
+        "at": "2026-12-20T09:00:00.000Z"
+      }
+    ],
+    "hiddenScreens": 1,
+    "skipped": 0
+  }
+}

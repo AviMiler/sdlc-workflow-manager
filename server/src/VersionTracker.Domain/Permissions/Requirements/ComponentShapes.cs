@@ -1,6 +1,7 @@
-// Content shapes of the component library (port of the content-check half of js/model/permissionsRequiredComponents.js): list entries, plan records and cells, general-info values and rows, component defs, sections, extra fields, statuses, environments, whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
+// Content shapes of the component library (port of the content-check half of js/model/permissionsRequiredComponents.js): list entries, table rows and cells, field values, component defs, blocks (field groups and tables with their fields and columns), whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
+using System;
+using System.Collections.Generic;
 using System.Linq;
-using VersionTracker.Domain.Components;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
 using static VersionTracker.Domain.Permissions.Requirements.ShapeChecks;
@@ -11,16 +12,22 @@ namespace VersionTracker.Domain.Permissions.Requirements
     public static class ComponentShapes
     {
         private static readonly string[] EntryKeys = { "order", "hidden" };
-        private static readonly string[] RecordKeys = { "sectionId", "cells", "responsible", "status", "order", "hidden" };
-        private static readonly string[] DefKeys = { "kind", "name", "description", "hidden" };
-        private static readonly string[] FieldKeys = { "label", "order", "hidden", "type", "config" };
-        private static readonly string[] RowKeys = { "hidden", "order", "data" };
-        private static readonly string[] SectionKeys = { "label", "order", "hidden", "columns" };
-        private static readonly string[] StatusKeys = { "id", "label", "done", "hidden" };
-        private static readonly string[] EnvKeys = { "label", "order", "hidden" };
-        private static readonly string[] SnapshotKeys = { "at", "environments", "components" };
-        private const int MaxStatuses = 50;
+        private static readonly string[] RecordKeys = { "blockId", "cells", "order", "hidden" };
+        private static readonly string[] DefKeys = { "name", "description", "hidden" };
+        private static readonly string[] BlockKeys = { "type", "title", "order", "hidden", "config" };
+        private static readonly string[] FieldKeys = { "id", "label", "type", "wide", "hidden", "options" };
+        private static readonly string[] ColumnKeys = { "id", "label", "kind", "hidden", "options" };
+        private static readonly string[] SnapshotKeys = { "at", "components" };
+        /// <summary>The block types of js/model/componentBlocks.js BLOCK_TYPES.</summary>
+        public static readonly string[] BlockTypes = { "fields", "table" };
+        /// <summary>The field types of js/model/componentBlocks.js FIELD_TYPES.</summary>
+        public static readonly string[] FieldTypes = { "text", "textarea", "number", "date", "person", "select", "link", "checkbox" };
+        /// <summary>The column kinds of js/model/componentBlocks.js COLUMN_KINDS (the list_table kinds and a checkbox).</summary>
+        public static readonly string[] ColumnKinds = { "text", "number", "date", "select", "person", "link", "bool" };
+        private static readonly double[] Layouts = { 1, 2, 3 };
         private const int MaxFields = 100;
+        private const int MaxColumns = 50;
+        private const int MaxBlocks = 100;
         private const int MaxValue = 40000;
         private const int MaxCells = 100;
         private const int MaxText = 10000;
@@ -28,99 +35,78 @@ namespace VersionTracker.Domain.Permissions.Requirements
         /// <summary>entryOk: a list entry (template or version): exactly {order:number, hidden:boolean}.</summary>
         public static bool EntryOk(JsValue? c) => AllKeys(c, EntryKeys) && IsFiniteNumber(Js.Get(c, "order")) && IsBool(Js.Get(c, "hidden"));
 
-        /// <summary>cellOk: empty (null), a finite number, a string (max 10000), or a link {url, label} of such strings.</summary>
+        /// <summary>cellOk: empty (null), a boolean (a checkbox column), a finite number, a string (max 10000), or a link {url, label} of such strings.</summary>
         private static bool CellOk(JsValue? v)
         {
-            if (v is JsNull) return true;
+            if (v is JsNull || v is JsBoolean) return true;
             if (v is JsNumber) return IsFiniteNumber(v);
             if (v is JsString s) return s.Value.Length <= MaxText;
             return OnlyKeys(v, "url", "label") && ((JsObject)v!).Keys.All(k => ((JsObject)v).Get(k) is JsString t && t.Value.Length <= MaxText);
         }
 
-        /// <summary>recordOk: exactly the record keys: a sec_ section (never changed once stored), cells keyed by col_ ids, a responsible user id or null, a status per env_ id given as a sts_ id, a numeric order, hidden.</summary>
+        /// <summary>recordOk: exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, a numeric order, hidden.</summary>
         public static bool RecordOk(JsValue? c, JsValue? stored)
         {
             if (!AllKeys(c, RecordKeys)) return false;
             var r = (JsObject)c!;
-            if (!IsId(r.Get("sectionId"), "sec") || r.Get("cells") is not JsObject cells || r.Get("status") is not JsObject status || !IsFiniteNumber(r.Get("order")) || !IsBool(r.Get("hidden"))) return false;
-            if (stored is JsObject && !Js.StrictEquals(Js.Get(stored, "sectionId"), r.Get("sectionId"))) return false;
-            if (cells.Count > MaxCells || !cells.Keys.All(k => IsId(new JsString(k), "col") && CellOk(cells.Get(k)))) return false;
-            if (!(r.Get("responsible") is JsNull || NonBlank(r.Get("responsible"), 64))) return false;
-            return status.Keys.All(k => IsId(new JsString(k), "env") && IsId(status.Get(k), "sts"));
+            if (!IsId(r.Get("blockId"), "blk") || r.Get("cells") is not JsObject cells || !IsFiniteNumber(r.Get("order")) || !IsBool(r.Get("hidden"))) return false;
+            if (stored is JsObject && !Js.StrictEquals(Js.Get(stored, "blockId"), r.Get("blockId"))) return false;
+            return cells.Count <= MaxCells && cells.Keys.All(k => IsId(new JsString(k), "col") && CellOk(cells.Get(k)));
         }
 
-        /// <summary>fieldValueOk: the value of a general-info field: exactly {data}, a plain object, JSON at most 40000 units.</summary>
+        /// <summary>fieldValueOk: the value of a component field: exactly {data}, a plain object, JSON at most 40000 units.</summary>
         public static bool FieldValueOk(JsValue? c) => AllKeys(c, "data") && Js.Get(c, "data") is JsObject && JsonLength(c) <= MaxValue;
 
-        /// <summary>fieldRowOk: one row of a list field: {hidden?, order?, data} with a plain data object, JSON at most 40000 units.</summary>
-        public static bool FieldRowOk(JsValue? c) =>
-            OnlyKeys(c, RowKeys) && Has(c, "data") && Js.Get(c, "data") is JsObject && (!Has(c, "hidden") || IsBool(Js.Get(c, "hidden"))) && (!Has(c, "order") || IsFiniteNumber(Js.Get(c, "order"))) && JsonLength(c) <= MaxValue;
+        /// <summary>defOk: a component def: a name, a description (max 2000), hidden.</summary>
+        public static bool DefOk(JsValue? c) =>
+            AllKeys(c, DefKeys) && NonBlank(Js.Get(c, "name")) && Js.Get(c, "description") is JsString d && d.Value.Length <= 2000 && IsBool(Js.Get(c, "hidden"));
 
-        /// <summary>defOk: a component def: kind (known, never changed), a name, a description (max 2000), hidden.</summary>
-        public static bool DefOk(JsValue? c, JsValue? stored)
+        /// <summary>partsOk: a list of a block's config (fields or columns): an array of at most `max` entries passing `ok`, distinct ids, and every saved entry still there with the same `same` key (null for none).</summary>
+        private static bool PartsOk(JsValue? list, JsValue? storedList, int max, Func<JsValue?, bool> ok, string? same)
         {
-            if (!AllKeys(c, DefKeys) || !ComponentCatalog.IsKnownKind(Js.Get(c, "kind")) || !NonBlank(Js.Get(c, "name")) || Js.Get(c, "description") is not JsString d || d.Value.Length > 2000 || !IsBool(Js.Get(c, "hidden"))) return false;
-            return stored is not JsObject || Js.StrictEquals(Js.Get(stored, "kind"), Js.Get(c, "kind"));
+            if (list is not JsArray arr || arr.Count > max || !arr.Items.All(ok)) return false;
+            var ids = arr.Items.Select(x => Js.Get(x, "id")).ToList();
+            for (int i = 0; i < ids.Count; i++) if (ids.FindIndex(x => Js.StrictEquals(x, ids[i])) != i) return false;
+            List<JsValue> was = storedList is JsArray w ? w.Items.Where(x => x is JsObject).ToList() : new List<JsValue>();
+            return was.All(wv => arr.Items.Any(x => Js.StrictEquals(Js.Get(x, "id"), Js.Get(wv, "id")) && (same is null || Js.StrictEquals(Js.Get(x, same), Js.Get(wv, same)))));
         }
 
-        /// <summary>sectionOk: a label, order, hidden, and table columns (the list_table rules: saved columns kept with their kind).</summary>
-        public static bool SectionOk(JsValue? c, JsValue? stored)
+        /// <summary>fieldOk: a field of a field group: fld_ id, a label, a known type, optional wide / hidden flags, options only (and always) for a select.</summary>
+        public static bool FieldOk(JsValue? f)
         {
-            if (!AllKeys(c, SectionKeys) || !NonBlank(Js.Get(c, "label")) || !IsFiniteNumber(Js.Get(c, "order")) || !IsBool(Js.Get(c, "hidden"))) return false;
-            return SideListRules.ConfigOk(new JsString("list_table"), ColumnsOnly(Js.Get(c, "columns")), stored is JsObject ? ColumnsOnly(Js.Get(stored, "columns")) : JsNull.Instance);
+            if (!OnlyKeys(f, FieldKeys) || !IsId(Js.Get(f, "id"), "fld") || !NonBlank(Js.Get(f, "label")) || !(Js.Get(f, "type") is JsString t && FieldTypes.Contains(t.Value))
+                || !IsOptionalBool(f, "wide") || !IsOptionalBool(f, "hidden")) return false;
+            return Js.IsString(Js.Get(f, "type"), "select") ? SideListRules.OptionsOk(Js.Get(f, "options")) : !Has(f, "options");
         }
 
-        /// <summary>{columns: v} (an undefined value leaves the key out, as JSON would).</summary>
-        private static JsObject ColumnsOnly(JsValue? columns)
+        /// <summary>columnOk: a table column: col_ id, a label (string, max 200), a known kind, optional hidden, options only (and always) for a select.</summary>
+        public static bool ColumnOk(JsValue? c)
         {
-            var o = new JsObject();
-            if (columns is not null) o.Set("columns", columns);
-            return o;
+            if (!OnlyKeys(c, ColumnKeys) || !IsId(Js.Get(c, "id"), "col") || Js.Get(c, "label") is not JsString l || l.Value.Length > 200 || !(Js.Get(c, "kind") is JsString k && ColumnKinds.Contains(k.Value))
+                || !IsOptionalBool(c, "hidden")) return false;
+            return Js.IsString(Js.Get(c, "kind"), "select") ? SideListRules.OptionsOk(Js.Get(c, "options")) : !Has(c, "options");
         }
 
-        /// <summary>fieldOk: an extra field of a general-info component: label, an allowed type (never changed once stored), order, hidden, and the type's config (only a select has one: its options).</summary>
-        public static bool FieldOk(JsValue? c, JsValue? stored)
+        /// <summary>blockOk: exactly the block keys: a known type (never changed once stored), a title (may be empty, max 200), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. Saved fields keep their type, saved columns their kind, and no saved field or column is dropped.</summary>
+        public static bool BlockOk(JsValue? c, JsValue? stored)
         {
-            if (!AllKeys(c, FieldKeys) || !NonBlank(Js.Get(c, "label")) || !JsProps.Includes(ComponentCatalog.ExtraTypes, Js.Get(c, "type")) || !IsFiniteNumber(Js.Get(c, "order")) || !IsBool(Js.Get(c, "hidden")) || Js.Get(c, "config") is not JsObject config) return false;
-            if (stored is JsObject && !Js.StrictEquals(Js.Get(stored, "type"), Js.Get(c, "type"))) return false;
-            return Js.IsString(Js.Get(c, "type"), "select") ? OnlyKeys(config, "options") && SideListRules.OptionsOk(config.Get("options")) : config.Count == 0;
+            if (!AllKeys(c, BlockKeys) || !(Js.Get(c, "type") is JsString type && BlockTypes.Contains(type.Value)) || Js.Get(c, "title") is not JsString title || title.Value.Length > 200
+                || !IsFiniteNumber(Js.Get(c, "order")) || !IsBool(Js.Get(c, "hidden")) || Js.Get(c, "config") is not JsObject k) return false;
+            JsObject? was = stored as JsObject;
+            if (was is not null && !Js.StrictEquals(was.Get("type"), type)) return false;
+            JsValue? wasCfg = was is not null && was.Get("config") is JsObject wc ? wc : new JsObject();
+            if (type.Value == "fields")
+                return AllKeys(k, "layout", "fields") && k.Get("layout") is JsNumber n && Layouts.Contains(n.Value) && PartsOk(k.Get("fields"), Js.Get(wasCfg, "fields"), MaxFields, FieldOk, "type");
+            return AllKeys(k, "columns", "numbered") && IsBool(k.Get("numbered")) && PartsOk(k.Get("columns"), Js.Get(wasCfg, "columns"), MaxColumns, ColumnOk, "kind");
         }
 
-        /// <summary>statusesOk: {list} of sts_ entries with a label and a "done" flag (max 50), unique ids, saved ids never dropped, at least one visible.</summary>
-        public static bool StatusesOk(JsValue? c, JsValue? stored)
-        {
-            if (!AllKeys(c, "list") || Js.Get(c, "list") is not JsArray list || list.Count > MaxStatuses) return false;
-            if (!list.Items.All(s => OnlyKeys(s, StatusKeys) && IsId(Js.Get(s, "id"), "sts") && NonBlank(Js.Get(s, "label")) && IsBool(Js.Get(s, "done")) && (!Has(s, "hidden") || IsBool(Js.Get(s, "hidden"))))) return false;
-            var ids = list.Items.Select(s => ((JsString)Js.Get(s, "id")!).Value).ToList();
-            for (int i = 0; i < ids.Count; i++) if (ids.IndexOf(ids[i]) != i) return false;
-            if (!list.Items.Any(s => !Js.StrictEquals(Js.Get(s, "hidden"), JsBoolean.True))) return false;
-            JsValue? storedList = stored is JsObject ? Js.Get(stored, "list") : null;
-            return storedList is not JsArray was || was.Items.Where(x => x is JsObject).All(s => Js.Get(s, "id") is JsString id && ids.Contains(id.Value));
-        }
-
-        /// <summary>envOk: an environment: label, order, hidden.</summary>
-        public static bool EnvOk(JsValue? c) => AllKeys(c, EnvKeys) && NonBlank(Js.Get(c, "label")) && IsFiniteNumber(Js.Get(c, "order")) && IsBool(Js.Get(c, "hidden"));
-
-        /// <summary>componentDocOk: a sound new component file: schemaVersion 1, id = file name, a valid def / extra fields (form only) / sections / statuses.</summary>
+        /// <summary>componentDocOk: a sound new component file: schemaVersion 1, id = file name, a valid def, and (when present) a map of at most 100 sound blk_ blocks.</summary>
         public static bool ComponentDocOk(JsValue? doc, string file)
         {
             string? id = ComponentRules.ComponentIdOf(file);
-            if (id is null || doc is not JsObject d || !Js.StrictEquals(d.Get("schemaVersion"), new JsNumber(1)) || !Js.IsString(d.Get("id"), id) || d.Get("def") is not JsObject def || !DefOk(ElementModel.ContentOf(def), null)) return false;
-            if (d.Has("fields"))
-            {
-                if (!Js.IsString(ElementModel.ContentOf(def).Get("kind"), "form") || d.Get("fields") is not JsObject fields || fields.Count > MaxFields
-                    || !fields.Keys.All(k => IsId(new JsString(k), "fld") && fields.Get(k) is JsObject f && FieldOk(ElementModel.ContentOf(f), null))) return false;
-            }
-            if (d.Has("sections") && (d.Get("sections") is not JsObject sections || !sections.Keys.All(k => IsId(new JsString(k), "sec") && sections.Get(k) is JsObject s && SectionOk(ElementModel.ContentOf(s), null)))) return false;
-            return !d.Has("statuses") || (d.Get("statuses") is JsObject st && StatusesOk(ElementModel.ContentOf(st), null));
-        }
-
-        /// <summary>environmentsDocOk: schemaVersion 1 and sound environments.</summary>
-        public static bool EnvironmentsDocOk(JsValue? doc)
-        {
-            if (doc is not JsObject d || !Js.StrictEquals(d.Get("schemaVersion"), new JsNumber(1)) || (d.Has("environments") && d.Get("environments") is not JsObject)) return false;
-            JsValue m = Js.Or(d.Get("environments"), () => new JsObject())!;
-            return Js.OwnKeys(m).All(k => IsId(new JsString(k), "env") && Js.Get(m, k) is JsObject e && EnvOk(ElementModel.ContentOf(e)));
+            if (id is null || doc is not JsObject d || !Js.StrictEquals(d.Get("schemaVersion"), new JsNumber(1)) || !Js.IsString(d.Get("id"), id) || d.Get("def") is not JsObject def || !DefOk(ElementModel.ContentOf(def))) return false;
+            if (!d.Has("blocks")) return true;
+            return d.Get("blocks") is JsObject blocks && blocks.Count <= MaxBlocks && blocks.Keys.All(k => IsId(new JsString(k), "blk") && blocks.Get(k) is JsObject b && BlockOk(ElementModel.ContentOf(b), null));
         }
 
         /// <summary>templateDocOk: a new template's component list (when present) is a map of sound entries keyed by cmp_ ids.</summary>
@@ -143,10 +129,10 @@ namespace VersionTracker.Domain.Permissions.Requirements
             return map.Keys.All(k => Has(want, k) && map.Get(k) is JsObject e && ElementModel.ContentEquals(ElementModel.ContentOf(e), Js.Get(want, k)));
         }
 
-        /// <summary>snapshotOk: an archived version's componentSnapshot has the expected shape {at, environments:[], components:{cmp_ -&gt; definition}}.</summary>
+        /// <summary>snapshotOk: an archived version's componentSnapshot has the expected shape {at, components:{cmp_ -&gt; definition}}.</summary>
         public static bool SnapshotOk(JsValue? snap)
         {
-            if (!OnlyKeys(snap, SnapshotKeys) || Js.Get(snap, "at") is not JsString || Js.Get(snap, "environments") is not JsArray || Js.Get(snap, "components") is not JsObject components) return false;
+            if (!AllKeys(snap, SnapshotKeys) || Js.Get(snap, "at") is not JsString || Js.Get(snap, "components") is not JsObject components) return false;
             return components.Keys.All(k => IsId(new JsString(k), "cmp") && components.Get(k) is JsObject);
         }
     }

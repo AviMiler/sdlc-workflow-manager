@@ -1,0 +1,14 @@
+<!-- MCP server (docs/MCP_PLAN.md, SPEC §5.15): a console app speaking MCP over stdio that acts for one user through the local API (X-VT-User, X-VT-Client: mcp). References the Domain layer only; no packages. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>VersionTracker.Mcp</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VersionTracker.Domain\VersionTracker.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VersionTracker.Mcp.Tests" />
+  </ItemGroup>
+</Project>

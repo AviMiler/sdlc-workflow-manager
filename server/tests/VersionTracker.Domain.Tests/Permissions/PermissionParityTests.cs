@@ -108,17 +108,15 @@ namespace VersionTracker.Domain.Tests.Permissions
                 case "components.libraryFileKind":
                 {
                     string kind = FileKinds.Of(Str(A(0), "path"));
-                    return kind == "component" || kind == "environments" ? new JsString(kind) : JsNull.Instance;
+                    return kind == "component" ? new JsString(kind) : JsNull.Instance;
                 }
                 case "components.entryOk": return Bool(ComponentShapes.EntryOk(A(0)));
                 case "components.recordOk": return Bool(ComponentShapes.RecordOk(A(0), A(1)));
                 case "components.fieldValueOk": return Bool(ComponentShapes.FieldValueOk(A(0)));
-                case "components.fieldRowOk": return Bool(ComponentShapes.FieldRowOk(A(0)));
-                case "components.defOk": return Bool(ComponentShapes.DefOk(A(0), A(1)));
-                case "components.fieldOk": return Bool(ComponentShapes.FieldOk(A(0), A(1)));
-                case "components.sectionOk": return Bool(ComponentShapes.SectionOk(A(0), A(1)));
-                case "components.statusesOk": return Bool(ComponentShapes.StatusesOk(A(0), A(1)));
-                case "components.envOk": return Bool(ComponentShapes.EnvOk(A(0)));
+                case "components.defOk": return Bool(ComponentShapes.DefOk(A(0)));
+                case "components.fieldOk": return Bool(ComponentShapes.FieldOk(A(0)));
+                case "components.columnOk": return Bool(ComponentShapes.ColumnOk(A(0)));
+                case "components.blockOk": return Bool(ComponentShapes.BlockOk(A(0), A(1)));
                 case "components.lockedPaths":
                 {
                     JsValue? dirty = A(0);

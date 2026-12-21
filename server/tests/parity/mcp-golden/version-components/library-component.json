@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_hbt0fpd1",
+  "rev": 4,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_eli00001",
+      "name": "אלי"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "name": "תוכנית עלייה לייצור",
+    "description": "",
+    "hidden": false
+  },
+  "blocks": {
+    "blk_szbb8lg0": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "type": "fields",
+      "title": "פרטים",
+      "order": 10,
+      "hidden": false,
+      "config": {
+        "layout": 2,
+        "fields": [
+          {
+            "id": "fld_60vklslv",
+            "label": "מספר build",
+            "type": "text",
+            "wide": false
+          },
+          {
+            "id": "fld_d9s7j8il",
+            "label": "שלב",
+            "type": "select",
+            "wide": false,
+            "options": [
+              {
+                "id": "opt_uq2v2z08",
+                "label": "פיתוח"
+              },
+              {
+                "id": "opt_urcepgwo",
+                "label": "בדיקות"
+              }
+            ]
+          },
+          {
+            "id": "fld_x0kso00i",
+            "label": "שרתים",
+            "type": "number",
+            "wide": false
+          },
+          {
+            "id": "fld_al6ndycc",
+            "label": "אושר",
+            "type": "checkbox",
+            "wide": false
+          },
+          {
+            "id": "fld_3m58qvf1",
+            "label": "נוהל",
+            "type": "link",
+            "wide": false
+          }
+        ]
+      }
+    },
+    "blk_57it7tol": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "type": "table",
+      "title": "שלבים",
+      "order": 20,
+      "hidden": false,
+      "config": {
+        "columns": [
+          {
+            "id": "col_9rhov306",
+            "label": "שם",
+            "kind": "text"
+          },
+          {
+            "id": "col_zd9zmyie",
+            "label": "כמות",
+            "kind": "number"
+          },
+          {
+            "id": "col_xf3x39v1",
+            "label": "סוג",
+            "kind": "select",
+            "options": [
+              {
+                "id": "opt_ljmhh7bh",
+                "label": "ידני"
+              },
+              {
+                "id": "opt_xkemhnhz",
+                "label": "אוטומטי"
+              }
+            ]
+          },
+          {
+            "id": "col_mz9clfe7",
+            "label": "קישור",
+            "kind": "link"
+          },
+          {
+            "id": "col_p4wrpriz",
+            "label": "אחראי",
+            "kind": "person"
+          }
+        ],
+        "numbered": true
+      }
+    },
+    "blk_wf3bhior": {
+      "rev": 1,
+      "by": {
+        "id": "usr_eli00001",
+        "name": "אלי"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [],
+      "type": "table",
+      "title": "בדיקות",
+      "order": 30,
+      "hidden": false,
+      "config": {
+        "columns": [
+          {
+            "id": "col_2s21kvx9",
+            "label": "בדיקה",
+            "kind": "text"
+          },
+          {
+            "id": "col_x4a3zif5",
+            "label": "עבר",
+            "kind": "bool"
+          }
+        ],
+        "numbered": false
+      }
+    }
+  }
+}

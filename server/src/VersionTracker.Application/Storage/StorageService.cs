@@ -1,4 +1,4 @@
-// Storage over IDocumentStore (port of js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
+// Storage over IDocumentStore (port of js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -150,6 +150,50 @@ namespace VersionTracker.Application.Storage
                 lastError = "Verification failed: another write replaced " + string.Join(", ", v.Missing);
             }
             return new SaveResult { Status = "failed", Error = lastError, Attempts = maxAttempts };
+        }
+
+        /// <summary>
+        /// A dry run of save (docs/MCP_PLAN.md §8): the same fresh read, authorizer check, merge and finalize, stopping before the write.
+        /// Returns the save statuses for every outcome that does not write; where save would write (or find nothing to change) the status is 'ok'
+        /// with Doc = the document that would be written and Applied. Nothing is written and no lock is taken.
+        /// </summary>
+        public async Task<SaveResult> CheckSaveAsync(string path, SaveRequest req)
+        {
+            ReadOutcome r = await ReadJsonAsync(path).ConfigureAwait(false);
+            if (r.State == "missing") return new SaveResult { Status = "missing", Error = "File no longer exists: " + path };
+            if (r.State == "corrupt") return new SaveResult { Status = "corrupt", Error = r.Error };
+            if (r.State == "newer") return new SaveResult { Status = "readonly", Error = "File uses a newer schemaVersion; opened read-only" };
+            if (r.State == "unreadable") return new SaveResult { Status = "failed", Error = r.Error };
+            JsObject fresh = r.Doc!;
+            if (req.Dirty.Count == 0) return new SaveResult { Status = "ok", Doc = fresh, Applied = Array.Empty<Applied>(), Dropped = Array.Empty<string>() };
+            Verdict verdict = await authorizer.CheckAsync(new AuthorizationRequest("save", path, req.Actor, req.Dirty, fresh, null, this)).ConfigureAwait(false);
+            if (!verdict.Ok) return SaveResult.Forbidden(verdict);
+            bool requireNote = req.RequireNoteOnOverride is not null
+                ? Js.Truthy(req.RequireNoteOnOverride)
+                : Js.Truthy(fresh.Get("meta")) && Js.Truthy(fresh.Get("rules")) && !Js.StrictEquals(Js.Get(fresh.Get("rules"), "requireNoteOnOverride"), JsBoolean.False);
+            MergeOutcome m = MergeRules.MergeDirty(fresh, req.Dirty, new MergeContext(req.Actor, clock.NowIso(), requireNote, req.Resolutions));
+            if (m.EditPaths.Count > 0) return new SaveResult { Status = "edit", Paths = m.EditPaths, Conflicts = m.Conflicts, Fresh = fresh };
+            if (m.Conflicts.Count > 0) return new SaveResult { Status = "conflicts", Conflicts = m.Conflicts, Fresh = fresh };
+            if (m.NeedsNote.Count > 0) return new SaveResult { Status = "needs-note", Paths = m.NeedsNote, Fresh = fresh };
+            if (!m.Applied.Any(a => !a.Already)) return new SaveResult { Status = "ok", Doc = fresh, Applied = m.Applied, Dropped = m.Dropped };
+            Verdict final = await authorizer.FinalizeAsync(new FinalizeRequest("save", path, req.Actor, fresh, m.Merged, this)).ConfigureAwait(false);
+            if (!final.Ok) return SaveResult.Forbidden(final);
+            return new SaveResult { Status = "ok", Doc = m.Merged, Applied = m.Applied, Dropped = m.Dropped };
+        }
+
+        /// <summary>A dry run of createDocument: 'exists' when something is at path, 'forbidden' when the authorizer refuses, else 'ok'. Nothing is written.</summary>
+        public async Task<CreateResult> CheckCreateAsync(string path, JsValue doc, Actor? actor)
+        {
+            if (await store.ExistsAsync(path).ConfigureAwait(false)) return new CreateResult("exists");
+            Verdict v = await AuthorizeAsync("create", path, doc, actor).ConfigureAwait(false);
+            return v.Ok ? new CreateResult("ok") : new CreateResult("forbidden", v.Reason, v.DeniedJs(), v.Error);
+        }
+
+        /// <summary>A dry run of writeVerified (op 'write', as for a restore): 'forbidden' (with the verdict) when the authorizer refuses, else ok. Nothing is written and no lock is taken.</summary>
+        public async Task<WriteResult> CheckWriteAsync(string path, JsValue doc, Actor? actor)
+        {
+            Verdict v = await AuthorizeAsync("write", path, doc, actor).ConfigureAwait(false);
+            return v.Ok ? new WriteResult(true) : new WriteResult(false, "forbidden", null, v.Reason, v.DeniedJs(), v.Error);
         }
 
         /// <summary>Lists and reads every *.json in a folder. Files whose lastModified+size match `known` are not re-read and come back by name in Unchanged. A missing folder gives an empty result.</summary>

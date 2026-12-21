@@ -32,7 +32,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     else CreateVersionRule.CreateVersion(res, file, doc, actor, f);
                 }
                 else if (kind == "template") CreateTemplate(res, file, doc);
-                else if (kind == "component" || kind == "environments") ComponentRules.CreateRequirement(res, file, doc);
+                else if (kind == "component") ComponentRules.CreateRequirement(res, file, doc);
                 else if (kind == "settings" || kind == "users" || kind == "permissions") res.Need(file, new ObjectAlternative("permissions.manage", null));
                 else Bad();
             }

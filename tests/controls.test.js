@@ -111,6 +111,23 @@ test('menu: closed at first; the trigger opens it, marks aria-expanded and focus
   assert.match(m.items[2].className, /menu-item-danger/);
 });
 
+test('menu: opens upward (is-up) when it would pass the viewport bottom and there is more room above; the class goes on close', async () => {
+  const app = await H.boot();
+  const m = menuFixture(app.VT.ui.controls);
+  app.win.innerHeight = 800;
+  {
+    m.list.getBoundingClientRect = () => ({ height: 300 });
+    m.trigger.getBoundingClientRect = () => ({ top: 700, bottom: 730 });
+    H.click(m.trigger);
+    assert.match(m.list.className, /is-up/);
+    H.click(m.trigger);
+    assert.doesNotMatch(m.list.className, /is-up/);
+    m.trigger.getBoundingClientRect = () => ({ top: 100, bottom: 130 });
+    H.click(m.trigger);
+    assert.doesNotMatch(m.list.className, /is-up/);
+  }
+});
+
 test('menu: choosing an item closes the menu and runs only that item', async () => {
   const { C } = await setup();
   const m = menuFixture(C);

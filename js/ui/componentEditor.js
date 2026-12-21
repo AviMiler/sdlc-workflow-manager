@@ -1,19 +1,27 @@
-// View 'component' (SPEC 5.13): the editor of one library component. Kind "plan": name and description, the statuses (label, "done" mark, order, hide / restore; the first visible one is the default), and the sections, each with its table columns (the list_table columns editor). Kind "form": name and description, the fixed base and the extra fields (js/ui/componentFormEditor.js). Its own save bar (Ctrl+S); read-only without components.manage.
+// View 'component' (SPEC 5.13): the builder of one library component, laid out like the template builder: a toolbar (עריכה / תצוגה מקדימה, show hidden), the canvas of block cards (js/ui/componentBuilderCanvas.js) and the inspector beside it (js/ui/componentBuilderInspector.js), or the live preview of the component as a version shows it. Every edit goes into one session; its own save bar (Ctrl+S) checks the blocks first. Read-only without components.manage.
 (function (root) {
   'use strict';
   const VT = root.VT;
   const h = VT.dom.h;
   const C = VT.ui.controls;
   const CL = VT.componentLibrary;
-  const K = VT.componentKinds;
-  const L = VT.listTypes;
+  const CB = VT.componentBlocks;
   const E = VT.elements;
   const S = VT.session;
   const toast = VT.ui.toast;
-  const modal = VT.ui.modal;
 
-  /** @param {Object[]} columns @returns {string[]} Hebrew problems of a section's columns (a section may have no column at all: #, responsible and statuses are always there) */
-  const columnProblems = (columns) => (columns.some((c) => !c.hidden) ? L.validateConfig('list_table', { minRows: 1, columns }).filter((x) => x.indexOf('לפחות עמודה אחת') === -1) : []);
+  const MODES = [{ id: 'edit', label: 'עריכה' }, { id: 'preview', label: 'תצוגה מקדימה' }];
+
+  /**
+   * @typedef {{kind:'block', id:string}|{kind:'field', blockId:string, id:string}} Selection
+   * @typedef {Object} Builder the shared state of the canvas and the inspector
+   * @property {Object} session @property {Object} ctx @property {boolean} readOnly
+   * @property {{selection:Selection|null, mode:'edit'|'preview', showHidden:boolean}} state
+   * @property {(id:string)=>Object} block a block's current content (a copy)
+   * @property {(id:string, fn:(content:Object)=>void, o?:{redraw?:'all'|'canvas'})=>void} editBlock changes a copy of the block's content and puts it into the session
+   * @property {(id:string)=>boolean} savedBlock @property {(blockId:string, list:string, id:string)=>boolean} savedPart a field / column / option id that exists in the saved block
+   * @property {(sel:Selection|null)=>void} select @property {()=>void} refresh @property {()=>void} refreshCanvas @property {()=>void} touched
+   */
 
   async function render(container, ctx, params) {
     const id = params && params.id;
@@ -21,147 +29,112 @@
     const back = () => ctx.nav('components');
     const r = await ctx.store.readJson(path);
     const crumb = (current) => h('div', { class: 'view-header' }, C.crumb([{ label: 'ספריית רכיבים', onClick: back }], current));
-    if (r.state !== 'ok' && r.state !== 'newer') {
+    if ((r.state !== 'ok' && r.state !== 'newer') || !CL.normalize(r.doc)) {
       VT.dom.mount(container, crumb('רכיב'), h('div', { class: 'banner banner-error', role: 'alert' }, (r.state === 'missing' ? 'הרכיב לא נמצא: ' : 'קובץ הרכיב פגום או לא קריא ולא נדרס: ') + path));
-      return undefined;
-    }
-    if (!CL.normalize(r.doc) || !K.isKnown(r.doc.def.kind)) {
-      VT.dom.mount(container, crumb('רכיב'), h('div', { class: 'banner banner-warn', role: 'alert' }, 'סוג הרכיב אינו מוכר בגירסה זו של הכלי, ולכן אי אפשר לערוך אותו כאן.'));
       return undefined;
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || !VT.ui.access.can(ctx, 'components.manage');
     const session = S.createSession(r.doc, { actor: ctx.user, now: ctx.now });
     ctx.trackSession(session, () => save());
-    const view = { errors: {}, saveBar: null };
-    const savedSection = (secId) => !!(session.base.sections && session.base.sections[secId]);
-    const savedStatus = (stsId) => !!(session.base.statuses && session.base.statuses.list.some((x) => x.id === stsId));
+    const view = { saveBar: null, invalid: {} };
+
+    const BP = 'block:';
+    const blockEl = (bid) => session.get(BP + bid);
+    const savedBlockEl = (bid) => (session.base.blocks && session.base.blocks[bid]) || null;
+
+    /** @type {Builder} */
+    const b = {
+      session, ctx, readOnly, state: { selection: null, mode: 'edit', showHidden: false },
+      block: (bid) => E.deepClone(E.contentOf(blockEl(bid))),
+      editBlock(bid, fn, o) {
+        const c = b.block(bid);
+        fn(c);
+        session.set(BP + bid, c);
+        b.touched();
+        if (o && o.redraw === 'all') b.refresh(); else b.refreshCanvas();
+      },
+      savedBlock: (bid) => !!savedBlockEl(bid),
+      savedPart(bid, list, pid) {
+        const el = savedBlockEl(bid);
+        const items = el && el.config ? el.config[list] || [] : [];
+        return items.some((x) => x.id === pid || (x.options || []).some((opt) => opt.id === pid));
+      },
+      select(sel) { b.state.selection = sel; b.refresh(); },
+      refresh: () => draw(),
+      refreshCanvas: () => drawCanvas(),
+      touched: () => { if (view.saveBar) view.saveBar.update(!readOnly); },
+      invalid: (bid) => !!view.invalid[bid]
+    };
+
+    /** @returns {string[]} what blocks the save: an empty name, and every visible block's problems (the blocks with problems are marked on the canvas) */
+    function problems() {
+      const out = [];
+      view.invalid = {};
+      if (!String(E.contentOf(session.working.def).name || '').trim()) out.push('יש לתת לרכיב שם');
+      CL.normalize(session.working).blocks.filter((x) => !x.hidden).forEach((x) => {
+        const p = CB.blockProblems(x);
+        if (p.length) { view.invalid[x.id] = true; p.forEach((t) => out.push(t)); }
+      });
+      return out.filter((x, i, all) => all.indexOf(x) === i);
+    }
 
     async function save() {
-      const problems = Object.keys(view.errors).filter((k) => view.errors[k]);
-      if (problems.length) { toast.show('error', 'יש לתקן את השדות המסומנים לפני השמירה.'); return; }
+      const p = problems();
+      if (p.length) { drawCanvas(); toast.show('error', 'לא ניתן לשמור: ' + p.join('. ')); return; }
       const out = await ctx.save(path, session);
       if (out && out.status === 'saved') { await VT.ui.componentLibrary.load(ctx); draw(); }
     }
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
-    const touched = () => { if (view.saveBar) view.saveBar.update(!readOnly); };
-    const def = () => E.contentOf(session.working.def);
 
-    /** @param {string} key error slot @param {HTMLElement} msg @param {string} text '' clears */
-    function setError(key, msg, text) {
-      view.errors[key] = text;
-      msg.textContent = text;
-      msg.hidden = !text;
+    const host = h('div', { class: 'cb' });
+    let canvasHost = null;
+
+    function drawCanvas() {
+      if (!canvasHost) return;
+      const fresh = VT.ui.componentBuilderCanvas.render(b);
+      const top = canvasHost.scrollTop;
+      if (typeof canvasHost.replaceWith === 'function') canvasHost.replaceWith(fresh);
+      canvasHost = fresh;
+      canvasHost.scrollTop = top;
     }
 
-    function detailsCard() {
-      const d = def();
-      const nameMsg = h('div', { class: 'form-error', role: 'alert', hidden: true });
-      const name = C.text(d.name, (v) => {
-        if (!v.trim()) { setError('name', nameMsg, 'יש לתת לרכיב שם'); return; }
-        setError('name', nameMsg, '');
-        session.patch('def', { name: v.trim() });
-        touched();
-      }, { 'aria-label': 'שם הרכיב', disabled: readOnly });
-      const desc = C.textarea(d.description, (v) => { session.patch('def', { description: v }); touched(); }, { 'aria-label': 'תיאור', rows: 2, disabled: readOnly });
-      return h('section', { class: 'card cmp-ed-card' }, h('h3', null, 'פרטים'),
-        h('div', { class: 'form-row' }, h('label', null, 'שם'), name, nameMsg),
-        h('div', { class: 'form-row' }, h('label', null, 'תיאור'), desc));
-    }
-
-    function statusesCard() {
-      const list = () => E.contentOf(session.working.statuses).list;
-      const msg = h('div', { class: 'form-error', role: 'alert', hidden: true });
-      const write = (next, redraw) => {
-        if (!next.some((x) => !x.hidden)) { setError('statuses', msg, 'חייב להישאר לפחות סטטוס אחד גלוי'); return; }
-        if (next.some((x) => !x.label.trim())) { setError('statuses', msg, 'לכל סטטוס חייב להיות שם'); session.set('statuses', { list: next }); touched(); return; }
-        setError('statuses', msg, '');
-        session.set('statuses', { list: next });
-        touched();
-        if (redraw) draw();
-      };
-      const edit = (i, patch, redraw) => write(list().map((x, j) => (j === i ? Object.assign({}, x, patch) : x)), redraw);
-      const swap = (i, j) => { const l = list(); if (j < 0 || j >= l.length) return; const t = l[i]; l[i] = l[j]; l[j] = t; write(l, true); };
-      const firstVisible = list().findIndex((x) => !x.hidden);
-      const rows = list().map((s, i) => h('li', { class: 'sts-row' + (s.hidden ? ' is-hidden' : '') },
-        C.text(s.label, (v) => edit(i, { label: v }, false), { 'aria-label': 'שם הסטטוס', disabled: readOnly || s.hidden }),
-        C.checkbox('בוצע', s.done, (on) => edit(i, { done: on }, false), readOnly || s.hidden),
-        i === firstVisible ? C.chip('ברירת מחדל', 'primary') : null,
-        s.hidden ? C.chip('מוסתר', 'neutral') : null,
-        readOnly ? null : h('span', { class: 'sts-actions' },
-          h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזה למעלה', disabled: i === 0, onClick: () => swap(i, i - 1) }, '↑'),
-          h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזה למטה', disabled: i === list().length - 1, onClick: () => swap(i, i + 1) }, '↓'),
-          savedStatus(s.id)
-            ? h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => edit(i, { hidden: !s.hidden }, true) }, s.hidden ? 'שחזור' : 'הסתרה')
-            : C.removeButton({ onClick: () => write(list().filter((x, j) => j !== i), true) }))));
-      return h('section', { class: 'card cmp-ed-card' }, h('h3', null, 'סטטוסים'),
-        h('p', { class: 'muted' }, 'הסטטוסים שאפשר לבחור לכל רשומה בכל סביבה. הראשון הוא ברירת המחדל של רשומה חדשה, וסטטוס שמסומן "בוצע" נספר בהתקדמות.'),
-        h('ol', { class: 'sts-list' }, rows), msg,
-        readOnly ? null : h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: () => write(list().concat([CL.newStatus('סטטוס חדש', false)]), true) }, C.icon('add'), 'סטטוס'));
-    }
-
-    function sectionCard(sec, i, all) {
-      const cur = () => E.contentOf(session.get('section:' + sec.id));
-      const draft = { columns: E.deepClone(sec.columns) };
-      const msg = h('div', { class: 'form-error', role: 'alert', hidden: true });
-      const labelMsg = h('div', { class: 'form-error', role: 'alert', hidden: true });
-      const check = () => setError('cols:' + sec.id, msg, columnProblems(draft.columns).join('. '));
-      const push = (patch) => { session.set('section:' + sec.id, Object.assign(cur(), patch)); touched(); };
-      const isSaved = (cid) => !!(savedSection(sec.id) && (E.contentOf(session.base.sections[sec.id]).columns || []).some((c) => c.id === cid || (c.options || []).some((o) => o.id === cid)));
-      const columns = VT.ui.configEditors.renderColumns(draft, { roles: [], isSaved }, () => { push({ columns: E.deepClone(draft.columns) }); check(); });
-      check();
-      const swapWith = (other) => { const a = cur().order; const b = E.contentOf(session.get('section:' + other.id)).order; session.patch('section:' + sec.id, { order: a === b ? b + (all.indexOf(other) > i ? 1 : -1) : b }); session.patch('section:' + other.id, { order: a }); touched(); draw(); };
-      const remove = () => {
-        if (savedSection(sec.id)) { push({ hidden: !sec.hidden }); draw(); return; }
-        session.discard('section:' + sec.id); touched(); draw();
-      };
-      return h('section', { class: 'card cmp-ed-section' + (sec.hidden ? ' is-hidden' : '') },
-        h('div', { class: 'cmp-ed-section-head' },
-          C.text(sec.label, (v) => { if (!v.trim()) { setError('label:' + sec.id, labelMsg, 'לחלק חייב להיות שם'); return; } setError('label:' + sec.id, labelMsg, ''); push({ label: v.trim() }); }, { 'aria-label': 'שם החלק', disabled: readOnly || sec.hidden, class: 'cmp-ed-section-name' }),
-          sec.hidden ? C.chip('מוסתר', 'neutral') : null,
-          readOnly ? null : h('span', { class: 'cmp-ed-section-actions' },
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת החלק למעלה', disabled: sec.hidden || i === 0 || all[i - 1].hidden, onClick: () => swapWith(all[i - 1]) }, '↑'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת החלק למטה', disabled: sec.hidden || i === all.length - 1 || all[i + 1].hidden, onClick: () => swapWith(all[i + 1]) }, '↓'),
-            h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: remove }, savedSection(sec.id) ? (sec.hidden ? 'שחזור' : 'הסתרה') : 'הסרה'))),
-        labelMsg,
-        sec.hidden ? h('p', { class: 'muted' }, 'החלק מוסתר: הוא והרשומות שלו לא מוצגים בגירסאות. הנתונים נשמרים.') : readOnly ? h('p', { class: 'muted' }, sec.columns.filter((c) => !c.hidden).map((c) => c.label).join(' · ') || 'אין עמודות') : columns,
-        msg);
-    }
-
-    function sectionsCard() {
-      const all = CL.normalize(session.working).sections;
-      const add = guard('חלק חדש', async () => {
-        const label = await modal.prompt('חלק חדש', 'שם החלק', { okLabel: 'הוספה', help: 'למשל: הכנות, פריסה, בדיקות אחרי עלייה' });
-        if (!label) return;
-        const n = CL.newSection(session.working, label);
-        session.set('section:' + n.id, n.content);
-        touched();
-        draw();
+    /** The component as a version shows it, over a throw-away session: the fields and tables work, nothing is saved. */
+    function preview() {
+      const scratch = S.createSession({ schemaVersion: 3, componentData: {} }, { actor: ctx.user, now: ctx.now });
+      const def = CL.normalize(session.working);
+      let panel = null;
+      panel = VT.ui.componentPanel.create({
+        cmpId: id, def, session: scratch, ctx, editable: true, why: '', state: { showHidden: false },
+        onChange: () => { if (panel) panel.update(); }, preview: true
       });
-      return h('section', { class: 'cmp-ed-sections', 'aria-labelledby': 'cmp-sections-title' },
-        h('div', { class: 'cmp-ed-sections-head' }, h('h3', { id: 'cmp-sections-title' }, 'חלקים'),
-          readOnly ? null : h('button', { type: 'button', class: 'btn btn-secondary btn-small', onClick: add }, C.icon('add'), 'חלק')),
-        h('p', { class: 'muted' }, 'כל חלק הוא טבלה משלו בתוכנית: מספר לפי סדר הביצוע, העמודות שמוגדרות כאן, אחראי, ועמודת סטטוס לכל סביבה. המספור מתחיל מחדש בכל חלק.'),
-        all.length ? all.map((s, i) => sectionCard(s, i, all)) : h('div', { class: 'card' }, C.emptyState({ icon: 'components', title: 'עדיין אין חלקים', text: 'הוסיפו חלק ראשון, למשל "הכנות".' })));
+      return h('div', { class: 'cb-preview' },
+        h('div', { class: 'banner banner-info', role: 'note' }, 'תצוגה מקדימה: כך ייראה הרכיב במחברת של גירסה. אפשר לנסות את השדות והטבלאות, דבר לא נשמר.'), panel.el);
+    }
+
+    function toolbar() {
+      return h('div', { class: 'b-toolbar' },
+        C.seg(MODES, b.state.mode, (m) => { b.state.mode = m; draw(); }, { label: 'מצב תצוגה' }),
+        b.state.mode === 'edit' ? C.switch('הצג מוסתרים', b.state.showHidden, (on) => { b.state.showHidden = on; draw(); }) : null,
+        h('span', { class: 'topbar-spacer' }),
+        readOnly ? C.chip('לקריאה בלבד', 'neutral') : h('span', { class: 'muted b-toolbar-hint' }, 'בחרו בלוק או שדה כדי לערוך אותו בחלונית שבצד'));
     }
 
     function draw() {
-      view.errors = {};
-      const d = def();
+      const d = E.contentOf(session.working.def);
       if (view.saveBar && view.saveBar.el.remove) view.saveBar.el.remove();
-      view.saveBar = readOnly ? null : VT.ui.versionSaveBar.create({ session, onSave: guard('שמירה', save), onDiscard: () => { session.accept(session.base); draw(); } });
+      view.saveBar = readOnly ? null : VT.ui.versionSaveBar.create({ session, onSave: guard('שמירה', save), onDiscard: () => { session.accept(session.base); b.state.selection = null; draw(); } });
       const n = VT.ui.componentLibrary.templateUseCount(ctx, id);
+      const editing = b.state.mode === 'edit';
+      canvasHost = editing ? VT.ui.componentBuilderCanvas.render(b) : null;
+      VT.dom.mount(host, toolbar(), editing ? h('div', { class: 'cb-layout' }, canvasHost, VT.ui.componentBuilderInspector.render(b)) : preview());
       VT.dom.mount(container,
         h('div', { class: 'view-header' }, C.crumb([{ label: 'ספריית רכיבים', onClick: back }], d.name || 'רכיב'),
-          h('span', { class: 'topbar-spacer' }), C.chip(K.labelOf(d.kind), 'primary'), d.hidden ? C.chip('מוסתר', 'neutral') : null),
+          h('span', { class: 'topbar-spacer' }), d.hidden ? C.chip('מוסתר', 'neutral') : null),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הרכיב נשמר בגירסה חדשה יותר של הכלי ונפתח לקריאה בלבד.') : null,
         readOnly && r.state !== 'newer' ? h('div', { class: 'banner banner-readonly' }, 'לקריאה בלבד: עריכת רכיבים דורשת הרשאת "ניהול ספריית רכיבים".') : null,
         h('p', { class: 'muted cmp-ed-usage' }, n ? (n === 1 ? 'תבנית אחת משתמשת ברכיב.' : n + ' תבניות משתמשות ברכיב.') + ' שינוי כאן מופיע בכל הגירסאות שהרכיב מצורף אליהן.' : 'אף תבנית עדיין לא משתמשת ברכיב.'),
-        d.kind === 'form'
-          ? h('div', { class: 'cmp-ed' }, h('div', { class: 'cmp-ed-side' }, detailsCard()),
-            h('div', { class: 'cmp-ed-sections' }, VT.ui.componentFormEditor.baseCard(), VT.ui.componentFormEditor.fieldsCard({ session, readOnly, setError, touched, draw, guard })))
-          : h('div', { class: 'cmp-ed' }, h('div', { class: 'cmp-ed-side' }, detailsCard(), statusesCard()), sectionsCard()),
-        view.saveBar ? view.saveBar.el : null);
-      touched();
+        host, view.saveBar ? view.saveBar.el : null);
+      b.touched();
     }
 
     draw();

@@ -90,7 +90,7 @@ function usersDoc() {
 }
 
 function componentFileDoc() {
-  return { schemaVersion: 1, id: 'cmp_aaaa0001', rev: 2, def: E.newElement({ name: 'רכיב', kind: 'form' }, DANA, T0), sections: {}, fields: {}, environments: {} };
+  return { schemaVersion: 1, id: 'cmp_aaaa0001', rev: 2, def: E.newElement({ name: 'רכיב' }, DANA, T0), blocks: {} };
 }
 
 // ---------- json ----------
@@ -187,7 +187,7 @@ const ALL_PATHS = [
   'archiveAfterDays', 'refreshSeconds', 'enforcement', 'stage:stg_aaaaaaaa', 'stage:stg_aaaaaaaa.def', 'stage:stg_aaaaaaaa.access', 'stage:STG', 'stage:__proto__', 'stage:x.other',
   'item:itm_task0001', 'item:itm_task0001.def', 'item:itm_task0001.value', 'item:itm_task0001.access', 'item:itm_task0001.value.entries.row_aaaa0001', 'item:itm_task0001.value.entries.A-b_9',
   'item:itm_task0001.value.entries.prototype', 'item:itm_task0001.value.entries.', 'item:prototype', 'screen:scr_abcdefgh', 'screen:scr_abc', 'component:cmp_abcdefgh', 'cmp:cmp_abcdefgh.rec:rec_abcdefgh',
-  'cmp:cmp_abcdefgh.field:fld_abcdefgh', 'cmp:cmp_abcdefgh.field:fld_abcdefgh.entries.row_abcdefgh', 'cmp:cmp_abcdefgh.field:fld_abcdefgh.entries.row_x', 'field:fld_abcdefgh', 'section:sec_abcdefgh',
+  'cmp:cmp_abcdefgh.field:fld_abcdefgh', 'cmp:cmp_abcdefgh.field:fld_abcdefgh.entries.row_abcdefgh', 'cmp:cmp_abcdefgh.field:fld_abcdefgh.entries.row_x', 'block:blk_abcdefgh', 'block:blk_abc', 'section:sec_abcdefgh',
   'env:env_abcdefgh', 'sidelist:lst_abcdefgh', 'sidelist:lst_abcdefgh.entries.row_abcdefgh', 'sidelist:lst_abc', 'team:dev:usr_dana0001', 'team:Dev:usr_dana0001', 'team:dev', 'team:dev:usr:x',
   'team:constructor:usr_a', 'manager:usr_dana0001', 'manager:a:b', 'manager:__proto__', 'owner:prd_a1b2c3d4:usr_dana0001', 'owner:prd', 'membership:prd_a:usr_b', 'positionRole:dev', 'positionRole:9dev',
   'positionRole:prototype', 'user:usr_dana0001', 'user:USR', 'user:constructor', 'unknown', '', 'meta.status\n', 'stage:stg_a\n', 'team:dev:usr_a\n', 'team:dev:usr_a ', ' rules', 'rules '
@@ -206,7 +206,7 @@ function pathCases() {
   for (const p of readPaths) cases.push(Object.assign({ op: 'mapSlot', path: p }, capture(() => P.mapSlot(p))));
   const setTargets = ['meta.status', 'meta.newField', 'rules', 'riskRule', 'def', 'products', 'archiveAfterDays', 'user:usr_new00001', 'screen:scr_bbbb0001', 'sidelist:lst_aaaa0001', 'sidelist:lst_bbbb0001',
     'sidelist:lst_aaaa0001.entries.row_new00001', 'sidelist:lst_none0001.entries.row_new00001', 'team:qa:usr_yosi0001', 'manager:usr_yosi0001', 'owner:prd_a:usr_b', 'membership:prd_a:usr_b', 'positionRole:qa',
-    'component:cmp_bbbb0001', 'section:sec_aaaa0001', 'field:fld_aaaa0002', 'env:env_aaaa0001', 'cmp:cmp_aaaa0001.rec:rec_new00001', 'cmp:cmp_new00001.rec:rec_new00001', 'cmp:cmp_aaaa0001.field:fld_new00001',
+    'component:cmp_bbbb0001', 'block:blk_aaaa0001', 'env:env_aaaa0001', 'cmp:cmp_aaaa0001.rec:rec_new00001', 'cmp:cmp_new00001.rec:rec_new00001', 'cmp:cmp_aaaa0001.field:fld_new00001',
     'cmp:cmp_new00001.field:fld_new00001.entries.row_new00001', 'cmp:cmp_aaaa0001.field:fld_list0001.entries.row_new00001', 'stage:stg_aaaaaaaa', 'stage:stg_none0001', 'stage:stg_bbbbbbbb.def', 'stage:stg_none0001.def',
     'stage:stg_aaaaaaaa.access', 'item:itm_task0001', 'item:itm_none0001', 'item:itm_task0001.def', 'item:itm_task0001.access', 'item:itm_text0001.value', 'item:itm_task0001.value',
     'item:itm_text0001.value.entries.row_new00001', 'item:itm_task0001.value.entries.row_new00001', 'unknown'];
@@ -386,11 +386,9 @@ function mergeCases() {
     'cmp:cmp_new00001.rec:rec_new00001': { baseRev: null, newContent: { data: {} }, note: '' }
   }, ctx(DANA));
   add('component file maps', componentFileDoc(), {
-    'section:sec_aaaa0001': { baseRev: null, newContent: { title: 'א' }, note: '' },
-    'field:fld_aaaa0001': { baseRev: null, newContent: { label: 'ב', type: 'text' }, note: '' },
-    'def': { baseRev: 1, newContent: { name: 'רכיב 2', kind: 'form' }, note: '' }
+    'block:blk_aaaa0001': { baseRev: null, newContent: { type: 'fields', title: 'א', order: 10, hidden: false, config: { layout: 2, fields: [] } }, note: '' },
+    'def': { baseRev: 1, newContent: { name: 'רכיב 2' }, note: '' }
   }, ctx(DANA));
-  add('environments file', { schemaVersion: 1, environments: {} }, { 'env:env_aaaa0001': { baseRev: null, newContent: { name: 'QA' }, note: '' } }, ctx(DANA));
   add('settings: scalar, list, owner', settingsDoc(), {
     archiveAfterDays: { baseRev: null, newContent: 45, note: '' },
     refreshSeconds: { baseRev: null, newContent: undefined, note: '' },
@@ -733,11 +731,12 @@ function b2Scenarios() {
   const save = (p, base, dirty, actor) => ({ op: 'save', path: p, req: { base, dirty, actor } });
   const listed = versionDoc();
   listed.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
-  const record = { sectionId: 'sec_abcdefgh', cells: { col_abcdefgh: 'שלב' }, responsible: null, status: { env_abcdefgh: 'sts_abcdefgh' }, order: 10, hidden: false };
+  const record = { blockId: 'blk_abcdefgh', cells: { col_abcdefgh: 'שלב', col_bbbbbbbb: true }, order: 10, hidden: false };
   const released = versionDoc('released', '2026-06-01T10:00:00.000Z');
   released.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
-  const componentDoc = { schemaVersion: 1, id: CMP, rev: 1, def: PF.el({ kind: 'plan', name: 'תוכנית', description: '', hidden: false }), sections: {},
-    statuses: PF.el({ list: [{ id: 'sts_abcdefgh', label: 'לא בוצע', done: false, hidden: false }, { id: 'sts_bbbbbbbb', label: 'בוצע', done: true, hidden: false }] }) };
+  const componentDoc = { schemaVersion: 1, id: CMP, rev: 1, def: PF.el({ name: 'רכיב', description: '', hidden: false }),
+    blocks: { blk_abcdefgh: PF.el({ type: 'table', title: 'שלבים', order: 10, hidden: false, config: { columns: [{ id: 'col_abcdefgh', label: 'שלב', kind: 'text' }], numbered: true } }) } };
+  const fieldsBlock = { type: 'fields', title: 'פרטים', order: 20, hidden: false, config: { layout: 2, fields: [{ id: 'fld_basepurp', label: 'מטרה', type: 'text' }, { id: 'fld_cccccccc', label: 'סוג', type: 'select', options: ['א', 'ב'], wide: true }] } };
   const tplDoc = (components) => Object.assign({ schemaVersion: 3, id: 'tpl_test0001', rev: 1, def: PF.el({ name: 'תבנית', hidden: false }), rules: PF.el({ releaseGate: 'warn' }), stages: [] },
     components === undefined ? {} : { components });
   const newVersion = (by, over) => Object.assign({
@@ -746,7 +745,7 @@ function b2Scenarios() {
     managers: { [by.id]: PF.el({ hidden: false }) }, team: {}, components: { [CMP]: PF.el({ order: 10, hidden: false }, by) }
   }, over || {});
   const live = versionDoc('released', '2026-06-01T10:00:00.000Z');
-  const snapshot = { at: T2, environments: [], components: {} };
+  const snapshot = { at: T2, components: {} };
   const AV = 'archive/2026/p__4.2__abcd.json';
   return [
     { name: 'real authorizer: side lists and component paths of a version', files: config().concat([[VP, JSON.stringify(versionDoc())]]), authorizer: 'real', ops: [
@@ -769,11 +768,12 @@ function b2Scenarios() {
       { op: 'createDocument', path: 'components/' + CMP + '.json', doc: componentDoc, actor: YOSI },
       { op: 'createDocument', path: 'components/' + CMP + '.json', doc: componentDoc, actor: DANA },
       { op: 'createDocument', path: 'components/cmp_bbbbbbbb.json', doc: componentDoc, actor: DANA },
-      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { kind: 'plan', name: 'שם חדש', description: 'ת', hidden: false }, 1), actor: DANA } },
-      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { kind: 'form', name: 'סוג אחר', description: '', hidden: false }, 2), actor: DANA } },
-      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('section:sec_abcdefgh', { label: 'חלק', order: 10, hidden: false, columns: [{ id: 'col_abcdefgh', label: 'שלב', kind: 'text' }] }), actor: YOSI } },
-      { op: 'createDocument', path: 'components/environments.json', doc: { schemaVersion: 1, id: 'environments', rev: 1, environments: { env_abcdefgh: PF.el({ label: 'בדיקות', order: 10, hidden: false }) } }, actor: DANA },
-      { op: 'save', path: 'components/environments.json', req: { base: null, dirty: put('env:env_bbbbbbbb', { label: 'ייצור', order: 20, hidden: false }), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { name: 'שם חדש', description: 'ת', hidden: false }, 1), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('def', { kind: 'form', name: 'מפתח זר', description: '', hidden: false }, 2), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_cccccccc', fieldsBlock), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_abcdefgh', { type: 'fields', title: 'סוג אחר', order: 10, hidden: false, config: { layout: 1, fields: [] } }, 1), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_dddddddd', { type: 'select', title: 'רע', order: 30, hidden: false, config: {} }), actor: DANA } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_eeeeeeee', fieldsBlock), actor: YOSI } },
       { op: 'createDocument', path: 'templates/tpl_test0001.json', doc: tplDoc({ [CMP]: PF.el({ order: 10, hidden: false }) }), actor: DANA },
       { op: 'createDocument', path: 'templates/tpl_bad00001.json', doc: Object.assign(tplDoc({ bogus: PF.el({ order: 10 }) }), { id: 'tpl_bad00001' }), actor: DANA },
       { op: 'save', path: 'templates/tpl_test0001.json', req: { base: null, dirty: put('component:cmp_bbbbbbbb', { order: 20, hidden: false }), actor: DANA } }] },

@@ -1,0 +1,77 @@
+// The component library index as a version reads it (port of fromEntries, definitions, entryOf and visibleBlocks in js/model/componentLibrary.js): every component file of a components/ listing as ok (with its normalized definition), damaged or newer.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using VersionTracker.Domain.Ids;
+using VersionTracker.Domain.Json;
+
+namespace VersionTracker.Domain.Components
+{
+    /// <summary>One component of the library: State 'ok' (Def = the normalized definition), 'damaged' or 'newer' (Name = the name when readable).</summary>
+    public sealed record LibraryEntry(string State, JsObject? Def, string Name);
+
+    /// <summary>A file of a components/ listing: its name, read state and document.</summary>
+    public sealed record LibraryFile(string File, string State, JsObject? Doc);
+
+    /// <summary>The library: components by id.</summary>
+    public sealed class ComponentIndex
+    {
+        /// <summary>Creates the index.</summary>
+        public ComponentIndex(Dictionary<string, LibraryEntry> components)
+        {
+            Components = components;
+        }
+
+        /// <summary>Components by id.</summary>
+        public Dictionary<string, LibraryEntry> Components { get; }
+    }
+
+    /// <summary>Same behaviour as the index half of js/model/componentLibrary.js.</summary>
+    public static class LibraryIndex
+    {
+        private static bool IsComponentFile(string file) => file.EndsWith(".json", StringComparison.Ordinal) && IdFactory.IsId(file.Substring(0, file.Length - 5), "cmp");
+
+        /// <summary>fromEntries: the library index from a components/ listing; a file that does not read is listed (never dropped), so a version shows a notice.</summary>
+        public static ComponentIndex FromEntries(IEnumerable<LibraryFile> files)
+        {
+            var components = new Dictionary<string, LibraryEntry>(StringComparer.Ordinal);
+            foreach (LibraryFile e in files)
+            {
+                if (!IsComponentFile(e.File)) continue;
+                string id = e.File.Substring(0, e.File.Length - 5);
+                if (e.State == "newer")
+                {
+                    components[id] = new LibraryEntry("newer", null, e.Doc?.Get("def") is JsObject newerDef ? Js.ToJsString(Js.Or(newerDef.Get("name"), new JsString(""))) : "");
+                    continue;
+                }
+                JsObject? def = e.State == "ok" && e.Doc is not null && Js.StrictEquals(e.Doc.Get("id"), new JsString(id)) ? ComponentLibrary.Normalize(e.Doc) : null;
+                components[id] = def is null ? new LibraryEntry("damaged", null, "") : new LibraryEntry("ok", def, Js.AsString(def.Get("name")) ?? "");
+            }
+            return new ComponentIndex(components);
+        }
+
+        /// <summary>entryOf: the entry of a component id, or null.</summary>
+        public static LibraryEntry? EntryOf(ComponentIndex lib, string id) => lib.Components.TryGetValue(id, out LibraryEntry? e) ? e : null;
+
+        private static int CompareHebrew(string a, string b)
+        {
+            try
+            {
+                return CultureInfo.GetCultureInfo("he").CompareInfo.Compare(a, b);
+            }
+            catch (CultureNotFoundException)
+            {
+                return string.CompareOrdinal(a, b);
+            }
+        }
+
+        /// <summary>definitions: the readable components' definitions by name (hidden ones only on request).</summary>
+        public static List<JsObject> Definitions(ComponentIndex lib, bool includeHidden = false) =>
+            lib.Components.Values.Where(x => x.State == "ok").Select(x => x.Def!).Where(d => includeHidden || !Js.Truthy(d.Get("hidden")))
+                .OrderBy(d => Js.AsString(d.Get("name")) ?? "", Comparer<string>.Create(CompareHebrew)).ThenBy(d => Js.AsString(d.Get("id")) ?? "", StringComparer.Ordinal).ToList();
+
+        /// <summary>visibleBlocks: a definition's visible blocks in order.</summary>
+        public static List<JsObject> VisibleBlocks(JsObject def) => ((JsArray)def.Get("blocks")!).Items.OfType<JsObject>().Where(b => !Js.Truthy(b.Get("hidden"))).ToList();
+    }
+}

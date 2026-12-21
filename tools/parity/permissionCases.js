@@ -10,8 +10,8 @@ const load = (p) => require(path.join(ROOT, p));
 const TEST_FILES = [
   'permissions', 'requiredObjects', 'requiredObjectsTeam', 'versionAccess', 'team', 'managerGrants', 'managerGrantsAuthorizer', 'users', 'authorize', 'authorizeBypass',
   'authorizeOwners', 'storageAuthorizer', 'pathsAccess', 'acceptancePermissions', 'acceptanceVersionTeam',
-  'componentAuthorize', 'componentFormAuthorize', 'sideListsPermissions', 'riskRuleTemplate', 'templateDelete',
-  'archive', 'componentModel', 'componentFormModel', 'componentPlanCopy', 'sideListsScope', 'sideListsCore', 'acceptance'
+  'componentAuthorize', 'sideListsPermissions', 'riskRuleTemplate', 'templateDelete',
+  'archive', 'componentModel', 'sideListsScope', 'sideListsCore', 'acceptance'
 ];
 
 /** module key -> [file, recorded function names, fixture group] */
@@ -25,7 +25,7 @@ const RECORDED = {
   access: ['js/model/permissionsRequiredAccess.js', ['legacyKeyViolation', 'modeOfDef', 'itemNode', 'effectiveDef', 'effectivePerformers', 'comboViolation', 'addAccessOk'], 'model'],
   rules: ['js/model/rules.js', ['checkStatusChange'], 'model'],
   compute: ['js/model/compute.js', ['isRiskRule'], 'model'],
-  components: ['js/model/permissionsRequiredComponents.js', ['libraryFileKind', 'entryOk', 'recordOk', 'fieldValueOk', 'fieldRowOk', 'defOk', 'fieldOk', 'sectionOk', 'statusesOk', 'envOk',
+  components: ['js/model/permissionsRequiredComponents.js', ['libraryFileKind', 'entryOk', 'recordOk', 'fieldValueOk', 'defOk', 'fieldOk', 'columnOk', 'blockOk',
     'lockedPaths', 'templateDocOk', 'newVersionOk', 'snapshotOk'], 'model'],
   sideLists: ['js/model/permissionsRequiredSideLists.js', ['startsEmpty', 'configOk', 'columnOk', 'optionsOk'], 'model'],
   versionComponents: ['js/model/versionComponents.js', ['isListed', 'isLocked', 'visibleContent'], 'model'],

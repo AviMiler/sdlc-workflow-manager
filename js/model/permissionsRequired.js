@@ -36,7 +36,7 @@
   const isEmptyList = (v) => v === undefined || (Array.isArray(v) && v.length === 0);
   const newResult = () => ({ requirements: [], exempt: [], invalid: [] });
 
-  /** @param {string} path @returns {'version'|'archivedVersion'|'template'|'settings'|'users'|'permissions'|'component'|'environments'|'unknown'} what kind of tool file a path is (exact shapes only) */
+  /** @param {string} path @returns {'version'|'archivedVersion'|'template'|'settings'|'users'|'permissions'|'component'|'unknown'} what kind of tool file a path is (exact shapes only) */
   function fileKind(path) {
     const lib = PRC.libraryFileKind(path);
     if (lib) return lib;
@@ -198,7 +198,7 @@
       case 'itemValue': case 'entry': valueRequirement(res, path, p, entry, fresh, V, dirty, TI); return;
       case 'screen': need('version.screens.edit'); return;
       case 'sideList': case 'sideEntry': SLR.sideListRequirement(res, path, p, entry, fresh, dirty, V, TI, ctx.actor); return; // the member-or-manager tier, no catalog object
-      case 'component': case 'cmpRecord': case 'cmpField': case 'cmpFieldEntry': PRC.versionRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the component list, plan records and general-info values: the same tier as side lists
+      case 'component': case 'cmpRecord': case 'cmpField': case 'cmpFieldEntry': PRC.versionRequirement(res, path, p, entry, fresh, dirty, V, TI); return; // the component list, table rows and field values: the same tier as side lists
       case 'team': teamRequirement(res, path, p, entry, fresh, V, ctx.positionsNow); return;
       case 'manager': managerRequirement(res, path, entry, V); return;
       default: res.invalid.push({ path, reason: 'unknown-path' });
@@ -306,7 +306,7 @@
       else if (kind === 'settings') settingsPath(res, path, p, entry);
       else if (kind === 'users') userPath(res, path, p, entry, fresh, ctx);
       else if (kind === 'permissions') permissionsPath(res, path, p, entry, fresh, ctx);
-      else if (kind === 'component' || kind === 'environments') PRC.libraryRequirement(res, path, p, entry, fresh, kind);
+      else if (kind === 'component') PRC.libraryRequirement(res, path, p, entry, fresh);
       else res.invalid.push({ path, reason: 'unknown-path' });
     });
     return res;
@@ -341,7 +341,7 @@
     if (op === 'create') {
       if (kind === 'version') { if (facts.archiveNameTaken === true) res.invalid.push({ path: file, reason: 'forbidden-document' }); else createVersion(res, file, doc, ctx.actor, facts); }
       else if (kind === 'template') createTemplate(res, file, doc);
-      else if (kind === 'component' || kind === 'environments') PRC.createRequirement(res, file, doc);
+      else if (kind === 'component') PRC.createRequirement(res, file, doc);
       else if (kind === 'settings' || kind === 'users' || kind === 'permissions') res.requirements.push({ path: file, anyOf: [alt('permissions.manage', null)] }); // only reached while permissions are enforced
       else bad();
     } else if (op === 'write') {

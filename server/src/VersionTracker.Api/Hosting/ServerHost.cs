@@ -19,8 +19,8 @@ namespace VersionTracker.Api.Hosting
     /// <summary>Builds and prepares the web application.</summary>
     public static class ServerHost
     {
-        /// <summary>Builds the app, bootstraps the data folder (create-only-if-missing) and returns it ready to run. Throws ServerStartupException when it must not start.</summary>
-        public static async Task<WebApplication> CreateAsync(string[] args)
+        /// <summary>Builds the app, bootstraps the data folder (create-only-if-missing) and returns it ready to run. Throws ServerStartupException when it must not start. configureServices (tests) runs after the standard registrations.</summary>
+        public static async Task<WebApplication> CreateAsync(string[] args, System.Action<IServiceCollection>? configureServices = null)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = System.AppContext.BaseDirectory });
             ServerOptions options = ServerOptions.Load(builder.Configuration, args);
@@ -41,6 +41,8 @@ namespace VersionTracker.Api.Hosting
             {
                 builder.Services.AddCors(c => c.AddDefaultPolicy(p => p.WithOrigins(options.AllowedOrigins.ToArray()).WithMethods("GET", "POST").WithHeaders("Content-Type", ApiEndpoints.UserHeader)));
             }
+
+            configureServices?.Invoke(builder.Services);
 
             WebApplication app = builder.Build();
             if (options.AllowedOrigins.Count > 0) app.UseCors();

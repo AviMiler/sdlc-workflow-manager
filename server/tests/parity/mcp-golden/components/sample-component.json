@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 1,
+  "id": "cmp_np4wjvrn",
+  "rev": 9,
+  "def": {
+    "rev": 1,
+    "by": {
+      "id": "usr_dana0001",
+      "name": "דנה כהן"
+    },
+    "at": "2026-11-30T09:00:00.000Z",
+    "note": "",
+    "history": [],
+    "name": "תוכנית עלייה לייצור",
+    "description": "מה עושים בכל סביבה",
+    "hidden": false
+  },
+  "blocks": {
+    "blk_rrraqh6l": {
+      "rev": 4,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 3,
+          "value": {
+            "type": "fields",
+            "title": "פרטי הגירסה",
+            "order": 10,
+            "hidden": false,
+            "config": {
+              "layout": 3,
+              "fields": [
+                {
+                  "id": "fld_u5cd06xa",
+                  "label": "מספר build",
+                  "type": "text",
+                  "wide": false
+                },
+                {
+                  "id": "fld_ux2t1cpr",
+                  "label": "שלב",
+                  "type": "select",
+                  "wide": false,
+                  "options": [
+                    {
+                      "id": "opt_990a7a3w",
+                      "label": "פיתוח",
+                      "hidden": true
+                    },
+                    {
+                      "id": "opt_fwpcyvgq",
+                      "label": "בדיקות"
+                    },
+                    {
+                      "id": "opt_m111qu73",
+                      "label": "ייצור"
+                    }
+                  ]
+                },
+                {
+                  "id": "fld_5ebihlpc",
+                  "label": "הערות",
+                  "type": "textarea",
+                  "wide": true
+                },
+                {
+                  "id": "fld_m7gn6epv",
+                  "label": "תאריך ישן",
+                  "type": "date",
+                  "wide": false,
+                  "hidden": true
+                },
+                {
+                  "id": "fld_btqash3z",
+                  "label": "סומן",
+                  "type": "checkbox",
+                  "wide": false
+                }
+              ]
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        },
+        {
+          "rev": 2,
+          "value": {
+            "type": "fields",
+            "title": "פרטים",
+            "order": 10,
+            "hidden": false,
+            "config": {
+              "layout": 2,
+              "fields": [
+                {
+                  "id": "fld_u5cd06xa",
+                  "label": "מספר build",
+                  "type": "text",
+                  "wide": false
+                },
+                {
+                  "id": "fld_ux2t1cpr",
+                  "label": "שלב",
+                  "type": "select",
+                  "wide": false,
+                  "options": [
+                    {
+                      "id": "opt_990a7a3w",
+                      "label": "פיתוח",
+                      "hidden": true
+                    },
+                    {
+                      "id": "opt_fwpcyvgq",
+                      "label": "בדיקות"
+                    },
+                    {
+                      "id": "opt_m111qu73",
+                      "label": "ייצור"
+                    }
+                  ]
+                },
+                {
+                  "id": "fld_5ebihlpc",
+                  "label": "הערות",
+                  "type": "textarea",
+                  "wide": true
+                },
+                {
+                  "id": "fld_m7gn6epv",
+                  "label": "תאריך ישן",
+                  "type": "date",
+                  "wide": false,
+                  "hidden": true
+                },
+                {
+                  "id": "fld_btqash3z",
+                  "label": "סומן",
+                  "type": "checkbox",
+                  "wide": false
+                }
+              ]
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        },
+        {
+          "rev": 1,
+          "value": {
+            "type": "fields",
+            "title": "פרטים",
+            "order": 10,
+            "hidden": false,
+            "config": {
+              "layout": 2,
+              "fields": [
+                {
+                  "id": "fld_u5cd06xa",
+                  "label": "מספר build",
+                  "type": "text",
+                  "wide": false
+                },
+                {
+                  "id": "fld_ux2t1cpr",
+                  "label": "שלב",
+                  "type": "select",
+                  "wide": false,
+                  "options": [
+                    {
+                      "id": "opt_990a7a3w",
+                      "label": "פיתוח"
+                    },
+                    {
+                      "id": "opt_fwpcyvgq",
+                      "label": "בדיקות"
+                    }
+                  ]
+                },
+                {
+                  "id": "fld_5ebihlpc",
+                  "label": "הערות",
+                  "type": "textarea",
+                  "wide": true
+                },
+                {
+                  "id": "fld_m7gn6epv",
+                  "label": "תאריך ישן",
+                  "type": "date",
+                  "wide": false
+                }
+              ]
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "type": "fields",
+      "title": "פרטי הגירסה",
+      "order": 20,
+      "hidden": false,
+      "config": {
+        "layout": 3,
+        "fields": [
+          {
+            "id": "fld_u5cd06xa",
+            "label": "מספר build",
+            "type": "text",
+            "wide": false
+          },
+          {
+            "id": "fld_ux2t1cpr",
+            "label": "שלב",
+            "type": "select",
+            "wide": false,
+            "options": [
+              {
+                "id": "opt_990a7a3w",
+                "label": "פיתוח",
+                "hidden": true
+              },
+              {
+                "id": "opt_fwpcyvgq",
+                "label": "בדיקות"
+              },
+              {
+                "id": "opt_m111qu73",
+                "label": "ייצור"
+              }
+            ]
+          },
+          {
+            "id": "fld_5ebihlpc",
+            "label": "הערות",
+            "type": "textarea",
+            "wide": true
+          },
+          {
+            "id": "fld_m7gn6epv",
+            "label": "תאריך ישן",
+            "type": "date",
+            "wide": false,
+            "hidden": true
+          },
+          {
+            "id": "fld_btqash3z",
+            "label": "סומן",
+            "type": "checkbox",
+            "wide": false
+          }
+        ]
+      }
+    },
+    "blk_a0fl4sl2": {
+      "rev": 3,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 2,
+          "value": {
+            "type": "table",
+            "title": "שלבי פריסה",
+            "order": 20,
+            "hidden": false,
+            "config": {
+              "columns": [
+                {
+                  "id": "col_cqg989v3",
+                  "label": "שם הפעולה",
+                  "kind": "text"
+                },
+                {
+                  "id": "col_7y6jjy99",
+                  "label": "סוג",
+                  "kind": "select",
+                  "options": [
+                    {
+                      "id": "opt_f0rsqa3f",
+                      "label": "ידני"
+                    },
+                    {
+                      "id": "opt_86i1w3mc",
+                      "label": "אוטומטי"
+                    }
+                  ],
+                  "hidden": true
+                },
+                {
+                  "id": "col_t86r5f4c",
+                  "label": "נדרש עד",
+                  "kind": "date"
+                },
+                {
+                  "id": "col_ccf786bc",
+                  "label": "אושר",
+                  "kind": "bool"
+                }
+              ],
+              "numbered": true
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        },
+        {
+          "rev": 1,
+          "value": {
+            "type": "table",
+            "title": "שלבי פריסה",
+            "order": 20,
+            "hidden": false,
+            "config": {
+              "columns": [
+                {
+                  "id": "col_cqg989v3",
+                  "label": "פעולה",
+                  "kind": "text"
+                },
+                {
+                  "id": "col_7y6jjy99",
+                  "label": "סוג",
+                  "kind": "select",
+                  "options": [
+                    {
+                      "id": "opt_f0rsqa3f",
+                      "label": "ידני"
+                    },
+                    {
+                      "id": "opt_86i1w3mc",
+                      "label": "אוטומטי"
+                    }
+                  ]
+                },
+                {
+                  "id": "col_t86r5f4c",
+                  "label": "נדרש",
+                  "kind": "date"
+                },
+                {
+                  "id": "col_ccf786bc",
+                  "label": "אושר",
+                  "kind": "bool"
+                }
+              ],
+              "numbered": true
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "type": "table",
+      "title": "שלבי פריסה",
+      "order": 10,
+      "hidden": false,
+      "config": {
+        "columns": [
+          {
+            "id": "col_cqg989v3",
+            "label": "שם הפעולה",
+            "kind": "text"
+          },
+          {
+            "id": "col_7y6jjy99",
+            "label": "סוג",
+            "kind": "select",
+            "options": [
+              {
+                "id": "opt_f0rsqa3f",
+                "label": "ידני"
+              },
+              {
+                "id": "opt_86i1w3mc",
+                "label": "אוטומטי"
+              }
+            ],
+            "hidden": true
+          },
+          {
+            "id": "col_t86r5f4c",
+            "label": "נדרש עד",
+            "kind": "date"
+          },
+          {
+            "id": "col_ccf786bc",
+            "label": "אושר",
+            "kind": "bool"
+          }
+        ],
+        "numbered": true
+      }
+    },
+    "blk_r6541tc1": {
+      "rev": 2,
+      "by": {
+        "id": "usr_dana0001",
+        "name": "דנה כהן"
+      },
+      "at": "2026-12-20T09:00:00.000Z",
+      "note": "",
+      "history": [
+        {
+          "rev": 1,
+          "value": {
+            "type": "table",
+            "title": "ישן",
+            "order": 30,
+            "hidden": false,
+            "config": {
+              "columns": [],
+              "numbered": false
+            }
+          },
+          "by": {
+            "id": "usr_dana0001",
+            "name": "דנה כהן"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": ""
+        }
+      ],
+      "type": "table",
+      "title": "ישן",
+      "order": 30,
+      "hidden": true,
+      "config": {
+        "columns": [],
+        "numbered": false
+      }
+    }
+  }
+}

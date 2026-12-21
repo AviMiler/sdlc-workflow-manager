@@ -56,8 +56,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     case "settings": ConfigFileRules.SettingsPath(res, path, p, entry); break;
                     case "users": ConfigFileRules.UserPath(res, path, p, entry, fresh, actor is null ? null : new JsString(actor.Id)); break;
                     case "permissions": ConfigFileRules.PermissionsPath(res, path, p); break;
-                    case "component":
-                    case "environments": ComponentRules.LibraryRequirement(res, path, p, entry, fresh, kind); break;
+                    case "component": ComponentRules.LibraryRequirement(res, path, p, entry, fresh); break;
                     default: res.Refuse(path, "unknown-path"); break;
                 }
             }
@@ -121,7 +120,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 case "component":
                 case "cmpRecord":
                 case "cmpField":
-                case "cmpFieldEntry": ComponentRules.VersionRequirement(res, path, p, entry, fresh, dirty, scope, team); return; // the component list, plan records and general-info values: the same tier as side lists
+                case "cmpFieldEntry": ComponentRules.VersionRequirement(res, path, p, entry, fresh, dirty, scope, team); return; // the component list, table rows and field values: the same tier as side lists
                 case "team": RequiredAccess.TeamRequirement(res, path, p, entry, fresh, scope, positionsNow); return;
                 case "manager": RequiredAccess.ManagerRequirement(res, path, entry, scope); return;
                 default: res.Refuse(path, "unknown-path"); return;

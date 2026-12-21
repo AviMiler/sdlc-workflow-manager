@@ -48,7 +48,6 @@ namespace VersionTracker.Application.Tests.Authorization
         [InlineData("versions/a.JSON", "version")]
         [InlineData("archive/2026/a.Json", "archivedVersion")]
         [InlineData("components/CMP_ABCDEFGH.json", "component")]
-        [InlineData("components/Environments.json", "environments")]
         public async Task CaseVariantsOfToolPathsAreRefusedInEveryMode(string path, string kind)
         {
             foreach (bool enforced in new[] { false, true })
@@ -95,7 +94,6 @@ namespace VersionTracker.Application.Tests.Authorization
         [InlineData("save", "versions/a.json", "component:cmp_abcdefgh")]
         [InlineData("save", "templates/t.json", "component:cmp_abcdefgh")]
         [InlineData("save", "components/cmp_abcdefgh.json", "def")]
-        [InlineData("save", "components/environments.json", "env:env_abcdefgh")]
         [InlineData("create", "versions/a.json", null)]
         [InlineData("create", "components/cmp_abcdefgh.json", null)]
         [InlineData("create", "templates/t.json", null)]

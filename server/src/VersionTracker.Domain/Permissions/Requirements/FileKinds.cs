@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>File kinds: version | archivedVersion | template | settings | users | permissions | component | environments | unknown.</summary>
+    /// <summary>File kinds: version | archivedVersion | template | settings | users | permissions | component | unknown.</summary>
     public static class FileKinds
     {
         private const RegexOptions Opt = RegexOptions.CultureInvariant;
@@ -12,13 +12,9 @@ namespace VersionTracker.Domain.Permissions.Requirements
         private static readonly Regex ArchiveFile = new Regex(@"^archive/[0-9]{4}/[^/]+\.json\z", Opt);
         private static readonly Regex TemplateFile = new Regex(@"^templates/[^/]+\.json\z", Opt);
 
-        /// <summary>The environments file of the component library.</summary>
-        public const string EnvironmentsPath = "components/environments.json";
-
         /// <summary>fileKind: the kind of a path by its exact shape (case-sensitive, like the JS).</summary>
         public static string Of(string path)
         {
-            if (path == EnvironmentsPath) return "environments";
             if (ComponentFile.IsMatch(path)) return "component";
             if (VersionFile.IsMatch(path)) return "version";
             if (ArchiveFile.IsMatch(path)) return "archivedVersion";
@@ -50,7 +46,6 @@ namespace VersionTracker.Domain.Permissions.Requirements
 
         private static string OfFolded(string upper)
         {
-            if (upper == "COMPONENTS/ENVIRONMENTS.JSON") return "environments";
             if (ComponentFileUpper.IsMatch(upper)) return "component";
             if (VersionFileUpper.IsMatch(upper)) return "version";
             if (ArchiveFileUpper.IsMatch(upper)) return "archivedVersion";

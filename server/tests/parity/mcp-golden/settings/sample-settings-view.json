@@ -1,0 +1,75 @@
+{
+  "status": "ok",
+  "systems": [
+    {
+      "id": "prd_aaaa0001",
+      "name": "גבייה",
+      "hidden": false,
+      "owners": [
+        "usr_dana0001",
+        "usr_eli00001"
+      ]
+    },
+    {
+      "id": "prd_hbt0fpd1",
+      "name": "חיוב",
+      "hidden": false,
+      "owners": [
+        "usr_dana0001"
+      ]
+    },
+    {
+      "id": "prd_szbb8lg0",
+      "name": "סליקה",
+      "hidden": true,
+      "owners": []
+    }
+  ],
+  "positions": [
+    {
+      "id": "qa",
+      "name": "QA",
+      "hidden": false
+    },
+    {
+      "id": "dev",
+      "name": "פיתוח",
+      "hidden": false
+    },
+    {
+      "id": "ops",
+      "name": "תפעול",
+      "hidden": true
+    },
+    {
+      "id": "team_lead",
+      "name": "מוביל צוות",
+      "hidden": true
+    }
+  ],
+  "tags": [
+    {
+      "id": "tag_uq2v2z08",
+      "name": "דחוף"
+    },
+    {
+      "id": "tag_urcepgwo",
+      "name": "Q1 2027"
+    }
+  ],
+  "archiveAfterDays": 60,
+  "refreshSeconds": 15,
+  "effective": {
+    "archiveAfterDays": 60,
+    "refreshSeconds": 15
+  },
+  "limits": {
+    "minArchiveAfterDays": 1,
+    "minRefreshSeconds": 5
+  },
+  "revs": {
+    "systems": 5,
+    "tags": 6,
+    "positions": 6
+  }
+}

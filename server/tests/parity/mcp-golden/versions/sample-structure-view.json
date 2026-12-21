@@ -1,0 +1,988 @@
+{
+  "status": "ok",
+  "file": "prd_aaaa0001__9.0__5xx1.json",
+  "rules": {
+    "rev": 1,
+    "value": {
+      "releaseGate": "warn",
+      "requireNoteOnOverride": true
+    }
+  },
+  "stages": [
+    {
+      "id": "stg_hbt0fpd1",
+      "rev": 2,
+      "title": "בדיקות קבלה",
+      "description": "לפני השחרור",
+      "order": 10,
+      "hidden": false,
+      "targetDate": null,
+      "dependsOn": [
+        {
+          "stageId": "stg_9dllrxya",
+          "mode": "warn"
+        }
+      ],
+      "fromTemplate": false,
+      "fields": [
+        {
+          "id": "itm_urcepgwo",
+          "defRev": 2,
+          "type": "select",
+          "label": "סביבה",
+          "help": "",
+          "requirement": "block",
+          "allowNA": false,
+          "order": 10,
+          "hidden": false,
+          "config": {
+            "options": [
+              {
+                "id": "opt_szbb8lg0",
+                "label": "סטייג'ינג"
+              },
+              {
+                "id": "opt_uq2v2z08",
+                "label": "ייצור",
+                "hidden": true
+              }
+            ],
+            "doneOptions": []
+          },
+          "dependsOn": [],
+          "performers": [
+            "qa"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        },
+        {
+          "id": "itm_x0kso00i",
+          "defRev": 2,
+          "type": "select",
+          "label": "סביבה (עותק)",
+          "help": "",
+          "requirement": "block",
+          "allowNA": false,
+          "order": 20,
+          "hidden": true,
+          "config": {
+            "options": [
+              {
+                "id": "opt_szbb8lg0",
+                "label": "סטייג'ינג"
+              },
+              {
+                "id": "opt_uq2v2z08",
+                "label": "ייצור",
+                "hidden": true
+              }
+            ],
+            "doneOptions": []
+          },
+          "dependsOn": [],
+          "performers": [
+            "qa"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        },
+        {
+          "id": "itm_yl9z1anl",
+          "defRev": 3,
+          "type": "text",
+          "label": "ענף",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 30,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": "^[A-Z]+$"
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": true,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_60vklslv",
+          "defRev": 3,
+          "type": "heading",
+          "label": "",
+          "help": "",
+          "requirement": "optional",
+          "allowNA": false,
+          "order": 40,
+          "hidden": false,
+          "config": {
+            "text": "תוצאות"
+          },
+          "dependsOn": [],
+          "displayOnly": true
+        },
+        {
+          "id": "itm_d9s7j8il",
+          "defRev": 3,
+          "type": "text",
+          "label": "מספר build",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 50,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [
+            {
+              "itemId": "itm_urcepgwo",
+              "mode": "block"
+            }
+          ],
+          "performers": "all",
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        }
+      ]
+    },
+    {
+      "id": "stg_9dllrxya",
+      "rev": 2,
+      "title": "מילוי",
+      "description": "",
+      "order": 20,
+      "hidden": false,
+      "targetDate": null,
+      "dependsOn": [],
+      "fromTemplate": true,
+      "fields": [
+        {
+          "id": "itm_grqm0noq",
+          "defRev": 1,
+          "type": "heading",
+          "label": "",
+          "help": "",
+          "requirement": "optional",
+          "allowNA": false,
+          "order": 10,
+          "hidden": false,
+          "config": {
+            "text": "כותרת"
+          },
+          "dependsOn": [],
+          "displayOnly": true
+        },
+        {
+          "id": "itm_000vtxm0",
+          "defRev": 1,
+          "type": "task",
+          "label": "קוד",
+          "help": "",
+          "requirement": "block",
+          "allowNA": false,
+          "order": 20,
+          "hidden": false,
+          "config": {},
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_gejukvy1",
+          "defRev": 1,
+          "type": "status",
+          "label": "מצב",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 30,
+          "hidden": false,
+          "config": {
+            "requireNoteOnBlocked": true
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_vx4rs9ga",
+          "defRev": 1,
+          "type": "textarea",
+          "label": "תיאור",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 50,
+          "hidden": false,
+          "config": {
+            "rows": 4
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_agp39coc",
+          "defRev": 1,
+          "type": "number",
+          "label": "כמות",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 60,
+          "hidden": false,
+          "config": {
+            "min": 1,
+            "max": 10,
+            "unit": "יח'",
+            "mustEqual": null
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_rk5dd3ql",
+          "defRev": 1,
+          "type": "date",
+          "label": "תאריך",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 70,
+          "hidden": false,
+          "config": {},
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_tooeeppq",
+          "defRev": 1,
+          "type": "datetime",
+          "label": "מועד",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 80,
+          "hidden": false,
+          "config": {},
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_cezwtu86",
+          "defRev": 1,
+          "type": "select",
+          "label": "סביבה",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 90,
+          "hidden": false,
+          "config": {
+            "options": [
+              {
+                "id": "opt_fj7u03bc",
+                "label": "בדיקות"
+              },
+              {
+                "id": "opt_4uqigfor",
+                "label": "ייצור"
+              },
+              {
+                "id": "opt_7xt7ous9",
+                "label": "ישן",
+                "hidden": true
+              }
+            ],
+            "doneOptions": [
+              "opt_4uqigfor"
+            ]
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_y9k35usl",
+          "defRev": 1,
+          "type": "multiselect",
+          "label": "אזורים",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 100,
+          "hidden": false,
+          "config": {
+            "options": [
+              {
+                "id": "opt_0fsnd3lv",
+                "label": "צפון"
+              },
+              {
+                "id": "opt_evzqu957",
+                "label": "מרכז"
+              },
+              {
+                "id": "opt_le9hyocn",
+                "label": "דרום"
+              }
+            ],
+            "min": 2
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_xx8g497s",
+          "defRev": 1,
+          "type": "person",
+          "label": "אחראי",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 110,
+          "hidden": false,
+          "config": {
+            "role": "qa"
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_6iy4l1wl",
+          "defRev": 1,
+          "type": "link",
+          "label": "קישור",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 120,
+          "hidden": false,
+          "config": {},
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_rzqudriw",
+          "defRev": 1,
+          "type": "testResults",
+          "label": "תוצאות",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 130,
+          "hidden": false,
+          "config": {
+            "maxFailed": 1
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_cze4jngz",
+          "defRev": 1,
+          "type": "checklist",
+          "label": "בדיקות",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 140,
+          "hidden": false,
+          "config": {
+            "entries": [
+              {
+                "id": "ent_kw2e578l",
+                "label": "כניסה"
+              },
+              {
+                "id": "ent_rxukaoz0",
+                "label": "לוגים"
+              },
+              {
+                "id": "ent_8v4kgxwx",
+                "label": "ישן",
+                "hidden": true
+              }
+            ]
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_w2hhg8l3",
+          "defRev": 1,
+          "type": "approval",
+          "label": "אישור QA",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 150,
+          "hidden": false,
+          "config": {
+            "requireCommentOnReject": true
+          },
+          "dependsOn": [],
+          "approvalMode": "any",
+          "performers": [
+            "qa"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_77paw4kx",
+          "defRev": 1,
+          "type": "approval",
+          "label": "אישור כולם",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 160,
+          "hidden": false,
+          "config": {
+            "requireCommentOnReject": true,
+            "approvalMode": "all"
+          },
+          "dependsOn": [],
+          "approvalMode": "all",
+          "performers": [
+            "qa",
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_cyb63x85",
+          "defRev": 1,
+          "type": "gonogo",
+          "label": "החלטה",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 170,
+          "hidden": false,
+          "config": {
+            "rule": "all"
+          },
+          "dependsOn": [],
+          "performers": [
+            "qa",
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_eb45v39i",
+          "defRev": 1,
+          "type": "text",
+          "label": "לא תמיד רלוונטי",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": true,
+          "order": 180,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_2z7ikf4i",
+          "defRev": 1,
+          "type": "list_tasks",
+          "label": "משימות",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 190,
+          "hidden": false,
+          "config": {
+            "minRows": 1,
+            "allowNoContent": false
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_dnn51807",
+          "defRev": 1,
+          "type": "list_table",
+          "label": "טבלה",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 200,
+          "hidden": false,
+          "config": {
+            "minRows": 1,
+            "allowNoContent": false,
+            "columns": [
+              {
+                "id": "col_rlm9lbbb",
+                "label": "שם",
+                "kind": "text"
+              },
+              {
+                "id": "col_342g17p7",
+                "label": "כמות",
+                "kind": "number"
+              },
+              {
+                "id": "col_nezxekxw",
+                "label": "שלב",
+                "kind": "select",
+                "options": [
+                  {
+                    "id": "opt_f883jr7n",
+                    "label": "א"
+                  },
+                  {
+                    "id": "opt_z4mjkz0g",
+                    "label": "ב",
+                    "hidden": true
+                  }
+                ]
+              }
+            ]
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_ehrkb9vy",
+          "defRev": 1,
+          "type": "list_runbook",
+          "label": "פריסה",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 210,
+          "hidden": false,
+          "config": {
+            "minRows": 1,
+            "allowNoContent": false
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_ub354f73",
+          "defRev": 1,
+          "type": "list_kv",
+          "label": "הגדרות",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 220,
+          "hidden": false,
+          "config": {
+            "minRows": 1,
+            "allowNoContent": true
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_y78ww1dx",
+          "defRev": 1,
+          "type": "list_links",
+          "label": "קישורים",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 230,
+          "hidden": false,
+          "config": {
+            "minRows": 1,
+            "allowNoContent": false
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_uttfa245",
+          "defRev": 1,
+          "type": "text",
+          "label": "נעול עד קוד",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 240,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [
+            {
+              "itemId": "itm_000vtxm0",
+              "mode": "block"
+            }
+          ],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_bwrdbo6s",
+          "defRev": 2,
+          "type": "text",
+          "label": "אזהרה",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 250,
+          "hidden": true,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [
+            {
+              "itemId": "itm_000vtxm0",
+              "mode": "warn"
+            }
+          ],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        },
+        {
+          "id": "itm_39o9bzex",
+          "defRev": 1,
+          "type": "text",
+          "label": "מוסתר",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 260,
+          "hidden": true,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": [],
+          "fromTemplate": true
+        }
+      ]
+    },
+    {
+      "id": "stg_al6ndycc",
+      "rev": 1,
+      "title": "בדיקות קבלה (עותק)",
+      "description": "לפני השחרור",
+      "order": 30,
+      "hidden": false,
+      "targetDate": null,
+      "dependsOn": [
+        {
+          "stageId": "stg_9dllrxya",
+          "mode": "warn"
+        }
+      ],
+      "fromTemplate": false,
+      "fields": [
+        {
+          "id": "itm_3m58qvf1",
+          "defRev": 1,
+          "type": "select",
+          "label": "סביבה",
+          "help": "",
+          "requirement": "block",
+          "allowNA": false,
+          "order": 10,
+          "hidden": false,
+          "config": {
+            "options": [
+              {
+                "id": "opt_szbb8lg0",
+                "label": "סטייג'ינג"
+              },
+              {
+                "id": "opt_uq2v2z08",
+                "label": "ייצור",
+                "hidden": true
+              }
+            ],
+            "doneOptions": []
+          },
+          "dependsOn": [],
+          "performers": [
+            "qa"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        },
+        {
+          "id": "itm_57it7tol",
+          "defRev": 1,
+          "type": "select",
+          "label": "סביבה (עותק)",
+          "help": "",
+          "requirement": "block",
+          "allowNA": false,
+          "order": 20,
+          "hidden": false,
+          "config": {
+            "options": [
+              {
+                "id": "opt_szbb8lg0",
+                "label": "סטייג'ינג"
+              },
+              {
+                "id": "opt_uq2v2z08",
+                "label": "ייצור",
+                "hidden": true
+              }
+            ],
+            "doneOptions": []
+          },
+          "dependsOn": [],
+          "performers": [
+            "qa"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        },
+        {
+          "id": "itm_9rhov306",
+          "defRev": 1,
+          "type": "text",
+          "label": "ענף",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 30,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": "^[A-Z]+$"
+          },
+          "dependsOn": [],
+          "performers": [
+            "dev"
+          ],
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        },
+        {
+          "id": "itm_zd9zmyie",
+          "defRev": 1,
+          "type": "heading",
+          "label": "",
+          "help": "",
+          "requirement": "optional",
+          "allowNA": false,
+          "order": 40,
+          "hidden": false,
+          "config": {
+            "text": "תוצאות"
+          },
+          "dependsOn": [],
+          "displayOnly": true
+        },
+        {
+          "id": "itm_xf3x39v1",
+          "defRev": 1,
+          "type": "text",
+          "label": "מספר build",
+          "help": "",
+          "requirement": "warn",
+          "allowNA": false,
+          "order": 50,
+          "hidden": false,
+          "config": {
+            "placeholder": "",
+            "pattern": ""
+          },
+          "dependsOn": [
+            {
+              "itemId": "itm_3m58qvf1",
+              "mode": "block"
+            }
+          ],
+          "performers": "all",
+          "accessRev": 1,
+          "performersDamaged": false,
+          "hasValue": false,
+          "waitingForStaffing": []
+        }
+      ]
+    }
+  ],
+  "unstaffedPositions": [],
+  "fieldsWithoutPerformers": [],
+  "problems": []
+}

@@ -1,16 +1,16 @@
-// Component library loader (SPEC 5.13): reads components/ (the component files and environments.json) and templates/ once per load (storage lastModified cache) into the library shared by the library screen, the template card, the team notebook and the archive sweep (its snapshot); never throws.
+// Component library loader (SPEC 5.13): reads components/ (the component files) and templates/ once per load (storage lastModified cache) into the library shared by the library screen, the template card, the team notebook and the archive sweep (its snapshot); never throws.
 (function (root) {
   'use strict';
   const VT = root.VT;
   const CL = VT.componentLibrary;
   const VC = VT.versionComponents;
 
-  const EMPTY = () => ({ components: {}, environments: [] });
-  /** One library per folder (store): the storage caches of components/ and templates/, the library read from them, the template entries and the raw environments file. */
-  const memo = { store: null, cache: undefined, tplCache: undefined, lib: EMPTY(), templates: [], envDoc: null, loaded: false };
+  const EMPTY = () => ({ components: {} });
+  /** One library per folder (store): the storage caches of components/ and templates/, the library read from them and the template entries. */
+  const memo = { store: null, cache: undefined, tplCache: undefined, lib: EMPTY(), templates: [], loaded: false };
 
   function sameStore(ctx) {
-    if (memo.store !== ctx.store) Object.assign(memo, { store: ctx.store, cache: undefined, tplCache: undefined, lib: EMPTY(), templates: [], envDoc: null, loaded: false });
+    if (memo.store !== ctx.store) Object.assign(memo, { store: ctx.store, cache: undefined, tplCache: undefined, lib: EMPTY(), templates: [], loaded: false });
   }
 
   /**
@@ -24,8 +24,7 @@
     try {
       const [c, t] = await Promise.all([store.loadDir(CL.DIR, memo.cache), typeof store.loadTemplates === 'function' ? store.loadTemplates(memo.tplCache) : Promise.resolve(null)]);
       if (memo.store !== store) return memo.lib; // the folder changed meanwhile
-      const env = c.entries.find((e) => e.file === CL.ENV_FILE);
-      Object.assign(memo, { cache: c.cache, lib: CL.fromEntries(c.entries), envDoc: env && env.state === 'ok' ? env.doc : null, loaded: true });
+      Object.assign(memo, { cache: c.cache, lib: CL.fromEntries(c.entries), loaded: true });
       if (t) Object.assign(memo, { tplCache: t.cache, templates: t.entries });
     } catch (e) { /* the library stays as it was read last */ }
     return memo.lib;
@@ -50,11 +49,8 @@
   /** @param {Object} ctx @param {string} componentId @returns {number} visible templates that carry the component */
   const templateUseCount = (ctx, componentId) => (memo.store === ctx.store ? CL.templateUseCount(memo.templates, componentId) : 0);
 
-  /** @param {Object} ctx @returns {Object|null} components/environments.json as read last (null when it does not exist or could not be read) */
-  const environmentsDoc = (ctx) => (memo.store === ctx.store ? memo.envDoc : null);
-
   /**
-   * The snapshot an archived copy keeps (archive.archiveVersion opts.snapshotFor): the version's visible components and the environments, from the last load.
+   * The snapshot an archived copy keeps (archive.archiveVersion opts.snapshotFor): the version's visible components, from the last load.
    * @param {Object} ctx @param {Object} doc the version being archived @returns {Object|null} null when the version has no component or the library was never read
    */
   function snapshotFor(ctx, doc) {
@@ -63,5 +59,5 @@
   }
 
   VT.ui = VT.ui || {};
-  VT.ui.componentLibrary = { load, get, nameOf, templateIds, templateUseCount, environmentsDoc, snapshotFor };
+  VT.ui.componentLibrary = { load, get, nameOf, templateIds, templateUseCount, snapshotFor };
 })(window);

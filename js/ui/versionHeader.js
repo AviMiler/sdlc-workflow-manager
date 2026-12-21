@@ -45,14 +45,9 @@
     /** The "⋯" items; the lifecycle actions (SPEC 5.4: release through the gate, hold / resume, cancel) replace the old manual status select and depend on where the version is now. */
     function menuItems() {
       const items = [];
-      const life = CMP.lifecycleOf(meta('status'));
       if (!o.readOnly && o.onStatus) {
-        const st = (label, icon, to) => ({ label, icon, onSelect: () => o.onStatus(to) });
-        if (life === 'active') {
-          if (o.perm.release) items.push(st('שחרור', 'check', 'released'));
-          if (o.perm.status) items.push(st('השהיה', 'clock', 'on_hold'));
-        } else if (o.perm.status) items.push(st(life === 'on_hold' ? 'חידוש' : 'החזרה לפעילות', 'back', CMP.ACTIVE_VALUE));
-        if (life !== 'cancelled' && life !== 'released' && o.perm.status) items.push(st('ביטול גירסה', 'x', 'cancelled'));
+        const LOOK = { release: ['שחרור', 'check'], hold: ['השהיה', 'clock'], resume: ['חידוש', 'back'], reactivate: ['החזרה לפעילות', 'back'], cancel: ['ביטול גירסה', 'x'] };
+        CMP.lifecycleMoves(meta('status')).filter((m) => o.perm[m.perm]).forEach((m) => items.push({ label: LOOK[m.id][0], icon: LOOK[m.id][1], onSelect: () => o.onStatus(m.to) }));
       }
       if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
       if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
