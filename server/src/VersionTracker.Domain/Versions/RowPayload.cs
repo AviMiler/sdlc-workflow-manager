@@ -1,4 +1,4 @@
-// The payload of a list row (what an agent sends instead of the row's cell widgets): the keys of the list type's columns (a table: `cells` by column id), checked the way the cell widgets constrain them (a real date, a user, an option that exists and is not hidden, a whole `seq`). The result is the list of single-cell edits ListRowOps.EditRow applies one by one, like the page does.
+// The payload of a list row (what an agent sends instead of the row's cell widgets): the keys of the list type's columns (a table: `cells` by column id), checked the way the cell widgets constrain them (a real date, an active and visible user, an option that exists and is not hidden, a whole `seq`). The result is the list of single-cell edits ListRowOps.EditRow applies one by one, like the page does.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Compute;
@@ -85,7 +85,7 @@ namespace VersionTracker.Domain.Versions
                 case "person":
                     if (v is not JsString uid) problem = "must be a user id";
                     else if (users.Find(uid.Value) is not UserFact u) problem = "no such user '" + uid.Value + "'";
-                    else if (!Js.IsString(chosen, uid.Value) && u.Hidden) problem = "user '" + uid.Value + "' is hidden";
+                    else if (!Js.IsString(chosen, uid.Value) && (u.Hidden || !u.Active)) problem = "user '" + uid.Value + "' is not an active, visible user";
                     break;
                 case "enum":
                 case "select":
