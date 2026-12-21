@@ -172,7 +172,7 @@
    * a mousedown outside closes it. Choosing an item closes the menu and runs onSelect (errors become toasts).
    * @param {string|{label?:string, icon?:string, title?:string}} trigger button text, or icon (+ title as its accessible name)
    * @param {({label:string, icon?:string, danger?:boolean, disabled?:boolean, onSelect:()=>(void|Promise<void>)}|'separator')[]} items
-   * @param {{align?:'start'|'end'}} [o] which trigger edge the list lines up with (default end)
+   * @param {{align?:'start'|'end'}} [o] which trigger edge the list lines up with (default end); on each open the list flips upward if it would overflow the viewport bottom
    * @returns {HTMLDivElement} .menu-wrap containing the trigger and the list
    */
   function menu(trigger, items, o) {
@@ -189,8 +189,20 @@
     const report = (label, e) => root.VT.ui.toast.reportError(label, e);
     const focusAt = (i) => { if (!enabled.length) return; index = (i + enabled.length) % enabled.length; enabled[index].focus(); };
     const onDoc = (e) => { if (!wrap.contains(e.target)) close(false); };
+    const baseClass = list.className;
+    /** Opens the list upward (.menu.is-up) when it would pass the viewport bottom and the trigger has more room above than below; no layout (tests) = stays downward. */
+    function placeList() {
+      list.className = baseClass;
+      const win = root.window || root;
+      if (typeof list.getBoundingClientRect !== 'function' || typeof btn.getBoundingClientRect !== 'function' || !(win.innerHeight > 0)) return;
+      const t = btn.getBoundingClientRect();
+      const need = list.getBoundingClientRect().height + 6;
+      const below = win.innerHeight - t.bottom;
+      if (need > below && t.top > below) list.className = baseClass + ' is-up';
+    }
     function open(last) {
       list.hidden = false;
+      placeList();
       btn.setAttribute('aria-expanded', 'true');
       wrap.className = 'menu-wrap is-open';
       root.document.addEventListener('mousedown', onDoc);
@@ -199,6 +211,7 @@
     function close(refocus) {
       if (list.hidden) return;
       list.hidden = true;
+      list.className = baseClass;
       btn.setAttribute('aria-expanded', 'false');
       wrap.className = 'menu-wrap';
       root.document.removeEventListener('mousedown', onDoc);

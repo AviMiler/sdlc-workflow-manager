@@ -55,7 +55,7 @@
     },
     K.typeTile(renderAs.type),
     h('div', { class: 'b-field-main' },
-      h('div', { class: 'b-field-head' }, h('span', { class: 'b-field-label' }, f.label || '(ללא שם)'), h('span', { class: 'b-field-type' }, CB.fieldLabel(f.type))),
+      h('div', { class: 'b-field-head' }, h('span', { class: 'b-field-label' }, f.label || '(ללא שם)'), f.label && f.label !== CB.fieldLabel(f.type) ? h('span', { class: 'b-field-type' }, CB.fieldLabel(f.type)) : null),
       h('div', { class: 'b-chips' }, f.wide ? C.chip('שורה מלאה', 'neutral') : null, f.hidden ? C.chip('מוסתר', 'warn') : null),
       f.hidden ? null : PV.fieldPreview(renderAs, b.ctx)),
     actions);
@@ -114,15 +114,18 @@
         { label: 'הזז למעלה', disabled: k <= 0, onSelect: k <= 0 ? () => {} : swapOrder(-1) },
         { label: 'הזז למטה', disabled: k === shown.length - 1, onSelect: k === shown.length - 1 ? () => {} : swapOrder(1) }
       ]));
-    const chips = [C.chip(CB.blockLabel(block.type), 'primary')];
+    const title = block.title || CB.blockLabel(block.type);
+    const chips = block.title && block.title !== CB.blockLabel(block.type) ? [C.chip(CB.blockLabel(block.type), 'primary')] : [];
     if (block.type === 'fields' && (block.config.layout || 1) > 1) chips.push(C.chip(block.config.layout + ' עמודות', 'neutral'));
     if (block.type === 'table' && block.config.numbered) chips.push(C.chip('מספור שורות', 'neutral'));
     if (block.hidden) chips.push(C.chip('מוסתר', 'warn'));
     if (b.invalid(block.id)) chips.push(C.chip('יש לתקן לפני השמירה', 'danger'));
     const head = h('header', { class: 'b-stage-head' },
       h('span', { class: 'b-num b-num-lg' }, block.hidden ? '–' : String(k + 1)),
-      h('div', { class: 'b-stage-titles' }, h('h3', { class: 'b-stage-title' }, block.title || CB.blockLabel(block.type)), h('div', { class: 'b-chips' }, chips)),
-      b.session.dirty['block:' + block.id] ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null,
+      h('div', { class: 'b-stage-titles' }, h('div', { class: 'cb-head-line' },
+        h('h3', { class: 'b-stage-title' }, title),
+        b.session.dirty['block:' + block.id] ? h('span', { class: 'b-dirty-dot', role: 'img', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null,
+        chips)),
       actions);
     head.addEventListener('click', (e) => { if (!fromControl(e, head)) b.select({ kind: 'block', id: block.id }); });
     return h('section', {

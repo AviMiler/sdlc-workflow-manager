@@ -35,7 +35,7 @@
   /** @param {Object} b builder @param {string} id @returns {HTMLElement} a field group's title and layout */
   function fieldsBlock(b, id) {
     const c = b.block(id);
-    return panel(c.title || CB.blockLabel(c.type), CB.blockLabel(c.type),
+    return panel(c.title || CB.blockLabel(c.type), c.title ? CB.blockLabel(c.type) : null,
       field('כותרת', C.text(c.title, (v) => b.editBlock(id, (x) => { x.title = v; }), { 'aria-label': 'כותרת הקבוצה', placeholder: 'אופציונלי', disabled: b.readOnly || c.hidden })),
       field('פריסה', C.seg(LAYOUT_OPTIONS, String(c.config.layout || 1), (v) => b.editBlock(id, (x) => { x.config.layout = Number(v); }, { redraw: 'all' }), { label: 'פריסת הקבוצה', disabled: b.readOnly || c.hidden }),
         'כל שדה תופס עמודה אחת או שורה מלאה (בוחרים בשדה עצמו).'),
@@ -63,12 +63,12 @@
       : null;
     const layout = c.config.layout || 1;
     check(f);
-    return panel(f.label || '(ללא שם)', CB.fieldLabel(f.type) + ' · סוג השדה לא משתנה אחרי השמירה',
+    return panel(f.label || '(ללא שם)', (f.label && f.label !== CB.fieldLabel(f.type) ? CB.fieldLabel(f.type) + ' · ' : '') + 'סוג השדה לא משתנה אחרי השמירה',
       previewHost,
       field('שם השדה', C.text(f.label, (v) => { set({ label: v }); check(Object.assign({}, f, { label: v, options: draft.options })); }, { 'aria-label': 'שם השדה', disabled: ro })),
       layout > 1 ? field('רוחב', C.seg(WIDTH_OPTIONS, f.wide ? 'wide' : 'col', (v) => set({ wide: v === 'wide' }, 'all'), { label: 'רוחב השדה', disabled: ro })) : null,
       options, problems,
-      h('div', { class: 'b-inspector-foot' }, h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => b.select({ kind: 'block', id: blockId }) }, 'חזרה לקבוצה')));
+      h('div', { class: 'b-inspector-foot' }, h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => b.select({ kind: 'block', id: blockId }) }, '→ חזרה לקבוצה')));
   }
 
   /** @param {Object} b builder @param {string} id @returns {HTMLElement} a table's title, columns and row numbers */
@@ -85,7 +85,7 @@
         check();
       });
     check();
-    return panel(c.title || CB.blockLabel(c.type), CB.blockLabel(c.type),
+    return panel(c.title || CB.blockLabel(c.type), c.title ? CB.blockLabel(c.type) : null,
       field('כותרת', C.text(c.title, (v) => b.editBlock(id, (x) => { x.title = v; }), { 'aria-label': 'כותרת הטבלה', placeholder: 'אופציונלי', disabled: ro })),
       columns,
       C.checkbox('מספור שורות (1, 2, 3...)', !!c.config.numbered, (on) => b.editBlock(id, (x) => { x.config.numbered = on; }), ro),

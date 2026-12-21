@@ -56,9 +56,28 @@
 .cmp-row-add { align-self: flex-start; }
 
 /* ---------- component builder (js/ui/componentEditor.js, componentBuilderCanvas.js, componentBuilderInspector.js; cards and inspector come from css/builder.css) ---------- */
-.cb { display: flex; flex-direction: column; padding-bottom: var(--sp-10); }
+.cb { display: flex; flex-direction: column; padding-bottom: var(--savebar-room); } /* room so the floating save bar never hides the last block */
 .cb-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: var(--sp-6); align-items: start; }
-@media (max-width: 999px) { .cb-layout { grid-template-columns: minmax(0, 1fr); } .cb-inspector { position: static; max-height: none; } }
+/* the template builder's fixed-height panes (css/builder.css, @container min-width 1001px) also match b-canvas / b-inspector; here the page scrolls as one: the canvas never traps the wheel, the inspector stays in view (sticky, scrolls itself when taller than the screen) */
+.cb-layout .cb-canvas { height: auto; max-height: none; overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
+.cb-layout .cb-inspector { position: sticky; top: var(--sp-4); height: auto; max-height: calc(var(--sheet-h) - var(--sp-8)); overscroll-behavior: auto; scrollbar-gutter: auto; }
+@container (max-width: 1000px) { .cb-layout { grid-template-columns: minmax(0, 1fr); } .cb-layout .cb-inspector { position: static; max-height: none; overflow: visible; } }
+/* card header: number, then title + type chip + unsaved mark on one line, the actions right after (always visible, not on hover only) */
+.cb-block .b-stage-head { align-items: center; }
+.cb-block .b-stage-titles { flex: 1 1 auto; gap: var(--sp-1); }
+.cb-head-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.cb-head-line .b-stage-title { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.cb-canvas .b-card-actions { opacity: 1; }
+.cb-canvas .b-stage-body > .menu-wrap { align-self: flex-start; }
+.cb-canvas .menu { max-height: min(60vh, 420px); overflow-y: auto; }
+/* column editor in the table inspector: name, type and the three icon buttons on one row */
+.cb-inspector .col-row { padding-block: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); }
+.cb-inspector .col-head { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--sp-1); }
+.cb-inspector .col-head > input { flex: 1 1 0; min-width: 0; }
+.cb-inspector .col-head > select { flex: 0 1 7rem; min-width: 0; }
+.cb-inspector .col-head > .btn { flex: none; min-width: var(--control-h-sm); justify-content: center; padding-inline: var(--sp-1-5); }
+.cb-inspector .col-options { margin-block-start: var(--sp-2); }
+.cb-inspector .columns-editor > .btn { margin-block-start: var(--sp-2); }
 .cb-fields { display: grid; gap: var(--sp-3); }
 .cb-cols-1 { grid-template-columns: minmax(0, 1fr); }
 .cb-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
