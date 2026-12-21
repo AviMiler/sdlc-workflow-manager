@@ -1,4 +1,4 @@
-// Permissions core (SPEC 5.2א, pure): the 17-object catalog (components.manage comes with permissions.manage), seed roles, effective objects of a user, can() (incl. the version-manager grants), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
+// Permissions core (SPEC 5.2א, pure): the 18-object catalog (components.manage and mcp.manage come with permissions.manage), seed roles, effective objects of a user, can() (incl. the version-manager grants), lockout invariants, the read-side access helper (incl. the Layer B manager/owner/field questions).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -29,12 +29,13 @@
     { id: 'settings.manage', group: GROUPS[3], label: 'ניהול תפקידים והגדרות', description: 'תפקידים (הוספה, שינוי שם, הסתרה, מחיקה) ופרמטרים כלליים', scope: 'G' },
     { id: 'components.manage', group: GROUPS[3], label: 'ניהול ספריית רכיבים', description: 'יצירה, עריכה והסתרה של רכיבים בספרייה', scope: 'G' },
     { id: 'permissions.manage', group: GROUPS[4], label: 'ניהול הרשאות', description: 'רולים, אובייקטי רול, תפקיד לרול, משתמשים ואכיפה', scope: 'G' },
+    { id: 'mcp.manage', group: GROUPS[4], label: 'ניהול כלי AI (MCP)', description: 'הדלקה וכיבוי של כלי ה־MCP, סימון כלים שדורשים אישור והסבר לכל אחד', scope: 'G' },
     { id: 'members.manage', group: GROUPS[4], label: 'ניהול חברות', description: 'שיוך משתמשים למערכת', scope: 'PV' },
     { id: 'scope.all', group: GROUPS[4], label: 'גישה לכל המערכות והגירסאות', description: 'עוקף חברות: פועל בכל הגירסאות (צפייה פתוחה לכולם)', scope: 'G' }
   ];
   const OBJECT_IDS = CATALOG.map((o) => o.id);
   /** Objects a role holds automatically with another (owner decision מ19): object -> the object that grants it. Shown ticked and locked in the roles screen. */
-  const IMPLIED = { 'components.manage': 'permissions.manage' };
+  const IMPLIED = { 'components.manage': 'permissions.manage', 'mcp.manage': 'permissions.manage' };
   const CATALOG_BY_ID = {};
   CATALOG.forEach((o) => { CATALOG_BY_ID[o.id] = o; });
 

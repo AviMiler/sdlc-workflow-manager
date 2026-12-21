@@ -11,11 +11,11 @@ const { makeVersionDoc } = require('./helpers/fixtures.js');
 const ALL_IDS = [
   'version.meta.edit', 'version.status.set', 'version.release', 'version.gate.override', 'version.structure.edit',
   'version.rules.edit', 'version.screens.edit', 'version.archive', 'template.view', 'template.create', 'template.edit',
-  'products.manage', 'settings.manage', 'components.manage', 'permissions.manage', 'members.manage', 'scope.all'
+  'products.manage', 'settings.manage', 'components.manage', 'permissions.manage', 'mcp.manage', 'members.manage', 'scope.all'
 ];
 const user = (usersDoc, id) => PERM.userRecord(usersDoc, id);
 
-test('the catalog has exactly the 17 design objects (components.manage added with the component library) (version.meta.edit is gone: who performs a field is decided by the version team) in design order with their scopes (view, export and create are gone: viewing and exporting are open, creating follows system ownership)', () => {
+test('the catalog has exactly the 18 design objects (components.manage added with the component library, mcp.manage with the MCP admin screen) (version.meta.edit is gone: who performs a field is decided by the version team) in design order with their scopes (view, export and create are gone: viewing and exporting are open, creating follows system ownership)', () => {
   assert.deepStrictEqual(PERM.CATALOG.map((o) => o.id), ALL_IDS);
   assert.deepStrictEqual(PERM.OBJECT_IDS, ALL_IDS);
   const scopes = {};
@@ -23,7 +23,7 @@ test('the catalog has exactly the 17 design objects (components.manage added wit
   assert.deepStrictEqual(scopes, {
     'version.meta.edit': 'V', 'version.status.set': 'V', 'version.release': 'V', 'version.gate.override': 'V',
     'version.structure.edit': 'V', 'version.rules.edit': 'V', 'version.screens.edit': 'V', 'version.archive': 'V',
-    'template.view': 'G', 'template.create': 'G', 'template.edit': 'G', 'products.manage': 'G', 'settings.manage': 'G', 'components.manage': 'G', 'permissions.manage': 'G',
+    'template.view': 'G', 'template.create': 'G', 'template.edit': 'G', 'products.manage': 'G', 'settings.manage': 'G', 'components.manage': 'G', 'permissions.manage': 'G', 'mcp.manage': 'G',
     'members.manage': 'PV', 'scope.all': 'G'
   });
 });
@@ -37,7 +37,7 @@ test('every catalog entry has a group, a Hebrew label and a description; CATALOG
   assert.deepStrictEqual(PERM.GROUPS, ['גירסאות', 'ארכיון', 'תבניות', 'הגדרות', 'הרשאות']);
 });
 
-test('seedPermissions: enforcement off, the four seed roles (admin has all 17), assigned to nobody, valid shape', () => {
+test('seedPermissions: enforcement off, the four seed roles (admin has all 18), assigned to nobody, valid shape', () => {
   const doc = PERM.seedPermissions(DANA, T0);
   assert.strictEqual(doc.schemaVersion, 1);
   assert.strictEqual(doc.enforcement, 'off');

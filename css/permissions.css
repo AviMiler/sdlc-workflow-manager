@@ -1,4 +1,4 @@
-/* Permissions screen (tabs, overview, users, roles, positions matrix). Tokens only, logical properties (RTL), light + dark through the shared tokens. The save bars stay in shell.css. */
+/* Permissions screen (tabs, overview, users, roles, positions matrix) and the two AI screens (MCP tools, AI approvals; SPEC 5.16). Tokens only, logical properties (RTL), light + dark through the shared tokens. The save bars stay in shell.css. */
 
 .perm-panel { min-width: 0; }
 .perm-panel [hidden] { display: none !important; }
@@ -129,3 +129,20 @@ table.pm-table th.pm-rowhead {
 .pm-count { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--c-muted); }
 .pm-cell { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; cursor: pointer; }
 
+
+/* ---------- MCP tools screen and AI approvals (SPEC 5.16) ---------- */
+.mcp-filters { gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.mcp-group { margin-bottom: var(--sp-5); }
+.mcp-tools td { vertical-align: top; }
+.mcp-tools td:first-child { width: 50%; }
+.mcp-tool.is-off .mcp-tool-name b { color: var(--c-muted); text-decoration: line-through; }
+.mcp-tool.is-changed { box-shadow: inset 3px 0 0 var(--c-primary); }
+.mcp-tool textarea { display: block; width: 100%; margin-top: var(--sp-2); }
+.mcp-code { margin-inline-start: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--c-muted); }
+.mcp-args { max-height: 240px; overflow: auto; padding: var(--sp-2) var(--sp-3); background: var(--c-surface-3); border-radius: var(--radius); font-size: var(--fs-sm); white-space: pre-wrap; text-align: left; }
+.mcp-request { margin-bottom: var(--sp-4); }
+.mcp-request-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.mcp-request-head h3 { margin: 0; }
+.mcp-explanation p { margin: var(--sp-1) 0 var(--sp-3); white-space: pre-wrap; }
+.mcp-actions { margin-top: var(--sp-3); }
+.mcp-history { margin-top: var(--sp-6); }

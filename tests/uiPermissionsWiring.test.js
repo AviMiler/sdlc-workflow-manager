@@ -80,7 +80,7 @@ test('reloadConfig also refreshes access, and setUser rebuilds it for the new us
   users.users[ME] = el(Object.assign(E.contentOf(users.users[ME]), { positions: ['chief'] }), { id: ME, name: 'עורך' });
   app.mem.put('config/users.json', JSON.stringify(users));
   await ctx.reloadConfig();
-  assert.deepStrictEqual(plain(ctx.access.objects), ['components.manage', 'permissions.manage', 'scope.all'], 'components.manage comes with permissions.manage');
+  assert.deepStrictEqual(plain(ctx.access.objects), ['components.manage', 'permissions.manage', 'mcp.manage', 'scope.all'], 'components.manage and mcp.manage come with permissions.manage');
   ctx.setUser({ id: 'usr_admin001', name: 'מנהל', roles: ['chief'] });
   assert.strictEqual(ctx.access.user.id, 'usr_admin001');
   assert.strictEqual(ctx.access.can('permissions.manage'), true);

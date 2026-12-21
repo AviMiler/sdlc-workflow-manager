@@ -18,8 +18,8 @@ namespace VersionTracker.Application.Authorization
         Task<IReadOnlyList<DirectoryEntry>> ListAsync(string dir);
     }
 
-    /// <summary>What check is shown. Op: 'save' | 'create' | 'write' | 'remove'. Save carries Dirty + Fresh; create/write/remove carry Doc.</summary>
-    public sealed record AuthorizationRequest(string Op, string Path, Actor? Actor, JsObject? Dirty, JsObject? Fresh, JsValue? Doc, IAuthorizerIo Io);
+    /// <summary>What check is shown. Op: 'save' | 'create' | 'write' | 'remove'. Save carries Dirty + Fresh; create/write/remove carry Doc. ViaMcp: the request came from the MCP server (header X-VT-Client: mcp; the MCP admin and request rules use it).</summary>
+    public sealed record AuthorizationRequest(string Op, string Path, Actor? Actor, JsObject? Dirty, JsObject? Fresh, JsValue? Doc, IAuthorizerIo Io, bool ViaMcp = false);
 
     /// <summary>What finalize is shown (op 'save'): the fresh and the merged document.</summary>
     public sealed record FinalizeRequest(string Op, string Path, Actor? Actor, JsObject Fresh, JsObject Merged, IAuthorizerIo Io);

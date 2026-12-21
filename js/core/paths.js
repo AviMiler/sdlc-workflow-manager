@@ -10,7 +10,7 @@
    * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), sideList (`sidelist:<lst_id>`) and sideEntry (`sidelist:<lst_id>.entries.<row_id>`, a row of a side list), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), component (`component:<cmp_id>`, a component on the list of a version or template: map `components`), cmpRecord (`cmp:<cmp_id>.rec:<rec_id>`, a record of a component in a version:
    * `componentData.<cmp>.records.<rec>`), cmpField (`cmp:<cmp_id>.field:<fld_id>`, the value of a component field: `componentData.<cmp>.fields.<fld>`) and cmpFieldEntry (`cmp:<cmp_id>.field:<fld_id>.entries.<row_id>`, a row of a list value (no component field type has rows; the authorizer refuses it): `componentData.<cmp>.fields.<fld>.entries.<row>`),
-   * block (`block:<blk_id>`, a block of a component file: map `blocks`), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
+   * block (`block:<blk_id>`, a block of a component file: map `blocks`), owner (`owner:<prd>:<usr>`, settings file), membership (`membership:<prd>:<usr>`), positionRole (`positionRole:<position>`) (permissions file), mcpTool (`mcpTool:<tool>`, config/mcp-admin.json: map `tools`), mcpRequest (`mcpRequest:<apr_id>`, an MCP request file: map `requests`), which carry `map` (the document key) and `key`. `whole` is true for add-as-a-whole-element paths (stage, item, user).
    * @throws {Error} on an unknown path, or when a path segment is a reserved object key ("Unsafe path key")
    */
   function parsePath(path) {
@@ -44,7 +44,7 @@
     if ((m = /^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?$/.exec(path))) {
       return m[2] ? { kind: 'sideEntry', listId: m[1], key: m[2], whole: false } : { kind: 'sideList', listId: m[1], whole: false };
     }
-    const mapKind = /^(team|manager|owner|membership|positionRole):(.+)$/.exec(path);
+    const mapKind = /^(team|manager|owner|membership|positionRole|mcpTool|mcpRequest):(.+)$/.exec(path);
     if (mapKind && MAP_KEYS[mapKind[1]].test(mapKind[2])) {
       mapKind[2].split(':').forEach((part) => safe(path, part));
       return { kind: mapKind[1], map: MAP_NAMES[mapKind[1]], key: mapKind[2], whole: false };
@@ -55,8 +55,8 @@
 
   const RESERVED = ['__proto__', 'constructor', 'prototype'];
   /** Map-element kinds besides linked screens: document key and the shape of the element key (membership and owner keys are "<prd>:<usr>", a team key "<position>:<usr>"). */
-  const MAP_NAMES = { team: 'team', manager: 'managers', owner: 'owners', membership: 'memberships', positionRole: 'positionRoles' };
-  const MAP_KEYS = { team: /^[a-z][a-z0-9_]*:[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/ };
+  const MAP_NAMES = { team: 'team', manager: 'managers', owner: 'owners', membership: 'memberships', positionRole: 'positionRoles', mcpTool: 'tools', mcpRequest: 'requests' };
+  const MAP_KEYS = { team: /^[a-z][a-z0-9_]*:[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/, mcpTool: /^[a-z][a-z0-9_]*$/, mcpRequest: /^apr_[a-z0-9]{8}$/ };
 
   /** @param {string} path @param {string} key a captured path segment @returns {string} key; throws if it is a reserved object key */
   function safe(path, key) {
@@ -134,7 +134,7 @@
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'stageAccess': { const s = findStage(doc, p.stageId); return s ? s.access : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
         const slot = slotOf(p);
         return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
       }
@@ -196,7 +196,7 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
         const slot = slotOf(p);
         if (!isPlain(doc[slot.map])) doc[slot.map] = {};
         doc[slot.map][slot.key] = el;

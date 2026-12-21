@@ -24,16 +24,16 @@ async function boot(user, hash, over) {
   return app;
 }
 
-test('the rail is #topbar itself: tabs in order, permissions tab kept for its manager, the user button is the last block', async () => {
+test('the rail is #topbar itself: tabs in order, permissions and MCP tabs kept for their manager, the user button is the last block', async () => {
   const app = await boot(BOSS);
-  assert.deepStrictEqual(tabs(app).map((n) => textOf(n).trim()), ['שחרורים', 'המשימות שלי', 'תבניות', 'ספריית רכיבים', 'ארכיון', 'הגדרות', 'הרשאות']);
+  assert.deepStrictEqual(tabs(app).map((n) => textOf(n).trim()), ['שחרורים', 'המשימות שלי', 'תבניות', 'ספריית רכיבים', 'ארכיון', 'אישורי AI', 'הגדרות', 'הרשאות', 'MCP']);
   const last = app.$('topbar').children[app.$('topbar').children.length - 1];
   assert.strictEqual(findAll(last, (n) => hasCls(n, 'user-btn')).length, 1);
 });
 
-test('a user without settings/permissions rights is not offered those tabs', async () => {
+test('a user without settings/permissions/MCP rights is not offered those tabs', async () => {
   const app = await boot(NONE);
-  assert.deepStrictEqual(tabs(app).map((n) => textOf(n).trim()), ['שחרורים', 'המשימות שלי', 'תבניות', 'ספריית רכיבים', 'ארכיון']);
+  assert.deepStrictEqual(tabs(app).map((n) => textOf(n).trim()), ['שחרורים', 'המשימות שלי', 'תבניות', 'ספריית רכיבים', 'ארכיון', 'אישורי AI']);
 });
 
 test('exactly one tab is active, with the two classes "tab active" and aria-current', async () => {

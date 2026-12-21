@@ -1,4 +1,4 @@
-// Dirty-path grammar (port of parsePath in js/core/paths.js): "meta.status", "stage:<id>.def", "item:<id>.value.entries.<key>", map-element kinds, component library kinds.
+// Dirty-path grammar (port of parsePath in js/core/paths.js): "meta.status", "stage:<id>.def", "item:<id>.value.entries.<key>", map-element kinds (incl. `mcpTool:<tool>` of config/mcp-admin.json and `mcpRequest:<apr_id>` of an MCP request file), component library kinds.
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -26,7 +26,7 @@ namespace VersionTracker.Domain.Paths
         private static readonly Regex Block = new Regex(@"^block:(blk_[a-z0-9]{8})\z", Opt);
         private static readonly Regex SideList = new Regex(@"^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
         // JS "." matches anything but line terminators
-        private static readonly Regex MapKind = new Regex(@"^(team|manager|owner|membership|positionRole):([^\n\r\u2028\u2029]+)\z", Opt);
+        private static readonly Regex MapKind = new Regex(@"^(team|manager|owner|membership|positionRole|mcpTool|mcpRequest):([^\n\r\u2028\u2029]+)\z", Opt);
         private static readonly Regex User = new Regex(@"^user:([a-z0-9_]+)\z", Opt);
 
         private static readonly string[] Reserved = { "__proto__", "constructor", "prototype" };
@@ -34,7 +34,8 @@ namespace VersionTracker.Domain.Paths
         /// <summary>Map-element kinds: document key.</summary>
         public static readonly IReadOnlyDictionary<string, string> MapNames = new Dictionary<string, string>
         {
-            ["team"] = "team", ["manager"] = "managers", ["owner"] = "owners", ["membership"] = "memberships", ["positionRole"] = "positionRoles"
+            ["team"] = "team", ["manager"] = "managers", ["owner"] = "owners", ["membership"] = "memberships", ["positionRole"] = "positionRoles",
+            ["mcpTool"] = "tools", ["mcpRequest"] = "requests"
         };
 
         private static readonly Dictionary<string, Regex> MapKeys = new Dictionary<string, Regex>
@@ -43,7 +44,9 @@ namespace VersionTracker.Domain.Paths
             ["manager"] = new Regex(@"^[a-z0-9_]+\z", Opt),
             ["owner"] = new Regex(@"^[a-z0-9_]+:[a-z0-9_]+\z", Opt),
             ["membership"] = new Regex(@"^[a-z0-9_]+:[a-z0-9_]+\z", Opt),
-            ["positionRole"] = new Regex(@"^[a-z][a-z0-9_]*\z", Opt)
+            ["positionRole"] = new Regex(@"^[a-z][a-z0-9_]*\z", Opt),
+            ["mcpTool"] = new Regex(@"^[a-z][a-z0-9_]*\z", Opt),
+            ["mcpRequest"] = new Regex(@"^apr_[a-z0-9]{8}\z", Opt)
         };
 
         /// <summary>Parses a dirty path. Throws <see cref="PathException"/> on an unknown path or a reserved key segment.</summary>

@@ -44,11 +44,11 @@ const optionsOf = (sel) => findAll(sel, (n) => n.tag === 'option').map((o) => o.
 
 // ---- topbar tabs -------------------------------------------------------------------------------------------------------------
 const TAB_ROWS = [
-  ['תבניות', ['template.view'], []], ['הגדרות', ['products.manage'], []], ['הגדרות', ['settings.manage'], []], ['הרשאות', ['permissions.manage'], []]
+  ['תבניות', ['template.view'], []], ['הגדרות', ['products.manage'], []], ['הגדרות', ['settings.manage'], []], ['הרשאות', ['permissions.manage'], []], ['MCP', ['mcp.manage'], []]
 ];
-test('tabs: each tab appears only for the object that opens it; dashboard, my tasks the component library and the archive (open viewing) are always there', async () => {
+test('tabs: each tab appears only for the object that opens it; dashboard, my tasks, the component library, the archive (open viewing) and AI approvals are always there', async () => {
   const bare = await as([NEUTRAL]);
-  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'המשימות שלי', 'ספריית רכיבים', 'ארכיון'], 'the component library is open for reading');
+  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'המשימות שלי', 'ספריית רכיבים', 'ארכיון', 'אישורי AI'], 'the component library is open for reading; everyone has their own AI approvals');
   for (const [label, objects] of TAB_ROWS) {
     const app = await as([NEUTRAL].concat(objects));
     assert.ok(tabs(app).indexOf(label) !== -1, label + ' with ' + objects.join());

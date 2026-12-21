@@ -95,7 +95,7 @@ test('the palette does not open before anyone is signed in', async () => {
 test('the screen list holds only screens this user may open (plus setup guide), and the new-version screen only for system owners', async () => {
   const none = await boot(NONE);
   ctrlK(none);
-  assert.deepStrictEqual(itemTexts(none).filter((t) => /מסך$/.test(t)), ['שחרוריםמסך', 'המשימות שלימסך', 'תבניותמסך', 'ספריית רכיביםמסך', 'ארכיוןמסך', 'מדריך הקמהמסך']);
+  assert.deepStrictEqual(itemTexts(none).filter((t) => /מסך$/.test(t)), ['שחרוריםמסך', 'המשימות שלימסך', 'תבניותמסך', 'ספריית רכיביםמסך', 'ארכיוןמסך', 'אישורי AIמסך', 'מדריך הקמהמסך']);
   const lead = await boot(LEAD);
   ctrlK(lead);
   assert.ok(itemTexts(lead).indexOf('גירסה חדשהמסך') !== -1, 'owner sees "גירסה חדשה"');
@@ -104,6 +104,7 @@ test('the screen list holds only screens this user may open (plus setup guide), 
   const boss = await boot(BOSS);
   ctrlK(boss);
   assert.ok(itemTexts(boss).indexOf('הרשאותמסך') !== -1, 'permissions manager sees "הרשאות"');
+  assert.ok(itemTexts(boss).indexOf('MCPמסך') !== -1 && itemTexts(none).indexOf('MCPמסך') === -1, 'only mcp.manage holders see "MCP"');
 });
 
 test('empty query: screens first, then every version by planned release with its system as the sub line', async () => {
