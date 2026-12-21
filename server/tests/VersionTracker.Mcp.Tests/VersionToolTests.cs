@@ -77,7 +77,7 @@ namespace VersionTracker.Mcp.Tests
             ((JsObject)((JsObject)doc.Get("meta")!).Get("status")!).Set("at", at);
             doc.Set("components", Js.Obj(("cmp_aaaa0001", El(Js.Obj(("order", 10), ("hidden", false))))));
             doc.Set("componentSnapshot", Js.Obj(("at", at), ("environments", Arr(Js.Obj(("id", "env_aaaa0001"), ("label", "Prod")))),
-                ("components", Js.Obj(("cmp_aaaa0001", Js.Obj(("kind", "plan"), ("name", "תוכנית"), ("sections", new JsArray()), ("statuses", new JsArray())))))));
+                ("components", Js.Obj(("cmp_aaaa0001", Js.Obj(("id", "cmp_aaaa0001"), ("name", "תוכנית"), ("description", ""), ("hidden", false), ("blocks", new JsArray())))))));
             return doc;
         }
 

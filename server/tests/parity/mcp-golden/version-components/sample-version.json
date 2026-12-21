@@ -1605,24 +1605,12 @@
       "history": [],
       "order": 10,
       "hidden": false
-    },
-    "cmp_xkemhnhz": {
-      "rev": 1,
-      "by": {
-        "id": "usr_eli00001",
-        "name": "אלי"
-      },
-      "at": "2026-12-20T09:00:00.000Z",
-      "note": "",
-      "history": [],
-      "order": 20,
-      "hidden": false
     }
   },
   "componentData": {
     "cmp_hbt0fpd1": {
-      "records": {
-        "rec_x4a3zif5": {
+      "fields": {
+        "fld_x0kso00i": {
           "rev": 2,
           "by": {
             "id": "usr_eli00001",
@@ -1634,19 +1622,102 @@
             {
               "rev": 1,
               "value": {
-                "sectionId": "sec_d9s7j8il",
+                "data": {
+                  "text": "build 17"
+                }
+              },
+              "by": {
+                "id": "usr_eli00001",
+                "name": "אלי"
+              },
+              "at": "2026-12-20T09:00:00.000Z",
+              "note": ""
+            }
+          ],
+          "data": {
+            "text": "build 18"
+          }
+        },
+        "fld_al6ndycc": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "data": {
+            "selected": "opt_d9s7j8il"
+          }
+        },
+        "fld_3m58qvf1": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "data": {
+            "number": 4
+          }
+        },
+        "fld_57it7tol": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "data": {
+            "done": true
+          }
+        },
+        "fld_9rhov306": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "data": {
+            "url": "https://wiki.example/deploy",
+            "label": "נוהל פריסה"
+          }
+        }
+      },
+      "records": {
+        "rec_0x62qbgj": {
+          "rev": 2,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [
+            {
+              "rev": 1,
+              "value": {
+                "blockId": "blk_zd9zmyie",
                 "cells": {
-                  "col_x0kso00i": "התקנת שרת",
-                  "col_al6ndycc": 2,
-                  "col_3m58qvf1": "opt_57it7tol",
-                  "col_zd9zmyie": {
+                  "col_xf3x39v1": "התקנת שרת",
+                  "col_ljmhh7bh": 2,
+                  "col_xkemhnhz": "opt_mz9clfe7",
+                  "col_wf3bhior": {
                     "url": "https://wiki.example/install",
                     "label": "נוהל"
-                  }
+                  },
+                  "col_2s21kvx9": "usr_dana0001"
                 },
-                "responsible": "usr_dana0001",
                 "status": {
-                  "env_urcepgwo": "sts_uq2v2z08"
+                  "env_szbb8lg0": "sts_5fsdajr6"
                 },
                 "order": 10,
                 "hidden": false
@@ -1659,24 +1730,24 @@
               "note": ""
             }
           ],
-          "sectionId": "sec_d9s7j8il",
+          "blockId": "blk_zd9zmyie",
           "cells": {
-            "col_x0kso00i": "התקנת שרת",
-            "col_al6ndycc": 3,
-            "col_3m58qvf1": "opt_57it7tol",
-            "col_zd9zmyie": {
+            "col_xf3x39v1": "התקנת שרת",
+            "col_ljmhh7bh": 3,
+            "col_xkemhnhz": "opt_mz9clfe7",
+            "col_wf3bhior": {
               "url": "https://wiki.example/install",
               "label": "נוהל"
-            }
+            },
+            "col_2s21kvx9": "usr_dana0001"
           },
-          "responsible": "usr_dana0001",
           "status": {
-            "env_urcepgwo": "sts_uq2v2z08"
+            "env_uq2v2z08": "sts_5fsdajr6"
           },
           "order": 10,
           "hidden": false
         },
-        "rec_5fsdajr6": {
+        "rec_0wz55vpr": {
           "rev": 2,
           "by": {
             "id": "usr_eli00001",
@@ -1688,11 +1759,10 @@
             {
               "rev": 1,
               "value": {
-                "sectionId": "sec_d9s7j8il",
+                "blockId": "blk_zd9zmyie",
                 "cells": {
-                  "col_x0kso00i": "גיבוי"
+                  "col_xf3x39v1": "גיבוי"
                 },
-                "responsible": null,
                 "status": {},
                 "order": 20,
                 "hidden": false
@@ -1705,54 +1775,15 @@
               "note": ""
             }
           ],
-          "sectionId": "sec_d9s7j8il",
+          "blockId": "blk_zd9zmyie",
           "cells": {
-            "col_x0kso00i": "גיבוי"
+            "col_xf3x39v1": "גיבוי"
           },
-          "responsible": null,
           "status": {},
-          "order": 0,
-          "hidden": false
-        },
-        "rec_2eq1k5h4": {
-          "rev": 2,
-          "by": {
-            "id": "usr_eli00001",
-            "name": "אלי"
-          },
-          "at": "2026-12-20T09:00:00.000Z",
-          "note": "",
-          "history": [
-            {
-              "rev": 1,
-              "value": {
-                "sectionId": "sec_d9s7j8il",
-                "cells": {
-                  "col_x0kso00i": "הוסר"
-                },
-                "responsible": null,
-                "status": {},
-                "order": 30,
-                "hidden": false
-              },
-              "by": {
-                "id": "usr_eli00001",
-                "name": "אלי"
-              },
-              "at": "2026-12-20T09:00:00.000Z",
-              "note": ""
-            }
-          ],
-          "sectionId": "sec_d9s7j8il",
-          "cells": {
-            "col_x0kso00i": "הוסר"
-          },
-          "responsible": null,
-          "status": {},
-          "order": 30,
+          "order": 20,
           "hidden": true
         },
-        "rec_aiatdcnt": {
+        "rec_n6th8lss": {
           "rev": 1,
           "by": {
             "id": "usr_eli00001",
@@ -1761,135 +1792,33 @@
           "at": "2026-12-20T09:00:00.000Z",
           "note": "",
           "history": [],
-          "sectionId": "sec_xf3x39v1",
+          "blockId": "blk_zd9zmyie",
           "cells": {
-            "col_ljmhh7bh": "פריסה לייצור"
+            "col_xf3x39v1": "פריסה לייצור"
           },
-          "responsible": null,
           "status": {
-            "env_60vklslv": "sts_uq2v2z08"
+            "env_uq2v2z08": "sts_5fsdajr6"
           },
+          "order": 30,
+          "hidden": false
+        },
+        "rec_ry5np6po": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "blockId": "blk_2eq1k5h4",
+          "cells": {
+            "col_aiatdcnt": "כניסה למערכת",
+            "col_7mukgezd": true
+          },
+          "status": {},
           "order": 10,
           "hidden": false
-        }
-      }
-    },
-    "cmp_xkemhnhz": {
-      "fields": {
-        "fld_basepurp": {
-          "rev": 1,
-          "by": {
-            "id": "usr_eli00001",
-            "name": "אלי"
-          },
-          "at": "2026-12-20T09:00:00.000Z",
-          "note": "",
-          "history": [],
-          "data": {
-            "text": "שחרור גרסה 9"
-          }
-        },
-        "fld_mz9clfe7": {
-          "rev": 1,
-          "by": {
-            "id": "usr_eli00001",
-            "name": "אלי"
-          },
-          "at": "2026-12-20T09:00:00.000Z",
-          "note": "",
-          "history": [],
-          "data": {
-            "text": "build 17"
-          }
-        },
-        "fld_2s21kvx9": {
-          "rev": 1,
-          "by": {
-            "id": "usr_eli00001",
-            "name": "אלי"
-          },
-          "at": "2026-12-20T09:00:00.000Z",
-          "note": "",
-          "history": [],
-          "data": {
-            "selected": "opt_p4wrpriz"
-          }
-        },
-        "fld_baselnks": {
-          "entries": {
-            "row_7mukgezd": {
-              "rev": 2,
-              "by": {
-                "id": "usr_eli00001",
-                "name": "אלי"
-              },
-              "at": "2026-12-20T09:00:00.000Z",
-              "note": "",
-              "history": [
-                {
-                  "rev": 1,
-                  "value": {
-                    "hidden": false,
-                    "order": 10,
-                    "data": {
-                      "url": "https://wiki.example",
-                      "label": "ויקי"
-                    }
-                  },
-                  "by": {
-                    "id": "usr_eli00001",
-                    "name": "אלי"
-                  },
-                  "at": "2026-12-20T09:00:00.000Z",
-                  "note": ""
-                }
-              ],
-              "hidden": true,
-              "order": 10,
-              "data": {
-                "url": "https://wiki.example",
-                "label": "ויקי"
-              }
-            },
-            "row_0x62qbgj": {
-              "rev": 1,
-              "by": {
-                "id": "usr_eli00001",
-                "name": "אלי"
-              },
-              "at": "2026-12-20T09:00:00.000Z",
-              "note": "",
-              "history": [],
-              "hidden": false,
-              "order": 20,
-              "data": {
-                "url": "https://old.example",
-                "label": ""
-              }
-            }
-          }
-        },
-        "fld_baserisk": {
-          "entries": {
-            "row_0wz55vpr": {
-              "rev": 1,
-              "by": {
-                "id": "usr_eli00001",
-                "name": "אלי"
-              },
-              "at": "2026-12-20T09:00:00.000Z",
-              "note": "",
-              "history": [],
-              "hidden": false,
-              "order": 10,
-              "data": {
-                "description": "גיבוי לא נבדק",
-                "severity": "high",
-                "owner": null,
-                "status": "open"
-              }
-            }
-          }
         }
       }
     }

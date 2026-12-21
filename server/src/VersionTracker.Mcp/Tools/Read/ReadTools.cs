@@ -28,8 +28,8 @@ namespace VersionTracker.Mcp.Tools.Read
             new ToolSpec("list_users", "Users", "Users: id, name, positions, status, hidden, national id masked to its last 3 digits.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include removed (hidden) users")) }), true, false, UsersAsync),
             new ToolSpec("list_templates", "Templates", "Templates sorted by name: id, name, description, hidden, templateRev, number of stages and fields, number of active versions created from it.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden templates")) }), true, false, TemplatesAsync),
             new ToolSpec("get_template", "Template", "One template as the builder shows it: details, rules, risk rule (value, valid, effective), components, stages and fields in order with performers, and the rev of every element (pass it to the write tools). Also lists current validation problems (warnings).", Schema.Object(new[] { ("templateId", Schema.Str("Template id (tpl_xxxxxxxx)")) }, "templateId"), true, false, TemplateAsync),
-            new ToolSpec("list_components", "Components", "The component library: id, name, kind (plan / form), description, hidden, rev, number of templates listing it, sections / fields count. Unreadable files are listed with their state.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden components")) }), true, false, ComponentsAsync),
-            new ToolSpec("get_component", "Component", "One component file of the library as stored (definition, sections or fields, statuses).", Schema.Object(new[] { ("componentId", Schema.Str("Component id (cmp_xxxxxxxx)")) }, "componentId"), true, false, ComponentAsync),
+            new ToolSpec("list_components", "Components", "The component library: id, name, description, hidden, rev, number of templates listing it, and the number of blocks (field groups and tables) it defines. Unreadable files are listed with their state.", Schema.Object(new[] { ("includeHidden", Schema.Bool("Include hidden components")) }), true, false, ComponentsAsync),
+            new ToolSpec("get_component", "Component", "One component file of the library as stored (definition and blocks: field groups and tables; get_component_definition shows it as the builder does).", Schema.Object(new[] { ("componentId", Schema.Str("Component id (cmp_xxxxxxxx)")) }, "componentId"), true, false, ComponentAsync),
             new ToolSpec("list_environments", "Environments", "The environments of the component library (hidden ones included and marked), by order, each with its rev, and the file's rev (fileRev: pass it to move_environment). Empty when none were added yet.", NoArgs, true, false, EnvironmentsAsync)
         };
 
@@ -190,9 +190,9 @@ namespace VersionTracker.Mcp.Tools.Read
                 JsValue? def = e.Doc.Get("def");
                 bool hidden = Js.Truthy(Js.Get(def, "hidden"));
                 if (hidden && !includeHidden) continue;
-                list.Add(Js.Obj(("id", id), ("state", "ok"), ("name", Js.Get(def, "name")), ("kind", Js.Get(def, "kind")), ("description", Js.Get(def, "description") ?? new JsString("")),
+                list.Add(Js.Obj(("id", id), ("state", "ok"), ("name", Js.Get(def, "name")), ("description", Js.Get(def, "description") ?? new JsString("")),
                     ("hidden", hidden), ("rev", e.Doc.Get("rev")), ("templates", used.TryGetValue(id, out int c) ? c : 0),
-                    ("sections", (e.Doc.Get("sections") as JsObject)?.Count ?? 0), ("fields", (e.Doc.Get("fields") as JsObject)?.Count ?? 0)));
+                    ("blocks", (e.Doc.Get("blocks") as JsObject)?.Count ?? 0)));
             }
             return Ok(("components", list));
         }

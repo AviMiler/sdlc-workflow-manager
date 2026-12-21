@@ -7,10 +7,7 @@
   const L = isNode ? require('../model/listTypes.js') : root.VT.listTypes;
   const SL = isNode ? require('../model/sideLists.js') : root.VT.sideLists;
   const FT = isNode ? require('../model/fieldTypes.js') : root.VT.fieldTypes;
-  const CF = isNode ? require('../model/componentForm.js') : root.VT.componentForm;
 
-  const BASE_LABELS = {};
-  CF.BASE_FIELDS.forEach((b) => { BASE_LABELS[b.id] = b.label; });
   const MIN = 60000;
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
@@ -220,10 +217,9 @@
     if (p.kind === 'riskRule') return 'כלל סיכון';
     if (p.kind === 'templateDef') return doc && /^cmp_/.test(String(doc.id || '')) ? 'הגדרות רכיב' : 'הגדרות תבנית';
     if (p.kind === 'component') return componentText(p.key) + (doc && doc.stages ? ' ברשימת הרכיבים' : '');
-    if (p.kind === 'cmpRecord') return componentText(p.componentId) + ': רשומה';
-    if (p.kind === 'cmpField' || p.kind === 'cmpFieldEntry') return componentText(p.componentId) + ': ' + (BASE_LABELS[p.fieldId] || 'שדה') + (p.kind === 'cmpFieldEntry' ? ' (שורה)' : '');
-    if (p.kind === 'field') { const f = doc && doc.fields && doc.fields[p.key]; return 'שדה: ' + ((f && f.label) || p.key); }
-    if (p.kind === 'section') { const s = doc && doc.sections && doc.sections[p.key]; return 'חלק: ' + ((s && s.label) || p.key); }
+    if (p.kind === 'cmpRecord') return componentText(p.componentId) + ': שורה בטבלה';
+    if (p.kind === 'cmpField' || p.kind === 'cmpFieldEntry') return componentText(p.componentId) + ': שדה';
+    if (p.kind === 'block') { const b = doc && doc.blocks && doc.blocks[p.key]; return 'בלוק: ' + ((b && b.title) || p.key); }
     if (p.kind === 'env') { const e = doc && doc.environments && doc.environments[p.key]; return 'סביבה: ' + ((e && e.label) || p.key); }
     if (p.kind === 'list' && p.name === 'roles' && doc && doc.enforcement !== undefined) return 'רולים'; // the permissions file's roles, not the settings positions
     if (p.kind === 'list' || p.kind === 'scalar') return LIST_LABELS[p.name];

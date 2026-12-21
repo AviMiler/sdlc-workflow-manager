@@ -16,14 +16,14 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
     public static class VersionComponentWriter
     {
         /// <summary>
-        /// Reads the version, the library and the people, resolves the component (kind = "plan" or "form"; not-found, invalid when the tab would not be editable) and runs build(session, extras, edit).
+        /// Reads the version, the library and the people, resolves the component (not-found, invalid when the tab would not be editable) and runs build(session, extras, edit).
         /// The result carries componentId and, after a save, the new rev of the written path.
         /// </summary>
-        public static async Task<JsObject> EditAsync(ToolContext ctx, string file, string cmpId, string kind, Action<EditSession, JsObject, ComponentEdit> build)
+        public static async Task<JsObject> EditAsync(ToolContext ctx, string file, string cmpId, Action<EditSession, JsObject, ComponentEdit> build)
         {
             JsObject doc = await VersionWriter.ReadAsync(ctx, file).ConfigureAwait(false);
             ComponentIndex lib = await VersionComponentAccess.LibraryAsync(ctx).ConfigureAwait(false);
-            VersionComponent comp = VersionComponentAccess.Find(doc, lib, cmpId, kind);
+            VersionComponent comp = VersionComponentAccess.Find(doc, lib, cmpId);
             VersionWorld world = await VersionWorld.LoadBasicAsync(ctx).ConfigureAwait(false);
             var edit = new ComponentEdit(file, doc, lib, comp, world);
             JsObject result = await VersionWriter.EditDocAsync(ctx, file, doc, (session, extras) =>

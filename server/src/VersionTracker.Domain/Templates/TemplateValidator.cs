@@ -16,8 +16,8 @@ namespace VersionTracker.Domain.Templates
         public JsObject ToJs() => Js.Obj(("at", Element), ("code", Code), ("message", Message));
     }
 
-    /// <summary>What the validator knows about a library component: its kind, whether it is hidden, whether its file could be read.</summary>
-    public sealed record ComponentInfo(string? Kind, bool Hidden, bool Readable);
+    /// <summary>What the validator knows about a library component: whether it is hidden, whether its file could be read.</summary>
+    public sealed record ComponentInfo(bool Hidden, bool Readable);
 
     /// <summary>The rules of docs/MCP_PLAN.md §7. Stricter than the builder in two places, both on purpose: performers must name existing visible positions, and a risk rule may only name stages of the template.</summary>
     public static class TemplateValidator
@@ -67,13 +67,11 @@ namespace VersionTracker.Domain.Templates
             ValidateStages(doc, positions, null, Add);
 
             JsObject visibleComponents = Components.VersionComponents.VisibleContent(doc);
-            int forms = 0;
             foreach (string cid in visibleComponents.Keys)
             {
                 string el = "component:" + cid;
                 if (!library.TryGetValue(cid, out ComponentInfo? info) || !info.Readable) { Add(el, "component-missing", "component is not in the library or cannot be read: " + cid); continue; }
                 if (info.Hidden) Add(el, "component-hidden", "component is hidden in the library: " + cid);
-                if (info.Kind == "form" && ++forms > 1) Add(el, "component-form", "a template carries at most one general-info (form) component");
             }
             return problems;
         }

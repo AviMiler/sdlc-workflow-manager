@@ -10,7 +10,7 @@ namespace VersionTracker.Domain.Ids
     public static class IdFactory
     {
         /// <summary>Known id prefixes.</summary>
-        public static readonly string[] Prefixes = { "stg", "itm", "tpl", "ver", "usr", "prd", "opt", "ent", "row", "col", "scr", "lst", "rol", "req", "tag", "cmp", "sec", "sts", "env", "rec", "fld" };
+        public static readonly string[] Prefixes = { "stg", "itm", "tpl", "ver", "usr", "prd", "opt", "ent", "row", "col", "scr", "lst", "rol", "req", "tag", "cmp", "sec", "sts", "env", "rec", "fld", "blk" };
 
         private const string Alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
         private static readonly Regex IdPattern = new Regex(@"^([a-z]{3})_[a-z0-9]{8}\z", RegexOptions.CultureInvariant);

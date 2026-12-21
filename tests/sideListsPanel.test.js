@@ -73,7 +73,7 @@ test('the drawer handle (no counts), toggles the drawer (aria-expanded / aria-co
   assert.strictEqual(drawer(app).hidden, false);
   assert.strictEqual(handle(app).attrs['aria-expanded'], 'true');
   const tabs = findAll(drawer(app), (n) => n.tag === 'button' && n.attrs.role === 'tab');
-  assert.deepStrictEqual(tabs.map((t) => textOf(t).trim()), ['סיכום', 'רשימות', 'מסכים'], 'the summary, then the side lists, no counts');
+  assert.deepStrictEqual(tabs.map((t) => textOf(t).trim()), ['רשימות', 'מסכים'], 'the side lists first (no component on the version), no counts');
   click(tabBtn(app, 'רשימות'));
   assert.strictEqual(tabBtn(app, 'רשימות').attrs['aria-selected'], 'true');
   assert.strictEqual(panel(app).parent.hidden, false);

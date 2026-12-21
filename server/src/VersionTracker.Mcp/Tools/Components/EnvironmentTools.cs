@@ -1,4 +1,4 @@
-// add_environment, update_environment, set_environment_hidden, move_environment (docs/MCP_STAGE6A_PLAN.md §2): the system-wide environments card of the library screen (js/ui/componentLibraryView.js, components/environments.json): add (the file is created with the first one), rename, hide and restore, reorder. A hidden environment leaves the plan columns, the progress and the export; its data is kept. Who may write (components.manage) is the server's authorizer.
+// add_environment, update_environment, set_environment_hidden, move_environment (docs/MCP_STAGE6A_PLAN.md §2): the system-wide environments card of the library screen (js/ui/componentLibraryView.js, components/environments.json): add (the file is created with the first one), rename, hide and restore, reorder. A hidden environment leaves the status columns of the component tables; its data is kept. Who may write (components.manage) is the server's authorizer.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,13 +17,13 @@ namespace VersionTracker.Mcp.Tools.Components
         public static IEnumerable<ToolSpec> All() => new[]
         {
             new ToolSpec("add_environment", "Add environment",
-                "Add an environment (\"סביבה\", e.g. בדיקות) at the end of the system-wide list. Every visible environment gets a status column in every plan. The environments file is created with the first one. Returns environmentId.",
+                "Add an environment (\"סביבה\", e.g. בדיקות) at the end of the system-wide list. Every visible environment gets a status column in every component table that has statuses. The environments file is created with the first one. Returns environmentId.",
                 Schema.Object(Schema.Props(new[] { ("label", Schema.Str("Environment name (up to 200 characters)")) }, Schema.WriteCommon()), "label"), false, false, AddAsync),
             new ToolSpec("update_environment", "Rename environment",
                 "Rename an environment.",
                 Schema.Object(Schema.Props(new[] { EnvArg, EnvRevArg, ("label", Schema.Str("New name (up to 200 characters)")) }, Schema.WriteCommon()), "environmentId", "rev", "label"), false, false, RenameAsync),
             new ToolSpec("set_environment_hidden", "Hide or restore environment",
-                "Hide an environment (\"הסתרה\": its column leaves every plan, the progress and the export; the statuses already set are kept) or restore it. Nothing is deleted.",
+                "Hide an environment (\"הסתרה\": its status column leaves every component table; the statuses already set are kept) or restore it. Nothing is deleted.",
                 Schema.Object(Schema.Props(new[] { EnvArg, EnvRevArg, ("hidden", Schema.Bool("true = hide, false = restore")) }, Schema.WriteCommon()), "environmentId", "rev", "hidden"), false, false, HiddenAsync),
             new ToolSpec("move_environment", "Move environment",
                 "Move a visible environment to a position among the visible environments (0 = first). The visible environments are renumbered 10, 20, ... and only the ones whose order changes are written. Takes the environments file's rev (fileRev from list_environments): any change since returns 'stale' without writing.",

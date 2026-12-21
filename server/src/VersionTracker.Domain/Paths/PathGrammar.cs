@@ -23,8 +23,7 @@ namespace VersionTracker.Domain.Paths
         private static readonly Regex Component = new Regex(@"^component:(cmp_[a-z0-9]{8})\z", Opt);
         private static readonly Regex CmpRecord = new Regex(@"^cmp:(cmp_[a-z0-9]{8})\.rec:(rec_[a-z0-9]{8})\z", Opt);
         private static readonly Regex CmpField = new Regex(@"^cmp:(cmp_[a-z0-9]{8})\.field:(fld_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
-        private static readonly Regex Field = new Regex(@"^field:(fld_[a-z0-9]{8})\z", Opt);
-        private static readonly Regex Section = new Regex(@"^section:(sec_[a-z0-9]{8})\z", Opt);
+        private static readonly Regex Block = new Regex(@"^block:(blk_[a-z0-9]{8})\z", Opt);
         private static readonly Regex Env = new Regex(@"^env:(env_[a-z0-9]{8})\z", Opt);
         private static readonly Regex SideList = new Regex(@"^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
         // JS "." matches anything but line terminators
@@ -82,8 +81,7 @@ namespace VersionTracker.Domain.Paths
                     ? new ParsedPath { Kind = "cmpFieldEntry", ComponentId = m.Groups[1].Value, FieldId = m.Groups[2].Value, Key = m.Groups[3].Value }
                     : new ParsedPath { Kind = "cmpField", ComponentId = m.Groups[1].Value, FieldId = m.Groups[2].Value };
             }
-            if ((m = Field.Match(path)).Success) return new ParsedPath { Kind = "field", Map = "fields", Key = m.Groups[1].Value };
-            if ((m = Section.Match(path)).Success) return new ParsedPath { Kind = "section", Map = "sections", Key = m.Groups[1].Value };
+            if ((m = Block.Match(path)).Success) return new ParsedPath { Kind = "block", Map = "blocks", Key = m.Groups[1].Value };
             if ((m = Env.Match(path)).Success) return new ParsedPath { Kind = "env", Map = "environments", Key = m.Groups[1].Value };
             if ((m = SideList.Match(path)).Success)
             {

@@ -87,7 +87,7 @@ namespace VersionTracker.Mcp.Tools.Read
             return doc;
         }
 
-        /// <summary>The live library: id -> name, kind (only files read ok and named after their id).</summary>
+        /// <summary>The live library: id -> name (only files read ok and named after their id).</summary>
         private static async Task<Dictionary<string, ComponentDef>> LiveLibraryAsync(ToolContext ctx)
         {
             var output = new Dictionary<string, ComponentDef>(StringComparer.Ordinal);
@@ -96,7 +96,7 @@ namespace VersionTracker.Mcp.Tools.Read
                 string id = e.File.EndsWith(".json", StringComparison.Ordinal) ? e.File.Substring(0, e.File.Length - 5) : e.File;
                 if (!IdFactory.IsId(id, "cmp") || e.State != "ok" || e.Doc is null || !Js.IsString(e.Doc.Get("id"), id)) continue;
                 JsValue? def = e.Doc.Get("def");
-                output[id] = new ComponentDef("library", Js.Get(def, "name"), Js.Get(def, "kind"), null);
+                output[id] = new ComponentDef("library", Js.Get(def, "name"), null);
             }
             return output;
         }
@@ -168,8 +168,8 @@ namespace VersionTracker.Mcp.Tools.Read
                 foreach (string id in own.Keys)
                 {
                     JsValue? d = own.Get(id);
-                    if (!IdFactory.IsId(id, "cmp") || d is not JsObject def || def.Get("sections") is not JsArray || def.Get("statuses") is not JsArray || (def.Has("fields") && def.Get("fields") is not JsArray)) continue;
-                    library[id] = new ComponentDef("snapshot", def.Get("name"), def.Get("kind"), VersionView.Slim(def));
+                    if (!IdFactory.IsId(id, "cmp") || d is not JsObject def || def.Get("blocks") is not JsArray) continue;
+                    library[id] = new ComponentDef("snapshot", def.Get("name"), VersionView.Slim(def));
                 }
             }
             JsObject view = VersionView.Build(doc, world, ctx.Now(), Js.Obj(("path", path)), library, true);

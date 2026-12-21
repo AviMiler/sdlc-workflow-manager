@@ -1,8 +1,7 @@
-// Parity: the library index, the component list of a version, the plan records (reading, numbering, move order, statuses, filters, progress, new record), copying a plan and the general-info field values match the JS implementation case by case (fixture: tools/parity/versionComponentCases.js, run under TZ=Asia/Jerusalem).
+// Parity: the library index, the component list of a version and a component's data in a version (table rows, numbering, new row, status per environment, field values and field items) match the JS implementation case by case (fixture: tools/parity/versionComponentCases.js, run under TZ=Asia/Jerusalem).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
-using VersionTracker.Domain.Compute;
 using VersionTracker.Domain.Json;
 using VersionTracker.Tests.Shared;
 using Xunit;
@@ -25,7 +24,9 @@ namespace VersionTracker.Domain.Tests.Components
 
         private static JsValue Name(string? s) => s is null ? JsNull.Instance : new JsString(s);
 
-        private static JsValue Summary(PlanRecord r) => Js.Obj(("id", r.Id), ("sectionId", r.SectionId), ("cells", r.Cells), ("responsible", Name(r.Responsible)), ("status", r.Status), ("order", r.Order), ("hidden", r.Hidden));
+        private static JsValue Summary(ComponentRow r) => Js.Obj(("id", r.Id), ("blockId", r.BlockId), ("cells", r.Cells), ("status", r.Status), ("order", r.Order), ("hidden", r.Hidden));
+
+        private static JsObject Block(string id) => ((JsArray)Def("mixed", "cmp_main0001").Get("blocks")!).Items.OfType<JsObject>().First(b => Js.IsString(b.Get("id"), id));
 
         private static JsValue IndexView(ComponentIndex lib)
         {
@@ -37,8 +38,6 @@ namespace VersionTracker.Domain.Tests.Components
             }
             return Js.Obj(("components", comps), ("environments", lib.Environments));
         }
-
-        private static JsValue PlanView(CopyPlan p) => Js.Obj(("preview", p.Preview), ("adds", new JsArray(p.Adds.Select(a => (JsValue)Js.Obj(("id", a.Id), ("content", a.Content))))));
 
         private static JsValue NewPartView(NewPart n) => Js.Obj(("id", n.Id), ("content", n.Content));
 
@@ -52,39 +51,28 @@ namespace VersionTracker.Domain.Tests.Components
             var rand = new Queue<double>((c.Get("rand") as JsArray)?.Items.Select(Js.ToNumber) ?? Enumerable.Empty<double>());
             JsObject Doc(string key = "docName") => Parity.Doc(File, Js.AsString(A(key))!);
             string Cmp() => Js.AsString(A("cmpId"))!;
+            string Str(string k) => Js.AsString(A(k))!;
             bool Flag(string k) => Js.StrictEquals(A(k), JsBoolean.True);
             IReadOnlyList<string> Ids(string k) => ((JsArray)A(k)!).Items.Select(x => Js.AsString(x)!).ToList();
             Parity.Check(c, () => fn switch
             {
-                "libraryIndex.fromEntries" => IndexView(Lib(Js.AsString(A("libName"))!)),
-                "libraryIndex.definitions" => Strings(LibraryIndex.Definitions(Lib(Js.AsString(A("libName"))!), Flag("includeHidden")).Select(d => Js.AsString(d.Get("id"))!)),
+                "libraryIndex.fromEntries" => IndexView(Lib(Str("libName"))),
+                "libraryIndex.definitions" => Strings(LibraryIndex.Definitions(Lib(Str("libName")), Flag("includeHidden")).Select(d => Js.AsString(d.Get("id"))!)),
                 "versionComponents.entries" => new JsArray(VersionComponentList.Entries(Doc(), Flag("includeHidden")).Select(x => (JsValue)Js.Obj(("id", x.Id), ("order", x.Order), ("hidden", x.Hidden)))),
                 "versionComponents.nextOrder" => new JsNumber(VersionComponentList.NextOrder(Doc())),
                 "versionComponents.idsOf" => Strings(VersionComponentList.IdsOf(Doc())),
-                "versionComponents.tabs" => new JsArray(VersionComponentList.Tabs(Doc(), Lib(Js.AsString(A("libName"))!)).Select(t => t.State == "ok" ? Js.Obj(("id", t.Id), ("state", "ok"), ("def", t.Def)) : Js.Obj(("id", t.Id), ("state", "unavailable"), ("why", t.Why!), ("name", t.Name!)))),
-                "versionComponents.hasForm" => JsBoolean.Of(VersionComponentList.HasForm(Doc(), Lib(Js.AsString(A("libName"))!))),
-                "versionComponents.addable" => new JsArray(VersionComponentList.AddableFor(Doc(), Lib(Js.AsString(A("libName"))!), Ids("templateIds")).Select(x => (JsValue)Js.Obj(("id", x.Id), ("name", x.Name), ("kind", x.Kind), ("fromTemplate", x.FromTemplate), ("removed", x.Removed)))),
-                "versionComponents.suggestion" => VersionComponentList.Suggestion(Doc(), Lib(Js.AsString(A("libName"))!), Ids("templateIds"), Ids("dismissed")) is { } s ? Js.Obj(("id", s.Id), ("name", s.Name)) : JsNull.Instance,
-                "componentPlan.skippedCount" => new JsNumber(PlanRecords.SkippedCount(Doc(), Cmp())),
-                "componentPlan.records" => new JsArray(PlanRecords.Records(Doc(), Cmp(), Flag("includeHidden"), Js.AsString(A("sectionId")) is { Length: > 0 } sec ? sec : null).Select(Summary)),
-                "componentPlan.numbers" => NumbersView(PlanRecords.Numbers(PlanRecords.Records(Doc(), Cmp(), Flag("includeHidden"), Js.AsString(A("sectionId")) is { Length: > 0 } sec2 ? sec2 : null))),
-                "componentPlan.progress" => new JsArray(PlanRecords.Progress(Doc(), Cmp(), Def("mixed", Cmp()), Flag("noEnvs") ? new JsArray() : Lib("mixed").Environments).Select(p => (JsValue)Js.Obj(("id", p.Id), ("label", p.Label), ("total", p.Total), ("done", p.Done)))),
-                "componentPlan.sectionCounts" => new JsArray(PlanRecords.SectionCounts(Doc(), Cmp(), Def("mixed", Cmp())).Select(s => (JsValue)Js.Obj(("id", s.Id), ("label", s.Label), ("count", s.Count)))),
-                "componentPlan.moveOrder" => PlanRecords.MoveOrder(PlanRecords.Records(Doc(), Cmp(), false, Js.AsString(A("sectionId"))), Js.AsString(A("id"))!, (int)Js.ToNumber(A("index"))) is { } order ? new JsNumber(order) : JsNull.Instance,
-                "componentPlan.statusOf" => Name(PlanRecords.StatusOf(Def("mixed", Cmp()), PlanRecords.Records(Doc(), Cmp(), true).First(r => r.Id == Js.AsString(A("recId"))), Js.AsString(A("envId"))!)),
-                "componentPlan.isDone" => JsBoolean.Of(PlanRecords.IsDone(Def("mixed", Cmp()), Js.AsString(A("statusId")))),
-                "componentPlan.statusLabel" => new JsString(PlanRecords.StatusLabel(Def("mixed", Cmp()), Js.AsString(A("statusId")))),
-                "componentPlan.matches" => Matches(c, Doc(), Cmp()),
-                "componentPlan.isFiltering" => JsBoolean.Of(FilterOf(A("filter")!).IsFiltering),
-                "componentPlan.newRecord" => NewPartView(PlanRecords.NewRecord(Doc(), Cmp(), Js.AsString(A("sectionId"))!, rand.Dequeue)),
-                "componentPlan.columnsOf" => new JsArray(PlanRecords.ColumnsOf(((JsArray)Def("mixed", Cmp()).Get("sections")!).Items.OfType<JsObject>().First(s => Js.IsString(s.Get("id"), Js.AsString(A("sectionId"))!)))
-                    .Select(col => (JsValue)Js.Obj(("key", col.Key), ("label", col.Label), ("kind", col.Kind), ("options", col.Options ?? JsNull.Instance)))),
-                "componentPlanCopy.sourceCount" => new JsNumber(PlanCopy.SourceCount(Doc("srcDocName"), Cmp())),
-                "componentPlanCopy.plan" => PlanView(PlanCopy.Plan(Doc("srcDocName"), Doc("targetDocName"), Cmp(), Def("mixed", Cmp()), u => Ids("known").Contains(u), rand.Dequeue)),
-                "componentForm.itemOf" => FormData.ItemOf(Doc(), Cmp(), FieldOf(A("field")!)),
-                "componentForm.holderOf" => (JsValue?)FormData.HolderOf(Doc(), Cmp(), Js.AsString(A("fieldId"))!) ?? JsNull.Instance,
-                "componentForm.visibleExtras" => new JsArray(FormData.VisibleExtras(Def("mixed", Cmp())).Select(f => (JsValue)ExtraView(Def("mixed", Cmp()), f))),
-                "componentForm.baseFields" => new JsArray(FormData.BaseFields.Select(b => (JsValue)Js.Obj(("id", b.Id), ("group", b.Group), ("label", b.Label), ("type", b.Type), ("config", b.Config)))),
+                "versionComponents.isLocked" => JsBoolean.Of(VersionComponents.IsLocked(Doc())),
+                "versionComponents.tabs" => new JsArray(VersionComponentList.Tabs(Doc(), Lib(Str("libName"))).Select(t => t.State == "ok" ? Js.Obj(("id", t.Id), ("state", "ok"), ("def", t.Def)) : Js.Obj(("id", t.Id), ("state", "unavailable"), ("why", t.Why!), ("name", t.Name!)))),
+                "versionComponents.addable" => new JsArray(VersionComponentList.AddableFor(Doc(), Lib(Str("libName")), Ids("templateIds")).Select(x => (JsValue)Js.Obj(("id", x.Id), ("name", x.Name), ("fromTemplate", x.FromTemplate), ("removed", x.Removed)))),
+                "versionComponents.suggestion" => VersionComponentList.Suggestion(Doc(), Lib(Str("libName")), Ids("templateIds"), Ids("dismissed")) is { } s ? Js.Obj(("id", s.Id), ("name", s.Name)) : JsNull.Instance,
+                "componentData.skippedCount" => new JsNumber(ComponentData.SkippedCount(Doc(), Cmp())),
+                "componentData.rows" => new JsArray(ComponentData.Rows(Doc(), Cmp(), Str("blockId"), Flag("includeHidden")).Select(Summary)),
+                "componentData.numbers" => NumbersView(ComponentData.Numbers(ComponentData.Rows(Doc(), Cmp(), Str("blockId"), Flag("includeHidden")))),
+                "componentData.valueOf" => ComponentData.ValueOf(Doc(), Cmp(), Str("fieldId")),
+                "componentData.fieldItem" => ComponentData.FieldItem(Doc(), Cmp(), A("field")!),
+                "componentData.statusOf" => Name(ComponentData.StatusOf(Block(Str("statusBlock")), ComponentData.Rows(Doc(), Cmp(), Str("blockId"), true).First(r => r.Id == Str("recId")).Status, Str("envId"))),
+                "componentData.statusLabel" => new JsString(ComponentData.StatusLabel(Block(Str("statusBlock")), Js.AsString(A("statusId")))),
+                "componentData.newRow" => NewPartView(ComponentData.NewRow(Doc(), Cmp(), Str("blockId"), rand.Dequeue)),
                 _ => throw new XunitException("unknown fn " + fn)
             }, label);
             Assert.Empty(rand);
@@ -95,24 +83,6 @@ namespace VersionTracker.Domain.Tests.Components
             var o = new JsObject();
             foreach (var p in numbers) o.Set(p.Key, p.Value);
             return o;
-        }
-
-        private static PlanFilter FilterOf(JsValue f) => new PlanFilter(Js.AsString(Js.Get(f, "responsible")) ?? "", Js.AsString(Js.Get(f, "env")) ?? "", Js.AsString(Js.Get(f, "status")) ?? "");
-
-        private static JsValue Matches(JsObject c, JsObject doc, string cmpId)
-        {
-            JsObject def = Def("mixed", cmpId);
-            List<JsObject> envs = LibraryIndex.VisibleEnvironments(Lib("mixed").Environments);
-            string? viewer = Js.AsString(c.Get("viewerId"));
-            return new JsArray(PlanRecords.Records(doc, cmpId, true).Select(r => (JsValue)JsBoolean.Of(PlanRecords.Matches(def, r, FilterOf(c.Get("filter")!), envs, viewer))));
-        }
-
-        private static FormField FieldOf(JsValue f) => new FormField(Js.AsString(Js.Get(f, "id"))!, "", Js.AsString(Js.Get(f, "label"))!, Js.AsString(Js.Get(f, "type"))!, (JsObject)Js.Get(f, "config")!, false);
-
-        private static JsValue ExtraView(JsObject def, FormField f)
-        {
-            JsObject src = ((JsArray)def.Get("fields")!).Items.OfType<JsObject>().First(x => Js.IsString(x.Get("id"), f.Id));
-            return Js.Obj(("id", f.Id), ("label", f.Label), ("type", f.Type), ("config", f.Config), ("order", src.Get("order")), ("hidden", src.Get("hidden")));
         }
     }
 }

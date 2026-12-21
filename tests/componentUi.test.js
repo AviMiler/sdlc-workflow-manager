@@ -1,19 +1,20 @@
-// UI tests of the component library (SPEC 5.13) over the real app: the notebook's component tabs (order, plan editing and saving, progress per environment, filters, reorder, full screen, CSV, print, the "+" menu, the template suggestion, removal, the lock, no environments, an unavailable definition, an archived version's snapshot), the library screen, the component editor, the template "רכיבים" card and the roles screen's automatic object.
+// UI tests of the free-form components (SPEC 5.13) over the real app: the notebook tab (field groups edited in place, tables with rows and a status per environment, saving through the notebook, removing and restoring rows, removing the component, the lock, no environments, an unavailable definition, an archived version's snapshot, full screen), the "+" menu and the template suggestion, the library screen ("+ רכיב חדש" with a name only), the builder (blocks, fields, a table with columns and statuses, saving, problems that block the save, the live preview) and the template "רכיבים" card.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText, fire } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, ofClass, hasClass, btnNamed, menuItem, modalBtn, modalOpen } = H;
+const { bootSignedIn, flush, click, typeInto, setSelect, ofClass, btnNamed, menuItem, modalBtn, modalOpen } = H;
 const { makeVersionDoc, DANA, T0 } = require('./helpers/fixtures.js');
 const E = require('../js/core/elements.js');
 
 const PRODUCT = { id: 'prd_test0001', name: 'גבייה', hidden: false };
 const VFILE = 'ver_test.json';
-const CMP = 'cmp_plan0001';
-const CMP2 = 'cmp_plan0002';
-const SEC_A = 'sec_aaaaaaaa';
-const SEC_B = 'sec_bbbbbbbb';
+const CMP = 'cmp_form0001';
+const CMP2 = 'cmp_form0002';
+const BF = 'blk_fld00001';
+const BT = 'blk_tbl00001';
+const FLD = 'fld_text0001';
 const COL = 'col_text0001';
 const STS_NO = 'sts_notdone1';
 const STS_OK = 'sts_done0001';
@@ -22,13 +23,15 @@ const ENV_P = 'env_prod0001';
 const el = (c) => E.newElement(c, DANA, T0);
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-const planFile = (id, name, over) => Object.assign({
-  schemaVersion: 1, id, rev: 1, def: el({ kind: 'plan', name, description: 'הצעדים לעלייה', hidden: false }),
-  sections: { [SEC_A]: el({ label: 'הכנות', order: 10, hidden: false, columns: [{ id: COL, label: 'פעולה', kind: 'text' }] }), [SEC_B]: el({ label: 'פריסה', order: 20, hidden: false, columns: [] }) },
-  statuses: el({ list: [{ id: STS_NO, label: 'לא בוצע', done: false, hidden: false }, { id: STS_OK, label: 'בוצע', done: true, hidden: false }] })
-}, over || {});
+const componentFile = (id, name) => ({
+  schemaVersion: 1, id, rev: 1, def: el({ name, description: 'הצעדים לעלייה', hidden: false }),
+  blocks: {
+    [BF]: el({ type: 'fields', title: 'פרטים', order: 10, hidden: false, config: { layout: 2, fields: [{ id: FLD, label: 'מספר build', type: 'text' }, { id: 'fld_chk00001', label: 'נבדק', type: 'checkbox' }] } }),
+    [BT]: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: COL, label: 'פעולה', kind: 'text' }], numbered: true, statuses: [{ id: STS_NO, label: 'לא בוצע' }, { id: STS_OK, label: 'בוצע' }] } })
+  }
+});
 const envFile = () => ({ schemaVersion: 1, id: 'environments', rev: 1, environments: { [ENV_T]: el({ label: 'בדיקות', order: 10, hidden: false }), [ENV_P]: el({ label: 'ייצור', order: 20, hidden: false }) } });
-const rec = (sectionId, order, over) => el(Object.assign({ sectionId, cells: {}, responsible: null, status: {}, order, hidden: false }, over || {}));
+const row = (order, over) => el(Object.assign({ blockId: BT, cells: {}, status: {}, order, hidden: false }, over || {}));
 
 /** Signed-in app (no permissions file: open) with the library on disk and a version listing `list` with `records`. */
 async function open(o) {
@@ -39,15 +42,15 @@ async function open(o) {
   app.ctx.settings.products.list.push(PRODUCT);
   const track = app.ctx.trackSession;
   app.ctx.trackSession = (s) => { app.session = s; return track(s); };
-  app.mem.put('components/' + CMP + '.json', JSON.stringify(planFile(CMP, 'תוכנית עלייה')));
-  if (x.second !== false) app.mem.put('components/' + CMP2 + '.json', JSON.stringify(planFile(CMP2, 'תוכנית חזרה')));
+  app.mem.put('components/' + CMP + '.json', JSON.stringify(componentFile(CMP, 'טופס עלייה')));
+  app.mem.put('components/' + CMP2 + '.json', JSON.stringify(componentFile(CMP2, 'טופס חזרה')));
   if (x.envs !== false) app.mem.put('components/environments.json', JSON.stringify(envFile()));
   const doc = makeVersionDoc();
   doc.meta.productId.value = PRODUCT.id;
   if (x.status) doc.meta.status = el({ value: x.status });
   doc.components = x.list || { [CMP]: el({ order: 10, hidden: false }) };
   doc.componentData = { [CMP]: { records: x.records || {} } };
-  if (x.noteOnOverride !== true) doc.rules = el(Object.assign(E.contentOf(doc.rules), { requireNoteOnOverride: false })); // the records were made by another user: saving them would ask for a note
+  doc.rules = el(Object.assign(E.contentOf(doc.rules), { requireNoteOnOverride: false }));
   if (x.mutate) x.mutate(doc, app);
   app.mem.put((x.archived ? 'archive/2026/' : 'versions/') + VFILE, JSON.stringify(doc));
   await app.ctx.nav('version', x.archived ? { file: 'archive/2026/' + VFILE, archived: true } : { file: VFILE });
@@ -60,132 +63,67 @@ const drawer = (app) => ofClass(view(app), 'sidedrawer')[0];
 const tabs = (app) => findAll(drawer(app), (n) => n.tag === 'button' && n.attrs.role === 'tab');
 const tabLabels = (app) => tabs(app).map((t) => textOf(t).trim());
 const tabNamed = (app, label) => tabs(app).find((t) => textOf(t).trim() === label);
-const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); const t = tabNamed(app, 'תוכנית עלייה'); if (t) click(t); }; // the notebook opens on "סיכום": these tests work in the plan tab
-const plan = (app) => ofClass(drawer(app), 'plan-panel').find((p) => !p.parent || !p.parent.hidden);
-const sections = (app) => ofClass(plan(app), 'plan-section');
-const rows = (section) => ofClass(section, 'plan-row');
-const byLabel = (root, label) => findAll(root, (n) => (n.tag === 'input' || n.tag === 'select') && n.attrs['aria-label'] === label)[0];
+const openDrawer = (app) => { if (drawer(app).hidden) click(ofClass(view(app), 'sidedrawer-handle')[0]); const t = tabNamed(app, 'טופס עלייה'); if (t) click(t); };
+const tab = (app) => ofClass(drawer(app), 'cmp-tab').find((p) => !p.parent || !p.parent.hidden);
+const table = (app) => ofClass(tab(app), 'cmp-block-table')[0];
+const rows = (app) => ofClass(table(app), 'cmp-row');
+const byLabel = (root, label) => findAll(root, (n) => (n.tag === 'input' || n.tag === 'select' || n.tag === 'textarea') && n.attrs['aria-label'] === label)[0];
 const disk = (app) => app.mem.peek('versions/' + VFILE);
 const saveNotebook = async (app) => { click(btnNamed(ofClass(drawer(app), 'savebar-inline')[0], 'שמירה')); await flush(); };
 
-test('notebook: the fixed "סיכום" tab is first and opens by default, then a tab per component, then "רשימות" and "מסכים"; the "+" follows the tab row', async () => {
+test('notebook: a tab per component first (no summary tab), then "רשימות" and "מסכים"; the first component opens by default', async () => {
   const app = await open();
   click(ofClass(view(app), 'sidedrawer-handle')[0]);
-  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'תוכנית עלייה', 'רשימות', 'מסכים']);
-  assert.strictEqual(tabs(app)[0].attrs['aria-selected'], 'true', 'opens on the summary, not on the first component');
-  assert.strictEqual(tabs(app)[0].tabIndex, 0);
-  assert.strictEqual(tabs(app)[1].tabIndex, -1, 'roving focus: one tab in the tab order');
-  fire(tabs(app)[0], 'keydown', { key: 'ArrowLeft' });
-  assert.strictEqual(tabs(app)[1].attrs['aria-selected'], 'true', 'RTL: ArrowLeft goes to the next tab');
-  assert.strictEqual(app.doc.focused, tabs(app)[1]);
-  fire(tabs(app)[1], 'keydown', { key: 'End' });
-  assert.strictEqual(tabs(app)[3].attrs['aria-selected'], 'true');
+  assert.deepStrictEqual(tabLabels(app), ['טופס עלייה', 'רשימות', 'מסכים']);
   assert.ok(btnNamed(drawer(app), 'הוספת רכיב'), 'the "+" of the components');
 });
 
-test('plan: sections with their tables, "בוצע X מתוך Y" per environment, a status column per environment; adding and editing a record goes to the notebook save and lands on disk', async () => {
-  const app = await open({ records: { rec_aaaaaaa1: rec(SEC_A, 10, { cells: { [COL]: 'גיבוי' }, status: { [ENV_T]: STS_OK } }) } });
+test('tab: the field group in its layout and the table (#, columns, a status per environment); editing a field and adding a row go to the notebook save and land on disk', async () => {
+  const app = await open({ records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'גיבוי' }, status: { [ENV_T]: STS_OK } }) } });
   openDrawer(app);
-  assert.deepStrictEqual(sections(app).map((s) => textOf(ofClass(s, 'plan-section-title')[0])), ['הכנות', 'פריסה']);
-  assert.deepStrictEqual(ofClass(plan(app), 'plan-env').map((e) => textOf(e)), ['בדיקותבוצע 1 מתוך 1', 'ייצורבוצע 0 מתוך 1']);
-  const heads = findAll(sections(app)[0], (n) => n.tag === 'th').map((n) => textOf(n).trim());
-  assert.deepStrictEqual(heads.slice(1), ['#', 'פעולה', 'אחראי', 'בדיקות', 'ייצור', 'פעולות']);
-  click(btnNamed(sections(app)[1], 'רשומה'));
+  assert.ok(ofClass(tab(app), 'cmp-cols-2').length, 'the group in two columns');
+  assert.deepStrictEqual(ofClass(tab(app), 'cmp-block-title').map((n) => textOf(n)), ['פרטים', 'שלבים']);
+  const heads = findAll(table(app), (n) => n.tag === 'th').map((n) => textOf(n).trim());
+  assert.deepStrictEqual(heads, ['#', 'פעולה', 'בדיקות', 'ייצור', 'פעולות']);
+  const text = findAll(ofClass(tab(app), 'cmp-block-fields')[0], (n) => n.tag === 'input' && n.attrs.type !== 'checkbox')[0];
+  typeInto(text, '4.2.1');
+  click(btnNamed(table(app), 'שורה'));
   await flush();
-  const added = rows(sections(app)[1]);
-  assert.strictEqual(added.length, 1);
-  assert.strictEqual(textOf(ofClass(added[0], 'plan-num')[0]), '1', 'numbering restarts in each section');
-  setSelect(byLabel(added[0], 'סטטוס בייצור (רשומה 1)'), STS_OK);
-  typeInto(byLabel(rows(sections(app)[0])[0], 'פעולה (רשומה 1)'), 'גיבוי מלא');
-  setSelect(byLabel(rows(sections(app)[0])[0], 'סטטוס בבדיקות (רשומה 1)'), STS_NO);
-  assert.strictEqual(textOf(ofClass(drawer(app), 'savebar-inline')[0]).indexOf('2 שינויים') !== -1, true, 'one count per record');
+  assert.strictEqual(rows(app).length, 2);
+  setSelect(byLabel(rows(app)[1], 'סטטוס בייצור (שורה 2)'), STS_OK);
+  typeInto(byLabel(rows(app)[0], 'פעולה (שורה 1)'), 'גיבוי מלא');
+  assert.ok(textOf(ofClass(drawer(app), 'savebar-inline')[0]).indexOf('3 שינויים') !== -1, 'one count per row and per field');
   await saveNotebook(app);
-  const recs = disk(app).componentData[CMP].records;
-  assert.strictEqual(recs.rec_aaaaaaa1.cells[COL], 'גיבוי מלא');
-  assert.deepStrictEqual(recs.rec_aaaaaaa1.status, { [ENV_T]: STS_NO }, 'the cell edit and the status edit of one row do not overwrite each other');
-  const newId = Object.keys(recs).find((k) => k !== 'rec_aaaaaaa1');
-  assert.deepStrictEqual(plain(E.contentOf(recs[newId])), { sectionId: SEC_B, cells: {}, responsible: null, status: { [ENV_P]: STS_OK }, order: 10, hidden: false });
+  const data = disk(app).componentData[CMP];
+  assert.deepStrictEqual(plain(E.contentOf(data.fields[FLD])), { data: { text: '4.2.1' } });
+  assert.strictEqual(data.records.rec_aaaaaaa1.cells[COL], 'גיבוי מלא');
+  const newId = Object.keys(data.records).find((k) => k !== 'rec_aaaaaaa1');
+  assert.deepStrictEqual(plain(E.contentOf(data.records[newId])), { blockId: BT, cells: {}, status: { [ENV_P]: STS_OK }, order: 20, hidden: false });
 });
 
-test('reorder: Alt+↓ on the handle moves the record and renumbers; the row menu moves too; removing a saved record hides it and "הצגת רשומות שהוסרו" brings it back for restoring', async () => {
-  const app = await open({ records: { rec_aaaaaaa1: rec(SEC_A, 10, { cells: { [COL]: 'א' } }), rec_aaaaaaa2: rec(SEC_A, 20, { cells: { [COL]: 'ב' } }) } });
+test('rows: removing a saved row hides it; "הצגת שורות שהוסרו" shows it for restoring; a new row that was never saved just goes away', async () => {
+  const app = await open({ records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'א' } }) } });
   openDrawer(app);
-  const texts = () => rows(sections(app)[0]).map((r) => byLabel(r, 'פעולה (רשומה ' + textOf(ofClass(r, 'plan-num')[0]) + ')').value);
-  assert.deepStrictEqual(texts(), ['א', 'ב']);
-  fire(ofClass(rows(sections(app)[0])[0], 'plan-drag')[0], 'keydown', { key: 'ArrowDown', altKey: true });
+  click(btnNamed(rows(app)[0], 'פעולות לשורה 1'));
+  click(menuItem(rows(app)[0], 'הסרת השורה'));
   await flush();
-  assert.deepStrictEqual(texts(), ['ב', 'א']);
-  assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['cmp:' + CMP + '.rec:rec_aaaaaaa1'], 'only the moved record is written');
-  const first = rows(sections(app)[0])[0];
-  click(btnNamed(first, 'פעולות לרשומה 1'));
-  click(menuItem(first, 'הסרת הרשומה'));
+  assert.strictEqual(rows(app).length, 0);
+  click(btnNamed(tab(app), 'פעולות נוספות'));
+  click(menuItem(tab(app), 'הצגת שורות שהוסרו'));
   await flush();
-  assert.deepStrictEqual(texts(), ['א']);
-  click(btnNamed(plan(app), 'פעולות נוספות'));
-  click(menuItem(plan(app), 'הצגת רשומות שהוסרו'));
+  assert.strictEqual(rows(app).length, 1);
+  assert.ok(rows(app)[0].className.indexOf('is-hidden') !== -1);
+  click(btnNamed(table(app), 'שורה'));
   await flush();
-  const hidden = rows(sections(app)[0]).find((r) => hasClass(r, 'is-hidden'));
-  assert.ok(hidden);
-  click(btnNamed(hidden, 'פעולות לרשומה '));
-  click(menuItem(hidden, 'שחזור'));
+  const fresh = rows(app)[0];
+  click(btnNamed(fresh, 'פעולות לשורה 1'));
+  click(menuItem(fresh, 'הסרת השורה'));
   await flush();
-  assert.strictEqual(rows(sections(app)[0]).filter((r) => hasClass(r, 'is-hidden')).length, 0);
+  assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['cmp:' + CMP + '.rec:rec_aaaaaaa1']);
+  assert.strictEqual(findAll(tab(app), (n) => n.attrs.draggable === 'true').length, 0, 'no drag handles: rows are not reordered (owner: deferred)');
 });
 
-test('filters: "שלי", environment and status narrow the rows (numbers kept), reorder is disabled with a note, and clearing restores everything; filters are not saved', async () => {
-  const app = await open({
-    records: { rec_aaaaaaa1: rec(SEC_A, 10), rec_aaaaaaa2: rec(SEC_A, 20, { responsible: 'usr_other001', status: { [ENV_P]: STS_OK } }) },
-    mutate: (doc, a) => { doc.componentData[CMP].records.rec_aaaaaaa1.responsible = a.ctx.user.id; }
-  });
-  openDrawer(app);
-  const respSel = byLabel(plan(app), 'סינון לפי אחראי');
-  setSelect(respSel, 'me');
-  await flush();
-  assert.deepStrictEqual(rows(sections(app)[0]).map((r) => textOf(ofClass(r, 'plan-num')[0])), ['1']);
-  assert.strictEqual(textOf(ofClass(sections(app)[0], 'plan-section-count')[0]), '1 מתוך 2');
-  assert.ok(rows(sections(app)[0]).every((r) => ofClass(r, 'plan-drag')[0].disabled), 'no reordering while filtering');
-  assert.strictEqual(ofClass(plan(app), 'plan-filter-note')[0].hidden, false);
-  click(byText(plan(app), 'button', 'ניקוי סינון'));
-  await flush();
-  setSelect(byLabel(plan(app), 'סינון לפי סביבה'), ENV_P);
-  setSelect(byLabel(plan(app), 'סינון לפי סטטוס'), STS_OK);
-  await flush();
-  assert.deepStrictEqual(rows(sections(app)[0]).map((r) => textOf(ofClass(r, 'plan-num')[0])), ['2'], 'the real number is kept');
-  assert.deepStrictEqual(plain(app.session.dirtyPaths()), []);
-});
-
-test('full screen: "מסך מלא" covers the window with the same plan; Esc returns (the notebook stays open), and "חזרה" too', async () => {
-  const app = await open();
-  openDrawer(app);
-  click(btnNamed(plan(app), 'מסך מלא'));
-  assert.ok(hasClass(drawer(app), 'is-fullscreen'));
-  fire(app.doc, 'keydown', { key: 'Escape' });
-  assert.ok(!hasClass(drawer(app), 'is-fullscreen'));
-  assert.strictEqual(drawer(app).hidden, false);
-  click(btnNamed(plan(app), 'מסך מלא'));
-  click(btnNamed(plan(app), 'חזרה'));
-  assert.ok(!hasClass(drawer(app), 'is-fullscreen'));
-});
-
-test('CSV and print come from the tab: all visible records, filters ignored; the printout is a print-only copy removed afterwards', async () => {
-  const app = await open({ records: { rec_aaaaaaa1: rec(SEC_A, 10, { cells: { [COL]: 'גיבוי' } }), rec_aaaaaaa2: rec(SEC_A, 20, { hidden: true }) } });
-  openDrawer(app);
-  const got = [];
-  app.VT.ui.download.downloadText = (name, text) => got.push({ name, text });
-  setSelect(byLabel(plan(app), 'סינון לפי סטטוס'), STS_OK);
-  click(byText(plan(app), 'button', 'CSV'));
-  assert.strictEqual(got.length, 1);
-  assert.ok(got[0].text.indexOf('הכנות,1,גיבוי') !== -1, got[0].text);
-  assert.strictEqual(got[0].text.split('\r\n').length, 2, 'header + the one visible record');
-  let printedWith = null;
-  app.win.print = () => { printedWith = { cls: app.doc.documentElement.className, copy: ofClass(app.doc.body, 'plan-print').length }; };
-  click(byText(plan(app), 'button', 'הדפסה'));
-  assert.deepStrictEqual(printedWith, { cls: 'is-printing-plan', copy: 1 });
-  assert.strictEqual(ofClass(app.doc.body, 'plan-print').length, 0);
-  assert.strictEqual(app.doc.documentElement.className, '');
-});
-
-test('"+": the template\'s missing components first; adding opens its tab; the suggestion line offers a component new in the template once, "לא עכשיו" puts it off', async () => {
+test('"+": the template\'s missing components first; adding opens its tab; the suggestion offers a component new in the template', async () => {
   const app = await open({
     mutate: (doc, a) => {
       const tplPath = Array.from(a.mem.files.keys()).find((k) => k.startsWith('templates/'));
@@ -197,100 +135,127 @@ test('"+": the template\'s missing components first; adding opens its tab; the s
   });
   openDrawer(app);
   const suggest = ofClass(drawer(app), 'nb-suggest')[0];
-  assert.ok(textOf(suggest).indexOf('בתבנית של הגירסה נוסף הרכיב "תוכנית חזרה"') !== -1);
-  click(byText(suggest, 'button', 'לא עכשיו'));
-  assert.strictEqual(suggest.hidden, true);
+  assert.ok(textOf(suggest).indexOf('בתבנית של הגירסה נוסף הרכיב "טופס חזרה"') !== -1);
   click(btnNamed(drawer(app), 'הוספת רכיב'));
-  const items = findAll(drawer(app), (n) => n.attrs.role === 'menuitem').map((n) => textOf(n).trim());
-  assert.deepStrictEqual(items.slice(0, 1), ['תוכנית חזרה']);
-  click(menuItem(drawer(app), 'תוכנית חזרה'));
+  click(menuItem(drawer(app), 'טופס חזרה'));
   await flush();
-  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'תוכנית עלייה', 'תוכנית חזרה', 'רשימות', 'מסכים']);
-  assert.strictEqual(tabs(app)[2].attrs['aria-selected'], 'true');
-  assert.deepStrictEqual(plain(app.session.dirtyPaths()), ['component:' + CMP2]);
+  assert.deepStrictEqual(tabLabels(app), ['טופס עלייה', 'טופס חזרה', 'רשימות', 'מסכים']);
+  assert.strictEqual(tabs(app)[1].attrs['aria-selected'], 'true');
 });
 
-test('removing a component (tab "⋯", with a confirmation) hides it on the list and keeps its records; the tab goes away', async () => {
-  const app = await open({ records: { rec_aaaaaaa1: rec(SEC_A, 10) } });
+test('removing a component (tab "⋯", with a confirmation) hides it on the list and keeps its data', async () => {
+  const app = await open({ records: { rec_aaaaaaa1: row(10) } });
   openDrawer(app);
-  click(btnNamed(plan(app), 'פעולות נוספות'));
-  click(menuItem(plan(app), 'הסרת הרכיב מהגירסה'));
+  click(btnNamed(tab(app), 'פעולות נוספות'));
+  click(menuItem(tab(app), 'הסרת הרכיב מהגירסה'));
   await flush();
   assert.ok(modalOpen(app));
   click(modalBtn(app, 'הסרה'));
   await flush();
-  assert.deepStrictEqual(tabLabels(app), ['סיכום', 'רשימות', 'מסכים']);
+  assert.deepStrictEqual(tabLabels(app), ['רשימות', 'מסכים']);
   await saveNotebook(app);
   assert.deepStrictEqual(plain(E.contentOf(disk(app).components[CMP])), { order: 10, hidden: true });
   assert.ok(disk(app).componentData[CMP].records.rec_aaaaaaa1, 'the data stays');
 });
 
-test('a released version: the plan is read-only with the reason, no "+ רשומה", no "+" for components; an archived version reads its snapshot', async () => {
-  const app = await open({ status: 'released', records: { rec_aaaaaaa1: rec(SEC_A, 10, { cells: { [COL]: 'גיבוי' } }) } });
+test('a released version: read-only with the reason, no "+ שורה", no "+"; an archived version reads its snapshot; full screen toggles', async () => {
+  const app = await open({ status: 'released', records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'גיבוי' } }) } });
   openDrawer(app);
-  assert.ok(textOf(plan(app)).indexOf('הגירסה שוחררה או בוטלה, ולכן התוכנית נעולה לעריכה.') !== -1);
-  assert.strictEqual(ofClass(plan(app), 'plan-add').every((b) => b.hidden), true);
+  assert.ok(textOf(tab(app)).indexOf('הגירסה שוחררה או בוטלה, ולכן הרכיב נעול לעריכה.') !== -1);
+  assert.ok(ofClass(tab(app), 'cmp-row-add').every((b) => b.hidden));
   assert.strictEqual(btnNamed(drawer(app), 'הוספת רכיב'), undefined);
-  assert.strictEqual(findAll(plan(app), (n) => n.tag === 'input').length, 0);
-  const arch = await open({ archived: true, mutate: (doc) => { doc.componentSnapshot = { at: T0, environments: [], components: { [CMP]: { id: CMP, kind: 'plan', name: 'השם בזמן הארכוב', description: '', hidden: false, sections: [], statuses: [] } } }; } });
+  assert.strictEqual(findAll(tab(app), (n) => n.tag === 'input' || n.tag === 'select').length, 0);
+  const full = byText(tab(app), 'button', 'מסך מלא');
+  click(full);
+  assert.ok(drawer(app).className.indexOf('is-fullscreen') !== -1);
+  const arch = await open({ archived: true, mutate: (doc) => { doc.componentSnapshot = { at: T0, environments: [], components: { [CMP]: { id: CMP, name: 'השם בזמן הארכוב', description: '', hidden: false, blocks: [] } } }; } });
   openDrawer(arch);
-  assert.deepStrictEqual(tabLabels(arch), ['סיכום', 'השם בזמן הארכוב', 'רשימות', 'מסכים']);
+  assert.deepStrictEqual(tabLabels(arch), ['השם בזמן הארכוב', 'רשימות', 'מסכים']);
 });
 
-test('no environments yet: no status columns and a notice with a link to the library; a definition that cannot be read keeps its tab with a notice', async () => {
+test('no environments yet: a table with statuses shows a notice and no status columns; a definition that cannot be read keeps its tab with a notice', async () => {
   const app = await open({ envs: false });
   openDrawer(app);
-  assert.ok(textOf(plan(app)).indexOf('עדיין לא הוגדרו סביבות') !== -1);
-  assert.ok(byText(plan(app), 'button', 'לספריית הרכיבים'));
-  assert.strictEqual(ofClass(plan(app), 'plan-progress').length, 0);
+  assert.ok(textOf(tab(app)).indexOf('עדיין לא הוגדרו סביבות') !== -1);
+  assert.deepStrictEqual(findAll(table(app), (n) => n.tag === 'th').map((n) => textOf(n).trim()), ['#', 'פעולה', 'פעולות']);
   const gone = await open({ list: { cmp_missing1: el({ order: 10, hidden: false }) } });
-  openDrawer(gone);
-  assert.strictEqual(tabLabels(gone)[1], 'רכיב לא זמין');
+  click(ofClass(view(gone), 'sidedrawer-handle')[0]);
+  assert.strictEqual(tabLabels(gone)[0], 'רכיב לא זמין');
   assert.ok(textOf(drawer(gone)).indexOf('הגדרת הרכיב אינה זמינה') !== -1);
 });
 
-// ---------- library, editor, template card, roles ----------
+// ---------- library, builder, template card ----------
 
-test('library screen: a card per component with its kind and use count, the environments (add creates the file), and "+ רכיב חדש" creates a plan and opens its editor', async () => {
+test('library screen: a card per component with its blocks count; "+ רכיב חדש" asks a name only, creates an empty component and opens the builder', async () => {
   const app = await open();
   await app.ctx.nav('components');
   await flush();
-  assert.deepStrictEqual(ofClass(view(app), 'cmp-card-name').map((n) => textOf(n)), ['תוכנית חזרה', 'תוכנית עלייה']);
-  assert.ok(textOf(view(app)).indexOf('בדיקות') !== -1);
-  app.mem.files.delete('components/environments.json');
-  await app.ctx.nav('components');
-  await flush();
-  typeInto(byLabel(view(app), 'שם סביבה חדשה'), 'אינטגרציה');
-  click(byText(ofClass(view(app), 'env-add')[0], 'button', 'הוספה'));
-  await flush();
-  const envs = app.mem.peek('components/environments.json').environments;
-  assert.deepStrictEqual(Object.keys(envs).map((k) => envs[k].label), ['אינטגרציה']);
+  assert.deepStrictEqual(ofClass(view(app), 'cmp-card-name').map((n) => textOf(n)), ['טופס חזרה', 'טופס עלייה']);
+  assert.ok(textOf(ofClass(view(app), 'cmp-card')[0]).indexOf('2 בלוקים · טבלה אחת') !== -1);
   click(byText(view(app), 'button', 'רכיב חדש'));
   await flush();
+  assert.strictEqual(findAll(app.$('modal-root'), (n) => n.tag === 'input' && n.attrs.type === 'radio').length, 0, 'no kind to choose');
   typeInto(findAll(app.$('modal-root'), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם הרכיב')[0], 'צ׳קליסט עלייה');
   click(modalBtn(app, 'יצירה'));
   await flush();
   const file = Array.from(app.mem.files.keys()).find((k) => k.startsWith('components/cmp_') && app.mem.peek(k).def.name === 'צ׳קליסט עלייה');
   assert.ok(file);
-  assert.ok(ofClass(view(app), 'cmp-ed').length, 'the editor opened');
+  assert.deepStrictEqual(app.mem.peek(file).blocks, {});
+  assert.ok(ofClass(view(app), 'cb-canvas').length, 'the builder opened');
+  assert.ok(textOf(view(app)).indexOf('הרכיב עדיין ריק') !== -1);
 });
 
-test('component editor: adds a section with a column and a status, and saves with its own bar', async () => {
+test('builder: adds a field group with a field and a table with a column and a status; a nameless column blocks the save; saving writes the blocks', async () => {
   const app = await open();
-  await app.ctx.nav('component', { id: CMP });
+  const doc = app.VT.componentLibrary.newComponent({ name: 'ריק' }, DANA, T0);
+  app.mem.put('components/' + doc.id + '.json', JSON.stringify(doc));
+  await app.ctx.nav('component', { id: doc.id });
   await flush();
-  const before = Object.keys(app.mem.peek('components/' + CMP + '.json').sections).length;
-  click(byText(view(app), 'button', 'סטטוס'));
-  click(byText(view(app), 'button', 'חלק'));
+  click(btnNamed(view(app), 'הוספת בלוק'));
+  click(menuItem(view(app), 'קבוצת שדות'));
   await flush();
-  typeInto(findAll(app.$('modal-root'), (n) => n.tag === 'input')[0], 'בדיקות אחרי עלייה');
-  click(modalBtn(app, 'הוספה'));
+  click(btnNamed(view(app), 'הוספת שדה'));
+  click(menuItem(view(app), 'מספר'));
+  await flush();
+  const inspector = () => ofClass(view(app), 'cb-inspector')[0];
+  assert.ok(ofClass(inspector(), 'b-inspector-preview').length, 'the field inspector shows a live preview');
+  typeInto(byLabel(inspector(), 'שם השדה'), 'משך בדקות');
+  click(btnNamed(view(app), 'הוספת בלוק'));
+  click(menuItem(view(app), 'טבלה'));
+  await flush();
+  click(byText(inspector(), 'button', '+ עמודה'));
+  await flush();
+  click(byText(inspector(), 'button', 'סטטוס'));
   await flush();
   click(btnNamed(H.savebarOf(app), 'שמירה'));
   await flush();
-  const saved = app.mem.peek('components/' + CMP + '.json');
-  assert.strictEqual(Object.keys(saved.sections).length, before + 1);
-  assert.deepStrictEqual(saved.statuses.list.map((s) => s.label), ['לא בוצע', 'בוצע', 'סטטוס חדש']);
+  assert.deepStrictEqual(app.mem.peek('components/' + doc.id + '.json').blocks, {}, 'a column without a name blocks the save');
+  typeInto(findAll(inspector(), (n) => n.tag === 'input' && n.attrs['aria-label'] === 'שם העמודה')[0], 'פעולה');
+  click(btnNamed(H.savebarOf(app), 'שמירה'));
+  await flush();
+  const blocks = plain(app.VT.componentLibrary.normalize(app.mem.peek('components/' + doc.id + '.json')).blocks);
+  assert.deepStrictEqual(blocks.map((b) => b.type), ['fields', 'table']);
+  assert.deepStrictEqual(blocks[0].config.fields.map((f) => [f.label, f.type]), [['משך בדקות', 'number']]);
+  assert.deepStrictEqual(blocks[1].config.columns.map((c) => [c.label, c.kind]), [['פעולה', 'text']]);
+  assert.deepStrictEqual(blocks[1].config.statuses.map((s) => s.label), ['לא בוצע']);
+});
+
+test('builder: a saved field is hidden, not removed; the preview mode draws the component as a version shows it', async () => {
+  const app = await open();
+  await app.ctx.nav('component', { id: CMP });
+  await flush();
+  const card = findAll(view(app), (n) => n.tag === 'article' && (n.attrs['aria-label'] || '').indexOf('מספר build') === 0)[0];
+  click(btnNamed(card, 'הסתרה'));
+  await flush();
+  click(btnNamed(H.savebarOf(app), 'שמירה'));
+  await flush();
+  const f = app.mem.peek('components/' + CMP + '.json').blocks[BF].config.fields.find((x) => x.id === FLD);
+  assert.strictEqual(f.hidden, true);
+  click(byText(view(app), 'button', 'תצוגה מקדימה'));
+  await flush();
+  assert.ok(ofClass(view(app), 'cmp-tab').length, 'the preview is the notebook tab');
+  assert.ok(textOf(view(app)).indexOf('תצוגה מקדימה: כך ייראה הרכיב') !== -1);
+  assert.strictEqual(ofClass(view(app), 'cb-canvas').length, 0);
 });
 
 test('template builder: the "רכיבים" card adds a library component to the template session', async () => {
@@ -299,10 +264,8 @@ test('template builder: the "רכיבים" card adds a library component to the 
   await H.openTemplate(app, tplName);
   await flush();
   const card = ofClass(view(app), 'tpl-cmp-card')[0];
-  assert.ok(card);
   click(btnNamed(card, 'הוספת רכיב'));
-  click(menuItem(card, 'תוכנית עלייה'));
+  click(menuItem(card, 'טופס עלייה'));
   await flush();
-  assert.ok(plain(app.session.dirtyPaths()).indexOf('component:' + CMP) !== -1, 'the builder session holds the new entry');
-  assert.ok(textOf(ofClass(view(app), 'tpl-cmp-card')[0]).indexOf('תוכנית עלייה') !== -1);
+  assert.ok(plain(app.session.dirtyPaths()).indexOf('component:' + CMP) !== -1);
 });

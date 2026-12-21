@@ -1,4 +1,4 @@
-// The component library index as a version reads it (port of fromEntries, definitions, entryOf, visibleSections, visibleStatuses, defaultStatus and visibleEnvironments in js/model/componentLibrary.js): every component file of a components/ listing as ok (with its normalized definition), damaged, newer or unknown-kind, and the environments.
+// The component library index as a version reads it (port of fromEntries, definitions, entryOf, visibleBlocks and visibleEnvironments in js/model/componentLibrary.js): every component file of a components/ listing as ok (with its normalized definition), damaged or newer, and the environments.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,7 +8,7 @@ using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Domain.Components
 {
-    /// <summary>One component of the library: State 'ok' (Def = the normalized definition), 'damaged', 'newer' or 'unknown-kind' (Name = the name when readable).</summary>
+    /// <summary>One component of the library: State 'ok' (Def = the normalized definition), 'damaged' or 'newer' (Name = the name when readable).</summary>
     public sealed record LibraryEntry(string State, JsObject? Def, string Name);
 
     /// <summary>A file of a components/ listing: its name, read state and document.</summary>
@@ -56,8 +56,7 @@ namespace VersionTracker.Domain.Components
                     continue;
                 }
                 JsObject? def = e.State == "ok" && e.Doc is not null && Js.StrictEquals(e.Doc.Get("id"), new JsString(id)) ? ComponentLibrary.Normalize(e.Doc) : null;
-                if (def is null) components[id] = new LibraryEntry("damaged", null, "");
-                else components[id] = ComponentCatalog.IsKnownKind(def.Get("kind")) ? new LibraryEntry("ok", def, Js.AsString(def.Get("name")) ?? "") : new LibraryEntry("unknown-kind", null, Js.AsString(def.Get("name")) ?? "");
+                components[id] = def is null ? new LibraryEntry("damaged", null, "") : new LibraryEntry("ok", def, Js.AsString(def.Get("name")) ?? "");
             }
             return new ComponentIndex(components, environments);
         }
@@ -82,14 +81,8 @@ namespace VersionTracker.Domain.Components
             lib.Components.Values.Where(x => x.State == "ok").Select(x => x.Def!).Where(d => includeHidden || !Js.Truthy(d.Get("hidden")))
                 .OrderBy(d => Js.AsString(d.Get("name")) ?? "", Comparer<string>.Create(CompareHebrew)).ThenBy(d => Js.AsString(d.Get("id")) ?? "", StringComparer.Ordinal).ToList();
 
-        /// <summary>visibleSections: a definition's visible sections in order.</summary>
-        public static List<JsObject> VisibleSections(JsObject def) => ((JsArray)def.Get("sections")!).Items.OfType<JsObject>().Where(s => !Js.Truthy(s.Get("hidden"))).ToList();
-
-        /// <summary>visibleStatuses: a definition's visible statuses in order.</summary>
-        public static List<JsObject> VisibleStatuses(JsObject def) => ((JsArray)def.Get("statuses")!).Items.OfType<JsObject>().Where(s => !Js.Truthy(s.Get("hidden"))).ToList();
-
-        /// <summary>defaultStatus: the first visible status id (the default of a new record), null when there is none.</summary>
-        public static string? DefaultStatus(JsObject def) => VisibleStatuses(def).Select(s => Js.AsString(s.Get("id"))).FirstOrDefault();
+        /// <summary>visibleBlocks: a definition's visible blocks in order.</summary>
+        public static List<JsObject> VisibleBlocks(JsObject def) => ((JsArray)def.Get("blocks")!).Items.OfType<JsObject>().Where(b => !Js.Truthy(b.Get("hidden"))).ToList();
 
         /// <summary>visibleEnvironments: the visible environments in order.</summary>
         public static List<JsObject> VisibleEnvironments(JsArray? environments) => (environments?.Items ?? Enumerable.Empty<JsValue>()).OfType<JsObject>().Where(e => !Js.Truthy(e.Get("hidden"))).ToList();
