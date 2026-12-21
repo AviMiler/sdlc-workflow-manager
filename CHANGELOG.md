@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-21: Cleanup (owner-approved): removed the unused JS functions `permissions.checkInvariants` and `versionComponents.visibleContent` with their tests (the C# server has its own lockout guard); deleted the superseded draft docs/MCP_SCOPING.md and the built docs/SERVER_ONLY_IDEA.md. No behavior change.
 - 2026-12-21: Folder mode removed (owner-approved; SPEC §2, §5.14): the page works only through the C# server (`start-local.ps1 -DataFolder`); deleted the File System Access store, the folder picker and "החלף תיקייה", the "מצב שרת" badge, and the JS authorizer (`authorize.js`, `permissionsRequired*.js`); new `js/model/permissionsFile.js`; opening without the server shows "הכלי עובד דרך השרת בלבד". Node UI tests run against the real C# API (`tests/helpers/apiServer.js`, `dataFolder.js`, `serverFetch.js`, `otherClient.js`); perm/storage/config parity fixtures frozen.
 - 2026-12-20: Documentation only: the owner closed the last open check (several real browsers/machines on M:) as fine; not re-tested in server mode.
 - 2026-12-20: Documentation only: the owner confirmed real printing looks fine. Remaining unchecked: several real browsers/machines on M:.
