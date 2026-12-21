@@ -5,7 +5,7 @@
   /* the screen layout scrolls inside the sheet (css/shell.css): print must flow the whole content over as many pages as it needs */
   html, body { height: auto !important; overflow: visible !important; display: block !important; }
   html, body { background: var(--print-bg) !important; color: var(--print-text); font-size: 11pt; padding-top: 0 !important; padding-inline-start: 0 !important; }
-  #topbar, .rail, .palette-scrim, #modal-root, #toast-root, #pick-screen,
+  #topbar, .rail, .palette-scrim, #modal-root, #toast-root,
   .tabs, .btn, button, .no-print, .filters, .filter-bar, .kpi-row, .command-bar, .vtabs, .pipe, .stage-pager, .vh-drawer-wrap, .vh-drawer, .drawer-scrim, .form-actions, .history-link,
   .banner-readonly, .status-legend, .grid-caption, .loading-indicator, .icon, .field-mark, .menu-wrap, .savebar, .team-host, .structure-host, .vh-progress, .vh-actions {
     display: none !important;

@@ -1,4 +1,4 @@
-// What kind of tool file a data path is (port of permissionsRequired.fileKind and permissionsRequiredComponents.libraryFileKind, exact shapes only) and the server's path-case rule: a path whose kind changes when letter case is folded the way Windows folds it is refused before any rule runs.
+// What kind of tool file a data path is (port of fileKind / libraryFileKind of the former JS authorizer, removed 2026-12-21; exact shapes only) and the server's path-case rule: a path whose kind changes when letter case is folded the way Windows folds it is refused before any rule runs.
 using System.Text.RegularExpressions;
 
 namespace VersionTracker.Domain.Permissions.Requirements

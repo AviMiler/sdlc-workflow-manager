@@ -508,7 +508,7 @@ test('with permissions on, a user who is not on the team and not a manager sees 
   assert.match(textOf(cards(outsider)[0]), /שורה/, 'the row is shown as text');
   assert.deepStrictEqual(findAll(cards(outsider)[0], (n) => ['input', 'select', 'textarea', 'button'].indexOf(n.tag) !== -1), [], 'plain data, no controls');
   for (const who of [SYS, LEAD]) {
-    const app = await bootAs(who, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
+    const app = await bootAs(who, { world: w, fakeFs: H.createDataFolder(), hash: hashFor(w.files.a1) });
     openPanel(app);
     assert.ok(btn(panel(app), '+ הוספת רשימה'), who + ' can add');
     assert.doesNotMatch(textOf(panel(app)), /אינך משובץ/, who);

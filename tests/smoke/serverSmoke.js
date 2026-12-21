@@ -78,16 +78,14 @@ async function main() {
     };
 
     let app;
-    await check('page: server mode over real HTTP, no folder picker, registration lands in the temp data folder', async () => {
+    await check('page: over real HTTP through the web host and the API, registration lands in the temp data folder', async () => {
       app = await H.boot({ protocol: 'http:', fetch: pageFetch, clean: true });
       const view = app.$('view');
       await waitFor('the registration form', () => byText(view, 'button', 'הרשמה והמשך'));
-      assert.strictEqual(app.picks.count, 0);
-      assert.strictEqual(app.VT.ui.app.ctx.mode, 'server');
       H.typeInto(H.inputs(view).find((n) => n.attrs.type === 'text'), 'בדיקת עשן');
       H.typeInto(H.inputs(view).find((n) => n.attrs.maxlength === '9'), '123456782');
       H.click(byText(view, 'button', 'הרשמה והמשך'));
-      await waitFor('the rail with the server badge', () => H.ofClass(app.$('topbar'), 'badge-server')[0]);
+      await waitFor('the side rail', () => H.ofClass(app.$('topbar'), 'rail-brand')[0]);
       const users = JSON.parse(fs.readFileSync(path.join(data, 'config', 'users.json'), 'utf8')).users;
       assert.ok(Object.keys(users).some((k) => users[k].name === 'בדיקת עשן'), 'user saved by the API');
       await waitFor('the dashboard', () => /שחרורים/.test(textOf(app.$('topbar'))));

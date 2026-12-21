@@ -1,4 +1,4 @@
-// Test double of IDocumentStore that behaves exactly like tests/helpers/fakeFs.js (insertion-ordered files, lastModified clock from 1000, size = text length, list never throws, exists only for files) with the same fault hooks (afterWrite, failWrite, readError).
+// Test double of IDocumentStore that behaves exactly like the former tests/helpers/fakeFs.js (removed 2026-12-21; storage.json, recorded over it, is frozen reference data) (insertion-ordered files, lastModified clock from 1000, size = text length, list never throws, exists only for files) with the same fault hooks (afterWrite, failWrite, readError).
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -24,7 +24,7 @@ namespace VersionTracker.Tests.Shared.Storage
         IReadOnlyList<(string Path, string Text)> Files();
     }
 
-    /// <summary>The C# twin of fakeFs.js.</summary>
+    /// <summary>The C# twin of the former fakeFs.js.</summary>
     public sealed class ParityDocumentStore : IScenarioStore
     {
         private readonly List<string> order = new List<string>();

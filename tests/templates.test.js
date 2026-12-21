@@ -8,8 +8,7 @@ const E = require('../js/core/elements.js');
 const S = require('../js/core/session.js');
 const SCH = require('../js/core/schema.js');
 const ids = require('../js/core/ids.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { newWorld } = require('./helpers/otherClient.js');
 const { DANA, T0, T1 } = require('./helpers/fixtures.js');
 
 test('newTemplate: tpl_ id, rev 1, default rules, no stages, valid shape', () => {
@@ -106,8 +105,7 @@ test('reorderPatches moves one step, renumbers 10,20,30.. and returns only chang
 });
 
 test('editing a template through a session and saving bumps the file rev; hiding keeps content', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await newWorld(DANA);
   const t = T.newTemplate({ name: 'א' }, DANA, T0);
   const st = T.newStage({ title: 's', order: 10 }, DANA, T0);
   st.items.push(T.newItem('task', { label: 'a', order: 10 }, DANA, T0));

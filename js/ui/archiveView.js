@@ -75,7 +75,7 @@
 
     function draw() {
       const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const allowed = entries; // viewing the archive is open to everyone; restoring is checked by the authorizer (version.archive in the version)
+      const allowed = entries; // viewing the archive is open to everyone; restoring is checked by the server's authorizer (version.archive in the version)
       const good = allowed.filter((e) => e.state === 'ok' && D.isVersionDoc(e.doc));
       const bad = allowed.filter((e) => !good.includes(e));
       const shown = good.filter((e) => { const t = searchText(e.doc, ctx); return words.every((w) => t.indexOf(w) !== -1); });

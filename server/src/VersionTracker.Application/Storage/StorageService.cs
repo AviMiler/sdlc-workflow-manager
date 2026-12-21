@@ -1,4 +1,4 @@
-// Storage over IDocumentStore (port of js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
+// Storage over IDocumentStore (port of the former js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +13,7 @@ using VersionTracker.Domain.Schema;
 
 namespace VersionTracker.Application.Storage
 {
-    /// <summary>The storage API the server exposes; same behaviour and result shapes as createStorage in js/core/storage.js.</summary>
+    /// <summary>The storage API the server exposes; same behaviour and result shapes as createStorage in the former js/core/storage.js.</summary>
     public sealed class StorageService : IAuthorizerIo
     {
         private readonly IDocumentStore store;

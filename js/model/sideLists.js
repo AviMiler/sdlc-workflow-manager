@@ -12,7 +12,7 @@
    * A side list element's own content is {name, type, config, hidden, order} plus an optional `owner`; its rows are `el.entries.<row_id>` (the row shape of a list field: {hidden, order, data}).
    * `type` is one of the eight list_* types and never changes; `config` holds {columns} for list_table and is empty otherwise.
    * Share scope: no `owner` = shared with everyone; `owner` = a user id = personal, shown only to that user. This is privacy of the screen, NOT secrecy: the version file is readable by anyone who can open it,
-   * and the storage authorizer only checks that the owner is set once, at creation, to the saving user (js/model/permissionsRequiredSideLists.js).
+   * and the server's authorizer only checks that the owner is set once, at creation, to the saving user (server: Permissions/Requirements/SideListRules.cs).
    */
 
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

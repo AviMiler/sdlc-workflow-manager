@@ -1,4 +1,4 @@
-// Side-list requirement rules (port of js/model/permissionsRequiredSideLists.js): the content checks (incl. the set-once `owner` of a personal list, UI-level privacy only) and the member-or-manager tier of `sidelist:<lst_id>` and `sidelist:<lst_id>.entries.<row_id>` writes, the list_table column/option checks the component rules reuse, and the "new version starts without side lists" rule.
+// Side-list requirement rules (port of the former js/model/permissionsRequiredSideLists.js): the content checks (incl. the set-once `owner` of a personal list, UI-level privacy only) and the member-or-manager tier of `sidelist:<lst_id>` and `sidelist:<lst_id>.entries.<row_id>` writes, the list_table column/option checks the component rules reuse, and the "new version starts without side lists" rule.
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -11,7 +11,7 @@ using static VersionTracker.Domain.Permissions.Requirements.ShapeChecks;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>Same behaviour as the functions of js/model/permissionsRequiredSideLists.js.</summary>
+    /// <summary>Same behaviour as the functions of the former js/model/permissionsRequiredSideLists.js.</summary>
     public static class SideListRules
     {
         private static readonly string[] ListKeys = { "name", "type", "config", "hidden", "order", "owner" };

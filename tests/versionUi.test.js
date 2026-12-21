@@ -10,7 +10,7 @@ const H = require('./helpers/uiHarness.js');
 const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass } = H;
 const { makeVersionDoc, YOSI, T0 } = require('./helpers/fixtures.js');
 const SESSION = require('../js/core/session.js');
-const STORAGE = require('../js/core/storage.js');
+const { otherClient } = require('./helpers/otherClient.js');
 const TPL = require('../js/model/templates.js');
 const E = require('../js/core/elements.js');
 
@@ -272,7 +272,7 @@ test('auto-refresh: untouched fields update from disk, an edited field keeps my 
   const theirs = SESSION.createSession(app.mem.peek(p), { actor: OTHER });
   theirs.patch('item:itm_text0001.value', { data: { text: 'their-branch' } });
   theirs.patch('item:itm_task0001.value', { data: { done: true } });
-  const r = await STORAGE.createStorage(app.mem).save(p, { base: theirs.base, dirty: theirs.dirty, actor: OTHER });
+  const r = await (await otherClient(app.mem, OTHER)).save(p, { base: theirs.base, dirty: theirs.dirty, actor: OTHER });
   assert.strictEqual(r.status, 'saved');
 
   const tick = app.timers.filter((t) => t.ms === 30000).pop();

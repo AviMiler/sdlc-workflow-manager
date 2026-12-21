@@ -164,9 +164,9 @@ test('criterion 17: a user who is neither on the team nor a manager sees a read-
   assert.match(textOf(line), /ראש צוות/, 'the managers are named');
   assert.strictEqual(byText(app.$('view'), 'button', 'בקשת הצטרפות'), undefined, 'no join request any more');
   assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'fieldset' && n.className === 'field-editor').length, 0, 'a non-member sees the fields as data');
-  const member = await bootAs(SYS, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
+  const member = await bootAs(SYS, { world: w, fakeFs: H.createDataFolder(), hash: hashFor(w.files.a1) });
   assert.strictEqual(ofClass(member.$('view'), 'team-not-member').length, 0, 'a team member sees no such line');
-  const manager = await bootAs(LEAD, { world: w, fakeFs: H.createFakeFs(), hash: hashFor(w.files.a1) });
+  const manager = await bootAs(LEAD, { world: w, fakeFs: H.createDataFolder(), hash: hashFor(w.files.a1) });
   assert.strictEqual(ofClass(manager.$('view'), 'team-not-member').length, 0, 'a manager sees no such line');
 });
 

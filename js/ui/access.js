@@ -1,4 +1,4 @@
-// UI permission helper (VT.ui.access): thin wrappers over ctx.access so every screen asks the same way; everything is allowed when ctx.access is absent. Viewing and exporting are open to everyone (no gate). Enforcement itself lives in the storage authorizer.
+// UI permission helper (VT.ui.access): thin wrappers over ctx.access so every screen asks the same way; everything is allowed when ctx.access is absent. Viewing and exporting are open to everyone (no gate). Enforcement itself lives in the server (its authorizer).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;

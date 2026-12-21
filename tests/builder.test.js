@@ -269,11 +269,11 @@ test('drop position: a slot among the shown cards maps to the index among all si
 /** Another user changes a field's definition on disk while the builder is open. */
 async function otherEditsField(app, label, partial) {
   const S = require('../js/core/session.js');
-  const STO = require('../js/core/storage.js');
+  const { otherClient } = require('./helpers/otherClient.js');
   const p = tplPathByName(app, TPL);
   const theirs = S.createSession(app.mem.peek(p), { actor: { id: 'usr_other001', name: 'משה אחר' } });
   theirs.patch('item:' + diskItem(app, label).item.id + '.def', partial, 'שינוי של משה');
-  assert.strictEqual((await STO.createStorage(app.mem).save(p, { base: theirs.base, dirty: theirs.dirty, actor: { id: 'usr_other001', name: 'משה אחר' } })).status, 'saved');
+  assert.strictEqual((await (await otherClient(app.mem, { id: 'usr_other001', name: 'משה אחר' })).save(p, { base: theirs.base, dirty: theirs.dirty, actor: { id: 'usr_other001', name: 'משה אחר' } })).status, 'saved');
 }
 
 test('after a save brings in another user\'s change to the selected field, a clean draft is reloaded; a dirty one keeps my text and warns, with "טען מחדש"', async () => {

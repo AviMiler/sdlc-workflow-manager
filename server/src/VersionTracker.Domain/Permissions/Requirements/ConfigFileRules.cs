@@ -1,4 +1,4 @@
-// What a save of config/settings.json, config/users.json or config/permissions.json needs (port of settingsPath / userPath / permissionsPath in js/model/permissionsRequired.js), including the self-service writes that are exempt (self-registration, claim, own name, resend request).
+// What a save of config/settings.json, config/users.json or config/permissions.json needs (port of settingsPath / userPath / permissionsPath in the former js/model/permissionsRequired.js), including the self-service writes that are exempt (self-registration, claim, own name, resend request).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;

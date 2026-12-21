@@ -1,4 +1,4 @@
-// Tests for permanent deletion of template stages/fields: structure.deleteField/deleteStage, session.remove, the merge/save of a deletion entry (rev check, theirs wins, verify), and the authorizer rules (template.edit only, never in a version).
+// Tests for permanent deletion of template stages/fields: structure.deleteField/deleteStage, session.remove, the merge and the save through the real API of a deletion entry (rev check, theirs wins), never in a version. The authorizer rules (template.edit) are the server's (C# tests).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -7,9 +7,7 @@ const T = require('../js/model/templates.js');
 const S = require('../js/core/session.js');
 const P = require('../js/core/paths.js');
 const M = require('../js/core/merge.js');
-const RQ = require('../js/model/permissionsRequired.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { newWorld } = require('./helpers/otherClient.js');
 const { DANA, YOSI, T0, T2, makeVersionDoc } = require('./helpers/fixtures.js');
 
 const FILE = 'templates/tpl_test0001.json';
@@ -27,15 +25,16 @@ function makeTemplate() {
   return tpl;
 }
 
-function setup() {
-  const fs = createFakeFs();
+/** A data folder holding the template; the store acts as YOSI. */
+async function setup() {
+  const { fs, store } = await newWorld(YOSI);
   fs.put(FILE, JSON.stringify(makeTemplate()));
-  return { fs, store: createStorage(fs), s: open(fs.peek(FILE)) };
+  return { fs, store, s: open(fs.peek(FILE)) };
 }
 const save = (store, s, extra) => store.save(FILE, Object.assign({ base: s.base, dirty: s.dirty, actor: YOSI }, extra));
 
 test('deleteField removes the field and the dependencies on it (a normal def edit), and saves: gone from disk', async () => {
-  const { fs, store, s } = setup();
+  const { fs, store, s } = await setup();
   ST.deleteField(s, 'itm_one00001');
   assert.strictEqual(P.findItem(s.working, 'itm_one00001'), null);
   assert.deepStrictEqual(P.getAt(s.working, 'item:itm_three001.def').dependsOn, [{ itemId: 'itm_two00001', mode: 'warn' }]);
@@ -50,7 +49,7 @@ test('deleteField removes the field and the dependencies on it (a normal def edi
 });
 
 test('deleteStage deletes its fields too and strips dependencies on the stage and its fields', async () => {
-  const { fs, store, s } = setup();
+  const { fs, store, s } = await setup();
   ST.deleteStage(s, 'stg_aaaaaaaa');
   assert.deepStrictEqual(P.getAt(s.working, 'stage:stg_bbbbbbbb.def').dependsOn, []);
   assert.deepStrictEqual(P.getAt(s.working, 'item:itm_three001.def').dependsOn, []);
@@ -61,8 +60,8 @@ test('deleteStage deletes its fields too and strips dependencies on the stage an
   assert.strictEqual(P.findItem(disk, 'itm_one00001'), null);
 });
 
-test('deleting something never saved just drops the pending add', () => {
-  const { s } = setup();
+test('deleting something never saved just drops the pending add', async () => {
+  const { s } = await setup();
   const id = ST.addField(s, 'stg_bbbbbbbb', 'text', { label: 'חדש' }, YOSI, T2);
   ST.deleteField(s, id);
   assert.strictEqual(s.isDirty(), false);
@@ -70,7 +69,7 @@ test('deleting something never saved just drops the pending add', () => {
 });
 
 test('a field someone changed meanwhile is a conflict; "theirs" keeps it, "mine" deletes it', async () => {
-  const { fs, store, s } = setup();
+  const { fs, store, s } = await setup();
   ST.deleteField(s, 'itm_two00001');
   const other = open(fs.peek(FILE));
   ST.patchDef(other, 'item', 'itm_two00001', { label: 'שונה' });
@@ -88,7 +87,7 @@ test('a field someone changed meanwhile is a conflict; "theirs" keeps it, "mine"
 });
 
 test('deleting a stage that gained a field meanwhile is a conflict; an already-deleted element merges as already applied', async () => {
-  const { fs, store, s } = setup();
+  const { fs, store, s } = await setup();
   ST.deleteStage(s, 'stg_bbbbbbbb');
   const other = open(fs.peek(FILE));
   ST.addField(other, 'stg_bbbbbbbb', 'text', { label: 'חדש של אחר' }, YOSI, T2);
@@ -106,17 +105,4 @@ test('a version document never accepts a deletion (session, merge, storage)', as
   assert.throws(() => s.remove('item:itm_text0001'), /hide/);
   assert.throws(() => ST.deleteField(s, 'itm_text0001'), /./);
   assert.throws(() => M.mergeDirty(doc, { 'item:itm_text0001': { baseRev: 1, deleted: true, newContent: null } }, { actor: YOSI, now: T2, requireNoteOnOverride: false }), /Deletion is only allowed/);
-});
-
-test('authorizer: a template deletion needs template.edit; in a version file, on a non-structure path or without a base rev it is invalid', () => {
-  const del = (baseRev) => ({ baseRev, deleted: true, newContent: null, note: '' });
-  const ok = RQ.requiredObjects({ 'item:itm_one00001': del(1), 'stage:stg_aaaaaaaa': del(1) }, makeTemplate(), { file: FILE });
-  assert.deepStrictEqual(ok.requirements.map((r) => r.anyOf[0].object), ['template.edit', 'template.edit']);
-  assert.strictEqual(ok.invalid.length, 0);
-  const inVersion = RQ.requiredObjects({ 'item:itm_text0001': del(1) }, makeVersionDoc(), { file: 'versions/p__1__ab12.json' });
-  assert.strictEqual(inVersion.invalid.length, 1);
-  assert.strictEqual(inVersion.requirements.length, 0);
-  assert.strictEqual(RQ.requiredObjects({ 'item:itm_one00001': del(null) }, makeTemplate(), { file: FILE }).invalid.length, 1);
-  assert.strictEqual(RQ.requiredObjects({ 'item:itm_one00001.def': del(1) }, makeTemplate(), { file: FILE }).invalid.length, 1);
-  assert.strictEqual(RQ.requiredObjects({ 'stage:stg_aaaaaaaa': del(1) }, {}, { file: 'config/settings.json' }).invalid.length, 1);
 });

@@ -1,4 +1,4 @@
-// Component library requirement rules (port of the requirement half of js/model/permissionsRequiredComponents.js): a version's component paths (member-or-manager tier, like side lists), a template's list (template.edit), library file saves and creations (components.manage), and the released/cancelled lock that holds in every enforcement mode.
+// Component library requirement rules (port of the requirement half of the former js/model/permissionsRequiredComponents.js): a version's component paths (member-or-manager tier, like side lists), a template's list (template.edit), library file saves and creations (components.manage), and the released/cancelled lock that holds in every enforcement mode.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,7 @@ using VersionTracker.Domain.Team;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>Same behaviour as the requirement functions of js/model/permissionsRequiredComponents.js.</summary>
+    /// <summary>Same behaviour as the requirement functions of the former js/model/permissionsRequiredComponents.js.</summary>
     public static class ComponentRules
     {
         private static readonly Regex ComponentPath = new Regex(@"^components/(cmp_[a-z0-9]{8})\.json\z", RegexOptions.CultureInvariant);

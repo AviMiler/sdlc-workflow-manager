@@ -1,4 +1,4 @@
-// Small JS-shaped content predicates the side-list and component rules share (the has / onlyKeys / allKeys / isNum / isBool / nonBlank / isId helpers of js/model/permissionsRequiredSideLists.js and permissionsRequiredComponents.js).
+// Small JS-shaped content predicates the side-list and component rules share (the has / onlyKeys / allKeys / isNum / isBool / nonBlank / isId helpers of the former js/model/permissionsRequiredSideLists.js and permissionsRequiredComponents.js, removed 2026-12-21).
 using System.Linq;
 using VersionTracker.Domain.Ids;
 using VersionTracker.Domain.Json;

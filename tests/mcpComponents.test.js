@@ -1,4 +1,4 @@
-// A component library written through the MCP server's component tools opens in the page (docs/MCP_STAGE6A_PLAN.md §4, free-form builder round 2): the golden files in server/tests/parity/mcp-golden/components (written by the C# GoldenComponentTests, with sample-view.json holding get_component_definition / get_component_block_types on them) classify ok; the page's own model (componentLibrary.normalize, componentBlocks.blockProblems) reads the same blocks, fields and columns in the same order; the file passes the storage authorizer's whole-document and per-path content checks as a components.manage save; and a saved field, option or column is never dropped.
+// A component library written through the MCP server's component tools opens in the page (docs/MCP_STAGE6A_PLAN.md §4, free-form builder round 2): the golden files in server/tests/parity/mcp-golden/components (written by the C# GoldenComponentTests, with sample-view.json holding get_component_definition / get_component_block_types on them) classify ok; the page's own model (componentLibrary.normalize, componentBlocks.blockProblems) reads the same blocks, fields and columns in the same order; and a saved field, option or column is never dropped.
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -7,13 +7,11 @@ const { test } = require('./helpers/harness.js');
 const SCHEMA = require('../js/core/schema.js');
 const CL = require('../js/model/componentLibrary.js');
 const B = require('../js/model/componentBlocks.js');
-const RQ = require('../js/model/permissionsRequired.js');
 
 const DIR = path.join(__dirname, '..', 'server', 'tests', 'parity', 'mcp-golden', 'components');
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 const view = JSON.parse(read('sample-view.json'));
 const cmp = JSON.parse(read('sample-component.json'));
-const ACTOR = { id: 'usr_dana0001', name: 'דנה כהן' };
 const ids = (xs) => xs.map((x) => x.id);
 const strip = (el) => { const { rev, by, at, note, history, ...c } = el; return c; };
 
@@ -57,13 +55,3 @@ test('mcp components: the page reads the blocks with the same fields and columns
   assert.deepStrictEqual(view.blockTypes.columnKinds.map((t) => t.id), B.COLUMN_KINDS.map((t) => t.id));
 });
 
-test('mcp components: the whole document passes the creation check, and every stored part passes its content check as a components.manage save', () => {
-  [['components/' + cmp.id + '.json', cmp]].forEach(([file, doc]) => {
-    const res = RQ.requiredForDocument('create', file, doc, { actor: ACTOR });
-    assert.deepStrictEqual(res.invalid, [], file);
-    assert.ok(res.requirements.some((r) => r.anyOf.some((a) => a.object === 'components.manage')), file);
-  });
-  const dirty = { def: { baseRev: cmp.def.rev, newContent: strip(cmp.def), note: '' } };
-  Object.keys(cmp.blocks).forEach((b) => { dirty['block:' + b] = { baseRev: cmp.blocks[b].rev, newContent: strip(cmp.blocks[b]), note: '' }; });
-  assert.deepStrictEqual(RQ.requiredObjects(dirty, cmp, { file: 'components/' + cmp.id + '.json', actor: ACTOR }).invalid, []);
-});

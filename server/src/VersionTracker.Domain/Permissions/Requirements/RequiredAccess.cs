@@ -1,4 +1,4 @@
-// Layer B requirement helpers (port of js/model/permissionsRequiredAccess.js): the performers, team, manager and whole-add checks of a version or template save (the new-version rule, createVersion, is in CreateVersionRule.cs).
+// Layer B requirement helpers (port of the former js/model/permissionsRequiredAccess.js): the performers, team, manager and whole-add checks of a version or template save (the new-version rule, createVersion, is in CreateVersionRule.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ using VersionTracker.Domain.Team;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>Same behaviour as the functions of js/model/permissionsRequiredAccess.js.</summary>
+    /// <summary>Same behaviour as the functions of the former js/model/permissionsRequiredAccess.js.</summary>
     public static class RequiredAccess
     {
         private static readonly string[] DecisionTypes = { "approval", "gonogo" };

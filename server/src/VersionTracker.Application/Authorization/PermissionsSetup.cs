@@ -1,4 +1,4 @@
-// The explicit "set up permissions" action (port of initialize in js/model/authorize.js): creates config/permissions.json (seeded, enforcement off) through the authorized create, then upgrades settings.json and users.json to their newest schemaVersion. Safe to run again.
+// The explicit "set up permissions" action (port of initialize in the former js/model/authorize.js): creates config/permissions.json (seeded, enforcement off) through the authorized create, then upgrades settings.json and users.json to their newest schemaVersion. Safe to run again.
 using System.Threading.Tasks;
 using VersionTracker.Application.Storage;
 using VersionTracker.Application.Time;

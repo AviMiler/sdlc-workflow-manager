@@ -2,14 +2,14 @@
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { createStorage } = require('../js/core/storage.js');
-const AUTH = require('../js/model/authorize.js');
+const PF = require('../js/model/permissionsFile.js');
 const PERM = require('../js/model/permissions.js');
 const SET = require('../js/model/settings.js');
 const U = require('../js/model/users.js');
 const I = require('../js/model/identity.js');
 const DEF = require('../js/model/defaults.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { createDataFolder } = require('./helpers/dataFolder.js');
+const { createServerStore } = require('./helpers/serverFetch.js');
 const { byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 
@@ -52,14 +52,14 @@ test('validateRolesEdit: an empty selection is fine when no role is active; unkn
 });
 
 test('permissions set-up works for a first user who registered with no role: the admin role is granted directly', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() });
+  const fs = createDataFolder();
   fs.put('config/settings.json', JSON.stringify(SET.defaultSettings(DEF.SYSTEM_ACTOR, NOW)));
   const built = U.buildUser(reg([]), NOW);
   assert.deepStrictEqual(built.element.roles, []);
   fs.put('config/users.json', JSON.stringify({ schemaVersion: 1, users: { [built.id]: built.element } }));
   const actor = { id: built.id, name: 'דנה' };
-  const r = await AUTH.initialize(store, actor, NOW);
+  const store = await createServerStore(fs, actor.id); // through the real API and its authorizer
+  const r = await PF.initialize(store, actor, NOW);
   assert.deepStrictEqual(r, { permissions: 'created', settings: 'migrated', users: 'migrated' });
   const perms = fs.peek('config/permissions.json');
   const usersDoc = fs.peek('config/users.json');

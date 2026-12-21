@@ -157,7 +157,7 @@ async function bootWorld(setup, opts) {
   const w = W.world({ enforcement: 'off' });
   const o = opts || {};
   if (setup) setup(w);
-  const mem = H.createFakeFs();
+  const mem = H.createDataFolder();
   H.seedWorld(mem, w);
   const settings = mem.peek('config/settings.json');
   settings.tags.list = CATALOG.map((t) => Object.assign({}, t));

@@ -14,7 +14,7 @@
   /** The first-run card: sets up config/permissions.json and upgrades settings and users to schema 2. */
   function initCard(ctx) {
     const run = () => {
-      VT.authorize.initialize(ctx.store, ctx.user, ctx.now()).then(async (r) => {
+      VT.permissionsFile.initialize(ctx.store, ctx.user, ctx.now()).then(async (r) => {
         if (r.permissions === 'failed' || r.permissions === 'forbidden') { toast.show('error', 'הפעלת ניהול ההרשאות נכשלה'); return; }
         const bad = ['settings', 'users'].filter((k) => ['migrated', 'current'].indexOf(r[k]) === -1);
         if (bad.length) toast.show('error', 'שדרוג קובץ נכשל: ' + bad.join(', '));

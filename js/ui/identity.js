@@ -68,7 +68,7 @@
     return h('div', { class: 'card' }, h('h3', null, 'רישום בפעם הראשונה'),
       C.row('שם מלא', C.text('', (v) => { input.name = v; }, { autocomplete: 'off' })),
       C.row('תעודת זהות', C.text('', (v) => { input.nationalId = v.trim(); }, { class: 'ltr', inputmode: 'numeric', maxlength: '9', autocomplete: 'off' }),
-        'נשמרת בקובץ המשתמשים בתיקיית הכלי ומוצגת ממוסכת בלבד. אינה נשמרת בקבצי הגירסאות.'),
+        'נשמרת בקובץ המשתמשים בשרת ומוצגת ממוסכת בלבד. אינה נשמרת בקבצי הגירסאות.'),
       activeRoles.length
         ? C.row('תפקידים (אחד או יותר)', h('div', { class: 'check-group' }, roles))
         : h('p', { class: 'muted' }, 'עדיין לא הוגדרו תפקידים. מנהל יוכל להגדיר תפקידים ולשייך אתכם אחר כך.'),

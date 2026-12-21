@@ -1,4 +1,4 @@
-// A version whose team notebook was written through the MCP server's stage-5 tools opens in the page (docs/MCP_STAGE5_PLAN.md §4): the golden file server/tests/parity/mcp-golden/versions/sample-notebook-version.json (written by the C# GoldenNotebookTests, with sample-notebook-view.json holding get_side_lists for the writer and for another member and get_linked_screens on it) classifies ok; the page's own side-list and screen functions read the same lists, rows and screens in the same order for each user (a personal list only for its owner); every stored list, row and screen passes the storage authorizer's content checks; and the page's printout and "my tasks" leave out what they must.
+// A version whose team notebook was written through the MCP server's stage-5 tools opens in the page (docs/MCP_STAGE5_PLAN.md §4): the golden file server/tests/parity/mcp-golden/versions/sample-notebook-version.json (written by the C# GoldenNotebookTests, with sample-notebook-view.json holding get_side_lists for the writer and for another member and get_linked_screens on it) classifies ok; the page's own side-list and screen functions read the same lists, rows and screens in the same order for each user (a personal list only for its owner); and the page's printout and "my tasks" leave out what they must.
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -8,7 +8,6 @@ const SCHEMA = require('../js/core/schema.js');
 const SL = require('../js/model/sideLists.js');
 const LS = require('../js/model/linkedScreens.js');
 const L = require('../js/model/listTypes.js');
-const RQ = require('../js/model/permissionsRequired.js');
 
 const DIR = path.join(__dirname, '..', 'server', 'tests', 'parity', 'mcp-golden', 'versions');
 const text = fs.readFileSync(path.join(DIR, 'sample-notebook-version.json'), 'utf8');
@@ -68,20 +67,6 @@ test('mcp notebook version: the table kept the left-out select column hidden, it
   const row = Object.values(sl.el.entries)[0];
   assert.ok(row.data.cells[sl.config.columns[1].id], 'the cell of the hidden column is kept');
   assert.deepStrictEqual(SL.validate({ name: sl.name, type: sl.type, config: sl.config }), []);
-});
-
-test('mcp notebook version: every stored list, row and screen passes the authorizer\'s content checks', () => {
-  const doc = load();
-  const dirty = {};
-  Object.keys(doc.sideLists).forEach((id) => {
-    dirty['sidelist:' + id] = { baseRev: doc.sideLists[id].rev, newContent: SL.contentOf(doc.sideLists[id]), note: '' };
-    Object.keys(doc.sideLists[id].entries || {}).forEach((r) => { dirty['sidelist:' + id + '.entries.' + r] = { baseRev: doc.sideLists[id].entries[r].rev, newContent: L.rowContent(doc.sideLists[id].entries[r]), note: '' }; });
-  });
-  Object.keys(doc.linkedScreens).forEach((id) => { dirty['screen:' + id] = { baseRev: doc.linkedScreens[id].rev, newContent: LS.contentOf(doc.linkedScreens[id]), note: '' }; });
-  assert.ok(Object.keys(dirty).length >= 12, 'the golden notebook is not trivial');
-  const res = RQ.requiredObjects(dirty, doc, { file: FILE, actor: { id: ELI, name: 'אלי' } });
-  assert.deepStrictEqual(res.invalid, []);
-  assert.ok(Object.keys(doc.sideLists).filter((id) => doc.sideLists[id].owner).every((id) => doc.sideLists[id].owner === ELI), 'a personal list is owned by the user who wrote it');
 });
 
 test('mcp notebook version: linked screens match get_linked_screens, and the printout and "my tasks" leave out what they must', () => {

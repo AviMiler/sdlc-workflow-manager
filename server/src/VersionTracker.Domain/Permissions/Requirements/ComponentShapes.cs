@@ -1,4 +1,4 @@
-// Content shapes of the component library (port of the content-check half of js/model/permissionsRequiredComponents.js): list entries, table rows and cells, field values, component defs, blocks (field groups and tables with their fields and columns), whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
+// Content shapes of the component library (port of the content-check half of the former js/model/permissionsRequiredComponents.js): list entries, table rows and cells, field values, component defs, blocks (field groups and tables with their fields and columns), whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +8,7 @@ using static VersionTracker.Domain.Permissions.Requirements.ShapeChecks;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>Same behaviour as the content checks of js/model/permissionsRequiredComponents.js.</summary>
+    /// <summary>Same behaviour as the content checks of the former js/model/permissionsRequiredComponents.js.</summary>
     public static class ComponentShapes
     {
         private static readonly string[] EntryKeys = { "order", "hidden" };

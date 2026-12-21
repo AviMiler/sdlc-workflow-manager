@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand (with the "מצב שרת" badge in server mode), Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts (permissions: waiting registration requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / switch-user / change-folder, the last only in folder mode) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, settings, permissions) with live counts (permissions: waiting registration requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -71,8 +71,7 @@
       h('div', { class: 'menu-sep', role: 'separator' }),
       item('person', 'התפקידים שלי', ctx.editRoles),
       item('flow', 'מדריך הקמה', () => ctx.nav('setup')),
-      item('switch', 'החלף משתמש', ctx.switchUser),
-      ctx.mode === 'server' ? null : item('folder', 'החלף תיקייה', ctx.changeFolder));
+      item('switch', 'החלף משתמש', ctx.switchUser));
     listenDocument();
     return wrap;
   }
@@ -135,7 +134,7 @@
   /**
    * Renders #topbar as the side rail: brand, search trigger (Ctrl+K), navigation tabs, the systems list and the user menu at the bottom.
    * A view that is not a tab (e.g. a version form) keeps the previously highlighted tab.
-   * @param {Object} ctx app context (user, readOnly, mode, api, settings, nav, switchUser, editRoles, changeFolder) @param {string} viewName current view id
+   * @param {Object} ctx app context (user, readOnly, settings, nav, switchUser, editRoles) @param {string} viewName current view id
    * @param {Object} [params] view params; an archived version always sits under the archive tab (also when restored from the URL)
    * @returns {void}
    */
@@ -155,7 +154,6 @@
     const products = ctx.settings && ctx.settings.products ? root.VT.settings.activeProducts(ctx.settings) : [];
     root.VT.dom.mount(root.document.getElementById('topbar'),
       h('div', { class: 'rail-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
-      ctx.mode === 'server' ? h('span', { class: 'badge badge-server', title: 'שרת הנתונים: ' + ctx.api }, 'מצב שרת') : null,
       ctx.readOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null,
       h('button', { type: 'button', class: 'rail-find', 'aria-label': 'חיפוש ומעבר', 'aria-keyshortcuts': 'Control+K', onClick: () => root.VT.ui.palette.open(ctx) },
         icon('search'), h('span', { class: 'rail-find-label' }, 'חיפוש ומעבר'), h('kbd', { class: 'kbd' }, 'Ctrl K')),

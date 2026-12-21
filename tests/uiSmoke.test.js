@@ -1,4 +1,4 @@
-// UI smoke tests: loads the script list of tracker.html in a vm over a fake DOM and drives the real app (boot, register, templates, structure edit, save, settings, leave guard).
+// UI smoke tests: loads the script list of tracker.html in a vm over a fake DOM and drives the real app against the real test API (boot, register, templates, structure edit, save, settings, leave guard).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -6,17 +6,10 @@ const { findAll, textOf, fire, byText } = require('./helpers/fakeDom.js');
 
 const H = require('./helpers/uiHarness.js');
 const { boot, flush, click, typeInto, setSelect, setChecked, inputs, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText } = H;
-const { createFakeFs } = H;
-
-test('without the File System Access API the pick screen explains that Chrome is required and nothing else starts', async () => {
-  const app = await boot({ supportsPicker: false });
-  assert.strictEqual(app.$('pick-screen').hidden, false);
-  assert.match(textOf(app.$('pick-error')) || app.$('pick-error').textContent, /Chrome/);
-  assert.strictEqual(app.$('pick-error').hidden, false);
-});
+const { createDataFolder } = H;
 
 test('a corrupt settings.json stops start-up with a visible message and is never overwritten', async () => {
-  const mem = createFakeFs();
+  const mem = createDataFolder();
   mem.put('config/settings.json', '{broken');
   const app = await boot({ fakeFs: mem });
   assert.match(viewText(app), /לא ניתן להפעיל את הכלי/);

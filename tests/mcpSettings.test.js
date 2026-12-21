@@ -79,7 +79,7 @@ test('mcp settings: the page model accepts every state the tools left (rename, d
 
 test('mcp settings: the settings screen shows what the tools wrote', async () => {
   const w = W.world();
-  const mem = H.createFakeFs();
+  const mem = H.createDataFolder();
   mem.put('config/settings.json', text);
   const app = await H.bootAs('usr_boss0001', { fakeFs: mem, world: { users: w.users }, hash: '#/settings' });
   await H.flush();

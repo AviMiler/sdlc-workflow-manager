@@ -1,4 +1,4 @@
-// The authorizer contract (port of the Authorizer typedef in js/core/storage.js): check runs after the fresh read and before the merge (save) or before any whole-file write; finalize runs on the merged document before it is written.
+// The authorizer contract (port of the Authorizer typedef in the former js/core/storage.js): check runs after the fresh read and before the merge (save) or before any whole-file write; finalize runs on the merged document before it is written.
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using VersionTracker.Application.Storage;

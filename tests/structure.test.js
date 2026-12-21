@@ -6,8 +6,7 @@ const ST = require('../js/model/structure.js');
 const T = require('../js/model/templates.js');
 const S = require('../js/core/session.js');
 const P = require('../js/core/paths.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { newWorld } = require('./helpers/otherClient.js');
 const { DANA, YOSI, T0, T2, makeVersionDoc } = require('./helpers/fixtures.js');
 
 const open = (doc) => S.createSession(doc, { actor: YOSI, now: () => T2 });
@@ -141,8 +140,7 @@ test('validateItemDef requires a label (except display-only types) and reports c
 });
 
 test('a template edited with these operations saves: new stage and field land on disk, template rev goes up', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await newWorld(YOSI);
   fs.put('templates/tpl_test0001.json', JSON.stringify(makeTemplate()));
   const s = open(fs.peek('templates/tpl_test0001.json'));
   const stg = ST.addStage(s, { title: 'חדש' }, YOSI, T2);
@@ -190,8 +188,7 @@ test('moveFieldToStage clamps the index to the end, reports false for a no-op, a
 });
 
 test('a field added in this session and then moved to another stage is saved into the target stage', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await newWorld(YOSI);
   fs.put('templates/tpl_test0001.json', JSON.stringify(makeTemplate()));
   const s = open(fs.peek('templates/tpl_test0001.json'));
   const id = ST.addField(s, 'stg_aaaaaaaa', 'task', { label: 'חדש' }, YOSI, T2);
@@ -268,8 +265,7 @@ test('duplicateStage of a stage whose fields carry an old def.stageId keeps the 
 });
 
 test('duplicateStage in a version copies no values and the copy saves as new stage and items', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await newWorld(YOSI);
   const doc = makeVersionDoc();
   doc.stages[1].items[1].value = E.applyChange(doc.stages[1].items[1].value, { data: { x: 1 }, na: null, dueDate: null }, DANA, T0);
   fs.put('versions/v.json', JSON.stringify(doc));

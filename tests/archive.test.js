@@ -1,11 +1,11 @@
-// Tests for js/model/archive.js: eligibility by meta.status.at, idempotent move to archive/<YYYY>/, restore, listing.
+// Tests for js/model/archive.js: eligibility by meta.status.at, idempotent move to archive/<YYYY>/, restore, listing; the moves run through the real API over a scratch data folder.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const A = require('../js/model/archive.js');
 const E = require('../js/core/elements.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { createDataFolder, bootstrapConfig } = require('./helpers/dataFolder.js');
+const { otherClient } = require('./helpers/otherClient.js');
 const { DANA, YOSI, T0, makeVersionDoc } = require('./helpers/fixtures.js');
 
 const NOW = '2026-12-31T12:00:00.000Z';
@@ -16,10 +16,13 @@ function docWithStatus(status, at) {
   d.meta.status = E.applyChange(d.meta.status, { value: status }, DANA, at, '');
   return d;
 }
-function setup(doc, file) {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
-  fs.put('versions/' + (file || 'a.json'), JSON.stringify(doc));
+/** A fresh data folder (config as the server creates it) and a store acting as DANA; `doc` is written as versions/<file> when given. */
+async function setup(doc, file) {
+  const fs = createDataFolder();
+  bootstrapConfig(fs);
+  await otherClient(fs, YOSI); // restores act as YOSI
+  const store = await otherClient(fs, DANA);
+  if (doc) fs.put('versions/' + (file || 'a.json'), JSON.stringify(doc));
   return { fs, store };
 }
 const opts = { now: NOW, days: 30 };
@@ -52,7 +55,7 @@ test('archivePathFor puts the file under archive/<local year of the status chang
 
 test('archiveVersion copies, verifies, then removes from versions/', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   const r = await A.archiveVersion(store, 'a.json', opts);
   assert.strictEqual(r.status, 'archived');
   const year = new Date(daysAgo(40)).getFullYear();
@@ -62,7 +65,7 @@ test('archiveVersion copies, verifies, then removes from versions/', async () =>
 });
 
 test('archiveVersion leaves a non-eligible version alone', async () => {
-  const { fs, store } = setup(docWithStatus('released', daysAgo(5)));
+  const { fs, store } = await setup(docWithStatus('released', daysAgo(5)));
   const r = await A.archiveVersion(store, 'a.json', opts);
   assert.strictEqual(r.status, 'not-eligible');
   assert.strictEqual(fs.files.has('versions/a.json'), true);
@@ -70,14 +73,14 @@ test('archiveVersion leaves a non-eligible version alone', async () => {
 });
 
 test('archiveVersion is idempotent: a second run finds the file gone', async () => {
-  const { store } = setup(docWithStatus('released', daysAgo(40)));
+  const { store } = await setup(docWithStatus('released', daysAgo(40)));
   await A.archiveVersion(store, 'a.json', opts);
   assert.strictEqual((await A.archiveVersion(store, 'a.json', opts)).status, 'gone');
 });
 
 test('two clients archiving the same file at once both finish cleanly and one archive copy exists', async () => {
   const doc = docWithStatus('cancelled', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   const results = await Promise.all([A.archiveVersion(store, 'a.json', opts), A.archiveVersion(store, 'a.json', opts)]);
   results.forEach((r) => assert.ok(['archived', 'gone'].includes(r.status), r.status));
   const archived = Array.from(fs.files.keys()).filter((k) => k.startsWith('archive/'));
@@ -88,7 +91,7 @@ test('two clients archiving the same file at once both finish cleanly and one ar
 
 test('an archive copy left by an interrupted run is accepted and the source is then removed', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   const path = A.archivePathFor('a.json', doc);
   fs.put(path, JSON.stringify(doc));
   const writes = fs.writeCount;
@@ -98,26 +101,16 @@ test('an archive copy left by an interrupted run is accepted and the source is t
   assert.strictEqual(fs.files.has('versions/a.json'), false);
 });
 
-test('if the archive copy cannot be verified the source stays where it is', async () => {
-  const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
-  fs.hooks.afterWrite = async (p) => { if (p.startsWith('archive/')) fs.put(p, '{"schemaVersion":1,"truncated":'); };
-  const r = await A.archiveVersion(store, 'a.json', opts);
-  assert.strictEqual(r.status, 'error');
-  assert.ok(r.error);
-  assert.strictEqual(fs.files.has('versions/a.json'), true);
-});
-
 test('a source removed by someone else during the move is treated as success (NotFound ignored)', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   fs.hooks.beforeRead = async (p) => { if (p.startsWith('archive/')) fs.files.delete('versions/a.json'); };
   const r = await A.archiveVersion(store, 'a.json', opts);
   assert.strictEqual(r.status, 'archived');
 });
 
 test('corrupt or newer-schema files are never moved', async () => {
-  const { fs, store } = setup(docWithStatus('released', daysAgo(40)));
+  const { fs, store } = await setup(docWithStatus('released', daysAgo(40)));
   fs.put('versions/bad.json', '{"schemaVersion":1,');
   fs.put('versions/new.json', JSON.stringify(Object.assign(docWithStatus('released', daysAgo(40)), { schemaVersion: 4 })));
   assert.strictEqual((await A.archiveVersion(store, 'bad.json', opts)).status, 'corrupt');
@@ -127,8 +120,7 @@ test('corrupt or newer-schema files are never moved', async () => {
 });
 
 test('sweep archives every eligible loaded version and reports the rest', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await setup();
   fs.put('versions/old1.json', JSON.stringify(docWithStatus('released', daysAgo(50))));
   fs.put('versions/old2.json', JSON.stringify(docWithStatus('cancelled', daysAgo(60))));
   fs.put('versions/fresh.json', JSON.stringify(docWithStatus('released', daysAgo(3))));
@@ -142,8 +134,7 @@ test('sweep archives every eligible loaded version and reports the rest', async 
 });
 
 test('listArchive reads every year folder', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await setup();
   fs.put('archive/2025/a.json', JSON.stringify(makeVersionDoc()));
   fs.put('archive/2026/b.json', JSON.stringify(makeVersionDoc()));
   fs.put('archive/2026/bad.json', '{x');
@@ -155,8 +146,7 @@ test('listArchive reads every year folder', async () => {
 
 test('restore of a version that would be re-archived at once asks for a new status first', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await setup();
   fs.put('archive/2026/a.json', JSON.stringify(doc));
   const r = await A.restoreVersion(store, 'archive/2026/a.json', { now: NOW, days: 30, actor: YOSI });
   assert.strictEqual(r.status, 'needs-status');
@@ -166,8 +156,7 @@ test('restore of a version that would be re-archived at once asks for a new stat
 
 test('restore with a new status moves the file back, records the status change, and removes the archive copy', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await setup();
   fs.put('archive/2026/a.json', JSON.stringify(doc));
   const r = await A.restoreVersion(store, 'archive/2026/a.json', { now: NOW, days: 30, actor: YOSI, status: 'on_hold' });
   assert.strictEqual(r.status, 'restored');
@@ -183,24 +172,23 @@ test('restore with a new status moves the file back, records the status change, 
 
 test('restore of an archived version that is not eligible needs no status and does not overwrite a different live file', async () => {
   const doc = docWithStatus('released', daysAgo(5));
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await setup();
   fs.put('archive/2026/a.json', JSON.stringify(doc));
   fs.put('versions/a.json', JSON.stringify(Object.assign(makeVersionDoc(), { id: 'ver_other000' })));
   assert.strictEqual((await A.restoreVersion(store, 'archive/2026/a.json', { now: NOW, days: 30, actor: YOSI })).status, 'exists');
-  await fs.remove('versions/a.json');
+  fs.files.delete('versions/a.json');
   assert.strictEqual((await A.restoreVersion(store, 'archive/2026/a.json', { now: NOW, days: 30, actor: YOSI })).status, 'restored');
   assert.strictEqual(fs.peek('versions/a.json').meta.status.rev, doc.meta.status.rev);
 });
 
 test('restore of a missing archive file reports missing', async () => {
-  const store = createStorage(createFakeFs());
+  const { store } = await setup();
   assert.strictEqual((await A.restoreVersion(store, 'archive/2026/none.json', { now: NOW, days: 30, actor: YOSI })).status, 'missing');
 });
 
 test('archiveVersion aborts and keeps the source when it changed after the copy was verified', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   const edited = JSON.parse(JSON.stringify(doc));
   edited.meta.notes = E.applyChange(edited.meta.notes, { value: 'edited meanwhile' }, YOSI, NOW, '');
   let swapped = false;
@@ -212,7 +200,7 @@ test('archiveVersion aborts and keeps the source when it changed after the copy 
 
 test('archiveVersion re-reads the source right before removing it, so an unchanged source is still archived', async () => {
   const doc = docWithStatus('released', daysAgo(40));
-  const { fs, store } = setup(doc);
+  const { fs, store } = await setup(doc);
   let sourceReads = 0;
   fs.hooks.beforeRead = async (p) => { if (p === 'versions/a.json') sourceReads++; };
   const r = await A.archiveVersion(store, 'a.json', opts);

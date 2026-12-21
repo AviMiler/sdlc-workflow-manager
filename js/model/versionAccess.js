@@ -1,4 +1,4 @@
-// Version access rules (pure): system owners, version managers, and the access tiers (manager, owner, holders, perform, slot, member-or-manager) asked by both the authorizer and the UI.
+// Version access rules (pure): system owners, version managers, and the access tiers (manager, owner, holders, perform, slot, member-or-manager) asked by the UI to hide what the server's authorizer (its C# port of these rules) would refuse.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -7,7 +7,7 @@
   const PERM = isNode ? require('./permissions.js') : root.VT.permissions;
 
   /**
-   * What the rules need to know (the same shape the authorizer builds and the UI builds from ctx).
+   * What the rules need to know (the UI builds it from ctx).
    * @typedef {{perms:Object|null, enforcement?:'on'|'off'|'locked', settings?:Object|null, usersDoc?:Object|null}} AccessCtx
    * @typedef {{productId?:string, versionId?:string, memberIds?:string[], managerIds?:string[]}} VersionScope see PERM.scopeOfVersion
    * @typedef {{tier:'manager', scope:VersionScope} | {tier:'owner', productId:string} | {tier:'holders', userIds:string[], positions:string[]}

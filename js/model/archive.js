@@ -27,7 +27,7 @@
    * Moves one version file to the archive: write copy (or accept an identical existing one), verify by re-reading, then remove
    * the original. Safe to run concurrently from several clients: a missing original (NotFound) means someone else finished.
    * If a different archive copy already exists, the live file overwrites it; a corrupt archive copy is never overwritten.
-   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number, actor?:{id:string,name:string}, snapshotFor?:(doc:Object)=>Object|null}} opts actor is passed to the store's authorizer (archive moves are exempt, so it may be omitted);
+   * @param {Object} store storage API @param {string} file name inside versions/ @param {{now:string, days:number, actor?:{id:string,name:string}, snapshotFor?:(doc:Object)=>Object|null}} opts actor is passed to the server's authorizer (archive moves are exempt, so it may be omitted);
    *   snapshotFor: the component library snapshot the archive copy keeps as `componentSnapshot` (null = none). Copies are compared without it: an existing copy that differs only there is accepted as is.
    * Right before removing, the source is read again; if it no longer equals what was copied (someone saved meanwhile) nothing is removed and
    * the result is 'changed' (the archive copy stays; the next sweep re-archives or overwrites it).

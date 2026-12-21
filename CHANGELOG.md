@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2026-12-21: Folder mode removed (owner-approved; SPEC §2, §5.14): the page works only through the C# server (`start-local.ps1 -DataFolder`); deleted the File System Access store, the folder picker and "החלף תיקייה", the "מצב שרת" badge, and the JS authorizer (`authorize.js`, `permissionsRequired*.js`); new `js/model/permissionsFile.js`; opening without the server shows "הכלי עובד דרך השרת בלבד". Node UI tests run against the real C# API (`tests/helpers/apiServer.js`, `dataFolder.js`, `serverFetch.js`, `otherClient.js`); perm/storage/config parity fixtures frozen.
 - 2026-12-20: Documentation only: the owner closed the last open check (several real browsers/machines on M:) as fine; not re-tested in server mode.
 - 2026-12-20: Documentation only: the owner confirmed real printing looks fine. Remaining unchecked: several real browsers/machines on M:.
 - 2026-12-20: Documentation only: browser checks in server mode with enforcement on: join request rejection with reason and resubmission works; team notebook overlays at 1280px and docks at 1600px (threshold 1500px); print layout checked through Chrome's print engine on an almost empty version. Not checked: physical printer, several real browsers/machines on M:. No code changed.

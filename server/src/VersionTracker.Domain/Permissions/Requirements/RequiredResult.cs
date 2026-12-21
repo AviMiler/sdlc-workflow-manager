@@ -1,4 +1,4 @@
-// What a write needs (the RequiredResult of js/model/permissionsRequired.js): requirements (ANDed) of alternatives (ORed) that are catalog objects in a scope or access tiers, exempt and invalid paths.
+// What a write needs (the RequiredResult of the former js/model/permissionsRequired.js): requirements (ANDed) of alternatives (ORed) that are catalog objects in a scope or access tiers, exempt and invalid paths.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;

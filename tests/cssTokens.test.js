@@ -142,7 +142,6 @@ test('the page does not scroll: body is one screen tall with overflow hidden and
   assert.match(shell, /:root\s*\{\s*--sheet-h:\s*calc\(100vh - 2 \* var\(--sheet-gap\)\)/);
   assert.match(shell, /@supports \(height: 100dvh\)\s*\{\s*:root\s*\{\s*--sheet-h:\s*calc\(100dvh - 2 \* var\(--sheet-gap\)\)/);
   assert.match(shell, /body:has\(#topbar:empty\) \.sheet-host\s*\{[^}]*height:\s*100vh;\s*height:\s*100dvh/, 'sign-in screen: full-height sheet, no chrome');
-  assert.match(rule(shell, '.pick-screen'), /height:\s*100vh;\s*height:\s*100dvh;\s*overflow-y:\s*auto/, 'the folder screen scrolls inside itself');
 });
 
 test('narrow screens: body is a flex column, the rail keeps its size and the sheet takes the rest (flex:1) and scrolls itself', () => {

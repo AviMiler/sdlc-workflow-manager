@@ -1,4 +1,4 @@
-// Tests for the per-template risk rule (SPEC §6, DATA_MODEL §5): the template model (riskRuleOf, riskRuleIndex, clone), the `riskRule` path through session and merge, the conflict label, and the real storage authorizer (template.edit, forbidden-content).
+// Tests for the per-template risk rule (SPEC §6, DATA_MODEL §5): the template model (riskRuleOf, riskRuleIndex, clone), the `riskRule` path through session and merge, the conflict label, and the real server's authorizer through the API (template.edit, forbidden-content).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -10,9 +10,8 @@ const S = require('../js/core/session.js');
 const M = require('../js/core/merge.js');
 const E = require('../js/core/elements.js');
 const FMT = require('../js/ui/format.js');
-const AUTH = require('../js/model/authorize.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { createDataFolder } = require('./helpers/dataFolder.js');
+const { createServerStore } = require('./helpers/serverFetch.js');
 const { el, makePerms, makeUsers, DANA, T0 } = require('./helpers/permFixtures.js');
 
 const NOW = '2026-12-17T10:00:00.000Z';
@@ -114,15 +113,15 @@ test('session + merge: a rule set on a template without one becomes a new elemen
   assert.deepStrictEqual(clash.conflicts.map((c) => c.path), ['riskRule']);
 });
 
-// ---------- storage authorizer (enforcement on) ----------
+// ---------- the server's authorizer (enforcement on), through the API ----------
 
 const EDITOR = { id: 'usr_editor01', name: 'עורך תבניות' }; // template.edit
 const PRODUCTS = { id: 'usr_prod0001', name: 'מנהל מערכות' }; // products.manage only
 const CREATOR = { id: 'usr_creat001', name: 'יוצר' }; // template.create
 const FILE = 'templates/tpl_rule0001.json';
 
-function world() {
-  const fs = createFakeFs();
+async function world() {
+  const fs = createDataFolder();
   fs.put('config/permissions.json', JSON.stringify(makePerms({
     roles: { tpl: ['template.view', 'template.edit'], prod: ['products.manage'], create: ['template.create'] },
     positionRoles: { tplpos: ['tpl'], prodpos: ['prod'], createpos: ['create'] }
@@ -130,7 +129,7 @@ function world() {
   fs.put('config/users.json', JSON.stringify(makeUsers({ [EDITOR.id]: { positions: ['tplpos'] }, [PRODUCTS.id]: { positions: ['prodpos'] }, [CREATOR.id]: { positions: ['createpos'] } })));
   fs.put('config/settings.json', JSON.stringify({ schemaVersion: 2, products: el({ list: [] }), positions: el({ list: [] }), roles: el({ list: [] }), archiveAfterDays: 30, refreshSeconds: 30 }));
   fs.put(FILE, JSON.stringify(tpl()));
-  return { fs, store: createStorage(fs, { now: () => NOW, authorizer: AUTH.createAuthorizer() }) };
+  return { fs, store: await createServerStore(fs) }; // each call acts as the actor it names
 }
 const disk = (w, p) => JSON.parse(w.fs.files.get(p).text);
 const saveRule = (w, who, content) => {
@@ -141,7 +140,7 @@ const saveRule = (w, who, content) => {
 };
 
 test('storage: saving the template risk rule needs template.edit; products.manage alone is forbidden; an invalid rule is forbidden even with template.edit', async () => {
-  const w = world();
+  const w = await world();
   assert.strictEqual((await saveRule(w, PRODUCTS, RULE)).status, 'forbidden', 'products.manage does not govern the rule any more');
   for (const bad of [{ blocked: true, soonRules: [{ stage: 'last', days: 61 }] }, { blocked: 'no', soonRules: [{ stage: 'last', days: 7 }] }, { blocked: true, soon: true }, { blocked: true, soon: true, soonDays: 7, extra: 1 }]) {
     assert.strictEqual((await saveRule(w, EDITOR, bad)).status, 'forbidden', JSON.stringify(bad));
@@ -154,7 +153,7 @@ test('storage: saving the template risk rule needs template.edit; products.manag
 });
 
 test('storage: creating a template file with a valid rule needs template.create; with an invalid rule it is refused', async () => {
-  const w = world();
+  const w = await world();
   const doc = (rule) => Object.assign(tpl(rule), { id: 'tpl_new00001' });
   assert.strictEqual((await w.store.createDocument('templates/tpl_new00001.json', doc({ blocked: true }), { actor: CREATOR })).status, 'forbidden');
   assert.strictEqual(w.fs.files.has('templates/tpl_new00001.json'), false);

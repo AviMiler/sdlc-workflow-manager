@@ -73,14 +73,14 @@ test('dashboard: a version created later shows up under "all" for everybody', as
 
 test('dashboard: unreadable files are warned about to everyone (there is no hidden part of the list any more)', async () => {
   const w = W.world();
-  const mk = async (id) => { const app = await bootAs(id, { world: w, fakeFs: H.createFakeFs() }); app.mem.put('versions/broken.json', '{oops'); app.VT.ui.app.ctx.now = () => W.NOW; await open(app, 'שחרורים'); return app; };
+  const mk = async (id) => { const app = await bootAs(id, { world: w, fakeFs: H.createDataFolder() }); app.mem.put('versions/broken.json', '{oops'); app.VT.ui.app.ctx.now = () => W.NOW; await open(app, 'שחרורים'); return app; };
   for (const id of ['usr_sys00001', 'usr_boss0001']) assert.ok(textOf((await mk(id)).$('view')).indexOf('broken.json') !== -1, id);
 });
 
 test('dashboard CSV: export is open to everyone and covers every shown version, even for a user who holds no object at all', async () => {
   const w = W.world();
   const exportAs = async (id) => {
-    const app = await bootAs(id, { world: w, fakeFs: H.createFakeFs() });
+    const app = await bootAs(id, { world: w, fakeFs: H.createDataFolder() });
     app.VT.ui.app.ctx.now = () => W.NOW;
     await open(app, 'שחרורים');
     await showAll(app);

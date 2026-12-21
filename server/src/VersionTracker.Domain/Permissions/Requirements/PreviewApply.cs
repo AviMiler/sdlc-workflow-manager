@@ -1,4 +1,4 @@
-// The document as a save would leave it (port of previewApply in js/model/permissionsRequired.js): the dirty edits applied on a copy of the fresh document, without conflict handling, for the release-gate check and the positions a team change may name.
+// The document as a save would leave it (port of previewApply in the former js/model/permissionsRequired.js): the dirty edits applied on a copy of the fresh document, without conflict handling, for the release-gate check and the positions a team change may name.
 using System;
 using System.Collections.Generic;
 using System.Linq;

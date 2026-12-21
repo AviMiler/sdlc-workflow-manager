@@ -22,19 +22,6 @@
 <body>
   <aside id="topbar" class="rail" aria-label="סרגל צד"></aside>
 
-  <section id="pick-screen" class="pick-screen" hidden>
-    <div class="pick-card">
-      <h1><span class="app-logo" aria-hidden="true"></span>מעקב גירסאות</h1>
-      <p>כדי להתחיל, בחרו את תיקיית הכלי בכונן <strong>M:</strong>.</p>
-      <p>יש לבחור את <strong>תת־התיקייה של הכלי</strong> (למשל <code>M:\VersionTracker</code>) ולא את שורש הכונן.
-         כל הנתונים נשמרים כקבצי JSON בתיקייה זו.</p>
-      <p class="muted">בפעמים הבאות יידרש רק אישור בלחיצה.</p>
-      <button id="pick-btn" type="button" class="btn btn-primary">בחירת תיקייה</button>
-      <button id="restore-btn" type="button" class="btn" hidden>המשך עם התיקייה האחרונה</button>
-      <p id="pick-error" class="form-error" role="alert" hidden></p>
-    </div>
-  </section>
-
   <main class="sheet-host">
     <div id="banner-root"></div>
     <div id="view"></div>
@@ -51,7 +38,6 @@
   <script src="js/core/merge.js"></script>
   <script src="js/core/session.js"></script>
   <script src="js/core/schema.js"></script>
-  <script src="js/core/storage.js"></script>
   <script src="js/model/listTypes.js"></script>
   <script src="js/model/fieldTypes.js"></script>
   <script src="js/model/compute.js"></script>
@@ -81,14 +67,9 @@
   <script src="js/model/managerGrants.js"></script>
   <script src="js/model/permissions.js"></script>
   <script src="js/model/versionAccess.js"></script>
-  <script src="js/model/permissionsRequiredSideLists.js"></script>
-  <script src="js/model/permissionsRequiredComponents.js"></script>
-  <script src="js/model/permissionsRequiredAccess.js"></script>
-  <script src="js/model/permissionsRequired.js"></script>
   <script src="js/model/permissionsAdmin.js"></script>
-  <script src="js/model/authorize.js"></script>
+  <script src="js/model/permissionsFile.js"></script>
   <script src="js/ui/theme.js"></script>
-  <script src="js/ui/fs-access.js"></script>
   <script src="js/ui/dom.js"></script>
   <script src="js/ui/format.js"></script>
   <script src="js/ui/toast.js"></script>
@@ -120,7 +101,6 @@
   <script src="js/ui/settings.js"></script>
   <script src="js/ui/identity.js"></script>
   <script src="js/ui/topbar.js"></script>
-  <script src="js/ui/folderGate.js"></script>
   <script src="js/ui/httpStore.js"></script>
   <script src="js/ui/serverMode.js"></script>
   <script src="js/ui/dashboardFilters.js"></script>

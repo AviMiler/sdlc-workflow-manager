@@ -1,4 +1,4 @@
-// App bootstrap and view router: mode (folder, or server when the page's web host names an API that answers) -> store (folder: fs/storage with the permission authorizer; server: httpStore) -> config -> identity -> permissions access -> side rail; owns the shared context given to every view.
+// App bootstrap and view router: the data server (named by the page's web host; without it only an explanation screen) -> store (httpStore over the server's API, which enforces the permissions) -> config -> identity -> permissions access -> side rail; owns the shared context given to every view.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -10,9 +10,7 @@
   /**
    * App context passed to every view renderer (and to wave 2b / 3 code).
    * @typedef {Object} AppContext
-   * @property {Object|null} store storage API over the tool folder (folder mode) or over the server's API (server mode, VT.ui.httpStore); same interface
-   * @property {'folder'|'server'} mode how the data is reached; server mode has no folder picker and no "change folder"
-   * @property {string|null} api the API address in server mode, else null
+   * @property {Object|null} store storage API over the server's API (VT.ui.httpStore)
    * @property {Object|null} settings settings document (last saved state)
    * @property {Object|null} usersDoc users document (contains national ids: never copy it into version data or the DOM unmasked)
    * @property {{id:string,name:string,roles:string[]}|null} user signed-in user
@@ -26,11 +24,11 @@
    * @property {Object|null} perms permissions document (config/permissions.json), null when missing or unusable
    * @property {'ok'|'missing'|'corrupt'|'unreadable'|'newer'} permsState how reading the permissions file went (missing = permissions not set up, everything allowed)
    * @property {Object} access read-side permission helper for the signed-in user (VT.permissions.createAccess): enforcement, user, objects, can(object, scope), canAnywhere(object), isManager(doc), isOwner(productId), ownsAny(), isMember(doc), canPerform/canActForSlot/canManageTeam, mine(list).
-   *   The real enforcement is the authorizer inside ctx.store; this only lets screens hide or disable what would be refused.
+   *   The real enforcement is the server's authorizer behind ctx.store; this only lets screens hide or disable what would be refused.
    * @property {()=>Promise<void>} reloadAccess re-read the permissions file and rebuild ctx.access
    */
   const ctx = {
-    fs: null, store: null, mode: 'folder', api: null, settings: null, usersDoc: null, user: null, readOnly: false, perms: null, permsState: 'missing', access: null,
+    store: null, settings: null, usersDoc: null, user: null, readOnly: false, perms: null, permsState: 'missing', access: null,
     now: () => new Date().toISOString(),
     toast,
     trackSession: router.trackSession,
@@ -46,7 +44,7 @@
   buildAccess();
 
   ctx.reloadAccess = async function reloadAccess() {
-    const r = await VT.authorize.loadPermissions(ctx.store);
+    const r = await VT.permissionsFile.loadPermissions(ctx.store);
     ctx.perms = r.doc;
     ctx.permsState = r.state;
     buildAccess();
@@ -243,20 +241,12 @@
     await ctx.nav('dashboard');
     afterFirstOpen();
   };
-  ctx.changeFolder = async () => {
-    if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת תיקייה.'); return; }
-    await VT.fsAccess.forgetHandle();
-    root.location.reload();
-  };
-
-  /** Config files unusable: folder mode offers another folder, server mode a reload (the folder is the server's). */
+  /** Config files unusable: a reload (the data folder is the server's). */
   function showFatal(messages) {
     VT.ui.topbar.clear();
     VT.dom.mount($('view'), h('div', { class: 'banner banner-error', role: 'alert' },
       h('p', null, 'לא ניתן להפעיל את הכלי: קובצי הגדרות פגומים או לא קריאים. הקבצים לא נדרסו.'), messages.map((m) => h('div', { class: 'ltr' }, m))),
-      ctx.mode === 'server'
-        ? h('button', { type: 'button', class: 'btn', onClick: () => root.location.reload() }, 'טעינה מחדש')
-        : h('button', { type: 'button', class: 'btn', onClick: () => ctx.changeFolder().catch((e) => toast.reportError('החלפת תיקייה', e)) }, 'בחירת תיקייה אחרת'));
+      h('button', { type: 'button', class: 'btn', onClick: () => root.location.reload() }, 'טעינה מחדש'));
   }
 
   function showReadOnlyBanner() {
@@ -265,19 +255,8 @@
       : null);
   }
 
-  /** Folder mode: creates folders/config (a clean folder gets no templates and no roles) and the store over the folder. */
-  async function openFolder(handle) {
-    ctx.fs = VT.fsAccess.createFs(handle);
-    await VT.config.ensureFolders(ctx.fs);
-    ctx.store = VT.storage.createStorage(ctx.fs, { authorizer: VT.authorize.createAuthorizer() });
-    const ensured = await VT.config.ensureConfig(ctx.store, ctx.now());
-    ensured.errors.forEach((m) => toast.show('error', 'יצירת קובץ הגדרות נכשלה: ' + m));
-  }
-
-  /** Server mode: the store over the API (the server created folders and config at its start-up and enforces the permissions). @param {string} api */
+  /** The store over the API (the server created folders and config at its start-up and enforces the permissions). @param {string} api */
   function openServer(api) {
-    ctx.mode = 'server';
-    ctx.api = api;
     ctx.store = VT.ui.httpStore.createHttpStore({ api, fetch: (url, init) => root.fetch(url, init), userId: () => (ctx.user ? ctx.user.id : null) });
   }
 
@@ -300,13 +279,13 @@
   /** Full start-up sequence. @returns {Promise<void>} */
   async function start() {
     const found = await VT.ui.serverMode.detect(root);
-    if (found.mode === 'unavailable') {
+    if (found.mode !== 'server') {
       VT.ui.topbar.clear();
-      VT.ui.serverMode.renderUnavailable($('view'), found, () => root.location.reload());
+      if (found.mode === 'unavailable') VT.ui.serverMode.renderUnavailable($('view'), found, () => root.location.reload());
+      else VT.ui.serverMode.renderNoServer($('view'));
       return;
     }
-    if (found.mode === 'server') openServer(found.api);
-    else await openFolder(await VT.ui.folderGate.acquire());
+    openServer(found.api);
     if (!(await loadStartConfig())) return;
     ctx.user = await VT.ui.identity.ensureUser(ctx, $('view'));
     await ctx.reloadAccess();
