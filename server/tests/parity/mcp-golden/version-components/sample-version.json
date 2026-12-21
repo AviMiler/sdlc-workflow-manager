@@ -1624,7 +1624,8 @@
               "value": {
                 "data": {
                   "text": "build 17"
-                }
+                },
+                "kind": "text"
               },
               "by": {
                 "id": "usr_eli00001",
@@ -1636,7 +1637,8 @@
           ],
           "data": {
             "text": "build 18"
-          }
+          },
+          "kind": "text"
         },
         "fld_d9s7j8il": {
           "rev": 1,
@@ -1649,7 +1651,8 @@
           "history": [],
           "data": {
             "selected": "opt_urcepgwo"
-          }
+          },
+          "kind": "select"
         },
         "fld_x0kso00i": {
           "rev": 1,
@@ -1662,7 +1665,8 @@
           "history": [],
           "data": {
             "number": 4
-          }
+          },
+          "kind": "number"
         },
         "fld_al6ndycc": {
           "rev": 1,
@@ -1675,7 +1679,8 @@
           "history": [],
           "data": {
             "done": true
-          }
+          },
+          "kind": "checkbox"
         },
         "fld_3m58qvf1": {
           "rev": 1,
@@ -1689,7 +1694,8 @@
           "data": {
             "url": "https://wiki.example/deploy",
             "label": "נוהל פריסה"
-          }
+          },
+          "kind": "link"
         }
       },
       "records": {
@@ -1716,6 +1722,13 @@
                   },
                   "col_p4wrpriz": "usr_dana0001"
                 },
+                "kinds": {
+                  "col_9rhov306": "text",
+                  "col_zd9zmyie": "number",
+                  "col_xf3x39v1": "select",
+                  "col_mz9clfe7": "link",
+                  "col_p4wrpriz": "person"
+                },
                 "order": 10,
                 "hidden": false
               },
@@ -1738,6 +1751,13 @@
             },
             "col_p4wrpriz": "usr_dana0001"
           },
+          "kinds": {
+            "col_9rhov306": "text",
+            "col_zd9zmyie": "number",
+            "col_xf3x39v1": "select",
+            "col_mz9clfe7": "link",
+            "col_p4wrpriz": "person"
+          },
           "order": 10,
           "hidden": false
         },
@@ -1757,6 +1777,9 @@
                 "cells": {
                   "col_9rhov306": "גיבוי"
                 },
+                "kinds": {
+                  "col_9rhov306": "text"
+                },
                 "order": 20,
                 "hidden": false
               },
@@ -1771,6 +1794,9 @@
           "blockId": "blk_57it7tol",
           "cells": {
             "col_9rhov306": "גיבוי"
+          },
+          "kinds": {
+            "col_9rhov306": "text"
           },
           "order": 20,
           "hidden": true
@@ -1787,6 +1813,9 @@
           "blockId": "blk_57it7tol",
           "cells": {
             "col_9rhov306": "פריסה לייצור"
+          },
+          "kinds": {
+            "col_9rhov306": "text"
           },
           "order": 30,
           "hidden": false
@@ -1805,7 +1834,32 @@
             "col_2s21kvx9": "כניסה למערכת",
             "col_x4a3zif5": true
           },
+          "kinds": {
+            "col_2s21kvx9": "text",
+            "col_x4a3zif5": "bool"
+          },
           "order": 10,
+          "hidden": false
+        },
+        "rec_0x62qbgj": {
+          "rev": 1,
+          "by": {
+            "id": "usr_eli00001",
+            "name": "אלי"
+          },
+          "at": "2026-12-20T09:00:00.000Z",
+          "note": "",
+          "history": [],
+          "blockId": "blk_57it7tol",
+          "cells": {
+            "col_9rhov306": "בדיקת עשן",
+            "col_zd9zmyie": "שלוש"
+          },
+          "kinds": {
+            "col_9rhov306": "text",
+            "col_zd9zmyie": "text"
+          },
+          "order": 40,
           "hidden": false
         }
       }

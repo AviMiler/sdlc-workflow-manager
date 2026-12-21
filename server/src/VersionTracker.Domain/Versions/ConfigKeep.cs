@@ -1,4 +1,4 @@
-// What the builder's config editor never lets a version lose (port of the isSaved rules of js/ui/configEditors.js, which have no model function in JS): an option, checklist entry or table column that is saved in the file is hidden, never deleted, when it is removed (values point at its id), and a saved column keeps its kind.
+// What the builder's config editor never lets a version lose (port of the isSaved rules of js/ui/configEditors.js, which have no model function in JS): an option, checklist entry or table column that is saved in the file is hidden, never deleted, when it is removed (values point at its id), and a saved column keeps its kind (a component table may change it: allowKindChange).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
@@ -19,9 +19,9 @@ namespace VersionTracker.Domain.Versions
 
         /// <summary>
         /// Compares the saved config of a field with the cleaned config an edit produced: every saved entry (by id) missing from the new list is put back as saved with hidden:true at its old position (clamped);
-        /// a saved column whose kind changed is a problem (the editor disables the kind of a saved column). The new config is not changed in place.
+        /// a saved column whose kind changed is a problem (the editor disables the kind of a saved column), unless allowKindChange (a component table): then a column that is no longer a select keeps the saved options as they were. The new config is not changed in place.
         /// </summary>
-        public static ConfigKeepResult Apply(string type, JsValue? saved, JsObject cleaned)
+        public static ConfigKeepResult Apply(string type, JsValue? saved, JsObject cleaned, bool allowKindChange = false)
         {
             var config = (JsObject)Js.DeepClone(cleaned)!;
             var kept = new List<KeptEntry>();
@@ -31,7 +31,7 @@ namespace VersionTracker.Domain.Versions
             foreach (ConfigControl control in ft.Controls)
             {
                 if (ListKinds.Contains(control.Kind)) KeepList(control.Key, savedConfig, config, control.Key, kept);
-                else if (control.Kind == "columns") KeepColumns(savedConfig, config, kept, problems);
+                else if (control.Kind == "columns") KeepColumns(savedConfig, config, kept, problems, allowKindChange);
             }
             return new ConfigKeepResult(config, kept, problems);
         }
@@ -61,7 +61,7 @@ namespace VersionTracker.Domain.Versions
             newHolder.Set(key, new JsArray(list));
         }
 
-        private static void KeepColumns(JsValue savedConfig, JsObject config, List<KeptEntry> kept, List<string> problems)
+        private static void KeepColumns(JsValue savedConfig, JsObject config, List<KeptEntry> kept, List<string> problems, bool allowKindChange)
         {
             KeepList("columns", savedConfig, config, "columns", kept);
             List<JsValue> newColumns = Items(config.Get("columns"));
@@ -71,7 +71,16 @@ namespace VersionTracker.Domain.Versions
                 JsValue? now = id is null ? null : newColumns.FirstOrDefault(c => IdOf(c) == id);
                 if (now is not JsObject column) continue;
                 string? savedKind = Js.AsString(Js.Get(saved, "kind"));
-                if (savedKind != Js.AsString(column.Get("kind")))
+                string? kind = Js.AsString(column.Get("kind"));
+                if (allowKindChange)
+                {
+                    bool backToSelect = kind == "select" && savedKind != "select" && !(column.Get("options") is JsArray given && given.Count > 0);
+                    if (backToSelect && Js.Get(saved, "options") is JsArray back) column.Set("options", Js.DeepClone(back)!); // back to a select: its kept options as they were
+                    else if (kind == "select") KeepList("options", saved, column, "columns." + id + ".options", kept);
+                    else if (Js.Get(saved, "options") is JsArray savedOptions && savedOptions.Count > 0) column.Set("options", Js.DeepClone(savedOptions)!);
+                    continue;
+                }
+                if (savedKind != kind)
                 {
                     problems.Add("column " + id + " (" + Js.AsString(Js.Get(saved, "label")) + ") is saved as '" + savedKind + "': the kind of a saved column cannot change (hide it and add a new column)");
                     continue;

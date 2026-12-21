@@ -13,7 +13,7 @@
         "name": "תוכנית עלייה לייצור",
         "blocks": 3,
         "tables": 2,
-        "rows": 3
+        "rows": 4
       }
     ],
     "addable": [],
@@ -52,26 +52,18 @@
                 "note": "",
                 "data": {
                   "text": "build 18"
-                }
+                },
+                "kind": "text",
+                "frozen": null
               }
             },
             {
               "id": "fld_d9s7j8il",
               "label": "שלב",
-              "type": "select",
-              "typeLabel": "בחירה",
+              "type": "text",
+              "typeLabel": "טקסט",
               "wide": false,
-              "options": [
-                {
-                  "id": "opt_uq2v2z08",
-                  "label": "פיתוח"
-                },
-                {
-                  "id": "opt_urcepgwo",
-                  "label": "בדיקות"
-                }
-              ],
-              "valueKeys": "{selected: option id}",
+              "valueKeys": "{text}",
               "value": {
                 "rev": 1,
                 "by": {
@@ -82,7 +74,9 @@
                 "note": "",
                 "data": {
                   "selected": "opt_urcepgwo"
-                }
+                },
+                "kind": "select",
+                "frozen": "select"
               }
             },
             {
@@ -102,7 +96,9 @@
                 "note": "",
                 "data": {
                   "number": 4
-                }
+                },
+                "kind": "number",
+                "frozen": null
               }
             },
             {
@@ -122,7 +118,9 @@
                 "note": "",
                 "data": {
                   "done": true
-                }
+                },
+                "kind": "checkbox",
+                "frozen": null
               }
             },
             {
@@ -143,7 +141,9 @@
                 "data": {
                   "url": "https://wiki.example/deploy",
                   "label": "נוהל פריסה"
-                }
+                },
+                "kind": "link",
+                "frozen": null
               }
             }
           ]
@@ -163,7 +163,7 @@
             {
               "id": "col_zd9zmyie",
               "label": "כמות",
-              "kind": "number",
+              "kind": "text",
               "options": null
             },
             {
@@ -194,7 +194,7 @@
               "options": null
             }
           ],
-          "visibleRows": 2,
+          "visibleRows": 3,
           "rows": [
             {
               "id": "rec_5fsdajr6",
@@ -216,6 +216,16 @@
                   "label": "נוהל"
                 },
                 "col_p4wrpriz": "usr_dana0001"
+              },
+              "kinds": {
+                "col_9rhov306": "text",
+                "col_zd9zmyie": "number",
+                "col_xf3x39v1": "select",
+                "col_mz9clfe7": "link",
+                "col_p4wrpriz": "person"
+              },
+              "frozen": {
+                "col_zd9zmyie": "number"
               }
             },
             {
@@ -231,7 +241,11 @@
               "order": 20,
               "cells": {
                 "col_9rhov306": "גיבוי"
-              }
+              },
+              "kinds": {
+                "col_9rhov306": "text"
+              },
+              "frozen": {}
             },
             {
               "id": "rec_aiatdcnt",
@@ -246,7 +260,32 @@
               "order": 30,
               "cells": {
                 "col_9rhov306": "פריסה לייצור"
-              }
+              },
+              "kinds": {
+                "col_9rhov306": "text"
+              },
+              "frozen": {}
+            },
+            {
+              "id": "rec_0x62qbgj",
+              "number": 3,
+              "rev": 1,
+              "by": {
+                "id": "usr_eli00001",
+                "name": "אלי"
+              },
+              "at": "2026-12-20T09:00:00.000Z",
+              "hidden": false,
+              "order": 40,
+              "cells": {
+                "col_9rhov306": "בדיקת עשן",
+                "col_zd9zmyie": "שלוש"
+              },
+              "kinds": {
+                "col_9rhov306": "text",
+                "col_zd9zmyie": "text"
+              },
+              "frozen": {}
             }
           ]
         },
@@ -285,7 +324,12 @@
               "cells": {
                 "col_2s21kvx9": "כניסה למערכת",
                 "col_x4a3zif5": true
-              }
+              },
+              "kinds": {
+                "col_2s21kvx9": "text",
+                "col_x4a3zif5": "bool"
+              },
+              "frozen": {}
             }
           ]
         }

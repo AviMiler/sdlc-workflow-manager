@@ -1,17 +1,18 @@
-// A component's data in a version (port of js/model/componentData.js): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, order, hidden}, path `cmp:<cmp>.rec:<rec>`), rows in order, row numbers and a new row at the end.
+// A component's data in a version (port of js/model/componentData.js): the values of its fields (`componentData.<cmp>.fields.<fld>` = {data, kind}, path `cmp:<cmp>.field:<fld>`) and the rows of its tables (`componentData.<cmp>.records.<rec>` = {blockId, cells, kinds, order, hidden}, path `cmp:<cmp>.rec:<rec>`), rows in order, row numbers, a new row at the end, and the kind each value was entered under (an older-kind value is frozen until edited under the new one).
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Ids;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Rules;
 
 namespace VersionTracker.Domain.Components
 {
     /// <summary>One table row of a component in a version: its stored element and normalized content.</summary>
-    public sealed record ComponentRow(string Id, JsObject El, string BlockId, JsObject Cells, double Order, bool Hidden)
+    public sealed record ComponentRow(string Id, JsObject El, string BlockId, JsObject Cells, JsObject Kinds, double Order, bool Hidden)
     {
         /// <summary>The content to write for this row (keys in the order the page writes them).</summary>
-        public JsObject Content() => Js.Obj(("blockId", BlockId), ("cells", Js.DeepClone(Cells)), ("order", Order), ("hidden", Hidden));
+        public JsObject Content() => Js.Obj(("blockId", BlockId), ("cells", Js.DeepClone(Cells)), ("kinds", Js.DeepClone(Kinds)), ("order", Order), ("hidden", Hidden));
     }
 
     /// <summary>Same behaviour as js/model/componentData.js.</summary>
@@ -35,6 +36,7 @@ namespace VersionTracker.Domain.Components
         /// <summary>contentOf: a row element's content, normalized.</summary>
         public static ComponentRow Read(string id, JsObject el) => new ComponentRow(id, el, Js.ToJsString(Js.Or(el.Get("blockId"), new JsString(""))),
             el.Get("cells") is JsObject cells ? (JsObject)Js.DeepClone(cells)! : new JsObject(),
+            el.Get("kinds") is JsObject kinds ? (JsObject)Js.DeepClone(kinds)! : new JsObject(),
             Num(el.Get("order")), Js.StrictEquals(el.Get("hidden"), JsBoolean.True));
 
         private static bool Sound(JsObject m, string id) => IdFactory.IsId(id, "rec") && m.Get(id) is JsObject el && el.Get("blockId") is JsString b && IdFactory.IsId(b.Value, "blk");
@@ -75,7 +77,28 @@ namespace VersionTracker.Domain.Components
         public static NewPart NewRow(JsValue? doc, string cmpId, string blockId, Func<double>? rng = null)
         {
             double order = Rows(doc, cmpId, blockId, true).Aggregate(0.0, (m, r) => Math.Max(m, r.Order)) + 10;
-            return new NewPart(IdFactory.NewId("rec", rng), Js.Obj(("blockId", blockId), ("cells", new JsObject()), ("order", order), ("hidden", false)));
+            return new NewPart(IdFactory.NewId("rec", rng), Js.Obj(("blockId", blockId), ("cells", new JsObject()), ("kinds", new JsObject()), ("order", order), ("hidden", false)));
+        }
+
+        /// <summary>The kinds of a row after its cells changed: a cell written now (in written) takes the column's current kind (columnKinds: column id -> kind); an untouched cell keeps the kind it was entered under; a cell no longer there drops its kind (cells and kinds keep the same keys). Same rule as componentData.setCell.</summary>
+        public static JsObject KindsAfter(JsObject cells, JsObject oldKinds, IEnumerable<string> written, IReadOnlyDictionary<string, string> columnKinds)
+        {
+            var writtenSet = new HashSet<string>(written, StringComparer.Ordinal);
+            var kinds = new JsObject();
+            foreach (string k in cells.Keys)
+            {
+                if (writtenSet.Contains(k) && columnKinds.TryGetValue(k, out string? now)) kinds.Set(k, now);
+                else if (oldKinds.Get(k) is JsString old) kinds.Set(k, old.Value);
+                else if (columnKinds.TryGetValue(k, out string? cur)) kinds.Set(k, cur);
+            }
+            return kinds;
+        }
+
+        /// <summary>frozenCellKind: the older kind a non-empty cell was entered under when it differs from the column's current kind (shown frozen until edited); null otherwise.</summary>
+        public static string? FrozenCellKind(JsObject cells, JsObject kinds, string columnId, string columnKind)
+        {
+            JsValue? v = cells.Get(columnId);
+            return kinds.Get(columnId) is JsString k && k.Value != columnKind && !ListRows.IsEmptyCell(v) ? k.Value : null;
         }
 
         /// <summary>The stored value element of a field (null when nothing was ever written).</summary>
@@ -84,7 +107,19 @@ namespace VersionTracker.Domain.Components
         /// <summary>valueOf: the stored value data of a field ({} when nothing was written).</summary>
         public static JsObject ValueOf(JsValue? doc, string cmpId, string fieldId) => ValueElement(doc, cmpId, fieldId)?.Get("data") as JsObject ?? new JsObject();
 
-        /// <summary>fieldItem: the field as a field item over its stored value (componentBlocks.fieldItem).</summary>
-        public static JsObject FieldItem(JsValue? doc, string cmpId, JsValue field) => ComponentBlocks.FieldItem(field, ValueOf(doc, cmpId, Js.AsString(Js.Get(field, "id")) ?? ""));
+        /// <summary>valueKindOf: the field type the stored value was entered under (null when nothing was written).</summary>
+        public static string? ValueKindOf(JsValue? doc, string cmpId, string fieldId) => Js.AsString(ValueElement(doc, cmpId, fieldId)?.Get("kind"));
+
+        /// <summary>frozenFieldKind: the older field type a non-empty stored value was entered under when it differs from the field's current type (shown frozen until edited); null otherwise.</summary>
+        public static string? FrozenFieldKind(JsValue? doc, string cmpId, JsValue field)
+        {
+            string id = Js.AsString(Js.Get(field, "id")) ?? "";
+            string? k = ValueKindOf(doc, cmpId, id);
+            return k is not null && k != Js.AsString(Js.Get(field, "type")) && ValueOf(doc, cmpId, id).Count > 0 ? k : null;
+        }
+
+        /// <summary>fieldItem: the field as a field item for editing under its current type: over its stored value, or empty when that value is frozen under an older type (componentBlocks.fieldItem).</summary>
+        public static JsObject FieldItem(JsValue? doc, string cmpId, JsValue field) =>
+            ComponentBlocks.FieldItem(field, FrozenFieldKind(doc, cmpId, field) is not null ? new JsObject() : ValueOf(doc, cmpId, Js.AsString(Js.Get(field, "id")) ?? ""));
     }
 }

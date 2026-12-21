@@ -239,7 +239,7 @@
     ],
     "rules": [
       "A component is built from blocks, one under the other: field groups and tables only. A new component starts empty.",
-      "A block's type, a saved field's type and a saved column's kind never change; to change one, hide it and add a new one.",
+      "A block's type never changes. A saved field's type and a saved column's kind may change: a value already entered keeps the kind it was entered under and is shown frozen until rewritten under the new one; a field or column that stops being a select keeps its saved options.",
       "Nothing saved is deleted: a block is hidden (set_component_block_hidden); a saved field, column or select option left out of a list is kept, hidden.",
       "Every field and column needs a name; a visible select needs at least one visible option."
     ],

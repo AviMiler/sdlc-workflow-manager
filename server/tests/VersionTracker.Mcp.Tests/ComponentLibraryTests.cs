@@ -227,8 +227,7 @@ namespace VersionTracker.Mcp.Tests
             Assert.True(Js.Truthy(Js.Get(Part(Part(block, "fields", pick), "options", opt1), "hidden")));
             Assert.Equal(3, ((JsArray)Part(block, "fields", pick).Get("options")!).Count);
 
-            // refused: a type change, options on a text, a hidden-only select, a blank name, an unknown id, a field type that is not offered, a list on a table
-            await h.FailAsync("set_component_fields", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("fields", Arr(Js.Obj(("id", text), ("label", "x"), ("type", "date"))))), "invalid");
+            // refused: options on a text, a hidden-only select, a blank name, an unknown id, a field type that is not offered, a list on a table
             await h.FailAsync("set_component_fields", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("fields", Arr(Js.Obj(("label", "x"), ("type", "text"), ("options", Arr(Js.Obj(("label", "a")))))))), "invalid");
             JsObject hiddenOnly = await h.FailAsync("set_component_fields", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("fields", Arr(Js.Obj(("label", "x"), ("type", "select"), ("options", Arr(Js.Obj(("label", "a"), ("hidden", true)))))))), "invalid");
             Assert.Contains("לפחות אפשרות אחת", Js.AsString(hiddenOnly.Get("message")) + JsonWriter.Stringify(hiddenOnly.Get("problems")));
@@ -239,6 +238,13 @@ namespace VersionTracker.Mcp.Tests
             string table = await AddBlockAsync(h, id, "table");
             await h.FailAsync("set_component_fields", Js.Obj(("componentId", id), ("blockId", table), ("rev", 1), ("fields", new JsArray())), "invalid");
             await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("columns", new JsArray())), "invalid");
+
+            // a saved field changes type (owner 2026-12-21); a select that becomes text keeps its options
+            await h.OkAsync("set_component_fields", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("fields", Arr(Js.Obj(("id", text), ("label", "מספר build"), ("type", "date")), Js.Obj(("id", pick), ("label", "שלב בתהליך"), ("type", "text"))))), "saved");
+            JsObject stored = (JsObject)At(h.ReadFile("components/" + id + ".json"), "blocks", b, "config")!;
+            Assert.Equal("date", Js.AsString(Part(stored, "fields", text).Get("type")));
+            Assert.Equal("text", Js.AsString(Part(stored, "fields", pick).Get("type")));
+            Assert.Equal(3, ((JsArray)Part(stored, "fields", pick).Get("options")!).Count);
         }
 
         [Fact]
@@ -252,7 +258,7 @@ namespace VersionTracker.Mcp.Tests
             string pickCol = Js.AsString(At(block, "columns", "1", "id"))!;
             Assert.StartsWith("col_", nameCol);
 
-            // a column left out is kept hidden, a saved column's kind is locked, a new column is added
+            // a column left out is kept hidden, a new column is added
             JsObject upd = Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("columns", Arr(Col("שם מלא", "text", nameCol), Col("תאריך", "date"), Col("אושר", "bool"))));
             string before = h.FileText("components/" + id + ".json");
             upd.Set("dry_run", true);
@@ -265,9 +271,13 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal(4, ((JsArray)block.Get("columns")!).Count);
             Assert.True(Js.Truthy(Part(block, "columns", pickCol).Get("hidden")));
             Assert.Equal("select", Js.AsString(Part(block, "columns", pickCol).Get("kind")));
-            JsObject kind = await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 2), ("columns", Arr(Col("שם מלא", "number", nameCol)))), "invalid");
-            Assert.Contains("kind", Js.AsString(kind.Get("message")) + JsonWriter.Stringify(kind.Get("problems")));
-            await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 2), ("columns", Arr(Col("x", "text", "col_dup00001"), Col("y", "text", "col_dup00001")))), "invalid");
+            // a saved column changes kind (owner 2026-12-21); a select that becomes text keeps its options
+            await h.OkAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 2), ("columns", Arr(Col("שם מלא", "number", nameCol), Col("שלב", "text", pickCol)))), "saved");
+            JsObject cfg = (JsObject)At(h.ReadFile("components/" + id + ".json"), "blocks", b, "config")!;
+            Assert.Equal("number", Js.AsString(Part(cfg, "columns", nameCol).Get("kind")));
+            Assert.Equal("text", Js.AsString(Part(cfg, "columns", pickCol).Get("kind")));
+            Assert.Equal(2, ((JsArray)Part(cfg, "columns", pickCol).Get("options")!).Count);
+            await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 3), ("columns", Arr(Col("x", "text", "col_dup00001"), Col("y", "text", "col_dup00001")))), "invalid");
             await h.FailAsync("set_component_columns", Js.Obj(("componentId", id), ("blockId", b), ("rev", 1), ("columns", new JsArray())), "conflict");
             Assert.Equal(new[] { "columns", "numbered" }, ((JsObject)At(h.ReadFile("components/" + id + ".json"), "blocks", b, "config")!).Keys.ToArray()); // a table's config is exactly {columns, numbered}
         }

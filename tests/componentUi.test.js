@@ -26,7 +26,8 @@ const componentFile = (id, name) => ({
     [BT]: el({ type: 'table', title: 'שלבים', order: 20, hidden: false, config: { columns: [{ id: COL, label: 'פעולה', kind: 'text' }], numbered: true } })
   }
 });
-const row = (order, over) => el(Object.assign({ blockId: BT, cells: {}, order, hidden: false }, over || {}));
+const kindsOf = (cells) => { const k = {}; Object.keys(cells || {}).forEach((c) => { k[c] = 'text'; }); return k; };
+const row = (order, over) => el(Object.assign({ blockId: BT, cells: {}, order, hidden: false }, over || {}, { kinds: (over && over.kinds) || kindsOf(over && over.cells) }));
 
 /** Signed-in app (no permissions file: open) with the library on disk and a version listing `list` with `records`. */
 async function open(o) {
@@ -90,10 +91,10 @@ test('tab: the field group in its layout and the table (#, columns, actions; no 
   assert.ok(textOf(ofClass(drawer(app), 'savebar-inline')[0]).indexOf('3 שינויים') !== -1, 'one count per row and per field');
   await saveNotebook(app);
   const data = disk(app).componentData[CMP];
-  assert.deepStrictEqual(plain(E.contentOf(data.fields[FLD])), { data: { text: '4.2.1' } });
+  assert.deepStrictEqual(plain(E.contentOf(data.fields[FLD])), { data: { text: '4.2.1' }, kind: 'text' });
   assert.strictEqual(data.records.rec_aaaaaaa1.cells[COL], 'גיבוי מלא');
   const newId = Object.keys(data.records).find((k) => k !== 'rec_aaaaaaa1');
-  assert.deepStrictEqual(plain(E.contentOf(data.records[newId])), { blockId: BT, cells: { [COL]: 'אימות' }, order: 20, hidden: false });
+  assert.deepStrictEqual(plain(E.contentOf(data.records[newId])), { blockId: BT, cells: { [COL]: 'אימות' }, kinds: { [COL]: 'text' }, order: 20, hidden: false });
 });
 
 test('rows: removing a saved row hides it; "הצגת שורות שהוסרו" shows it for restoring; a new row that was never saved just goes away', async () => {
@@ -246,6 +247,72 @@ test('builder: a saved field is hidden, not removed; the preview mode draws the 
   assert.ok(ofClass(view(app), 'cmp-tab').length, 'the preview is the notebook tab');
   assert.ok(textOf(view(app)).indexOf('תצוגה מקדימה: כך ייראה הרכיב') !== -1);
   assert.strictEqual(ofClass(view(app), 'cb-canvas').length, 0);
+});
+
+test('builder: a saved field\'s type and a saved column\'s kind can be changed, with the hint about values already entered; a select that becomes text keeps its options', async () => {
+  const app = await open({ mutate: (doc, a) => {
+    const file = componentFile(CMP, 'טופס עלייה');
+    file.blocks[BF].config.fields.push({ id: 'fld_sel00001', label: 'סביבה', type: 'select', options: [{ id: 'opt_aaaaaaa1', label: 'ייצור' }] });
+    a.mem.put('components/' + CMP + '.json', JSON.stringify(file));
+  } });
+  await app.ctx.nav('component', { id: CMP });
+  await flush();
+  const inspector = () => ofClass(view(app), 'cb-inspector')[0];
+  const card = (label) => findAll(view(app), (n) => n.tag === 'article' && (n.attrs['aria-label'] || '').indexOf(label) === 0)[0];
+  click(card('סביבה'));
+  await flush();
+  const type = byLabel(inspector(), 'סוג השדה');
+  assert.ok(type && !type.disabled, 'the type of a saved field is editable');
+  assert.ok(textOf(inspector()).indexOf('מוצגים לפי הסוג הקודם עד שעורכים אותם') !== -1, 'the hint');
+  H.setSelect(type, 'text');
+  await flush();
+  click(btnNamed(H.savebarOf(app), 'שמירה'));
+  await flush();
+  const fields = app.mem.peek('components/' + CMP + '.json').blocks[BF].config.fields;
+  const sel = fields.find((x) => x.id === 'fld_sel00001');
+  assert.strictEqual(sel.type, 'text');
+  assert.deepStrictEqual(plain(sel.options), [{ id: 'opt_aaaaaaa1', label: 'ייצור' }], 'options kept for switching back and for frozen values');
+  const tableCard = findAll(view(app), (n) => n.tag === 'section' && n.attrs['aria-label'] === 'טבלה: שלבים')[0];
+  click(ofClass(tableCard, 'b-stage-head')[0]);
+  await flush();
+  const kind = findAll(inspector(), (n) => n.tag === 'select' && !n.disabled)[0];
+  assert.ok(kind, 'the kind select of a saved column is editable');
+  H.setSelect(kind, 'number');
+  await flush();
+  click(btnNamed(H.savebarOf(app), 'שמירה'));
+  await flush();
+  assert.strictEqual(app.mem.peek('components/' + CMP + '.json').blocks[BT].config.columns[0].kind, 'number');
+});
+
+test('notebook: a value entered under an older type is shown frozen by that type; "עריכה" opens an empty editor of the new type and the first input replaces it', async () => {
+  const app = await open({
+    records: { rec_aaaaaaa1: row(10, { cells: { [COL]: 'גיבוי' } }) },
+    mutate: (doc, a) => {
+      const file = componentFile(CMP, 'טופס עלייה');
+      file.blocks[BF].config.fields[0].type = 'number';
+      file.blocks[BT].config.columns[0].kind = 'number';
+      a.mem.put('components/' + CMP + '.json', JSON.stringify(file));
+      doc.componentData[CMP].fields = { [FLD]: el({ data: { text: '4.2.1' }, kind: 'text' }) };
+    }
+  });
+  openDrawer(app);
+  const fieldsBlock = () => ofClass(tab(app), 'cmp-block-fields')[0];
+  assert.ok(textOf(fieldsBlock()).indexOf('4.2.1') !== -1, 'the old text is shown');
+  assert.ok(textOf(fieldsBlock()).indexOf('הוזן כטקסט') !== -1);
+  assert.ok(textOf(rows(app)[0]).indexOf('גיבוי') !== -1, 'the old cell is shown');
+  assert.strictEqual(byLabel(rows(app)[0], 'פעולה (שורה 1)'), undefined, 'no editor until "עריכה"');
+  click(btnNamed(rows(app)[0], 'עריכת פעולה (שורה 1) לפי הסוג החדש'));
+  const cell = byLabel(rows(app)[0], 'פעולה (שורה 1)');
+  assert.ok(cell, 'an editor of the new kind');
+  assert.strictEqual(cell.value, '', 'it starts empty');
+  typeInto(cell, '5');
+  click(btnNamed(fieldsBlock(), 'עריכת מספר build לפי הסוג החדש'));
+  typeInto(findAll(fieldsBlock(), (n) => n.tag === 'input' && n.attrs.type !== 'checkbox')[0], '7');
+  await saveNotebook(app);
+  const data = disk(app).componentData[CMP];
+  assert.deepStrictEqual(plain(E.contentOf(data.records.rec_aaaaaaa1)).kinds, { [COL]: 'number' });
+  assert.strictEqual(data.records.rec_aaaaaaa1.cells[COL], 5);
+  assert.deepStrictEqual(plain(E.contentOf(data.fields[FLD])), { data: { number: 7 }, kind: 'number' }, 'the old text is replaced');
 });
 
 test('template builder: the "רכיבים" card adds a library component to the template session', async () => {

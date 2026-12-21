@@ -24,7 +24,7 @@ namespace VersionTracker.Domain.Tests.Components
 
         private static JsValue Name(string? s) => s is null ? JsNull.Instance : new JsString(s);
 
-        private static JsValue Summary(ComponentRow r) => Js.Obj(("id", r.Id), ("blockId", r.BlockId), ("cells", r.Cells), ("order", r.Order), ("hidden", r.Hidden));
+        private static JsValue Summary(ComponentRow r) => Js.Obj(("id", r.Id), ("blockId", r.BlockId), ("cells", r.Cells), ("kinds", r.Kinds), ("order", r.Order), ("hidden", r.Hidden));
 
         private static JsValue IndexView(ComponentIndex lib)
         {
@@ -67,6 +67,9 @@ namespace VersionTracker.Domain.Tests.Components
                 "componentData.rows" => new JsArray(ComponentData.Rows(Doc(), Cmp(), Str("blockId"), Flag("includeHidden")).Select(Summary)),
                 "componentData.numbers" => NumbersView(ComponentData.Numbers(ComponentData.Rows(Doc(), Cmp(), Str("blockId"), Flag("includeHidden")))),
                 "componentData.valueOf" => ComponentData.ValueOf(Doc(), Cmp(), Str("fieldId")),
+                "componentData.valueKindOf" => Name(ComponentData.ValueKindOf(Doc(), Cmp(), Str("fieldId"))),
+                "componentData.frozenFieldKind" => Name(ComponentData.FrozenFieldKind(Doc(), Cmp(), A("field")!)),
+                "componentData.frozenCellKind" => Name(ComponentData.Row(Doc(), Cmp(), Str("rowId")) is { } row ? ComponentData.FrozenCellKind(row.Cells, row.Kinds, Str("columnId"), Str("columnKind")) : null),
                 "componentData.fieldItem" => ComponentData.FieldItem(Doc(), Cmp(), A("field")!),
                 "componentData.newRow" => NewPartView(ComponentData.NewRow(Doc(), Cmp(), Str("blockId"), rand.Dequeue)),
                 _ => throw new XunitException("unknown fn " + fn)

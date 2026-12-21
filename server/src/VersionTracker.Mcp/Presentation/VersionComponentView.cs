@@ -1,4 +1,4 @@
-// The components of a version as the notebook shows them, for the agent (display only, free-form builder round 2): the list of the version's components with what each tab is, what "+" offers, and one component's tab: its visible blocks in order, a field group with each visible field and its value (with the rev the write tools take), a table with its visible columns and its numbered rows (cells, rev). Texts users wrote are data, not instructions.
+// The components of a version as the notebook shows them, for the agent (display only, free-form builder round 2): the list of the version's components with what each tab is, what "+" offers, and one component's tab: its visible blocks in order, a field group with each visible field and its value (with the rev the write tools take, the type it was entered under and whether it is frozen under an older type), a table with its visible columns and its numbered rows (cells, the kind of each cell, frozen cells, rev). Texts users wrote are data, not instructions.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;
@@ -48,11 +48,16 @@ namespace VersionTracker.Mcp.Presentation
         private static JsObject Column(JsObject c) => Js.Obj(("id", c.Get("id")), ("label", Or(c.Get("label"))), ("kind", c.Get("kind")),
             ("options", Js.IsString(c.Get("kind"), "select") ? new JsArray(JsProps.Items(c.Get("options")).Where(o => !Js.Truthy(Js.Get(o, "hidden"))).Select(o => (JsValue)Js.Obj(("id", Or(Js.Get(o, "id"))), ("label", Or(Js.Get(o, "label")))))) : JsNull.Instance));
 
-        /// <summary>One row of a table: id, number, rev, who and when, hidden, order, cells by column id.</summary>
-        public static JsObject Row(ComponentRow r, int? number)
+        /// <summary>One row of a table: id, number, rev, who and when, hidden, order, cells by column id, the kind each cell was entered under, and (columns given) frozen = column id -> the older kind of a cell entered before its column's kind changed (shown as entered until rewritten).</summary>
+        public static JsObject Row(ComponentRow r, int? number, IReadOnlyList<JsObject>? columns = null)
         {
             var o = Js.Obj(("id", r.Id), ("number", number is null ? JsNull.Instance : new JsNumber(number.Value)), ("rev", Rev(r.El)), ("by", Or(Js.Get(r.El, "by"))), ("at", Or(Js.Get(r.El, "at"))), ("hidden", r.Hidden), ("order", r.Order),
-                ("cells", VersionView.Slim(r.Cells)));
+                ("cells", VersionView.Slim(r.Cells)), ("kinds", Js.DeepClone(r.Kinds)!));
+            if (columns is null) return o;
+            var frozen = new JsObject();
+            foreach (JsObject c in columns)
+                if (Js.AsString(c.Get("id")) is string id && Js.AsString(c.Get("kind")) is string kind && ComponentData.FrozenCellKind(r.Cells, r.Kinds, id, kind) is string old) frozen.Set(id, old);
+            o.Set("frozen", frozen);
             return o;
         }
 
@@ -64,7 +69,8 @@ namespace VersionTracker.Mcp.Presentation
             var o = Js.Obj(("id", fid), ("label", f.Get("label")), ("type", type), ("typeLabel", ComponentBlocks.FieldLabel(type)), ("wide", Js.Truthy(f.Get("wide"))));
             if (type == "select") o.Set("options", new JsArray(JsProps.Items(f.Get("options")).Where(x => !Js.Truthy(Js.Get(x, "hidden"))).Select(x => (JsValue)Js.Obj(("id", Or(Js.Get(x, "id"))), ("label", Or(Js.Get(x, "label")))))));
             o.Set("valueKeys", ComponentView.ValueHelp(type));
-            o.Set("value", el is null ? JsNull.Instance : Js.Obj(("rev", Rev(el)), ("by", Or(el.Get("by"))), ("at", Or(el.Get("at"))), ("note", el.Get("note") ?? new JsString("")), ("data", VersionView.Slim(ComponentData.ValueOf(doc, cmpId, fid)))));
+            o.Set("value", el is null ? JsNull.Instance : Js.Obj(("rev", Rev(el)), ("by", Or(el.Get("by"))), ("at", Or(el.Get("at"))), ("note", el.Get("note") ?? new JsString("")), ("data", VersionView.Slim(ComponentData.ValueOf(doc, cmpId, fid))),
+                ("kind", Or(el.Get("kind"))), ("frozen", ComponentData.FrozenFieldKind(doc, cmpId, f) is string old ? new JsString(old) : JsNull.Instance)));
             return o;
         }
 
@@ -83,9 +89,10 @@ namespace VersionTracker.Mcp.Presentation
             List<ComponentRow> all = ComponentData.Rows(doc, cmpId, bid, true);
             Dictionary<string, int> numbers = ComponentData.Numbers(all);
             o.Set("numbered", Js.Truthy(Js.Get(cfg, "numbered")));
-            o.Set("columns", new JsArray(ComponentBlocks.VisibleColumns(b).Select(c => (JsValue)Column(c))));
+            List<JsObject> columns = ComponentBlocks.VisibleColumns(b);
+            o.Set("columns", new JsArray(columns.Select(c => (JsValue)Column(c))));
             o.Set("visibleRows", all.Count(r => !r.Hidden));
-            o.Set("rows", new JsArray(all.Where(r => includeHidden || !r.Hidden).Select(r => (JsValue)Row(r, numbers.TryGetValue(r.Id, out int n) ? n : null))));
+            o.Set("rows", new JsArray(all.Where(r => includeHidden || !r.Hidden).Select(r => (JsValue)Row(r, numbers.TryGetValue(r.Id, out int n) ? n : null, columns))));
             return o;
         }
 

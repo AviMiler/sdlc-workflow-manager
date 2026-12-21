@@ -40,6 +40,8 @@
   const isFieldType = (type) => !!find(FIELD_TYPES, type);
   /** @param {string} type @returns {string} the Hebrew label of a field type */
   const fieldLabel = (type) => { const t = find(FIELD_TYPES, type); return t ? t.label : String(type || ''); };
+  /** @param {string} kind @returns {boolean} a known column kind */
+  const isColumnKind = (kind) => !!find(COLUMN_KINDS, kind);
   /** @param {string} kind @returns {string} the Hebrew label of a column kind */
   const columnLabel = (kind) => { const t = find(COLUMN_KINDS, kind); return t ? t.label : String(kind || ''); };
 
@@ -115,7 +117,7 @@
   const tableColumns = (block) => L.columnsFor('list_table', { columns: visibleColumns(block) });
 
   const api = {
-    BLOCK_TYPES, FIELD_TYPES, COLUMN_KINDS, LAYOUTS, isBlockType, blockLabel, isFieldType, fieldLabel, columnLabel, newBlockContent, nextBlockOrder, newField, newColumn,
+    BLOCK_TYPES, FIELD_TYPES, COLUMN_KINDS, LAYOUTS, isBlockType, blockLabel, isFieldType, fieldLabel, isColumnKind, columnLabel, newBlockContent, nextBlockOrder, newField, newColumn,
     visibleFields, visibleColumns, blockProblems, fieldItem, tableColumns
   };
   const VT = (root.VT = root.VT || {});

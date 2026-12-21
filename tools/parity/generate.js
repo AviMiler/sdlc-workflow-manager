@@ -449,8 +449,6 @@ function mergeCases() {
   return cases;
 }
 
-// ---------- storage ----------
-
 async function main() {
   write('json', jsonCases());
   write('elements', elementCases());
