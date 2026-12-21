@@ -12,6 +12,7 @@
   const toast = root.VT.ui.toast;
   const TEAM = root.VT.team;
   const P = root.VT.paths;
+  const V = root.VT.versions;
   const TABS = ['form', 'team', 'structure'];
   const TAB_LABEL = { form: 'טופס', team: 'צוות', structure: 'מבנה' };
 
@@ -86,7 +87,7 @@
     const requestedStage = typeof routeParams.stage === 'string' ? routeParams.stage : null;
     const view = { tab: 'form', busy: false, closed: false, timer: null, stale: [], formArea: null, header: null, stepper: null, panels: [], saveBar: null, stageId: requestedStage, routeStage: null, teamBadge: null, teamBtn: null,
       screens: { selectedId: null, showHidden: false }, screensPanel: null, sideLists: { showHidden: false, scope: 'all' }, sideListsPanel: null, drawerState: { open: false }, drawer: null, drawerKey: null, drawerFooter: null, details: null, readProblem: null, components: root.VT.ui.notebookComponents.newState(),
-      problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null };
+      problemBanner: h('div', { class: 'banner banner-warn version-read-problem no-print', role: 'status', hidden: true }), teamTab: null, detailsProblems: null };
     if (TABS.indexOf(routeParams.tab) !== -1) view.tab = routeParams.tab;
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
@@ -107,10 +108,12 @@
       view.drawer.update();
       if (view.drawerFooter) view.drawerFooter.update(!readOnly); // the notebook's own save footer: same pending count, shown on every tab of the page
       view.details.update();
+      if (view.detailsProblems && !detailsPending()) { view.detailsProblems = null; view.details.showProblems(null); }
       if (view.teamTab) view.teamTab.update();
       view.stepper.update(view.stageId, marks);
       view.panels.forEach((s) => s.update());
-      const unstaffed = TEAM.unstaffedPositions(session.working).length;
+      const staffing = TEAM.activeIndex(TEAM.teamIndex(session.working), root.VT.users.activeCheck(ctx.usersDoc));
+      const unstaffed = TEAM.unstaffedPositions(session.working, staffing).length;
       // the number is drawn by css (data-count), so the tab's text stays "צוות"; its accessible name carries the count
       view.teamBadge.setAttribute('data-count', String(unstaffed));
       view.teamBadge.hidden = !unstaffed;
@@ -157,7 +160,32 @@
       if (await root.VT.ui.versionDetailsDrawer.requestStatus(session, to, perm())) updateAll();
     }
 
+    const detailsPending = () => V.CHECKED_DETAILS.some((k) => !!session.dirty['meta.' + k]);
+
+    /** The name, number and system are held to the rules of creating a version (both trimmed, not blank, the number free in the system): otherwise the details drawer says why. @returns {Promise<boolean>} true when the save may go on */
+    async function detailsAllowSave() {
+      view.detailsProblems = null;
+      view.details.showProblems(null);
+      if (!detailsPending()) return true;
+      view.busy = true;
+      let entries;
+      try { entries = (await ctx.store.loadVersions()).entries; } finally { view.busy = false; }
+      ['name', 'versionNumber'].forEach((k) => {
+        const v = session.dirty['meta.' + k] ? session.working.meta[k].value : '';
+        if (v !== v.trim()) session.set('meta.' + k, { value: v.trim() });
+      });
+      if (!session.isDirty()) { draw(); return false; } // trimming took the only change back: nothing to write
+      const problems = V.detailsProblems(session, entries, String(path).replace(/^versions\//, ''));
+      if (!problems.blank.length && !problems.duplicate) return true;
+      view.detailsProblems = problems;
+      view.details.open();
+      view.details.showProblems(problems);
+      updateAll();
+      return false;
+    }
+
     async function save() {
+      if (!(await detailsAllowSave())) return;
       view.busy = true;
       let out = null;
       const before = JSON.parse(JSON.stringify(session.base));
@@ -213,7 +241,7 @@
         lockDecisions: enforced(),
         canPerform: (item) => !enforced() || (!!baseItem(item) && ctx.access.canPerform(session.base, baseItem(item))),
         canActForSlot: (item, key) => !enforced() || (!!baseItem(item) && ctx.access.canActForSlot(session.base, baseItem(item), key)),
-        waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.teamIndex(session.base)) : []),
+        waiting: (item) => (enforced() && baseItem(item) ? TEAM.waitingFor(baseItem(item), TEAM.activeIndex(TEAM.teamIndex(session.base), root.VT.users.activeCheck(ctx.usersDoc))) : []),
         openTeam: canManage() && !readOnly ? setTab('team') : null
       });
       // side lists: judged on the SAVED team (session.base), like the performers of a field: a team change made in this session grants nothing until it is saved (the store judges the same)
@@ -263,6 +291,7 @@
       const detailsWasOpen = !!view.details && view.details.isOpen();
       if (view.details) view.details.destroy();
       view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
+      view.details.showProblems(view.detailsProblems);
       if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)

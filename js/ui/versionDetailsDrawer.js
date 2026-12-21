@@ -8,6 +8,7 @@
   const modal = root.VT.ui.modal;
   const toast = root.VT.ui.toast;
 
+  const BLANK_TEXT = { name: 'יש להזין שם', versionNumber: 'יש להזין מספר גירסה' };
   const entryText = (e) => e.stageTitle + ' › ' + e.label;
 
   /**
@@ -41,7 +42,7 @@
 
   /**
    * @param {{session:Object, ctx:Object, readOnly:boolean, perm?:Object, open?:boolean, onChange:()=>void, onSave:()=>void, onClose:()=>void}} o perm = what the user may do (meta, status, release, gateOverride); open = start open; onSave runs the page's save from the footer "שמור"; onClose is called after it closed (give the focus back there)
-   * @returns {{el:HTMLElement, update:()=>void, open:()=>void, close:()=>void, focusFirst:()=>void, isOpen:()=>boolean, destroy:()=>void}} update() marks the edited rows and syncs the status select without rebuilding inputs
+   * @returns {{el:HTMLElement, update:()=>void, showProblems:(p:{blank:string[], duplicate:string|null}|null)=>void, open:()=>void, close:()=>void, focusFirst:()=>void, isOpen:()=>boolean, destroy:()=>void}} update() marks the edited rows and syncs the status select without rebuilding inputs; showProblems() says why the details could not be saved (null clears)
    */
   function create(o) {
     const { session, ctx } = o;
@@ -80,9 +81,19 @@
     const closeBtn = h('button', { type: 'button', class: 'btn', onClick: () => close() }, 'סגירה');
     // same save as the floating bar (the host's guarded save); no data-shortcut here, so Ctrl+S still finds exactly one button (the floating bar's)
     const saveBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => o.onSave() }, 'שמירה');
+    const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
+    function showProblems(p) {
+      const nodes = [];
+      if (p) {
+        p.blank.forEach((k) => nodes.push(h('div', null, BLANK_TEXT[k])));
+        if (p.duplicate) nodes.push(h('div', null, h('span', null, 'גירסה כזו כבר קיימת למערכת זו. '), h('button', { type: 'button', class: 'btn btn-small', onClick: () => ctx.nav('version', { file: p.duplicate }) }, 'פתח את הקיימת')));
+      }
+      root.VT.dom.mount(errorBox, nodes);
+      errorBox.hidden = !nodes.length;
+    }
     const aside = h('aside', { class: 'drawer vh-drawer', role: 'dialog', 'aria-modal': 'false', 'aria-label': 'פרטי גירסה' },
       h('h2', { class: 'vh-drawer-title' }, 'פרטי גירסה'),
-      grid, h('div', { class: 'vh-drawer-foot' }, o.readOnly ? null : saveBtn, closeBtn));
+      grid, errorBox, h('div', { class: 'vh-drawer-foot' }, o.readOnly ? null : saveBtn, closeBtn));
     const el = h('div', { class: 'vh-drawer-wrap no-print', hidden: !opened }, h('div', { class: 'drawer-scrim', onClick: () => close() }), aside);
 
     function open() {
@@ -110,7 +121,7 @@
       Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty[k.indexOf('stage:') === 0 ? k : 'meta.' + k] ? ' dirty' : ''); });
     }
     update();
-    return { el, update, open, close, focusFirst, isOpen: () => opened, destroy: () => root.document.removeEventListener('keydown', onDocKey) };
+    return { el, update, showProblems, open, close, focusFirst, isOpen: () => opened, destroy: () => root.document.removeEventListener('keydown', onDocKey) };
   }
 
   const VT = (root.VT = root.VT || {});

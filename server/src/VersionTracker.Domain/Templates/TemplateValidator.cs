@@ -22,6 +22,9 @@ namespace VersionTracker.Domain.Templates
     /// <summary>The rules of docs/MCP_PLAN.md §7. Stricter than the builder in two places, both on purpose: performers must name existing visible positions, and a risk rule may only name stages of the template.</summary>
     public static class TemplateValidator
     {
+        /// <summary>The code of a dependency that closes a cycle only through stages and fields together. The writers never block an edit for one the file already had.</summary>
+        public const string MixedCycle = "dependency-mixed-cycle";
+
         /// <summary>The visible positions of a settings document (v2 positions.list, else roles.list): id -> hidden.</summary>
         public static Dictionary<string, bool> PositionsOf(JsValue? settings)
         {
@@ -117,7 +120,7 @@ namespace VersionTracker.Domain.Templates
                     {
                         string target = Js.ToJsString(Js.Get(d, "stageId"));
                         if (!(Js.Get(d, "mode") is JsString m && FieldConfigRules.DependencyModes.Contains(m.Value))) add(sel, "dependency-mode", "dependency mode must be block or warn");
-                        if (!allowed.Contains(target)) add(sel, "dependency", "stage dependency must name another visible stage without a cycle: " + target);
+                        if (!allowed.Contains(target)) add(sel, StructureOps.StageCandidates(doc, sid, false).Any(c => c.Id == target) ? MixedCycle : "dependency", "stage dependency must name another visible stage without a cycle: " + target);
                     }
                 }
                 foreach (JsValue i in Js.Get(s, "items") is JsArray items ? items.Items : Enumerable.Empty<JsValue>()) ValidateItem(doc, i, positions, exempt?.Invoke(Js.ToJsString(Js.Get(i, "id"))), add);
@@ -170,7 +173,7 @@ namespace VersionTracker.Domain.Templates
             {
                 string target = Js.ToJsString(Js.Get(d, "itemId"));
                 if (!(Js.Get(d, "mode") is JsString m && FieldConfigRules.DependencyModes.Contains(m.Value))) add(del, "dependency-mode", "dependency mode must be block or warn");
-                if (!allowed.Contains(target)) add(del, "dependency", "field dependency must name another visible value field without a cycle: " + target);
+                if (!allowed.Contains(target)) add(del, StructureOps.ItemCandidates(doc, iid, null, false).Any(c => c.Id == target) ? MixedCycle : "dependency", "field dependency must name another visible value field without a cycle: " + target);
             }
         }
     }

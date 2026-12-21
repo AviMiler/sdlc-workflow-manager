@@ -101,7 +101,7 @@
         const m = (k) => doc.meta[k].value;
         const row = Object.assign(V.summarize(doc, ctx, now), {
           file, productId: m('productId'), notes: doc.meta.notes && doc.meta.notes.value ? String(doc.meta.notes.value) : '',
-          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now), isMine: ctx.isMine ? !!ctx.isMine(doc) : true,
+          assigneeIds: assigneeIdsOf(doc), alertList: alerts(doc, now, ctx.isActiveUser), isMine: ctx.isMine ? !!ctx.isMine(doc) : true,
           listText: listTextOf(doc, ctx)
         });
         out.rows.push(row);
@@ -264,12 +264,12 @@
   /**
    * Alert list that flags a dashboard row (SPEC §5.7). Hidden stages/fields raise nothing (computed by compute.versionState).
    * @param {Object} docOrRow a version document, or a summarize row (then "rejected" cannot be told apart from "blocked")
-   * @param {Date|string|number} now
+   * @param {Date|string|number} now @param {((userId:string)=>boolean)|null} [isActiveUser] for a document: who can act (a row already counted it)
    * @returns {({kind:'blocked'|'rejected'|'overdue', stageId:string, itemId:string, label:string}|{kind:'pastDue', plannedRelease:string}|{kind:'teamDamaged'}|{kind:'unstaffed', count:number})[]}
    *   teamDamaged (before unstaffed) = the team list in the file is damaged (a whole non-object `team`, or malformed keys/elements); row: summarize's teamDamaged
    *   unstaffed (last, only when count > 0) = how many positions of the version nobody is assigned to; not raised when the whole team map is damaged (the count means nothing then)
    */
-  function alerts(docOrRow, now) {
+  function alerts(docOrRow, now, isActiveUser) {
     let blocked;
     let overdue;
     let pastDue;
@@ -285,7 +285,7 @@
       pastDue = st.pastDue;
       planned = docOrRow.meta.plannedRelease.value;
       const idx = TEAM.teamIndex(docOrRow);
-      unstaffed = TEAM.unstaffedPositions(docOrRow, idx).length;
+      unstaffed = TEAM.unstaffedPositions(docOrRow, TEAM.activeIndex(idx, isActiveUser)).length;
       mapDamaged = idx.damagedMap;
       teamDamaged = idx.damagedMap || idx.damagedKeys.length > 0;
       C.visibleStages(docOrRow).forEach((s) => C.visibleValueItems(s).forEach((i) => { typeOf[i.id] = i.def.type; }));
@@ -339,7 +339,7 @@
    * Skipped: hidden stages/fields, display-only fields, completed fields (incl. "not relevant" with a reason), released/cancelled versions, malformed documents.
    * Scope (SPEC 5.7): opts.scope 'current' keeps only the entries of the version's current stage (compute.stageForNow) plus every overdue entry, whatever its stage; side-list rows and staff entries are always kept; 'all' (default here) keeps every open entry.
    * opts.product keeps only versions of that system.
-   * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null, scope?:'current'|'all', product?:string}} [opts] settings supply the system owners (for staff tasks)
+   * @param {Object[]} docs version documents @param {{id:string}|null} user @param {Date|string|number} now @param {{settings?:Object|null, scope?:'current'|'all', product?:string, isActiveUser?:((userId:string)=>boolean)|null}} [opts] settings supply the system owners (for staff tasks); isActiveUser: a position held only by users who cannot act is unstaffed
    * @returns {({kind:'field', versionId:string, versionName:string, stageId:string, stageName:string, itemId:string, label:string, dueDate:string|null,
    *   overdue:boolean, blocked:boolean, reason:'performer'|'slot'}
    *   |{kind:'row', versionId:string, versionName:string, stageId:string|null, stageName:string, itemId:string, label:string, dueDate:string|null,
@@ -359,7 +359,7 @@
       const inScope = (stage, overdue) => !currentOnly || overdue || (!!cur && cur.id === stage.id);
       const idx = TEAM.teamIndex(doc);
       C.visibleStages(doc).forEach((stage) => C.visibleValueItems(stage).forEach((item) => {
-        const stageLate = C.isStageOverdue(stage, now);
+        const stageLate = C.isVersionStageOverdue(doc, stage, now);
         if (item.def.type === 'list_tasks' && !C.hasValidNA(item)) {
           L.openTasksFor(item, user.id).filter((t) => inScope(stage, !!t.dueDate && t.dueDate < C.todayStr(now))).forEach((t) => out.push({
             kind: 'row', versionId: doc.id, versionName: doc.meta.name.value, stageId: stage.id, stageName: stage.def.title, itemId: item.id, label: item.def.label,
@@ -379,8 +379,9 @@
         rowId: t.rowId, rowTitle: t.title, dueDate: t.dueDate, overdue: !!t.dueDate && t.dueDate < C.todayStr(now), blocked: false, assignee: user.id, reason: 'assignee'
       }));
       if (managesVersion(doc, user, settings)) {
-        TEAM.unstaffedPositions(doc, idx).forEach((p) => out.push({
-          kind: 'staff', versionId: doc.id, versionName: doc.meta.name.value, positionId: p, lockedCount: TEAM.lockedCount(doc, p, idx), reason: 'staff'
+        const staffing = TEAM.activeIndex(idx, opts && opts.isActiveUser);
+        TEAM.unstaffedPositions(doc, staffing).forEach((p) => out.push({
+          kind: 'staff', versionId: doc.id, versionName: doc.meta.name.value, positionId: p, lockedCount: TEAM.lockedCount(doc, p, staffing), reason: 'staff'
         }));
       }
     });
@@ -396,7 +397,7 @@
   function dashboardCsvRows(rows) {
     const s = (v) => (v === undefined || v === null ? '' : v);
     return (rows || []).map((r) => ({
-      productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), tags: Array.isArray(r.tags) ? r.tags.slice() : [], status: s(r.status),
+      productName: s(r.productName), name: s(r.name), versionNumber: s(r.versionNumber), tags: Array.isArray(r.tags) ? r.tags.slice() : [], status: r.status ? C.LIFECYCLE_TEXT[C.lifecycleOf(r.status)] : '',
       plannedRelease: s(r.plannedRelease), progressPercent: typeof r.progressPercent === 'number' ? r.progressPercent : 0,
       alerts: Array.isArray(r.alerts) ? r.alerts.slice() : []
     }));

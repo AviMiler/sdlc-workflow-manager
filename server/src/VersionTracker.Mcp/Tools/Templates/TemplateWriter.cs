@@ -70,8 +70,10 @@ namespace VersionTracker.Mcp.Tools.Templates
             Dictionary<string, ComponentInfo> library = await DataReader.LibraryAsync(ctx.Api).ConfigureAwait(false);
             List<TemplateProblem> problems = TemplateValidator.Validate(session.Working, TemplateValidator.PositionsOf(settings), library);
             HashSet<string> touched = Touched(session.Dirty);
-            List<TemplateProblem> errors = problems.Where(p => touched.Contains(p.Element)).ToList();
-            JsArray warnings = new JsArray(problems.Where(p => !touched.Contains(p.Element)).Select(p => (JsValue)p.ToJs()));
+            // a stage/field cycle the file already had never blocks an unrelated edit of its elements
+            var oldCycles = new HashSet<TemplateProblem>(TemplateValidator.Validate(session.Base, TemplateValidator.PositionsOf(settings), library).Where(p => p.Code == TemplateValidator.MixedCycle));
+            List<TemplateProblem> errors = problems.Where(p => touched.Contains(p.Element) && !oldCycles.Contains(p)).ToList();
+            JsArray warnings = new JsArray(problems.Where(p => !errors.Contains(p)).Select(p => (JsValue)p.ToJs()));
             if (errors.Count > 0)
                 return Js.Obj(("status", "invalid"), ("message", "The change would leave the template invalid; nothing was written."), ("problems", new JsArray(errors.Select(p => (JsValue)p.ToJs()))), ("warnings", warnings));
 

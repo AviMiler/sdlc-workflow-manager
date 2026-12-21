@@ -25,7 +25,7 @@ namespace VersionTracker.Mcp.Tools.Settings
         {
             Tool("add_system", "Add system", "Add a system (מערכת) to the settings, as the \"+ הוספה\" of the systems card: a name (trimmed; another system with the same name, ignoring case, is refused). The new system is visible with no owners. Returns systemId and the systems list's new rev. Needs the products.manage permission (the server decides).",
                 new[] { ("name", Schema.Str("System name")) }, new[] { "name" }, AddAsync),
-            Tool("rename_system", "Rename system", "Rename a system (hidden ones too). rev = get_settings revs.systems. A name another system already has is allowed, as on the page, and comes back as a warning. A name equal to the current one is unchanged. Needs products.manage.",
+            Tool("rename_system", "Rename system", "Rename a system (hidden ones too). rev = get_settings revs.systems. A name another system already has (ignoring case) is refused, as on the page. A name equal to the current one is unchanged. Needs products.manage.",
                 new[] { SystemIdArg, RevArg, ("name", Schema.Str("New name")) }, new[] { "systemId", "rev", "name" }, RenameAsync),
             Tool("set_system_hidden", "Hide or restore system", "Hide a system (it can no longer be chosen for new versions; versions keep it) or restore it. Systems are never deleted. rev = get_settings revs.systems. Needs products.manage.",
                 new[] { SystemIdArg, RevArg, ("hidden", Schema.Bool("true = hide, false = restore")) }, new[] { "systemId", "rev", "hidden" }, HideAsync),
@@ -63,22 +63,17 @@ namespace VersionTracker.Mcp.Tools.Settings
             string name = ctx.Args.String("name");
             return SettingsWriter.EditAsync(ctx, (session, extras) =>
             {
-                JsArray list = SettingsOps.ProductList(session.Base);
                 JsValue p = VisibleSystem(session.Base, id, false)!;
                 extras.Set("systemId", id);
                 string clean = Js.Trim(name);
                 if (Js.IsString(Js.Get(p, "name"), clean)) { extras.Set("name", clean); extras.Set("message", "The system already has this name."); return; }
                 FieldAccess.CheckRev(session.Base, "products", rev, "The systems list");
                 SettingsChange c = SettingsOps.RenameProduct(session.Base, id, name);
-                if (!c.Ok) throw SettingsWriter.Problem(c, "system", id);
+                if (!c.Ok) throw SettingsWriter.Problem(c, "system", c.Error == "duplicate" ? clean : id);
                 session.Set("products", c.Content, ctx.Args.Note);
                 extras.Set("path", "products");
                 extras.Set("previousName", Js.Get(p, "name"));
                 extras.Set("name", clean);
-                var warnings = new JsArray();
-                foreach (JsValue other in list.Items)
-                    if (!Js.IsString(Js.Get(other, "id"), id) && SettingsOps.SameName(Js.Get(other, "name"), clean)) warnings.Add("Another system (" + Js.ToJsString(Js.Get(other, "id")) + ") has the same name; the page allows it, so the change is saved.");
-                extras.Set("warnings", warnings);
             });
         }
 

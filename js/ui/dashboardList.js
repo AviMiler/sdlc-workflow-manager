@@ -64,12 +64,12 @@
     return { text: say(kinds[0]) + (kinds.length > 1 ? ' ועוד ' + (kinds.length - 1) : ''), title: kinds.map(say).join('\n') };
   }
 
-  /** @param {Object} row @param {string} today "YYYY-MM-DD" @returns {HTMLElement} the due cell: relative wording (red when the date passed, amber within 3 days; none once released/cancelled) over the full date */
+  /** @param {Object} row @param {string} today "YYYY-MM-DD" @returns {HTMLElement} the due cell: relative wording (red when the date passed, amber within 3 days; none once released/cancelled or while on hold) over the full date */
   function dueCell(row, today) {
     const active = CMP.isActiveStatus(row.status);
     const days = /^\d{4}-\d{2}-\d{2}$/.test(row.plannedRelease || '') ? FMT.dayDiff(row.plannedRelease, today) : null;
-    const tone = active && days !== null ? (days < 0 ? ' is-late' : days <= 3 ? ' is-soon' : '') : '';
-    return h('div', { class: 'vrow-due' }, h('b', { class: 'vrow-due-rel' + tone }, active ? FMT.dueText(row.plannedRelease, today) : ''), h('span', { class: 'vrow-due-date' }, dmy(row.plannedRelease) || '—'));
+    const tone = active && !CMP.isOnHold(row.status) && days !== null ? (days < 0 ? ' is-late' : days <= 3 ? ' is-soon' : '') : '';
+    return h('div', { class: 'vrow-due' }, h('b', { class: 'vrow-due-rel' + tone }, active ? FMT.versionDueText(row.status, row.plannedRelease, today) : ''), h('span', { class: 'vrow-due-date' }, dmy(row.plannedRelease) || '—'));
   }
 
   /** @param {Object} row @returns {HTMLElement} the current stage ("title n/m") with a bar per visible stage coloured by its state */

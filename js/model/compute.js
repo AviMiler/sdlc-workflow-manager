@@ -36,6 +36,14 @@
     return status !== 'released' && status !== 'cancelled';
   }
 
+  /** @param {string} status stored meta.status value @returns {boolean} on hold: still active, but never late */
+  function isOnHold(status) {
+    return status === 'on_hold';
+  }
+
+  /** The Hebrew label of each lifecycle (lifecycleOf). */
+  const LIFECYCLE_TEXT = Object.freeze({ active: 'פעיל', on_hold: 'מושהה', released: 'שוחרר', cancelled: 'בוטל' });
+
   /** The stored value that means "active" (SPEC 5.4: there is no manual planning/development/testing/ready status any more; those old values are all read as active). */
   const ACTIVE_VALUE = 'planning';
 
@@ -99,6 +107,11 @@
     return !!t && t < todayStr(now) && stageState(stage) !== 'done' && stageState(stage) !== 'hidden';
   }
 
+  /** @param {Object} doc version document @param {Stage} stage @param {Date|string|number} now @returns {boolean} isStageOverdue, except that nothing in an on-hold version is late */
+  function isVersionStageOverdue(doc, stage, now) {
+    return !isOnHold(doc.meta && doc.meta.status && doc.meta.status.value) && isStageOverdue(stage, now);
+  }
+
   /** @param {Item} item @returns {boolean} visible, has a value, and is block/warn (counts in stage-done and progress) */
   function isCounted(item) {
     return !item.def.hidden && !F.isDisplayOnly(item.def.type) && (item.def.requirement === 'block' || item.def.requirement === 'warn');
@@ -134,12 +147,12 @@
     return 'not_started';
   }
 
-  /** @param {Stage[]} stages @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed in these stages */
+  /** @param {Stage[]} stages @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed in these stages; 100 only when all are */
   function progressOf(stages) {
     let done = 0;
     let total = 0;
     stages.forEach((s) => (s.items || []).filter(isCounted).forEach((i) => { total++; if (isItemComplete(i)) done++; }));
-    return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
+    return { done, total, percent: total === 0 ? 0 : done === total ? 100 : Math.min(99, Math.round((done / total) * 100)) };
   }
 
   /** @param {Object} doc @returns {{done:number,total:number,percent:number}} share of visible block/warn fields completed over the visible stages */
@@ -168,13 +181,13 @@
           const ref = { stageId: s.id, itemId: i.id, label: i.def.label };
           if (isItemBlocked(i)) blockedItems.push(ref);
         });
-        if (isStageOverdue(s, now)) overdueStages.push({ stageId: s.id, itemId: null, label: s.def.title, targetDate: stageTarget(s) });
+        if (isVersionStageOverdue(doc, s, now)) overdueStages.push({ stageId: s.id, itemId: null, label: s.def.title, targetDate: stageTarget(s) });
       }
       return { id: s.id, title: s.def.title, state };
     });
     const planned = doc.meta && doc.meta.plannedRelease && doc.meta.plannedRelease.value;
     const status = doc.meta && doc.meta.status && doc.meta.status.value;
-    const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status);
+    const pastDue = !!planned && planned < todayStr(now) && isActiveStatus(status) && !isOnHold(status);
     return {
       progress: versionProgress(doc), stages, blockedItems, overdueStages, pastDue,
       hasAlert: blockedItems.length > 0 || overdueStages.length > 0 || pastDue
@@ -277,8 +290,8 @@
   }
 
   const api = {
-    todayStr, addDays, dayDiff, isActiveStatus, ACTIVE_VALUE, lifecycleOf, lifecycleMoves, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, stageTarget, isStageOverdue, isCounted,
-    visibleStages, visibleValueItems, stageState, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
+    todayStr, addDays, dayDiff, isActiveStatus, isOnHold, isVersionStageOverdue, LIFECYCLE_TEXT, ACTIVE_VALUE, lifecycleOf, lifecycleMoves, lastStageDone, stageDoneMap, hasValidNA, hasValidNoContent, isItemComplete, isItemBlocked, isItemFilled, stageTarget, isStageOverdue, isCounted,
+    visibleStages, visibleValueItems, stageState, stagePassed, versionProgress, stageProgress, versionState, stageForNow, versionHealth, healthOfDoc,
     DEFAULT_RISK_RULE, MAX_SOON_DAYS, MAX_SOON_RULES, isRiskRule, riskRuleOrDefault
   };
   const VT = (root.VT = root.VT || {});

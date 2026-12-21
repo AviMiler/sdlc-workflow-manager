@@ -45,7 +45,7 @@
   /** Paints the side rail's numbers from the cached versions (no file reads). @param {Object} ctx @param {{rows:Object[], docs:Object[]}} [built] rows already built from the cache (saves a rebuild) @returns {void} */
   function publishCounts(ctx, built0) {
     const built = built0 || D.buildDashboard(visibleEntries(ctx, cachedEntries(ctx)), rowContext(ctx), ctx.now());
-    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings, scope: loadTaskPrefs().scope }) : [];
+    const tasks = ctx.user ? D.myTasks(built.docs, ctx.user, ctx.now(), { settings: ctx.settings, scope: loadTaskPrefs().scope, isActiveUser: VT.users.activeCheck(ctx.usersDoc) }) : [];
     VT.ui.topbar.setCounts(D.railCounts(built.rows, tasks));
   }
 
@@ -77,7 +77,7 @@
     const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
     return {
       productName: (id) => VT.settings.productName(ctx.settings, id), riskRule: (templateId) => VT.ui.templateRiskRules.ruleFor(ctx, templateId), tagName: (id) => VT.settings.tagName(ctx.settings, id), userName: (id) => (users[id] ? users[id].name : id),
-      isMine: (doc) => (ctx.access ? ctx.access.mine([doc]).length === 1 : true)
+      isMine: (doc) => (ctx.access ? ctx.access.mine([doc]).length === 1 : true), isActiveUser: VT.users.activeCheck(ctx.usersDoc)
     };
   }
 
@@ -248,7 +248,7 @@
 
     const exportCsv = () => {
       try {
-        api.downloadText(VT.csv.dashboardCsv(D.dashboardCsvRows(visible.filter((r) => exportable[r.id]))), 'dashboard-' + String(ctx.now()).slice(0, 10) + '.csv');
+        api.downloadText(VT.csv.dashboardCsv(D.dashboardCsvRows(visible.filter((r) => exportable[r.id]))), 'dashboard-' + VT.compute.todayStr(ctx.now()) + '.csv');
       } catch (e) {
         toast.reportError('ייצוא CSV', e);
       }

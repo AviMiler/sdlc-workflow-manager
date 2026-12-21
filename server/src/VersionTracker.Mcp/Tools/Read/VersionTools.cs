@@ -119,7 +119,7 @@ namespace VersionTracker.Mcp.Tools.Read
             VersionWorld world = await VersionWorld.LoadAsync(ctx).ConfigureAwait(false);
             string now = ctx.Now();
             var (docs, warnings) = DashboardRows.SplitEntries(Entries(await DataReader.LoadDirAsync(ctx.Api, "versions").ConfigureAwait(false)));
-            List<JsObject> tasks = MyTasks.Of(docs.Select(d => (JsValue)d.Doc), world.UserId, now, world.Settings, scope, product);
+            List<JsObject> tasks = MyTasks.Of(docs.Select(d => (JsValue)d.Doc), world.UserId, now, world.Settings, scope, product, world.IsActiveUser);
             foreach (JsObject t in tasks.Where(t => Js.IsString(t.Get("kind"), "staff"))) t.Set("positionName", world.PositionName(Js.AsString(t.Get("positionId"))!));
             List<JsObject> groups = MyTasks.Group(docs, tasks, now, id => world.RuleFor(id));
             return Ok(("scope", scope), ("count", tasks.Count), ("groups", new JsArray(groups)), ("unreadableFiles", warnings.Count));

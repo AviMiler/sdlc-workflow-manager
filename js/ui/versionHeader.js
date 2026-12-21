@@ -172,14 +172,14 @@
       const planned = meta('plannedRelease');
       const validPlanned = /^\d{4}-\d{2}-\d{2}$/.test(planned || '');
       const active = CMP.isActiveStatus(meta('status'));
-      const late = validPlanned && active && planned < CMP.todayStr(now);
+      const late = validPlanned && active && !CMP.isOnHold(meta('status')) && planned < CMP.todayStr(now);
       const tags = SET.tagNames(ctx.settings, meta('tags'));
       const people = VA.ownersOf(ctx.settings, meta('productId')).concat(VA.managersOf(doc)).filter((id, i, all) => all.indexOf(id) === i).map((id) => O.userName(ctx, id));
       const jira = jiraValue();
       const notes = String(meta('notes') || '').trim();
       root.VT.dom.mount(crumbSlot, C.crumb([{ label: o.archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(o.archived ? 'archive' : 'dashboard') }], SET.productName(ctx.settings, meta('productId')) || '—'));
       root.VT.dom.mount(facts,
-        fact('שחרור', validPlanned ? h('span', { class: 'ltr-num' + (late ? ' is-late' : '') }, dmy(planned) + (active ? ' · ' + FMT.dueText(planned, CMP.todayStr(now)) : '')) : '—'),
+        fact('שחרור', validPlanned ? h('span', { class: 'ltr-num' + (late ? ' is-late' : '') }, dmy(planned) + (active && FMT.versionDueText(meta('status'), planned, CMP.todayStr(now)) ? ' · ' + FMT.versionDueText(meta('status'), planned, CMP.todayStr(now)) : '')) : '—'),
         fact('שלב', stageText(doc)),
         fact('מנהלים', people.join(', ') || '—'),
         jira ? fact('Jira', jira) : null,

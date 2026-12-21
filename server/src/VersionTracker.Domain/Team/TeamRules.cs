@@ -120,6 +120,17 @@ namespace VersionTracker.Domain.Team
             return new TeamIndex(byPosition, members, damaged, false);
         }
 
+        /// <summary>
+        /// activeIndex: the index as staffing sees it, only users who can act (a position held only by hidden or inactive users is unstaffed). For reporting only, never for judging who may write.
+        /// isActive from UserRules.ActiveCheck; null (no user data) = the index as it is.
+        /// </summary>
+        public static TeamIndex ActiveIndex(TeamIndex idx, System.Func<string, bool>? isActive)
+        {
+            if (isActive is null) return idx;
+            var byPosition = idx.ByPosition.Select(kv => new KeyValuePair<string, List<string>>(kv.Key, kv.Value.Where(isActive).ToList())).Where(kv => kv.Value.Count > 0).ToList();
+            return new TeamIndex(byPosition, idx.Members.Where(isActive).ToList(), idx.DamagedKeys.ToList(), idx.DamagedMap);
+        }
+
         /// <summary>stagePositions: the positions of the stage's visible fields, once each.</summary>
         public static List<string> StagePositions(JsValue? stage)
         {

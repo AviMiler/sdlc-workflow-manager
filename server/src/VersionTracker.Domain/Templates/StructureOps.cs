@@ -231,43 +231,67 @@ namespace VersionTracker.Domain.Templates
             return Js.ToJsString(stage.Get("id"));
         }
 
-        private static bool Reaches(string from, string target, Func<string, IEnumerable<string>> depsOf, HashSet<string>? seen = null)
+        private static IEnumerable<string> DependencyIds(JsValue node, string key) => DepsOf(Js.Get(node, "def")!).Items.Select(d => Js.ToJsString(Js.Get(d, key)));
+
+        /// <summary>
+        /// waitGraph: what each stage and field (by id) waits for, in one graph so that a cycle through both kinds is seen: a stage waits for the stages it depends on and for its counted
+        /// fields; a field waits for the fields it depends on and, inherited from its stage, for the stages that stage depends on. combined = false keeps stages to stages and fields to fields.
+        /// </summary>
+        private static Dictionary<string, List<string>> WaitGraph(JsValue doc, bool combined)
         {
-            if (from == target) return true;
-            HashSet<string> visited = seen ?? new HashSet<string>(StringComparer.Ordinal);
-            if (!visited.Add(from)) return false;
-            return depsOf(from).Any(d => Reaches(d, target, depsOf, visited));
+            var graph = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (JsValue s in StagesOf(doc))
+            {
+                List<string> stageDeps = DependencyIds(s, "stageId").ToList();
+                IEnumerable<string> counted = combined && !Js.Truthy(Js.Get(Js.Get(s, "def"), "hidden"))
+                    ? ItemsOf(s).Where(Compute.FieldState.IsCounted).Select(i => Js.ToJsString(Js.Get(i, "id")))
+                    : Enumerable.Empty<string>();
+                graph[Js.ToJsString(Js.Get(s, "id"))] = stageDeps.Concat(counted).ToList();
+                foreach (JsValue i in ItemsOf(s))
+                    graph[Js.ToJsString(Js.Get(i, "id"))] = DependencyIds(i, "itemId").Concat(combined ? stageDeps : Enumerable.Empty<string>()).ToList();
+            }
+            return graph;
         }
 
-        /// <summary>stageCandidates: visible stages, not the stage itself, not (transitively) depending on it; in stage order.</summary>
-        public static List<Candidate> StageCandidates(JsValue doc, string stageId)
+        private static bool Reaches(Dictionary<string, List<string>> graph, string from, ICollection<string> targets, HashSet<string>? seen = null)
         {
-            IEnumerable<string> DepsOfStage(string id)
-            {
-                JsValue? s = DocumentPaths.FindStage(doc, new JsString(id));
-                return Js.Truthy(s) ? DepsOf(Js.Get(s, "def")!).Items.Select(d => Js.ToJsString(Js.Get(d, "stageId"))).ToList() : new List<string>();
-            }
-            return StagesOf(doc).Where(s => !Js.Truthy(Js.Get(Js.Get(s, "def"), "hidden")) && !Js.IsString(Js.Get(s, "id"), stageId) && !Reaches(Js.ToJsString(Js.Get(s, "id")), stageId, DepsOfStage))
+            if (targets.Contains(from)) return true;
+            HashSet<string> visited = seen ?? new HashSet<string>(StringComparer.Ordinal);
+            if (!visited.Add(from)) return false;
+            return graph.TryGetValue(from, out List<string>? next) && next.Any(d => Reaches(graph, d, targets, visited));
+        }
+
+        private static IEnumerable<JsValue> CompletableItems(JsValue stage) =>
+            ItemsOf(stage).Where(i => !Js.Truthy(Js.Get(Js.Get(i, "def"), "hidden")) && !FieldTypeCatalog.IsDisplayOnly(Js.Get(Js.Get(i, "def"), "type")));
+
+        /// <summary>stageCandidates: visible stages, not the stage itself, not (transitively, through stages and fields) waiting for it or one of its fields; in stage order. combined = false: stage-to-stage cycles only.</summary>
+        public static List<Candidate> StageCandidates(JsValue doc, string stageId, bool combined = true)
+        {
+            Dictionary<string, List<string>> graph = WaitGraph(doc, combined);
+            var targets = new HashSet<string>(StringComparer.Ordinal) { stageId };
+            JsValue? own = DocumentPaths.FindStage(doc, new JsString(stageId));
+            if (combined && Js.Truthy(own)) foreach (JsValue i in CompletableItems(own!)) targets.Add(Js.ToJsString(Js.Get(i, "id")));
+            return StagesOf(doc).Where(s => !Js.Truthy(Js.Get(Js.Get(s, "def"), "hidden")) && !Js.IsString(Js.Get(s, "id"), stageId) && !Reaches(graph, Js.ToJsString(Js.Get(s, "id")), targets))
                 .Select(s => new Candidate(Js.ToJsString(Js.Get(s, "id")), Js.ToJsString(Js.Get(Js.Get(s, "def"), "title")))).ToList();
         }
 
-        /// <summary>itemCandidates: visible, completable fields of visible stages, not the field itself, not (transitively) depending on it; labelled "stage › field".</summary>
-        public static List<Candidate> ItemCandidates(JsValue doc, string itemId)
+        /// <summary>
+        /// itemCandidates: visible, completable fields of visible stages, not the field itself, not (transitively, through fields and stages) waiting for it; labelled "stage › field".
+        /// newInStageId: for a field not added yet, the stage it is going into. combined = false: field-to-field cycles only.
+        /// </summary>
+        public static List<Candidate> ItemCandidates(JsValue doc, string itemId, string? newInStageId = null, bool combined = true)
         {
-            IEnumerable<string> DepsOfItem(string id)
-            {
-                FoundItem? f = DocumentPaths.FindItem(doc, id);
-                return f is not null ? DepsOf(Js.Get(f.Item, "def")!).Items.Select(d => Js.ToJsString(Js.Get(d, "itemId"))).ToList() : new List<string>();
-            }
+            Dictionary<string, List<string>> graph = WaitGraph(doc, combined);
+            var targets = new HashSet<string>(StringComparer.Ordinal) { itemId };
+            if (newInStageId is not null && DocumentPaths.FindItem(doc, itemId) is null) targets.Add(newInStageId);
             var output = new List<Candidate>();
             foreach (JsValue s in StagesOf(doc).Where(s => !Js.Truthy(Js.Get(Js.Get(s, "def"), "hidden"))))
             {
-                foreach (JsValue i in ItemsOf(s))
+                foreach (JsValue i in CompletableItems(s))
                 {
                     string id = Js.ToJsString(Js.Get(i, "id"));
-                    JsValue def = Js.Get(i, "def")!;
-                    if (id == itemId || Js.Truthy(Js.Get(def, "hidden")) || FieldTypeCatalog.IsDisplayOnly(Js.Get(def, "type")) || Reaches(id, itemId, DepsOfItem)) continue;
-                    output.Add(new Candidate(id, Js.ToJsString(Js.Get(Js.Get(s, "def"), "title")) + " › " + Js.ToJsString(Js.Get(def, "label"))));
+                    if (id == itemId || Reaches(graph, id, targets)) continue;
+                    output.Add(new Candidate(id, Js.ToJsString(Js.Get(Js.Get(s, "def"), "title")) + " › " + Js.ToJsString(Js.Get(Js.Get(i, "def"), "label"))));
                 }
             }
             return output;

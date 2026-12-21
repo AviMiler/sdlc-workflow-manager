@@ -273,6 +273,9 @@
     return 'בעוד ' + Math.round(d / 30) + ' חודשים';
   }
 
+  /** @param {string} status stored version status @param {string} planned "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} dueText, but nothing for a passed date of an on-hold version (it is not late) */
+  const versionDueText = (status, planned, today) => (C.isOnHold(status) && planned < today ? '' : dueText(planned, today));
+
   /**
    * Wording for how long ago a past date was: "היום", "אתמול", "לפני N ימים" (to 13), "לפני N שבועות" (to 59 days), "לפני N חודשים", "לפני שנה / N שנים".
    * @param {string} date "YYYY-MM-DD" @param {string} today "YYYY-MM-DD" @returns {string} '' for a future date or when either is not a valid "YYYY-MM-DD"
@@ -290,7 +293,7 @@
     return y === 1 ? 'לפני שנה' : 'לפני ' + y + ' שנים';
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, agoText };
+  const api = { formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, versionDueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

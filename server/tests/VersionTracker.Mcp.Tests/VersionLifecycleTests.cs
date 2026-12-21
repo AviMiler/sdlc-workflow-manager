@@ -283,15 +283,18 @@ namespace VersionTracker.Mcp.Tests
         }
 
         [Fact]
-        public async Task ANumberAnotherVersionHasIsAWarningAndTheAuthorizerGuardsDetails()
+        public async Task ANumberAnotherVersionHasIsRefusedAndTheAuthorizerGuardsDetails()
         {
             Stage3World w = await Stage3World.CreateAsync(Dana);
             await using McpHost h = w.H;
             JsObject other = await h.OkAsync("create_version", Js.Obj(("productId", Stage3World.Product), ("templateId", w.TemplateId), ("name", "אחרת"), ("versionNumber", "9.5")), "created");
             JsObject details = (JsObject)At((await h.OkAsync("get_version", Args(w))).Get("version"), "details")!;
-            JsObject saved = await h.OkAsync("update_version_details", Args(w, ("revs", Js.Obj(("versionNumber", At(details, "versionNumber", "rev")))), ("versionNumber", "9.5"), ("jiraLink", "")), "saved");
-            Assert.Contains(((JsArray)saved.Get("warnings")!).Items, x => Js.AsString(x)!.Contains(Js.AsString(other.Get("file"))!));
-            Assert.Equal("9.5", Js.AsString(At(w.Doc(), "meta", "versionNumber", "value")));
+            string before = w.Text();
+            JsObject refused = await h.FailAsync("update_version_details", Args(w, ("revs", Js.Obj(("versionNumber", At(details, "versionNumber", "rev")))), ("versionNumber", " 9.5 "), ("jiraLink", "")), "duplicate");
+            Assert.Equal(Js.AsString(other.Get("file")), Js.AsString(refused.Get("file")));
+            await h.FailAsync("update_version_details", Args(w, ("revs", Js.Obj(("versionNumber", At(details, "versionNumber", "rev")))), ("versionNumber", "  ")), "invalid");
+            await h.FailAsync("update_version_details", Args(w, ("revs", Js.Obj(("name", At(details, "name", "rev")))), ("name", "")), "invalid");
+            Assert.Equal(before, w.Text());
             EnforceOn(h);
             h.ActAs(Eli);
             JsObject now = (JsObject)At((await h.OkAsync("get_version", Args(w))).Get("version"), "details")!;

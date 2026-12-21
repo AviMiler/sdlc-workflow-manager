@@ -23,11 +23,11 @@
   }
 
   /**
-   * "Needs attention": an active version that is late or at risk, has positions nobody is assigned to, or has a damaged team list. Released and cancelled versions never do.
+   * "Needs attention": an active version that is late or at risk, has positions nobody is assigned to, or has a damaged team list. Released, cancelled and on-hold versions never do.
    * @param {Row} row @param {Date|string|number} now @returns {boolean}
    */
   function needsAttention(row, now) {
-    if (!row || !C.isActiveStatus(row.status)) return false;
+    if (!row || !C.isActiveStatus(row.status) || C.isOnHold(row.status)) return false;
     const health = healthOf(row, now);
     return health === 'late' || health === 'risk' || (row.unstaffed || 0) > 0 || row.teamDamaged === true || row.teamMapDamaged === true;
   }

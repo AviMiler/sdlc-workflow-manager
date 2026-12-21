@@ -22,6 +22,9 @@ namespace VersionTracker.Domain.Compute
         public static string LifecycleOf(JsValue? status) =>
             status is JsString s && (s.Value == "on_hold" || s.Value == "released" || s.Value == "cancelled") ? s.Value : "active";
 
+        /// <summary>isOnHold: still active, but never late.</summary>
+        public static bool IsOnHold(JsValue? status) => Js.IsString(status, "on_hold");
+
         /// <summary>visibleStages: non-hidden stages by def.order (stable; missing order last).</summary>
         public static List<JsValue> VisibleStages(JsValue doc) => ReleaseGate.VisibleStages(doc);
 
@@ -61,6 +64,10 @@ namespace VersionTracker.Domain.Compute
             return state != "done" && state != "hidden";
         }
 
+        /// <summary>isVersionStageOverdue: IsStageOverdue, except that nothing in an on-hold version is late.</summary>
+        public static bool IsVersionStageOverdue(JsValue doc, JsValue stage, string now) =>
+            !IsOnHold(MetaValue(Js.Get(doc, "meta"), "status")) && IsStageOverdue(stage, now);
+
         private static JsObject ProgressOf(IEnumerable<JsValue> stages)
         {
             int done = 0, total = 0;
@@ -72,7 +79,7 @@ namespace VersionTracker.Domain.Compute
                     if (FieldState.IsComplete(i)) done++;
                 }
             }
-            double percent = total == 0 ? 0 : JsRound((double)done / total * 100);
+            double percent = total == 0 ? 0 : done == total ? 100 : System.Math.Min(99, JsRound((double)done / total * 100));
             return Js.Obj(("done", done), ("total", total), ("percent", percent));
         }
 
@@ -100,7 +107,7 @@ namespace VersionTracker.Domain.Compute
                     {
                         if (FieldState.IsBlocked(i)) blocked.Add(Js.Obj(("stageId", Js.Get(s, "id")), ("itemId", Js.Get(i, "id")), ("label", Js.Get(Js.Get(i, "def"), "label"))));
                     }
-                    if (IsStageOverdue(s, now))
+                    if (IsVersionStageOverdue(doc, s, now))
                     {
                         overdue.Add(Js.Obj(("stageId", Js.Get(s, "id")), ("itemId", JsNull.Instance), ("label", Js.Get(Js.Get(s, "def"), "title")), ("targetDate", StageTarget(s) is string t ? new JsString(t) : (JsValue)JsNull.Instance)));
                     }
@@ -110,7 +117,7 @@ namespace VersionTracker.Domain.Compute
             JsValue? meta = Js.Get(doc, "meta");
             JsValue? planned = MetaValue(meta, "plannedRelease");
             JsValue? status = MetaValue(meta, "status");
-            bool pastDue = Js.Truthy(planned) && JsCompare.Less(planned, new JsString(ComputeDates.TodayStr(now))) && IsActiveStatus(status);
+            bool pastDue = Js.Truthy(planned) && JsCompare.Less(planned, new JsString(ComputeDates.TodayStr(now))) && IsActiveStatus(status) && !IsOnHold(status);
             return Js.Obj(("progress", VersionProgress(doc)), ("stages", stages), ("blockedItems", blocked), ("overdueStages", overdue), ("pastDue", pastDue),
                 ("hasAlert", blocked.Count > 0 || overdue.Count > 0 || pastDue));
         }

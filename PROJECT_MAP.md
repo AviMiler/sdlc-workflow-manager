@@ -177,6 +177,7 @@ Version Tracker: single-HTML dashboard + dynamic version forms; JSON files in a 
 | `tests/smoke/serverSmoke.js` | Page<->API smoke (needs dotnet, not in run.js): `node tests/smoke/serverSmoke.js` runs start-local.ps1 -NoBrowser on a temp data folder and boots the real app against it. |
 | `tests/helpers/fixtures.js` | Shared test fixtures: actors, a hand-built version document, small builders. |
 | `tests/routeHash.test.js` | formatHash/parseHash round trips (Hebrew, spaces, slashes, flags) and invalid-hash handling. `tests/router.test.js` also covers hash navigation in app.js. |
+| `tests/faultFixesModel.test.js`, `tests/faultFixesUi.test.js` | Regression tests of the 2026-12-21 fault fixes (model / screens); the MCP side is `server/tests/VersionTracker.Mcp.Tests/FaultFixTests.cs`. |
 | `tests/listTypes.test.js`, `tests/listFieldsModel.test.js`, `tests/listWidget.test.js` | Dynamic list fields: listTypes logic (counted/closed/blocked, no-content validity, CSV/print), model integration (compute, merge of parallel row adds, my tasks), and the list widget UI. |
 | `tests/urls.test.js`, `tests/linkedScreens.test.js`, `tests/embedFrame.test.js`, `tests/screensPanel.test.js` | Linked screens: the URL guard (schemes, credentials), linkedScreens model, frame UI, and the side panel (incl. damaged entries). |
 | `tests/fieldReadOnly.test.js` | Read-only field views (SPEC 5.10): text per type, empty dash, list counted rows, planning line, lock note, no disabled controls, fieldRow mounting editor only when editable. |

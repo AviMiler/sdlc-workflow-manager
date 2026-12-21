@@ -21,7 +21,7 @@ js/model/settings.js (addProduct, addTag, rename*, setProductHidden, setRoleHidd
 |---|---|---|---|
 | get_settings (מורחב) | קריאה | | מערכות עם בעלים, תפקידים, תגיות, פרמטרים, effective, limits, revs |
 | add_system | הוספה | | שם ייחודי (ללא רגישות לאותיות) |
-| rename_system | שינוי שם | כן | שם תפוס הוא אזהרה |
+| rename_system | שינוי שם | כן | שם תפוס נדחה (`duplicate`) |
 | set_system_hidden | הסתרה/שחזור | כן | |
 | add_system_owner / remove_system_owner | בעלים | | מערכת גלויה, משתמש פעיל וגלוי; הסרה היא הסתרה, אזהרה על הבעלים האחרון |
 | add_tag | הוספה | | |

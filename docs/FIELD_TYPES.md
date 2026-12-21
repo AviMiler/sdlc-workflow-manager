@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | `task` | משימה: בוצע / לא בוצע | — | `{ "done": bool }` | `done` |
 | `status` | מצב עבודה | `{ "requireNoteOnBlocked": true }` | `{ "status": "not_started"\|"in_progress"\|"blocked"\|"done" }` | `done` |
-| `checklist` | צ'קליסט בתוך שדה | `{ "entries": [{ "id", "label" }] }` | `entries.<id>.data = { "checked": bool }` | כל הפריטים הגלויים מסומנים (פריטים מוסתרים לא נספרים; נדרש לפחות פריט גלוי אחד) |
+| `checklist` | צ'קליסט בתוך שדה | `{ "entries": [{ "id", "label" }] }` | `entries.<id>.data = { "checked": bool }` | כל הפריטים הגלויים מסומנים (פריטים מוסתרים לא נספרים, לא ב"מולא" ולא ב־CSV; נדרש לפחות פריט גלוי אחד) |
 
 ## אישורים
 | `type` | שימוש | `config` | `value.data` | הושלם כאשר |

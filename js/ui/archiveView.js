@@ -15,10 +15,11 @@
   };
   const ACTIVE_STATUSES = [{ id: VT.compute.ACTIVE_VALUE, label: 'פעיל' }, { id: 'on_hold', label: 'מושהה' }];
 
-  /** @param {Object} doc @param {Object} ctx @returns {string} lower-cased text the search runs over */
+  /** @param {Object} doc @param {Object} ctx @returns {string} lower-cased text the search runs over; the managers are the version header's (system owners and version managers) */
   function searchText(doc, ctx) {
     const m = (k) => (doc.meta[k] ? doc.meta[k].value : '') || '';
-    return [m('name'), m('versionNumber'), VT.settings.productName(ctx.settings, m('productId')), m('notes')].join('\n').toLowerCase();
+    const managers = VT.versionAccess.ownersOf(ctx.settings, m('productId')).concat(VT.versionAccess.managersOf(doc)).map((id) => VT.ui.versionOptions.userName(ctx, id));
+    return [m('name'), m('versionNumber'), VT.settings.productName(ctx.settings, m('productId')), m('notes')].concat(managers).join('\n').toLowerCase();
   }
 
   /** Asks for the status a restored version should get. @returns {Promise<string|null>} status id, null when cancelled */

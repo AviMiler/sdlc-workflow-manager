@@ -38,8 +38,8 @@ namespace VersionTracker.Domain.Dashboard
 
         private static JsValue Due(string? d) => d is null ? (JsValue)JsNull.Instance : new JsString(d);
 
-        /// <summary>myTasks(docs, user, now, {settings, scope, product}).</summary>
-        public static List<JsObject> Of(IEnumerable<JsValue> docs, string? userId, string now, JsValue? settings = null, string scope = "all", string? product = null)
+        /// <summary>myTasks(docs, user, now, {settings, scope, product, isActiveUser}).</summary>
+        public static List<JsObject> Of(IEnumerable<JsValue> docs, string? userId, string now, JsValue? settings = null, string scope = "all", string? product = null, System.Func<string, bool>? isActiveUser = null)
         {
             var output = new List<JsObject>();
             if (userId is null || Js.Trim(userId).Length == 0) return output;
@@ -60,7 +60,7 @@ namespace VersionTracker.Domain.Dashboard
                 {
                     foreach (JsValue item in VersionState.VisibleValueItems(stage))
                     {
-                        bool stageLate = VersionState.IsStageOverdue(stage, now);
+                        bool stageLate = VersionState.IsVersionStageOverdue(doc, stage, now);
                         JsValue? def = Js.Get(item, "def");
                         if (Js.IsString(Js.Get(def, "type"), "list_tasks") && !FieldState.HasValidNA(item))
                         {
@@ -88,9 +88,10 @@ namespace VersionTracker.Domain.Dashboard
                 }
                 if (ManagesVersion(doc, userId, settings))
                 {
-                    foreach (string p in TeamRules.UnstaffedPositions(doc, idx))
+                    TeamIndex staffing = TeamRules.ActiveIndex(idx, isActiveUser);
+                    foreach (string p in TeamRules.UnstaffedPositions(doc, staffing))
                     {
-                        output.Add(Js.Obj(("kind", "staff"), ("versionId", versionId), ("versionName", versionName), ("positionId", p), ("lockedCount", TeamRules.LockedCount(doc, p, idx)), ("reason", "staff")));
+                        output.Add(Js.Obj(("kind", "staff"), ("versionId", versionId), ("versionName", versionName), ("positionId", p), ("lockedCount", TeamRules.LockedCount(doc, p, staffing)), ("reason", "staff")));
                     }
                 }
             }

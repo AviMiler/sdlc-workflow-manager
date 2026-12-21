@@ -34,7 +34,7 @@
     trackSession: router.trackSession,
     untrackSession: router.untrackSession
   };
-  const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false };
+  const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false, takeover: null }; // takeover: the node of a screen that replaces the app (waiting, rejected, "who are you")
 
   ctx.save = (path, session, extra) => VT.saveFlow.runSave(Object.assign({ store: ctx.store, path, session, actor: ctx.user }, extra || {}));
   /** Rebuilds ctx.access from what ctx currently holds (no file reads). */
@@ -108,6 +108,7 @@
     if (why) { showGate(why); return true; } // also reached from the address bar and back/forward
     if (router.hasUnsaved() && !(await confirmLeave())) return false;
     runCleanup();
+    state.takeover = null;
     const token = ++state.token;
     const container = $('view');
     VT.dom.clear(container);
@@ -119,7 +120,11 @@
     VT.ui.aiApprovalsView.refreshCount(ctx);
     try {
       const cleanup = await render(container, ctx, params || {});
-      if (token !== state.token) { if (typeof cleanup === 'function') cleanup(); return true; } // a newer navigation owns the hash
+      if (token !== state.token) { // a newer navigation owns the hash, or a takeover screen owns the whole view
+        if (typeof cleanup === 'function') cleanup();
+        if (state.takeover) VT.dom.mount(container, state.takeover);
+        return true;
+      }
       if (typeof cleanup === 'function') state.cleanup = cleanup;
       writeHash(VT.ui.routeHash.formatHash(name, params), mode);
       return true;
@@ -198,14 +203,21 @@
     return VT.identity.gateOf(rec, ctx.access.enforcement);
   }
 
-  /** Shows the waiting / rejected screen instead of the app: no view, rail or Ctrl+K palette stays behind. */
-  function showGate(why) {
+  /** Takes the app off the screen (no view, timer, rail or Ctrl+K palette stays behind) and returns the node a screen replacing it is painted into. A view still loading cannot paint over it. */
+  function takeOver() {
     runCleanup();
-    state.token++; // a view still loading must not paint over the screen
+    state.token++;
     VT.ui.palette.close();
     VT.ui.palette.bind(null);
     VT.ui.topbar.clear();
-    VT.ui.identity.renderGate($('view'), ctx, why);
+    state.takeover = h('div');
+    VT.dom.mount($('view'), state.takeover);
+    return state.takeover;
+  }
+
+  /** Shows the waiting / rejected screen instead of the app. */
+  function showGate(why) {
+    VT.ui.identity.renderGate(takeOver(), ctx, why);
   }
 
   /** "Check again" and "send again": reloads users and permissions, then shows the gate screen or opens the app. @returns {Promise<'pending'|'rejected'|null>} what still holds the user */
@@ -234,8 +246,7 @@
   ctx.editRoles = () => VT.ui.identity.editRoles(ctx);
   ctx.switchUser = async () => {
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת משתמש.'); return; }
-    VT.ui.topbar.clear();
-    await VT.ui.identity.switchUser(ctx, $('view'));
+    await VT.ui.identity.switchUser(ctx, takeOver());
     await ctx.reloadAccess();
     const why = gate();
     if (why) { showGate(why); return; }

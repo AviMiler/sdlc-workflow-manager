@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Ids;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Users;
 using VersionTracker.Domain.Paths;
 using VersionTracker.Domain.Templates;
 using VersionTracker.Mcp.Presentation;
@@ -32,7 +33,7 @@ namespace VersionTracker.Mcp.Tools.Versions
             IReadOnlyDictionary<string, bool> positions = TemplateValidator.PositionsOf(await DataReader.SettingsAsync(ctx.Api).ConfigureAwait(false));
             if (candidatesFor is not null && !Js.Truthy(DocumentPaths.FindStage(doc, new JsString(candidatesFor))) && DocumentPaths.FindItem(doc, candidatesFor) is null)
                 throw ToolFailure.NotFound("No stage or field " + candidatesFor + " in this version");
-            return StructureView.Of(doc, file, positions, candidatesFor);
+            return StructureView.Of(doc, file, positions, candidatesFor, UserRules.ActiveCheck(ctx.Gate.UsersDoc));
         }
     }
 }

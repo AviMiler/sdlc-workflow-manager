@@ -14,11 +14,11 @@
     const byId = {};
     split.docs.forEach((d) => { byId[d.doc.id] = d; });
     const groups = [];
-    D.myTasks(split.docs.map((d) => d.doc), ctx.user, ctx.now(), { settings: ctx.settings, scope: prefs ? prefs.scope : 'all', product: prefs ? prefs.product : '' }).forEach((t) => {
+    D.myTasks(split.docs.map((d) => d.doc), ctx.user, ctx.now(), { settings: ctx.settings, scope: prefs ? prefs.scope : 'all', product: prefs ? prefs.product : '', isActiveUser: VT.users.activeCheck(ctx.usersDoc) }).forEach((t) => {
       let g = groups.find((x) => x.id === t.versionId);
       if (!g) {
         const d = byId[t.versionId];
-        g = { id: t.versionId, file: d.file, name: t.versionName, versionNumber: d.doc.meta.versionNumber.value, plannedRelease: d.doc.meta.plannedRelease.value || '', health: VT.compute.healthOfDoc(d.doc, ctx.now(), VT.ui.templateRiskRules.ruleOfDoc(ctx, d.doc)), tasks: [] };
+        g = { id: t.versionId, status: d.doc.meta.status.value, file: d.file, name: t.versionName, versionNumber: d.doc.meta.versionNumber.value, plannedRelease: d.doc.meta.plannedRelease.value || '', health: VT.compute.healthOfDoc(d.doc, ctx.now(), VT.ui.templateRiskRules.ruleOfDoc(ctx, d.doc)), tasks: [] };
         groups.push(g);
       }
       g.tasks.push(t);
@@ -67,7 +67,7 @@
 
   function groupEl(ctx, group) {
     const hp = HEALTH()[group.health] || HEALTH().ok;
-    const due = VT.format.dueText(group.plannedRelease, VT.compute.todayStr(ctx.now()));
+    const due = VT.format.versionDueText(group.status, group.plannedRelease, VT.compute.todayStr(ctx.now()));
     return h('section', { class: 'card task-group' },
       h('header', { class: 'task-group-head' }, h('h3', null, group.name), h('span', { class: 'vtag' }, 'v' + group.versionNumber), h('span', { class: 'hpill ' + hp.cls }, hp.label),
         h('span', { class: 'topbar-spacer' }), due ? h('span', { class: 'task-group-due' }, due) : null, h('span', { class: 'task-group-n' }, group.tasks.length + ' משימות')),

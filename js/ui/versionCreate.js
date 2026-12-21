@@ -92,6 +92,7 @@
     const preset = templates.find((t) => t.id === (params && params.templateId)) || templates[0];
     const f = { productId: products[0].id, templateId: preset.id, name: '', versionNumber: '', tags: [], plannedRelease: '', jiraLink: '', notes: '' };
     const picks = {};
+    let creating = false; // a second click while a create is under way must not write a second file
     const picksSlot = h('div', { 'data-tour': 'version-team' });
     const createBtn = h('button', { type: 'button', class: 'btn btn-primary', 'data-tour': 'version-create', onClick: () => { create().catch((e) => toast.reportError('יצירת גירסה', e)); } }, 'צור גירסה');
     /** @returns {{stageId:string,itemId:string,label:string}[]} fields of the chosen template that have no valid performers (a version cannot be opened from it) */
@@ -99,7 +100,7 @@
     const drawPicks = () => {
       Object.keys(picks).forEach((k) => delete picks[k]);
       const broken = brokenFields();
-      createBtn.disabled = broken.length > 0;
+      createBtn.disabled = creating || broken.length > 0;
       if (broken.length) {
         root.VT.dom.mount(picksSlot, h('div', { class: 'banner banner-error', role: 'alert' },
           'לא ניתן לפתוח גירסה מהתבנית: ' + (broken.length === 1 ? 'לשדה אחד' : 'ל-' + broken.length + ' שדות') + ' אין מבצעים (' + broken.slice(0, 3).map((m) => '"' + (m.label || 'ללא שם') + '"').join(', ') + '). יש לתקן את התבנית בלשונית "תבניות".'));
@@ -112,7 +113,18 @@
     const set = (k) => (v) => { f[k] = v; };
 
     async function create() {
-      if (brokenFields().length) return;
+      if (creating || brokenFields().length) return;
+      creating = true;
+      createBtn.disabled = true;
+      try {
+        await createOnce();
+      } finally {
+        creating = false;
+        createBtn.disabled = brokenFields().length > 0;
+      }
+    }
+
+    async function createOnce() {
       const bad = VE.validateNewVersion(f);
       if (bad.length) { setError(bad.map((k) => h('div', null, ERROR_TEXT[k]))); return; }
       const entries = (await ctx.store.loadVersions()).entries;

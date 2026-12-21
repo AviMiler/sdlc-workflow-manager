@@ -31,6 +31,8 @@
   const STATUS_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם' };
   const DECISION_TEXT = { pending: 'ממתין', approved: 'אושר', rejected: 'נדחה' };
   const VOTE_TEXT = { pending: 'ממתין', go: 'Go', no_go: 'No-Go' };
+  /** A checklist's entries that are not hidden: only they are counted and exported. */
+  const shownEntries = (cfg) => (cfg.entries || []).filter((e) => !e.hidden);
   const decisionOf = (entries, key) => entryData(entries, key).decision;
 
   /** Approval kind "any" keeps one decision in value.data; kind "all" keeps one entry per position (TEAM.slotKeys) in value.entries. */
@@ -57,9 +59,9 @@
       filled: (p) => !!p.data.status && p.data.status !== 'not_started',
       csv: (p) => STATUS_TEXT[p.data.status || 'not_started'] || String(p.data.status) },
     checklist: { label: 'צ׳קליסט', group: 'tracking', description: 'רשימת פריטים שמסמנים אחד אחד', hasEntries: true, defaultConfig: () => ({ entries: [] }),
-      complete: (p) => { const shown = (p.cfg.entries || []).filter((e) => !e.hidden); return shown.length > 0 && shown.every((e) => entryData(p.entries, e.id).checked === true); },
-      filled: (p) => Object.keys(p.entries).some((k) => entryData(p.entries, k).checked === true),
-      csv: (p) => (p.cfg.entries || []).map((e) => e.label + ': ' + (entryData(p.entries, e.id).checked === true ? 'כן' : 'לא')).join('; ') },
+      complete: (p) => { const shown = shownEntries(p.cfg); return shown.length > 0 && shown.every((e) => entryData(p.entries, e.id).checked === true); },
+      filled: (p) => shownEntries(p.cfg).some((e) => entryData(p.entries, e.id).checked === true),
+      csv: (p) => shownEntries(p.cfg).map((e) => e.label + ': ' + (entryData(p.entries, e.id).checked === true ? 'כן' : 'לא')).join('; ') },
     approval: { label: 'אישור', group: 'approval', description: 'אישור של מבצע אחד, או של כל התפקידים', hasEntries: true, defaultConfig: () => ({ requireCommentOnReject: true }), // approvalMode (any|all) is set by the builder; missing = "any"
       complete: (p) => TEAM.isApproved(p.item), blocked: (p) => TEAM.isRejected(p.item),
       filled: (p) => (isAllKind(p.item)

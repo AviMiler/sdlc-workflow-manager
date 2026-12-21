@@ -387,7 +387,7 @@ test('dashboardCsvRows: feeds csv.dashboardCsv with exactly the filtered rows, e
   const text = CSV.dashboardCsv(rows);
   const lines = text.slice(1).split('\r\n');
   assert.strictEqual(lines.length, 2);
-  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,,development,2026-12-19,0,שלב באיחור; תאריך יעד עבר');
+  assert.strictEqual(lines[1], 'מערכת גבייה,גבייה 4.2,4.2.0,,פעיל,2026-12-19,0,שלב באיחור; תאריך יעד עבר');
   assert.ok(text.indexOf('סודי') === -1);
 });
 
