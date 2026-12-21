@@ -1,4 +1,4 @@
-// Component builder inspector (SPEC 5.13): beside the canvas. With nothing selected: the component's name and description and its counts. A field group: title and layout (1, 2 or 3 columns). A field: a live preview of its real editor, its name, its width (one column or the full row) and a select's options. A table: title, columns (the list_table columns editor plus a checkbox kind), and row numbers on / off. Edits apply at once; problems that block saving are shown under the part.
+// Component builder inspector (SPEC 5.13): beside the canvas. With nothing selected: the component's name and description and its counts. A field group: title and layout (1, 2 or 3 columns). A field: a live preview of its real editor, its name, its type (changeable also once saved: values already entered stay frozen in the old type until edited), its width (one column or the full row) and a select's options. A table: title, columns (the list_table columns editor plus a checkbox kind; a saved column's kind may change), and row numbers on / off. Edits apply at once; problems that block saving are shown under the part.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,6 +10,7 @@
 
   const LAYOUT_OPTIONS = [{ id: '1', label: 'עמודה אחת' }, { id: '2', label: '2 עמודות' }, { id: '3', label: '3 עמודות' }];
   const WIDTH_OPTIONS = [{ id: 'col', label: 'עמודה' }, { id: 'wide', label: 'שורה מלאה' }];
+  const TYPE_HINT = 'שינוי הסוג לא ממיר ערכים שכבר הוזנו: הם מוצגים לפי הסוג הקודם עד שעורכים אותם.';
 
   const field = (label, control, hint) => h('div', { class: 'form-row' }, h('label', null, label), control, hint ? h('div', { class: 'muted b-inspector-hint' }, hint) : null);
   const errors = (list) => (list.length ? h('div', { class: 'form-error', role: 'alert' }, list.join('. ')) : null);
@@ -63,9 +64,15 @@
       : null;
     const layout = c.config.layout || 1;
     check(f);
-    return panel(f.label || '(ללא שם)', (f.label && f.label !== CB.fieldLabel(f.type) ? CB.fieldLabel(f.type) + ' · ' : '') + 'סוג השדה לא משתנה אחרי השמירה',
+    /** A new type: a select gets its kept options back (or none yet); other types keep saved options untouched, for frozen select values and for switching back. */
+    const setType = (type) => set(type === 'select' ? { type, options: f.options || [] } : { type }, 'all');
+    const saved = b.savedPart(blockId, 'fields', id);
+    const typeSelect = C.select(CB.FIELD_TYPES, f.type, setType, { disabled: ro });
+    typeSelect.setAttribute('aria-label', 'סוג השדה');
+    return panel(f.label || '(ללא שם)', f.label && f.label !== CB.fieldLabel(f.type) ? CB.fieldLabel(f.type) : null,
       previewHost,
       field('שם השדה', C.text(f.label, (v) => { set({ label: v }); check(Object.assign({}, f, { label: v, options: draft.options })); }, { 'aria-label': 'שם השדה', disabled: ro })),
+      field('סוג', typeSelect, saved ? TYPE_HINT : null),
       layout > 1 ? field('רוחב', C.seg(WIDTH_OPTIONS, f.wide ? 'wide' : 'col', (v) => set({ wide: v === 'wide' }, 'all'), { label: 'רוחב השדה', disabled: ro })) : null,
       options, problems,
       h('div', { class: 'b-inspector-foot' }, h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => b.select({ kind: 'block', id: blockId }) }, '→ חזרה לקבוצה')));
@@ -80,7 +87,7 @@
     const check = () => { const p = CB.blockProblems(b.block(id)); problems.hidden = !p.length; problems.textContent = p.join('. '); };
     const columns = ro
       ? h('p', { class: 'muted' }, CB.visibleColumns(c).map((x) => x.label).join(' · ') || 'אין עמודות')
-      : root.VT.ui.configEditors.renderColumns(draft, { roles: [], isSaved: (cid) => b.savedPart(id, 'columns', cid), columnKinds: CB.COLUMN_KINDS }, () => {
+      : root.VT.ui.configEditors.renderColumns(draft, { roles: [], isSaved: (cid) => b.savedPart(id, 'columns', cid), columnKinds: CB.COLUMN_KINDS, kindEditable: true }, () => {
         b.editBlock(id, (x) => { x.config.columns = E.deepClone(draft.columns); });
         check();
       });
@@ -88,6 +95,7 @@
     return panel(c.title || CB.blockLabel(c.type), c.title ? CB.blockLabel(c.type) : null,
       field('כותרת', C.text(c.title, (v) => b.editBlock(id, (x) => { x.title = v; }), { 'aria-label': 'כותרת הטבלה', placeholder: 'אופציונלי', disabled: ro })),
       columns,
+      ro ? null : h('div', { class: 'muted b-inspector-hint' }, 'אפשר לשנות גם את הסוג של עמודה שמורה. ' + TYPE_HINT),
       C.checkbox('מספור שורות (1, 2, 3...)', !!c.config.numbered, (on) => b.editBlock(id, (x) => { x.config.numbered = on; }), ro),
       problems);
   }

@@ -23,7 +23,7 @@ const LIBRARIAN = actor('usr_library1');
 const CMP = 'cmp_form0001';
 const BLK = 'blk_tbl00001';
 const REC = 'cmp:' + CMP + '.rec:rec_aaaaaaa1';
-const ROW = { blockId: BLK, cells: { col_text0001: 'גיבוי', col_bool0001: true }, order: 10, hidden: false };
+const ROW = { blockId: BLK, cells: { col_text0001: 'גיבוי', col_bool0001: true }, kinds: { col_text0001: 'text', col_bool0001: 'bool' }, order: 10, hidden: false };
 const VALUE = 'cmp:' + CMP + '.field:fld_text0001';
 const ENTRY = { order: 10, hidden: false };
 const TABLE = { type: 'table', title: 'שלבים', order: 10, hidden: false, config: { columns: [{ id: 'col_text0001', label: 'פעולה', kind: 'text' }, { id: 'col_bool0001', label: 'נבדק', kind: 'bool' }], numbered: true } };
@@ -55,12 +55,12 @@ const withCfg = (block, patch) => Object.assign({}, block, { config: Object.assi
 
 test('a member of the version team adds the component, a table row and a field value in one save; an outsider (even with edit rights in the system) is refused', async () => {
   const w = world({ listed: false });
-  const all = { ['component:' + CMP]: ENTRY, [REC]: ROW, [VALUE]: { data: { text: '1.2.3' } } };
+  const all = { ['component:' + CMP]: ENTRY, [REC]: ROW, [VALUE]: { data: { text: '1.2.3' }, kind: 'text' } };
   assert.strictEqual((await saveAs(w, OUTSIDER, all)).status, 'forbidden');
   assert.strictEqual((await saveAs(w, MEMBER, all)).status, 'saved');
   const disk = w.fs.peek(VFILE);
   assert.deepStrictEqual(E.contentOf(disk.componentData[CMP].records.rec_aaaaaaa1), ROW);
-  assert.deepStrictEqual(E.contentOf(disk.componentData[CMP].fields.fld_text0001), { data: { text: '1.2.3' } });
+  assert.deepStrictEqual(E.contentOf(disk.componentData[CMP].fields.fld_text0001), { data: { text: '1.2.3' }, kind: 'text' });
 });
 
 test('row content is checked: exact keys (no responsible), a blk_ table that never changes, col_ cells (a checkbox cell is a boolean), no status key; list rows of a field and rows of an unlisted component are refused', async () => {
@@ -69,10 +69,14 @@ test('row content is checked: exact keys (no responsible), a blk_ table that nev
     Object.assign({}, ROW, { extra: 1 }),
     Object.assign({}, ROW, { responsible: null }),
     Object.assign({}, ROW, { blockId: 'sec_aaaaaaaa' }),
-    Object.assign({}, ROW, { cells: { notacol: 'x' } }),
-    Object.assign({}, ROW, { cells: { col_text0001: { a: 1 } } }),
+    Object.assign({}, ROW, { cells: { notacol: 'x' }, kinds: { notacol: 'text' } }),
+    Object.assign({}, ROW, { cells: { col_text0001: { a: 1 } }, kinds: { col_text0001: 'text' } }),
     Object.assign({}, ROW, { status: {} }),
-    Object.assign({}, ROW, { order: 'x' })
+    Object.assign({}, ROW, { order: 'x' }),
+    { blockId: BLK, cells: ROW.cells, order: 10, hidden: false },
+    Object.assign({}, ROW, { kinds: { col_text0001: 'text' } }),
+    Object.assign({}, ROW, { kinds: { col_text0001: 'text', col_bool0001: 'bool', col_other001: 'text' } }),
+    Object.assign({}, ROW, { kinds: { col_text0001: 'text', col_bool0001: 'checkbox' } })
   ];
   for (const c of bad) assert.strictEqual((await saveAs(w, MEMBER, { [REC]: c })).status, 'forbidden', JSON.stringify(c));
   assert.strictEqual((await saveAs(w, MEMBER, { [REC]: ROW })).status, 'saved');
@@ -80,7 +84,10 @@ test('row content is checked: exact keys (no responsible), a blk_ table that nev
   assert.strictEqual((await saveAs(w, MEMBER, { [REC]: Object.assign({}, ROW, { blockId: 'blk_other001' }) }, VFILE, base)).status, 'forbidden', 'a row never moves between tables');
   assert.strictEqual((await saveAs(w, MEMBER, { ['cmp:cmp_other001.rec:rec_aaaaaaa2']: ROW }, VFILE, base)).status, 'forbidden');
   assert.strictEqual((await saveAs(w, MEMBER, { [VALUE + '.entries.row_aaaaaaa1']: { data: { a: 1 } } }, VFILE, base)).status, 'forbidden', 'no component field has rows');
-  assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: 'x' } }, VFILE, base)).status, 'forbidden');
+  assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: 'x', kind: 'text' } }, VFILE, base)).status, 'forbidden');
+  assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: { text: 'x' } } }, VFILE, base)).status, 'forbidden', 'a value carries the type it was entered under');
+  assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: { text: 'x' }, kind: 'bool' } }, VFILE, base)).status, 'forbidden', 'a known field type');
+  assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: { number: 3 }, kind: 'number' } }, VFILE, base)).status, 'saved', 'any known field type (the field may have changed type)');
   assert.strictEqual((await saveAs(w, MEMBER, { ['component:' + CMP]: { order: 10 } }, VFILE, base)).status, 'forbidden');
 });
 
@@ -90,7 +97,7 @@ test('the lock: in a released or cancelled version no component path is written,
     const r = await saveAs(w, MEMBER, { [REC]: ROW });
     assert.strictEqual(r.status, 'forbidden', status);
     assert.strictEqual(r.reason, 'locked-version');
-    assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: { text: 'x' } } })).reason, 'locked-version');
+    assert.strictEqual((await saveAs(w, MEMBER, { [VALUE]: { data: { text: 'x' }, kind: 'text' } })).reason, 'locked-version');
     assert.notStrictEqual((await saveAs(w, MEMBER, { 'meta.notes': { value: 'הערה' } })).status, 'forbidden');
   }
   assert.strictEqual((await saveAs(world({ status: 'on_hold' }), MEMBER, { [REC]: ROW })).status, 'saved');
@@ -127,7 +134,7 @@ test('library files: creating a component and saving its blocks needs components
   assert.throws(() => require('../js/core/paths.js').parsePath('env:env_aaaaaaaa'), /Unknown path/, 'no environment paths');
 });
 
-test('block content: type fixed once saved; saved fields keep their type, saved columns their kind; nothing saved is dropped (hidden instead); exact keys and known types', async () => {
+test('block content: block type fixed once saved; a saved field\'s type and a saved column\'s kind may change (options kept on another kind); nothing saved is dropped (hidden instead); exact keys and known types', async () => {
   const w = world();
   const doc = CL.newComponent({ name: 'טופס' }, LIBRARIAN, T0);
   doc.blocks[BLK] = el(TABLE);
@@ -141,14 +148,15 @@ test('block content: type fixed once saved; saved fields keep their type, saved 
   const bad = [
     [T, Object.assign({}, TABLE, { type: 'fields', config: { layout: 1, fields: [] } })],
     [T, withCfg(TABLE, { columns: [TABLE.config.columns[0]] })],
-    [T, withCfg(TABLE, { columns: [Object.assign({}, TABLE.config.columns[0], { kind: 'number' }), TABLE.config.columns[1]] })],
+    [T, withCfg(TABLE, { columns: [Object.assign({}, TABLE.config.columns[0], { kind: 'select' }), TABLE.config.columns[1]] })],
+    [T, withCfg(TABLE, { columns: [Object.assign({}, TABLE.config.columns[0], { options: 'x' }), TABLE.config.columns[1]] })],
     [T, withCfg(TABLE, { statuses: [] })],
     [T, withCfg(TABLE, { columns: TABLE.config.columns.concat([{ id: 'col_x0000001', label: 'x', kind: 'datetime' }]) })],
     [T, withCfg(TABLE, { numbered: 'yes' })],
     [T, Object.assign({}, TABLE, { extra: 1 })],
     [F, withCfg(FIELDS, { layout: 4 })],
     [F, withCfg(FIELDS, { fields: [FIELDS.config.fields[0]] })],
-    [F, withCfg(FIELDS, { fields: [Object.assign({}, FIELDS.config.fields[0], { type: 'textarea' }), FIELDS.config.fields[1]] })],
+    [F, withCfg(FIELDS, { fields: [Object.assign({}, FIELDS.config.fields[0], { type: 'select' }), FIELDS.config.fields[1]] })],
     [F, withCfg(FIELDS, { fields: FIELDS.config.fields.concat([{ id: 'fld_new00001', label: 'x', type: 'approval' }]) })],
     [F, withCfg(FIELDS, { fields: FIELDS.config.fields.concat([{ id: 'fld_new00001', label: '', type: 'text' }]) })],
     [F, withCfg(FIELDS, { fields: FIELDS.config.fields.concat([{ id: 'fld_new00001', label: 'x', type: 'text', help: 'עזרה' }]) })]
@@ -156,6 +164,11 @@ test('block content: type fixed once saved; saved fields keep their type, saved 
   for (const [p, c] of bad) assert.strictEqual((await save(p, c)).status, 'forbidden', JSON.stringify(c));
   const hidden = withCfg(TABLE, { columns: TABLE.config.columns.map((c) => Object.assign({}, c, { hidden: true })) });
   assert.strictEqual((await save(T, hidden)).status, 'saved', 'hiding a saved column is fine, also all of them');
+  const fresh = (p, c) => saveAs(w, LIBRARIAN, { [p]: c }, path, w.fs.peek(path));
+  assert.strictEqual((await fresh(T, withCfg(TABLE, { columns: [Object.assign({}, TABLE.config.columns[0], { kind: 'number' }), TABLE.config.columns[1]] }))).status, 'saved', 'a saved column changes kind');
+  const typed = withCfg(FIELDS, { fields: [Object.assign({}, FIELDS.config.fields[0], { type: 'textarea' }), Object.assign({}, FIELDS.config.fields[1], { type: 'text' })] });
+  assert.strictEqual((await fresh(F, typed)).status, 'saved', 'saved fields change type; a select that becomes text keeps its options');
+  assert.deepStrictEqual(E.contentOf(w.fs.peek(path).blocks.blk_fld00001).config.fields[1].options, FIELDS.config.fields[1].options);
 });
 
 test('a new version must carry exactly the template\'s visible components and no component data', async () => {

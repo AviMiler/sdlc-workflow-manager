@@ -731,7 +731,7 @@ function b2Scenarios() {
   const save = (p, base, dirty, actor) => ({ op: 'save', path: p, req: { base, dirty, actor } });
   const listed = versionDoc();
   listed.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
-  const record = { blockId: 'blk_abcdefgh', cells: { col_abcdefgh: 'שלב', col_bbbbbbbb: true }, order: 10, hidden: false };
+  const record = { blockId: 'blk_abcdefgh', cells: { col_abcdefgh: 'שלב', col_bbbbbbbb: true }, kinds: { col_abcdefgh: 'text', col_bbbbbbbb: 'bool' }, order: 10, hidden: false };
   const released = versionDoc('released', '2026-06-01T10:00:00.000Z');
   released.components = { [CMP]: PF.el({ order: 10, hidden: false }) };
   const componentDoc = { schemaVersion: 1, id: CMP, rev: 1, def: PF.el({ name: 'רכיב', description: '', hidden: false }),
@@ -755,8 +755,11 @@ function b2Scenarios() {
       save(VP, versionDoc(), put('sidelist:lst_yyyyyyyy.entries.row_abcdefgh', { data: {} }), DANA),
       save(VP, versionDoc(), put('component:' + CMP, { order: 10, hidden: false }), YOSI),
       save(VP, listed, put('cmp:' + CMP + '.rec:rec_abcdefgh', record), YOSI),
-      save(VP, listed, put('cmp:cmp_qqqqqqqq.field:fld_basepurp', { data: { text: 'x' } }), YOSI),
-      save(VP, listed, put('cmp:' + CMP + '.field:fld_basepurp', { data: { text: 'מטרה' } }), { id: 'usr_new00001', name: 'זר' })] },
+      save(VP, listed, put('cmp:cmp_qqqqqqqq.field:fld_basepurp', { data: { text: 'x' }, kind: 'text' }), YOSI),
+      save(VP, listed, put('cmp:' + CMP + '.field:fld_basepurp', { data: { text: 'מטרה' }, kind: 'text' }), { id: 'usr_new00001', name: 'זר' }),
+      save(VP, listed, put('cmp:' + CMP + '.field:fld_basepurp', { data: { number: 3 }, kind: 'number' }), YOSI),
+      save(VP, listed, put('cmp:' + CMP + '.field:fld_basepurp', { data: { text: 'בלי סוג' } }), YOSI),
+      save(VP, listed, put('cmp:' + CMP + '.rec:rec_bbbbbbbb', Object.assign({}, record, { kinds: { col_abcdefgh: 'text' } })), YOSI)] },
     { name: 'real authorizer: the component lock of a released version holds in every mode', files: config(perms({ enforcement: 'off' })).concat([[VP, JSON.stringify(released)]]), authorizer: 'real', ops: [
       save(VP, released, put('cmp:' + CMP + '.rec:rec_abcdefgh', record), DANA),
       save(VP, released, put('meta.name', { value: 'כבוי' }, 1), YOSI),
@@ -774,6 +777,7 @@ function b2Scenarios() {
       { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_abcdefgh', { type: 'fields', title: 'סוג אחר', order: 10, hidden: false, config: { layout: 1, fields: [] } }, 1), actor: DANA } },
       { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_dddddddd', { type: 'select', title: 'רע', order: 30, hidden: false, config: {} }), actor: DANA } },
       { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_eeeeeeee', fieldsBlock), actor: YOSI } },
+      { op: 'save', path: 'components/' + CMP + '.json', req: { base: componentDoc, dirty: put('block:blk_abcdefgh', { type: 'table', title: 'שלבים', order: 10, hidden: false, config: { columns: [{ id: 'col_abcdefgh', label: 'שלב', kind: 'number', options: [{ id: 'opt_aaaaaaaa', label: 'נשמר' }] }], numbered: true } }, 1), actor: DANA } },
       { op: 'createDocument', path: 'templates/tpl_test0001.json', doc: tplDoc({ [CMP]: PF.el({ order: 10, hidden: false }) }), actor: DANA },
       { op: 'createDocument', path: 'templates/tpl_bad00001.json', doc: Object.assign(tplDoc({ bogus: PF.el({ order: 10 }) }), { id: 'tpl_bad00001' }), actor: DANA },
       { op: 'save', path: 'templates/tpl_test0001.json', req: { base: null, dirty: put('component:cmp_bbbbbbbb', { order: 20, hidden: false }), actor: DANA } }] },

@@ -10,7 +10,7 @@
   const B = isNode ? require('./componentBlocks.js') : root.VT.componentBlocks;
 
   const ENTRY_KEYS = ['order', 'hidden'];
-  const RECORD_KEYS = ['blockId', 'cells', 'order', 'hidden'];
+  const RECORD_KEYS = ['blockId', 'cells', 'kinds', 'order', 'hidden'];
   const DEF_KEYS = ['name', 'description', 'hidden'];
   const BLOCK_KEYS = ['type', 'title', 'order', 'hidden', 'config'];
   const FIELD_KEYS = ['id', 'label', 'type', 'wide', 'hidden', 'options'];
@@ -53,17 +53,19 @@
 
   /**
    * @param {*} c the new row content @param {Object|null} stored the stored row element
-   * @returns {boolean} exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, a numeric order, hidden
+   * @returns {boolean} exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, kinds = the column kind each cell was entered under (exactly the keys of cells, known column kinds), a numeric order, hidden
    */
   function recordOk(c, stored) {
-    if (!allKeys(c, RECORD_KEYS) || !IDS.isId(c.blockId, 'blk') || !isPlain(c.cells) || !isNum(c.order) || !isBool(c.hidden)) return false;
+    if (!allKeys(c, RECORD_KEYS) || !IDS.isId(c.blockId, 'blk') || !isPlain(c.cells) || !isPlain(c.kinds) || !isNum(c.order) || !isBool(c.hidden)) return false;
     if (isPlain(stored) && stored.blockId !== c.blockId) return false;
     const cellKeys = Object.keys(c.cells);
+    const kindKeys = Object.keys(c.kinds);
+    if (kindKeys.length !== cellKeys.length || !kindKeys.every((k) => has(c.cells, k) && B.isColumnKind(c.kinds[k]))) return false;
     return cellKeys.length <= MAX_CELLS && cellKeys.every((k) => IDS.isId(k, 'col') && cellOk(c.cells[k]));
   }
 
-  /** @returns {boolean} the value of a component field: exactly {data}, a plain object of a sane size */
-  const fieldValueOk = (c) => allKeys(c, ['data']) && isPlain(c.data) && JSON.stringify(c).length <= MAX_VALUE;
+  /** @returns {boolean} the value of a component field: exactly {data, kind} (kind = the field type it was entered under), data a plain object, of a sane size */
+  const fieldValueOk = (c) => allKeys(c, ['data', 'kind']) && isPlain(c.data) && B.isFieldType(c.kind) && JSON.stringify(c).length <= MAX_VALUE;
 
   /** @returns {boolean} a component def: a name, a description, hidden */
   const defOk = (c) => allKeys(c, DEF_KEYS) && nonBlank(c.name) && typeof c.description === 'string' && c.description.length <= 2000 && isBool(c.hidden);
@@ -71,32 +73,35 @@
   const optionalBool = (o, k) => !has(o, k) || isBool(o[k]);
 
   /**
-   * One list of a block's config (fields or columns): an array of at most `max` entries that each pass `ok`, with distinct ids, and every saved entry still there with the same `same` key (a saved one is hidden, never dropped).
-   * @param {*} list @param {*} storedList @param {number} max @param {(x:*)=>boolean} ok @param {string|null} same the key a saved entry keeps (type / kind), null for none @returns {boolean}
+   * One list of a block's config (fields or columns): an array of at most `max` entries that each pass `ok`, with distinct ids, and every saved entry still there (a saved one is hidden, never dropped; its type / kind may change).
+   * @param {*} list @param {*} storedList @param {number} max @param {(x:*)=>boolean} ok @returns {boolean}
    */
-  function partsOk(list, storedList, max, ok, same) {
+  function partsOk(list, storedList, max, ok) {
     if (!Array.isArray(list) || list.length > max || !list.every(ok)) return false;
     const ids = list.map((x) => x.id);
     if (ids.some((id, i) => ids.indexOf(id) !== i)) return false;
     const was = Array.isArray(storedList) ? storedList.filter(isPlain) : [];
-    return was.every((w) => list.some((x) => x.id === w.id && (!same || x[same] === w[same])));
+    return was.every((w) => list.some((x) => x.id === w.id));
   }
 
-  /** @returns {boolean} a field of a field group: fld_ id, a label, a known type, optional wide / hidden flags, options only (and always) for a select */
+  /** @returns {boolean} options: required on a select; on another type optional (kept from when it was a select, so switching back and frozen select values still work) */
+  const optionsFit = (o, isSelect) => (isSelect ? SLR.optionsOk(o.options) : !has(o, 'options') || SLR.optionsOk(o.options));
+
+  /** @returns {boolean} a field of a field group: fld_ id, a label, a known type, optional wide / hidden flags, options required on a select (kept on other types) */
   function fieldOk(f) {
     if (!onlyKeys(f, FIELD_KEYS) || !IDS.isId(f.id, 'fld') || !nonBlank(f.label) || !B.isFieldType(f.type) || !optionalBool(f, 'wide') || !optionalBool(f, 'hidden')) return false;
-    return f.type === 'select' ? SLR.optionsOk(f.options) : !has(f, 'options');
+    return optionsFit(f, f.type === 'select');
   }
 
-  /** @returns {boolean} a table column: col_ id, a label (string), a known kind (the list_table kinds or a checkbox), optional hidden, options only (and always) for a select */
+  /** @returns {boolean} a table column: col_ id, a label (string), a known kind (the list_table kinds or a checkbox), optional hidden, options required on a select (kept on other kinds) */
   function columnOk(c) {
-    if (!onlyKeys(c, COLUMN_KEYS) || !IDS.isId(c.id, 'col') || typeof c.label !== 'string' || c.label.length > 200 || !B.COLUMN_KINDS.some((k) => k.id === c.kind) || !optionalBool(c, 'hidden')) return false;
-    return c.kind === 'select' ? SLR.optionsOk(c.options) : !has(c, 'options');
+    if (!onlyKeys(c, COLUMN_KEYS) || !IDS.isId(c.id, 'col') || typeof c.label !== 'string' || c.label.length > 200 || !B.isColumnKind(c.kind) || !optionalBool(c, 'hidden')) return false;
+    return optionsFit(c, c.kind === 'select');
   }
 
   /**
    * @param {*} c the new block content @param {Object|null} stored the stored block element
-   * @returns {boolean} exactly the block keys: a known type (never changed once stored), a title (may be empty), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. Saved fields keep their type, saved columns their kind, and no saved field or column is dropped.
+   * @returns {boolean} exactly the block keys: a known type (never changed once stored), a title (may be empty), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. No saved field or column is dropped; a saved field's type and a saved column's kind may change (owner 2026-12-21).
    */
   function blockOk(c, stored) {
     if (!allKeys(c, BLOCK_KEYS) || !B.isBlockType(c.type) || typeof c.title !== 'string' || c.title.length > 200 || !isNum(c.order) || !isBool(c.hidden) || !isPlain(c.config)) return false;
@@ -104,8 +109,8 @@
     if (was && was.type !== c.type) return false;
     const wasCfg = was && isPlain(was.config) ? was.config : {};
     const k = c.config;
-    if (c.type === 'fields') return allKeys(k, ['layout', 'fields']) && B.LAYOUTS.indexOf(k.layout) !== -1 && partsOk(k.fields, wasCfg.fields, MAX_FIELDS, fieldOk, 'type');
-    return allKeys(k, ['columns', 'numbered']) && isBool(k.numbered) && partsOk(k.columns, wasCfg.columns, MAX_COLUMNS, columnOk, 'kind');
+    if (c.type === 'fields') return allKeys(k, ['layout', 'fields']) && B.LAYOUTS.indexOf(k.layout) !== -1 && partsOk(k.fields, wasCfg.fields, MAX_FIELDS, fieldOk);
+    return allKeys(k, ['columns', 'numbered']) && isBool(k.numbered) && partsOk(k.columns, wasCfg.columns, MAX_COLUMNS, columnOk);
   }
 
   // ---------- saves ----------

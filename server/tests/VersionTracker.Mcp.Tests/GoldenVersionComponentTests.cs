@@ -1,4 +1,4 @@
-// Golden version components (docs/MCP_STAGE6B_PLAN.md §4, the reverse direction, free-form builder round 2): a version whose component was written by the version component tools (field values of a field group: text, select, number, checkbox, link; rows of two tables: one removed row, an edited row, a bool cell) next to the library files they read, and what get_version_components / get_version_component returned. tests/mcpVersionComponents.test.js opens them with the page's own code. VT_UPDATE_GOLDEN=1 rewrites the files.
+// Golden version components (docs/MCP_STAGE6B_PLAN.md §4, the reverse direction, free-form builder round 2): a version whose component was written by the version component tools (field values of a field group: text, select, number, checkbox, link; rows of two tables: one removed row, an edited row, a bool cell; then a select field and a number column changed to text, leaving frozen values) next to the library files they read, and what get_version_components / get_version_component returned. tests/mcpVersionComponents.test.js opens them with the page's own code. VT_UPDATE_GOLDEN=1 rewrites the files.
 using System;
 using System.IO;
 using System.Linq;
@@ -64,6 +64,13 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("set_version_component_row_hidden", V(("componentId", cmp), ("rowId", r2), ("rev", 1), ("hidden", true)), "saved");
             await h.OkAsync("update_version_component_row", V(("componentId", cmp), ("rowId", r1), ("rev", 1), ("cells", Js.Obj((C(1), 3)))), "saved");
             await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", checks), ("cells", Js.Obj((checkName, "כניסה למערכת"), (checkPass, true)))), "saved");
+
+            // a changed type (owner 2026-12-21): the select field "שלב" becomes text and the number column "כמות" becomes text; the values already entered stay frozen under their old kind
+            JsArray fields = new JsArray(((JsArray)infoDef.Get("fields")!).Items.Select((x, i) => (JsValue)(i == 1 ? Js.Obj(("id", Js.Get(x, "id")), ("label", Js.Get(x, "label")), ("type", "text")) : Js.Obj(("id", Js.Get(x, "id")), ("label", Js.Get(x, "label"))))));
+            await h.OkAsync("set_component_fields", Js.Obj(("componentId", cmp), ("blockId", info), ("rev", 1), ("fields", fields)), "saved");
+            JsArray columns = new JsArray(((JsArray)stepsDef.Get("columns")!).Items.Select((x, i) => (JsValue)Js.Obj(("id", Js.Get(x, "id")), ("label", Js.Get(x, "label")), ("kind", i == 1 ? new JsString("text") : Js.Get(x, "kind")!), ("options", Js.IsString(Js.Get(x, "kind"), "select") ? Js.DeepClone(Js.Get(x, "options"))! : JsNull.Instance))));
+            await h.OkAsync("set_component_columns", Js.Obj(("componentId", cmp), ("blockId", steps), ("rev", 1), ("columns", columns)), "saved");
+            await h.OkAsync("add_version_component_row", V(("componentId", cmp), ("blockId", steps), ("cells", Js.Obj((C(0), "בדיקת עשן"), (C(1), "שלוש")))), "saved");
 
             JsObject view = Js.Obj(
                 ("components", await h.OkAsync("get_version_components", V())),

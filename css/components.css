@@ -52,6 +52,10 @@
 .cmp-row.is-hidden { opacity: .6; }
 .cmp-row.is-hidden .cmp-cell-text { text-decoration: line-through; }
 .cmp-cell-text { white-space: pre-wrap; }
+/* a value entered under an older field type / column kind: shown read-only, with "עריכה" */
+.cmp-cell-frozen, .cmp-field-frozen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.cmp-cell-frozen .cmp-cell-text { color: var(--c-muted); font-style: italic; }
+.cmp-frozen-note { font-size: var(--fs-sm); flex-basis: 100%; }
 .cmp-table-empty { margin: var(--sp-2); font-size: var(--fs-sm); }
 .cmp-row-add { align-self: flex-start; }
 

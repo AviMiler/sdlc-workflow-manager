@@ -1,4 +1,4 @@
-// Unit tests of the block list rules the MCP tools apply and that have no model function in JS (the builder's editors hold them): the field and column list edits of a block (a saved entry is hidden, never dropped; a saved type or kind is fixed; names and limits) and the order changes of a move.
+// Unit tests of the block list rules the MCP tools apply and that have no model function in JS (the builder's editors hold them): the field and column list edits of a block (a saved entry is hidden, never dropped; a saved type or kind may change and keeps its select options; names and limits) and the order changes of a move.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,7 +49,6 @@ namespace VersionTracker.Domain.Tests.Components
         [Fact]
         public void TheFieldProblemsAreReported()
         {
-            Assert.Contains(ComponentParts.ApplyFields(SavedFields(), new[] { F("fld_aaaa0001", "x", "text") }).Problems, p => p.Contains("cannot change"));
             Assert.Contains(ComponentParts.ApplyFields(null, new[] { F(null, "x", "approval") }).Problems, p => p.Contains("unknown type"));
             Assert.Contains(ComponentParts.ApplyFields(null, new[] { F(null, "x") }).Problems, p => p.Contains("unknown type"));
             Assert.Contains(ComponentParts.ApplyFields(null, new[] { F(null, "x", "text", Opts("opt_aaaa0001")) }).Problems, p => p.Contains("only a select"));
@@ -58,17 +57,41 @@ namespace VersionTracker.Domain.Tests.Components
             Assert.Contains(ComponentParts.ApplyFields(null, many, new Random(2).NextDouble).Problems, p => p.Contains("at most 100"));
         }
 
+        [Fact]
+        public void ASavedFieldChangesTypeAndKeepsItsOptions()
+        {
+            ListEditResult r = ComponentParts.ApplyFields(SavedFields(), new[] { F("fld_aaaa0001", "הערות", "number"), F("fld_aaaa0002", "שלב", "text") });
+            Assert.Empty(r.Problems);
+            Assert.Equal("number", Js.AsString(Js.Get(r.List[0], "type")));
+            Assert.Equal("text", Js.AsString(Js.Get(r.List[1], "type")));
+            Assert.Equal(2, ((JsArray)Js.Get(r.List[1], "options")!).Count); // kept for frozen select values and for switching back
+            ListEditResult back = ComponentParts.ApplyFields(r.List, new[] { F("fld_aaaa0001", "הערות"), F("fld_aaaa0002", "שלב", "select") });
+            Assert.Empty(back.Problems);
+            Assert.Equal("number", Js.AsString(Js.Get(back.List[0], "type"))); // a type left out is kept
+            Assert.Equal(2, ((JsArray)Js.Get(back.List[1], "options")!).Count);
+            Assert.False(Js.Truthy(Js.Get(((JsArray)Js.Get(back.List[1], "options")!)[0], "hidden"))); // back to a select: the options as they were
+            Assert.Contains(ComponentParts.ApplyFields(SavedFields(), new[] { F("fld_aaaa0002", "שלב", "text", Opts("opt_aaaa0001")) }).Problems, p => p.Contains("only a select"));
+        }
+
         private static JsValue Col(string id, string label, string kind) => Js.Obj(("id", id), ("label", label), ("kind", kind));
 
         [Fact]
-        public void ColumnsKeepTheSavedOnesAndTheirKind()
+        public void ColumnsKeepTheSavedOnesAndMayChangeKind()
         {
             var saved = new JsArray(new[] { Col("col_aaaa0001", "שם", "text"), Col("col_aaaa0002", "בוצע", "bool") });
             ListEditResult r = ComponentParts.ApplyColumns(saved, new JsArray(new[] { Col("col_aaaa0001", "שם חדש", "text") }));
             Assert.Empty(r.Problems);
             Assert.Equal(new[] { "col_aaaa0001", "col_aaaa0002" }, Ids(r));
             Assert.True(Js.Truthy(Js.Get(r.List[1], "hidden")));
-            Assert.NotEmpty(ComponentParts.ApplyColumns(saved, new JsArray(new[] { Col("col_aaaa0002", "בוצע", "text") })).Problems);
+            ListEditResult changed = ComponentParts.ApplyColumns(saved, new JsArray(new[] { Col("col_aaaa0001", "שם", "text"), Col("col_aaaa0002", "בוצע", "text") }));
+            Assert.Empty(changed.Problems);
+            Assert.Equal("text", Js.AsString(Js.Get(changed.List[1], "kind")));
+            var withSelect = new JsArray(new[] { Js.Obj(("id", "col_aaaa0003"), ("label", "שלב"), ("kind", "select"), ("options", Opts("opt_aaaa0001"))) });
+            ListEditResult asText = ComponentParts.ApplyColumns(withSelect, new JsArray(new[] { Col("col_aaaa0003", "שלב", "text") }));
+            Assert.Empty(asText.Problems);
+            Assert.Equal(1, ((JsArray)Js.Get(asText.List[0], "options")!).Count); // a column that stops being a select keeps its options
+            ListEditResult back = ComponentParts.ApplyColumns(asText.List, new JsArray(new[] { Col("col_aaaa0003", "שלב", "select") }));
+            Assert.False(Js.Truthy(Js.Get(((JsArray)Js.Get(back.List[0], "options")!)[0], "hidden"))); // back to a select: the options as they were
             Assert.Contains(ComponentParts.ApplyColumns(null, new JsArray(new[] { Col("col_aaaa0009", "x", "url") })).Problems, p => p.Contains("unknown kind"));
             Assert.Empty(ComponentParts.ApplyColumns(null, new JsArray(new[] { Col("col_aaaa0009", "x", "bool") })).Problems);
         }

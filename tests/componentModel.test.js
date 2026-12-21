@@ -88,12 +88,44 @@ test('rows of a table: in order, per table, numbered without hidden ones; a new 
   const all = CD.rows(doc, 'cmp_a', 'blk_tbl00001', { includeHidden: true });
   assert.deepStrictEqual(CD.numbers(all), { rec_aaaaaaa2: 1, rec_aaaaaaa1: 2 });
   assert.strictEqual(CD.skippedCount(doc, 'cmp_a'), 1);
-  assert.deepStrictEqual(CD.newRow(doc, 'cmp_a', 'blk_tbl00001', seq()).content, { blockId: 'blk_tbl00001', cells: {}, order: 30, hidden: false });
+  assert.deepStrictEqual(CD.newRow(doc, 'cmp_a', 'blk_tbl00001', seq()).content, { blockId: 'blk_tbl00001', cells: {}, kinds: {}, order: 30, hidden: false });
   assert.strictEqual(CD.statusOf, undefined);
   assert.deepStrictEqual(CD.valueOf(doc, 'cmp_a', 'fld_text0001'), { text: '1.2' });
   assert.deepStrictEqual(CD.valueOf(doc, 'cmp_a', 'fld_none0001'), {});
   assert.strictEqual(CD.ROW_PATH('cmp_a', 'rec_b'), 'cmp:cmp_a.rec:rec_b');
   assert.strictEqual(CD.FIELD_PATH('cmp_a', 'fld_b'), 'cmp:cmp_a.field:fld_b');
+});
+
+test('a changed type: every value keeps the kind it was entered under; an older-kind value is frozen (shown by that kind) until edited, and an edit replaces it under the new kind', () => {
+  const text = { id: 'col_a0000001', kind: 'text' };
+  const num = { id: 'col_a0000001', kind: 'number' };
+  let row = { cells: {}, kinds: {} };
+  row = Object.assign(row, CD.setCell(row, text, 'שלום'));
+  assert.deepStrictEqual(row, { cells: { col_a0000001: 'שלום' }, kinds: { col_a0000001: 'text' } });
+  assert.strictEqual(CD.frozenCellKind(row, text), null);
+  assert.strictEqual(CD.frozenCellKind(row, num), 'text', 'the column became a number: the text stays frozen');
+  assert.strictEqual(CD.frozenCellKind({ cells: {}, kinds: {} }, num), null, 'an empty cell is never frozen');
+  row = Object.assign(row, CD.setCell(row, num, 7));
+  assert.deepStrictEqual(row, { cells: { col_a0000001: 7 }, kinds: { col_a0000001: 'number' } });
+  assert.deepStrictEqual(CD.setCell(row, num, null), { cells: {}, kinds: {} }, 'clearing a cell drops its kind too');
+  assert.deepStrictEqual(CD.setCell({ cells: {}, kinds: {} }, { id: 'col_b0000001', kind: 'bool' }, false), { cells: { col_b0000001: false }, kinds: { col_b0000001: 'bool' } }, 'an unchecked box is a value');
+
+  const field = { id: 'fld_a0000001', label: 'סביבה', type: 'select', options: [{ id: 'opt_aaaaaaa1', label: 'ייצור' }] };
+  const doc = { componentData: { cmp_a: { fields: { fld_a0000001: el({ data: { selected: 'opt_aaaaaaa1' }, kind: 'select' }) } } } };
+  assert.strictEqual(CD.valueKindOf(doc, 'cmp_a', field.id), 'select');
+  assert.strictEqual(CD.frozenFieldKind(doc, 'cmp_a', field), null);
+  assert.strictEqual(CD.frozenItem(doc, 'cmp_a', field), null);
+  const asText = Object.assign({}, field, { type: 'text' });
+  assert.strictEqual(CD.frozenFieldKind(doc, 'cmp_a', asText), 'select');
+  const frozen = CD.frozenItem(doc, 'cmp_a', asText);
+  assert.strictEqual(frozen.def.type, 'select', 'shown by its old type');
+  assert.deepStrictEqual(frozen.def.config.options, field.options, 'with the kept options, so the label still shows');
+  assert.deepStrictEqual(frozen.value.data, { selected: 'opt_aaaaaaa1' });
+  assert.deepStrictEqual(CD.fieldItem(doc, 'cmp_a', asText).value.data, {}, 'the editor of the new type starts empty');
+  const merge = (cur, p) => Object.assign({}, cur, p);
+  assert.deepStrictEqual(CD.valueContent(doc, 'cmp_a', asText, { text: 'חדש' }, merge), { data: { text: 'חדש' }, kind: 'text' }, 'an edit replaces the old value');
+  assert.deepStrictEqual(CD.valueContent(doc, 'cmp_a', field, { note: 1 }, merge), { data: { selected: 'opt_aaaaaaa1', note: 1 }, kind: 'select' }, 'same type: merged');
+  assert.strictEqual(CD.frozenFieldKind({ componentData: { cmp_a: { fields: { fld_a0000001: el({ data: {}, kind: 'select' }) } } } }, 'cmp_a', asText), null, 'an empty value is never frozen');
 });
 
 test('the version list: tabs, what "+" offers (the template first) and the suggestion; no component is special any more', () => {

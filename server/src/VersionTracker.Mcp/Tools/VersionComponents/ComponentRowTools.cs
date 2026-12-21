@@ -1,4 +1,4 @@
-// add_version_component_row, update_version_component_row and set_version_component_row_hidden (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the rows of a table block of a version's component, written as the tab's table writes them: `componentData.<cmp>.records.<rec>` = {blockId, cells, order, hidden} (path cmp:<cmp>.rec:<rec>), one element per row (two agents adding rows never conflict). Cells are named by column id and checked like the list-table cell editors. A row is "removed" by hiding it (nothing is deleted); rows are not reordered (a new row goes to the end). Permission and the released / cancelled lock are the authorizer's.
+// add_version_component_row, update_version_component_row and set_version_component_row_hidden (docs/MCP_STAGE6B_PLAN.md, free-form builder round 2): the rows of a table block of a version's component, written as the tab's table writes them: `componentData.<cmp>.records.<rec>` = {blockId, cells, kinds, order, hidden} (path cmp:<cmp>.rec:<rec>), one element per row (two agents adding rows never conflict). Cells are named by column id and checked like the list-table cell editors; a written cell records the column's current kind in kinds (a cell of an older kind is replaced). A row is "removed" by hiding it (nothing is deleted); rows are not reordered (a new row goes to the end). Permission and the released / cancelled lock are the authorizer's.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,7 +20,7 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
         private static readonly (string, JsObject) RowArg = ("rowId", Schema.Str("The row id (rec_xxxxxxxx) from get_version_component"));
         private static readonly (string, JsObject) RowRev = ("rev", FieldSchema.EntryRev("the row (rows[].rev of get_version_component)"));
 
-        private const string CellsHelp = "cells = {column id: value} with the column ids and kinds from get_version_component (text: string · number: finite number · date: YYYY-MM-DD · select: option id · person: user id · link: {url, label} · bool: true|false); a cell sent as null is cleared; hidden columns are not accepted.";
+        private const string CellsHelp = "cells = {column id: value} with the column ids and kinds from get_version_component (text: string · number: finite number · date: YYYY-MM-DD · select: option id · person: user id · link: {url, label} · bool: true|false); a cell sent as null is cleared; hidden columns are not accepted. A cell entered under an older kind of its column (rows[].kinds differs from the column's kind) is shown as entered; a cell you send replaces it under the current kind.";
 
         /// <summary>The three tools.</summary>
         public static IEnumerable<ToolSpec> All() => new[]
@@ -68,7 +68,20 @@ namespace VersionTracker.Mcp.Tools.VersionComponentTools
         private static void Apply(ToolContext ctx, JsObject block, JsObject content, UserDirectory users, JsArray warnings)
         {
             JsObject? cells = ctx.Args.OptionalObject("cells");
-            if (cells is not null) content.Set("cells", Cells(block, (JsObject)content.Get("cells")!, cells, users, ctx, warnings));
+            if (cells is null) return;
+            var row = (JsObject)content.Get("cells")!;
+            var kinds = content.Get("kinds") as JsObject ?? new JsObject();
+            var columnKinds = new Dictionary<string, string>(System.StringComparer.Ordinal);
+            foreach (JsObject c in ComponentBlocks.VisibleColumns(block)) if (Js.AsString(c.Get("id")) is string cid && Js.AsString(c.Get("kind")) is string k) columnKinds[cid] = k;
+            foreach (string key in cells.Keys)
+                if (columnKinds.TryGetValue(key, out string? now) && ComponentData.FrozenCellKind(row, kinds, key, now) is string old)
+                {
+                    row.Remove(key); // replaced, never merged with a value of another kind
+                    warnings.Add("The cell " + key + " was entered when the column was a " + old + " column; it was replaced under the current kind.");
+                }
+            JsObject next = Cells(block, row, cells, users, ctx, warnings);
+            content.Set("cells", next);
+            content.Set("kinds", ComponentData.KindsAfter(next, kinds, cells.Keys, columnKinds));
         }
 
         private static async Task<JsObject> AddAsync(ToolContext ctx)
