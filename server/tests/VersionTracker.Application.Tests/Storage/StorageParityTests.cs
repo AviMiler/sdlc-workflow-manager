@@ -1,4 +1,4 @@
-// Parity: every storage scenario (save algorithm outcomes incl. retries and read-back verify, createDocument, writeVerified, remove, migrate, loadDir with a client cache, ensureConfig, authorizer hook placement) gives the same results, the same final file texts and the same authorizer views as js/core/storage.js over fakeFs.
+// Parity: every storage scenario (save algorithm outcomes incl. retries and read-back verify, createDocument, writeVerified, remove, migrate, loadDir with a client cache, ensureConfig, authorizer hook placement) gives the same results, the same final file texts and the same authorizer views as the former js/core/storage.js over fakeFs recorded in storage.json (frozen reference data since the JS store was removed, 2026-12-21).
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;

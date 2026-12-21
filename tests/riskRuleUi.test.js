@@ -143,9 +143,8 @@ test('a corrupt template file reads as the default, without an error and without
 test('a failed read of templates/ never blocks the dashboard, my tasks or the version page: every version reads the default rule', async () => {
   const w = worldWith({ blocked: true, soonRules: [] });
   const fsFor = () => {
-    const mem = H.createFakeFs();
-    const list = mem.list.bind(mem);
-    mem.list = async (dir) => { if (dir === 'templates') throw new Error('M: is not reachable'); return list(dir); };
+    const mem = H.createDataFolder();
+    mem.hooks.failList = (dir) => dir === 'templates'; // the listing never reaches the server
     return mem;
   };
   const got = await healthsOn(w, MEMBER, fsFor);

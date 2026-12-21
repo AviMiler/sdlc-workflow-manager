@@ -1,4 +1,4 @@
-/* App shell: line icons (inline SVG masks: UI icons and one .icon-ft-<type> per field type), the side rail (brand, search trigger, tabs with counts, systems, user menu; a horizontal strip on narrow screens), the white content sheet, page header and breadcrumb, the fixed bottom stack of the permissions save bars, and the folder pick, sign-in and setup-guide screens. */
+/* App shell: line icons (inline SVG masks: UI icons and one .icon-ft-<type> per field type), the side rail (brand, search trigger, tabs with counts, systems, user menu; a horizontal strip on narrow screens), the white content sheet, page header and breadcrumb, the fixed bottom stack of the permissions save bars, and the sign-in and setup-guide screens. */
 
 /* ---------- icons: 16px masks painted with currentColor. Add one: a --icon-<name> variable + .icon-<name> rule. ---------- */
 :root {
@@ -129,8 +129,7 @@
 :root { --sheet-h: calc(100vh - 2 * var(--sheet-gap)); }
 @supports (height: 100dvh) { :root { --sheet-h: calc(100dvh - 2 * var(--sheet-gap)); } }
 body { height: 100vh; height: 100dvh; overflow: hidden; padding-inline-start: var(--rail-width); }
-body:has(#topbar:empty), body:has(#pick-screen:not([hidden])) { padding-inline-start: 0; }
-body:has(#pick-screen:not([hidden])) .sheet-host { display: none; }
+body:has(#topbar:empty) { padding-inline-start: 0; }
 .sheet-host {
   margin: var(--sheet-gap);
   height: var(--sheet-h);
@@ -293,31 +292,6 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
   animation: vt-spin .9s linear infinite;
 }
 @keyframes vt-spin { to { transform: rotate(360deg); } }
-
-/* ---------- folder pick screen ---------- */
-.pick-screen {
-  height: 100vh;
-  height: 100dvh;
-  overflow-y: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-4);
-  background: var(--c-bg);
-}
-.pick-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
-  padding: var(--sp-10) var(--sp-10) var(--sp-8);
-  width: min(520px, 100%);
-  line-height: 1.7;
-  color: var(--c-text-2);
-}
-.pick-card h1 { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-5); font-size: var(--fs-2xl); line-height: var(--lh-head); font-weight: var(--fw-semibold); }
-.pick-card h1 .app-logo { width: 40px; height: 40px; }
-.pick-card .btn { margin-inline-end: var(--sp-2); margin-top: var(--sp-4); height: 40px; padding: 0 var(--sp-5); }
 
 /* ---------- sign-in / registration screen (no shell around it) ---------- */
 .auth-screen { max-width: 600px; margin: 0 auto; padding-top: var(--sp-8); }

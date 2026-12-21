@@ -734,7 +734,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .chip-danger, .badge-blocked, .badge-rejected, .badge-overdue, .badge-teamDamaged { background: var(--bg-error); color: var(--c-danger-dark); }
 .chip-info { background: var(--bg-info); color: var(--c-info-ink); }
 .chip-primary { background: var(--c-primary-tint); color: var(--c-primary-ink); }
-.chip-neutral, .badge-readonly, .badge-server { background: var(--c-surface-3); color: var(--c-muted); }
+.chip-neutral, .badge-readonly { background: var(--c-surface-3); color: var(--c-muted); }
 
 /* ---------- avatar ---------- */
 .avatar {
@@ -780,6 +780,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .menu-align-start { inset-inline-end: auto; inset-inline-start: 0; }
 .menu.is-up, .user-menu.is-up { top: auto; bottom: calc(100% + 6px); }
 .user-menu.is-up { inset-inline-end: auto; inset-inline-start: 0; }
+/* menu() sets top/left inline from the trigger rect; fixed so no overflow:auto ancestor clips it */
+.menu.is-fixed { position: fixed; inset-inline: auto; bottom: auto; }
 .menu-item {
   display: flex;
   align-items: center;

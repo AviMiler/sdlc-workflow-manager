@@ -1,4 +1,4 @@
-// Judges a requirement result for one user (port of evaluate in js/model/permissionsRequired.js): one denial per invalid path and per unmet requirement.
+// Judges a requirement result for one user (port of evaluate in the former js/model/permissionsRequired.js): one denial per invalid path and per unmet requirement.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;

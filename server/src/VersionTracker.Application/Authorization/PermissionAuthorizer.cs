@@ -1,4 +1,4 @@
-// The real authorizer (port of check/finalize in js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
+// The real authorizer (port of check/finalize in the former js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
 using System;
 using System.Collections.Generic;
 using System.Linq;

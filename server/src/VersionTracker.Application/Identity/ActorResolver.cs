@@ -20,7 +20,7 @@ namespace VersionTracker.Application.Identity
     /// <summary>What identity resolution looks at. SaveDirty / ActorName only matter for a save of config/users.json (self-registration).</summary>
     public sealed record IdentityRequest(string? UserId, bool IsWrite, string Method, string? Path, JsObject? SaveDirty, string? ActorName);
 
-    /// <summary>Builds the acting user from the header id and config/users.json. Same trust model as the folder mode (no real authentication).</summary>
+    /// <summary>Builds the acting user from the header id and config/users.json. Same trust model as the page: the id is the one the page keeps in localStorage (no real authentication).</summary>
     public sealed class ActorResolver
     {
         private static readonly Regex UserIdPattern = new Regex(@"^[a-z0-9_]{1,64}\z", RegexOptions.CultureInvariant);

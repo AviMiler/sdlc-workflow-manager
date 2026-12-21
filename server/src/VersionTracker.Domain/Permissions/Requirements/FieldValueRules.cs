@@ -1,4 +1,4 @@
-// What writing a field's value needs (port of valueRequirement / foldedValueRequirements in js/model/permissionsRequired.js): the perform tier on the STORED performers and team, the slot tier for an entry of a go/no-go or "all" approval, and the combinations refused outright.
+// What writing a field's value needs (port of valueRequirement / foldedValueRequirements in the former js/model/permissionsRequired.js): the perform tier on the STORED performers and team, the slot tier for an entry of a go/no-go or "all" approval, and the combinations refused outright.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;

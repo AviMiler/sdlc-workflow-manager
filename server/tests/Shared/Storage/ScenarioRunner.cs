@@ -1,4 +1,4 @@
-// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw (authorizer "real" = PermissionAuthorizer, like AUTH.createAuthorizer() in generate.js; op "initialize" = PermissionsSetup, like AUTH.initialize), in the same shape tools/parity/generate.js records for the JS storage.
+// Runs one declarative storage scenario from server/tests/parity/storage.json against StorageService (+ FolderBootstrap) over any IScenarioStore, recording results, final files and what a scripted authorizer saw (authorizer "real" = PermissionAuthorizer, as the former JS AUTH.createAuthorizer(); op "initialize" = PermissionsSetup, as the former AUTH.initialize), in the same shape storage.json recorded for the former JS storage (frozen since 2026-12-21).
 using System;
 using System.Collections.Generic;
 using System.Linq;

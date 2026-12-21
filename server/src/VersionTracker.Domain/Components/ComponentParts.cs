@@ -1,4 +1,4 @@
-// What the component builder does with the lists inside a block that have no model function in JS (the rules live in js/ui/componentBuilderCanvas.js / componentBuilderInspector.js and the authorizer's block check): the fields of a field group and the columns of a table, edited as a whole list where a saved entry left out is put back hidden (never dropped) and a saved field's type or column's kind never changes; and the new order of a moved block.
+// What the component builder does with the lists inside a block that have no model function in JS (the rules live in js/ui/componentBuilderCanvas.js / componentBuilderInspector.js and the authorizer's block check): the fields of a field group and the columns of a table, edited as a whole list where a saved entry left out is put back hidden (never dropped) and a saved field's type or column's kind may change (its saved select options are kept); and the new order of a moved block.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,9 +69,9 @@ namespace VersionTracker.Domain.Components
             entry.Get(key) is JsBoolean b ? b.Value : old is not null && old.Has(key) ? Js.StrictEquals(old.Get(key), JsBoolean.True) : fallback;
 
         /// <summary>
-        /// The field list of a field group after an edit. input = the full list wanted: {id?, label, type (required for a new field, fixed for a saved one), wide?, hidden?, options? (a select: [{id, label, hidden?}] with ids already assigned)}.
-        /// A field is {id, label, type, wide} plus hidden:true when hidden and options for a select; wide / hidden / options left out keep the saved value (a new field: wide for a long text, no options).
-        /// A saved field or option left out stays, hidden, at its old position (reported in Kept). Problems: an unknown or changed type, options on a non-select, a name for every field, the limits.
+        /// The field list of a field group after an edit. input = the full list wanted: {id?, label, type (required for a new field; a saved one keeps its type when left out and may change it), wide?, hidden?, options? (a select: [{id, label, hidden?}] with ids already assigned)}.
+        /// A field is {id, label, type, wide} plus hidden:true when hidden and options for a select (a saved field that is no longer a select keeps its saved options); wide / hidden / options left out keep the saved value (a new field: wide for a long text, no options).
+        /// A saved field or option left out stays, hidden, at its old position (reported in Kept). Problems: an unknown type, options sent for a non-select, a name for every field, the limits.
         /// </summary>
         public static ListEditResult ApplyFields(JsValue? saved, IReadOnlyList<JsObject> input, Func<double>? rng = null)
         {
@@ -85,8 +85,7 @@ namespace VersionTracker.Domain.Components
                 if (IdOf(entry, savedList, seen, "field", "fld", problems, rng) is not { } x) continue;
                 string? want = Js.AsString(entry.Get("type"));
                 string? oldType = x.Old is null ? null : Js.AsString(x.Old.Get("type"));
-                if (x.Old is not null && want is not null && want != oldType) { problems.Add("field " + x.Id + " is saved as '" + oldType + "': the type of a saved field cannot change (hide it and add a new field)"); continue; }
-                string? type = x.Old is not null ? oldType : want;
+                string? type = want ?? oldType;
                 if (!ComponentBlocks.IsFieldType(type is null ? null : new JsString(type))) { problems.Add("field " + Label(entry.Get("label")) + ": unknown type '" + (type ?? "") + "' (" + string.Join(", ", ComponentBlocks.FieldTypes.Select(t => t.Id)) + ")"); continue; }
                 var f = Js.Obj(("id", x.Id), ("label", Label(entry.Get("label"))), ("type", type!), ("wide", Flag(entry, "wide", x.Old, x.Old is null && type == "textarea")));
                 if (Flag(entry, "hidden", x.Old, false)) f.Set("hidden", true);
@@ -104,6 +103,7 @@ namespace VersionTracker.Domain.Components
                     else f.Set("options", new JsArray(savedOptions.Select(o => Js.DeepClone(o)!)));
                 }
                 else if (options is not null && options is not JsNull) { problems.Add("only a select field has options (field " + x.Id + " is " + type + ")"); continue; }
+                else if (x.Old?.Get("options") is JsArray keptOptions) f.Set("options", Js.DeepClone(keptOptions)!); // a saved field that is no longer a select keeps its options (frozen select values, switching back)
                 list.Add(f);
             }
             KeepLeftOut(savedList, list, "fields", kept);
@@ -114,11 +114,11 @@ namespace VersionTracker.Domain.Components
         }
 
         /// <summary>
-        /// The column list of a table after an edit: cleaned = the columns as list_table cleans them (ids assigned). A saved column or option left out stays, hidden (reported in Kept); a saved column's kind cannot change; every kind must be a table kind (bool = checkbox).
+        /// The column list of a table after an edit: cleaned = the columns as list_table cleans them (ids assigned). A saved column or option left out stays, hidden (reported in Kept); a saved column's kind may change (a column that is no longer a select keeps its saved options); every kind must be a table kind (bool = checkbox).
         /// </summary>
         public static ListEditResult ApplyColumns(JsValue? saved, JsArray cleaned)
         {
-            ConfigKeepResult keep = ConfigKeep.Apply("list_table", Js.Obj(("columns", saved as JsArray ?? new JsArray())), Js.Obj(("columns", cleaned)));
+            ConfigKeepResult keep = ConfigKeep.Apply("list_table", Js.Obj(("columns", saved as JsArray ?? new JsArray())), Js.Obj(("columns", cleaned)), allowKindChange: true);
             var problems = keep.Problems.ToList();
             JsArray list = keep.Config.Get("columns") as JsArray ?? new JsArray();
             foreach (JsValue c in list.Items.Where(c => !ComponentBlocks.IsColumnKind(Js.Get(c, "kind"))))

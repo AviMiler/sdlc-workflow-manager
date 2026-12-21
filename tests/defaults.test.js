@@ -7,8 +7,8 @@ const TEAM = require('../js/core/team.js');
 const F = require('../js/model/fieldTypes.js');
 const SCH = require('../js/core/schema.js');
 const ids = require('../js/core/ids.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { newWorld } = require('./helpers/otherClient.js');
+const { DANA } = require('./helpers/fixtures.js');
 
 const NOW = '2026-11-30T10:00:00.000Z';
 const byId = (id) => D.buildDefaultTemplates(NOW).find((t) => t.doc.id === id).doc;
@@ -151,8 +151,7 @@ test('hotfix and emergency follow their tables', () => {
 });
 
 test('installDefaults writes the three templates on an empty folder and nothing on the second run', async () => {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+  const { fs, store } = await newWorld(DANA);
   const first = await D.installDefaults(store, NOW);
   assert.deepStrictEqual(first.created.sort(), ['tpl_default_emergency', 'tpl_default_hotfix', 'tpl_default_regular']);
   assert.strictEqual(fs.writeCount, 3);
@@ -163,10 +162,10 @@ test('installDefaults writes the three templates on an empty folder and nothing 
 });
 
 test('installDefaults never overwrites an edited or corrupt template', async () => {
-  const fs = createFakeFs();
+  const { fs, store } = await newWorld(DANA);
   fs.put('templates/tpl_default_regular.json', '{"edited by someone"');
   fs.put('templates/tpl_default_hotfix.json', JSON.stringify({ schemaVersion: 1, id: 'tpl_default_hotfix', rev: 9, def: {}, rules: {}, stages: [] }));
-  const res = await D.installDefaults(createStorage(fs), NOW);
+  const res = await D.installDefaults(store, NOW);
   assert.deepStrictEqual(res.created, ['tpl_default_emergency']);
   assert.strictEqual(fs.files.get('templates/tpl_default_regular.json').text, '{"edited by someone"');
   assert.strictEqual(fs.peek('templates/tpl_default_hotfix.json').rev, 9);

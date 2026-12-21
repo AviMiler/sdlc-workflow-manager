@@ -223,3 +223,23 @@ test('numberInput reports on every keystroke (input), blank gives null, and a pa
   assert.strictEqual(el.attrs['aria-invalid'], 'true');
   assert.deepStrictEqual(bad, ['-3', '2.5', '']);
 });
+
+test('menu: with layout it is placed position:fixed from the trigger rect (is-fixed + inline top/left), flips up, aligns by direction, and clears on close', async () => {
+  const app = await H.boot();
+  const m = menuFixture(app.VT.ui.controls);
+  app.win.innerHeight = 800;
+  app.win.innerWidth = 1000;
+  m.list.getBoundingClientRect = () => ({ height: 300, width: 200 });
+  m.trigger.getBoundingClientRect = () => ({ top: 700, bottom: 730, left: 500, right: 530 });
+  H.click(m.trigger);
+  assert.match(m.list.className, /is-fixed/);
+  assert.match(m.list.className, /is-up/);
+  assert.strictEqual(m.list.style.top, '394px'); // trigger top 700 - 6 - height 300
+  assert.match(m.list.style.left, /^\d+px$/);
+  H.click(m.trigger);
+  assert.doesNotMatch(m.list.className, /is-fixed/);
+  assert.strictEqual(m.list.style.top, '');
+  m.trigger.getBoundingClientRect = () => ({ top: 100, bottom: 130, left: 500, right: 530 });
+  H.click(m.trigger);
+  assert.strictEqual(m.list.style.top, '136px');
+});

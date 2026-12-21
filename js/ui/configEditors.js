@@ -75,7 +75,7 @@
   ];
 
   /**
-   * Editor of a list_table's columns: label, kind (locked once the column is saved), reorder, remove/restore, and for a select column its options
+   * Editor of a list_table's columns: label, kind (locked once the column is saved, unless env.kindEditable: a component table, whose saved options are then kept on a non-select kind), reorder, remove/restore, and for a select column its options
    * (the list editor above). Nothing saved is deleted: removing a saved column hides it (its cells stay in the rows); an unsaved one is dropped.
    */
   function columnsEditor(ctl, config, refresh, env) {
@@ -94,7 +94,8 @@
     }
     function setKind(col, kind) {
       col.kind = kind;
-      if (kind === 'select') col.options = col.options || []; else delete col.options;
+      if (kind === 'select') col.options = col.options || [];
+      else if (!env.kindEditable || !(col.options || []).some((o) => isSaved(o.id))) delete col.options; // a component table keeps saved options (frozen select cells, switching back)
       changed();
     }
     const small = (label, onClick, aria) => h('button', { type: 'button', class: 'btn btn-small btn-ghost', 'aria-label': aria || null, title: aria || null, onClick }, label);
@@ -103,7 +104,7 @@
         const hidden = !!col.hidden;
         const head = h('div', { class: 'col-head' },
           C.text(col.label, (v) => { col.label = v; refresh(); }, { placeholder: 'שם העמודה', disabled: hidden, 'aria-label': 'שם העמודה' }),
-          C.select(env.columnKinds || COLUMN_KINDS, col.kind, (v) => setKind(col, v), { disabled: hidden || isSaved(col.id) }),
+          C.select(env.columnKinds || COLUMN_KINDS, col.kind, (v) => setKind(col, v), { disabled: hidden || (isSaved(col.id) && !env.kindEditable) }),
           small('↑', () => swap(i, i - 1), 'למעלה'),
           small('↓', () => swap(i, i + 1), 'למטה'),
           hidden ? small('שחזור', () => { delete col.hidden; changed(); }) : C.removeButton({ onClick: () => {
@@ -170,7 +171,7 @@
 
   /**
    * The list_table columns editor alone (the side lists have no minRows / "no content" settings): the very editor of the builder.
-   * @param {{columns?:Object[]}} config draft edited in place @param {ConfigEnv & {columnKinds?:{id:string,label:string}[]}} env columnKinds: the kinds offered (default: the list_table kinds; a component table adds a checkbox) @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
+   * @param {{columns?:Object[]}} config draft edited in place @param {ConfigEnv & {columnKinds?:{id:string,label:string}[]}} env columnKinds: the kinds offered (default: the list_table kinds; a component table adds a checkbox); kindEditable: a saved column's kind may change (component tables) @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
    */
   function renderColumns(config, env, refresh) {
     return columnsEditor({ key: 'columns', label: 'עמודות' }, config, refresh || (() => {}), env);

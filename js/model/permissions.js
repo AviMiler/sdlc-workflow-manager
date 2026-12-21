@@ -202,7 +202,7 @@
 
   /**
    * What the UI asks: the signed-in user's view of the permissions. Everything is allowed while enforcement is off (or the file is missing). The manager / owner / field questions
-   * are the same tier rules the authorizer applies (versionAccess.tierAllows), so the UI only mirrors what the save would decide.
+   * are the same tier rules the server's authorizer applies (versionAccess.tierAllows), so the UI only mirrors what the save would decide.
    * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
    * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean,
    *   isManager:(doc:Object)=>boolean, isOwner:(productId:string)=>boolean, ownsAny:()=>boolean, isMember:(doc:Object)=>boolean,

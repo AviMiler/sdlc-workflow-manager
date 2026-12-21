@@ -394,7 +394,7 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 זהות מול ה־JS: `tools/parity/componentCases.js` ← `server/tests/parity/components.json` (125 מקרים). ה־golden: `server/tests/parity/mcp-golden/components/` (`GoldenComponentTests`) ← `tests/mcpComponents.test.js`.
 
 מה שנקבע (בחירות הבונה; הטבלה המלאה ב־`MCP_STAGE6A_PLAN.md` §2):
-- **אין כלי שינוי סוג:** הסוג קבוע אחרי היצירה (SPEC 5.13).
+- **אין כלי שינוי סוג:** סוג הבלוק קבוע; סוג של שדה או עמודה שמורים משתנה דרך `set_component_fields` / `set_component_columns` (מאז 2026-12-21, SPEC 5.13 / 5.15).
 - **סטטוס, עמודה או אפשרות שנשמרו לא נמחקים:** השמטה בקלט מסתירה ומדווחת ב־`keptHidden`.
 - **סידור מחדש** סופר רק פריטים גלויים ומספר מחדש 10, 20, ...; `toIndex` מחוץ לטווח = `invalid`; `fileRev` ישן = `stale`. עריכה לפי `rev` של האלמנט (ישן = `conflict`).
 - **תחומים:** שם עד 200, תיאור עד 2000, עד 50 סטטוסים ולפחות אחד גלוי; סוגי שדה נוסף רק המותרים; `select` דורש אפשרות גלויה. הרשאה `components.manage` בידי המאשר בלבד. הסתרת רכיב מזהירה על תבניות שמפרטות אותו.

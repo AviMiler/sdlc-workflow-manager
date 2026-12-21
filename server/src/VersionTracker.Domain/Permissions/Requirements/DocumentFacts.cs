@@ -1,4 +1,4 @@
-// What the other copy of a version on disk says (the `facts` of requiredForDocument in js/model/permissionsRequired.js), computed by the authorizer and never taken from the caller: archive and restore moves, and the template a new version names.
+// What the other copy of a version on disk says (the `facts` of requiredForDocument in the former js/model/permissionsRequired.js), computed by the authorizer and never taken from the caller: archive and restore moves, and the template a new version names.
 using VersionTracker.Domain.Json;
 
 namespace VersionTracker.Domain.Permissions.Requirements

@@ -1,4 +1,4 @@
-// Content shapes of the component library (port of the content-check half of js/model/permissionsRequiredComponents.js): list entries, table rows and cells, field values, component defs, blocks (field groups and tables with their fields and columns), whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
+// Content shapes of the component library (port of the content-check half of the former js/model/permissionsRequiredComponents.js): list entries, table rows and cells, field values, component defs, blocks (field groups and tables with their fields and columns), whole new library files, a new template's list, a new version's list, and an archive copy's snapshot.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,11 +8,11 @@ using static VersionTracker.Domain.Permissions.Requirements.ShapeChecks;
 
 namespace VersionTracker.Domain.Permissions.Requirements
 {
-    /// <summary>Same behaviour as the content checks of js/model/permissionsRequiredComponents.js.</summary>
+    /// <summary>Same behaviour as the content checks of the former js/model/permissionsRequiredComponents.js.</summary>
     public static class ComponentShapes
     {
         private static readonly string[] EntryKeys = { "order", "hidden" };
-        private static readonly string[] RecordKeys = { "blockId", "cells", "order", "hidden" };
+        private static readonly string[] RecordKeys = { "blockId", "cells", "kinds", "order", "hidden" };
         private static readonly string[] DefKeys = { "name", "description", "hidden" };
         private static readonly string[] BlockKeys = { "type", "title", "order", "hidden", "config" };
         private static readonly string[] FieldKeys = { "id", "label", "type", "wide", "hidden", "options" };
@@ -44,50 +44,55 @@ namespace VersionTracker.Domain.Permissions.Requirements
             return OnlyKeys(v, "url", "label") && ((JsObject)v!).Keys.All(k => ((JsObject)v).Get(k) is JsString t && t.Value.Length <= MaxText);
         }
 
-        /// <summary>recordOk: exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, a numeric order, hidden.</summary>
+        /// <summary>recordOk: exactly the row keys: a blk_ table (never changed once stored), cells keyed by col_ ids, kinds = the column kind each cell was entered under (exactly the keys of cells, known column kinds), a numeric order, hidden.</summary>
         public static bool RecordOk(JsValue? c, JsValue? stored)
         {
             if (!AllKeys(c, RecordKeys)) return false;
             var r = (JsObject)c!;
-            if (!IsId(r.Get("blockId"), "blk") || r.Get("cells") is not JsObject cells || !IsFiniteNumber(r.Get("order")) || !IsBool(r.Get("hidden"))) return false;
+            if (!IsId(r.Get("blockId"), "blk") || r.Get("cells") is not JsObject cells || r.Get("kinds") is not JsObject kinds || !IsFiniteNumber(r.Get("order")) || !IsBool(r.Get("hidden"))) return false;
             if (stored is JsObject && !Js.StrictEquals(Js.Get(stored, "blockId"), r.Get("blockId"))) return false;
+            if (kinds.Count != cells.Count || !kinds.Keys.All(k => cells.Has(k) && kinds.Get(k) is JsString kind && ColumnKinds.Contains(kind.Value))) return false;
             return cells.Count <= MaxCells && cells.Keys.All(k => IsId(new JsString(k), "col") && CellOk(cells.Get(k)));
         }
 
-        /// <summary>fieldValueOk: the value of a component field: exactly {data}, a plain object, JSON at most 40000 units.</summary>
-        public static bool FieldValueOk(JsValue? c) => AllKeys(c, "data") && Js.Get(c, "data") is JsObject && JsonLength(c) <= MaxValue;
+        /// <summary>fieldValueOk: the value of a component field: exactly {data, kind} (kind = the field type it was entered under), data a plain object, JSON at most 40000 units.</summary>
+        public static bool FieldValueOk(JsValue? c) =>
+            AllKeys(c, "data", "kind") && Js.Get(c, "data") is JsObject && Js.Get(c, "kind") is JsString k && FieldTypes.Contains(k.Value) && JsonLength(c) <= MaxValue;
 
         /// <summary>defOk: a component def: a name, a description (max 2000), hidden.</summary>
         public static bool DefOk(JsValue? c) =>
             AllKeys(c, DefKeys) && NonBlank(Js.Get(c, "name")) && Js.Get(c, "description") is JsString d && d.Value.Length <= 2000 && IsBool(Js.Get(c, "hidden"));
 
-        /// <summary>partsOk: a list of a block's config (fields or columns): an array of at most `max` entries passing `ok`, distinct ids, and every saved entry still there with the same `same` key (null for none).</summary>
-        private static bool PartsOk(JsValue? list, JsValue? storedList, int max, Func<JsValue?, bool> ok, string? same)
+        /// <summary>partsOk: a list of a block's config (fields or columns): an array of at most `max` entries passing `ok`, distinct ids, and every saved entry still there (its type / kind may change).</summary>
+        private static bool PartsOk(JsValue? list, JsValue? storedList, int max, Func<JsValue?, bool> ok)
         {
             if (list is not JsArray arr || arr.Count > max || !arr.Items.All(ok)) return false;
             var ids = arr.Items.Select(x => Js.Get(x, "id")).ToList();
             for (int i = 0; i < ids.Count; i++) if (ids.FindIndex(x => Js.StrictEquals(x, ids[i])) != i) return false;
             List<JsValue> was = storedList is JsArray w ? w.Items.Where(x => x is JsObject).ToList() : new List<JsValue>();
-            return was.All(wv => arr.Items.Any(x => Js.StrictEquals(Js.Get(x, "id"), Js.Get(wv, "id")) && (same is null || Js.StrictEquals(Js.Get(x, same), Js.Get(wv, same)))));
+            return was.All(wv => arr.Items.Any(x => Js.StrictEquals(Js.Get(x, "id"), Js.Get(wv, "id"))));
         }
 
-        /// <summary>fieldOk: a field of a field group: fld_ id, a label, a known type, optional wide / hidden flags, options only (and always) for a select.</summary>
+        /// <summary>optionsFit: options required on a select; on another type optional (kept from when it was a select).</summary>
+        private static bool OptionsFit(JsValue? o, bool isSelect) => isSelect ? SideListRules.OptionsOk(Js.Get(o, "options")) : !Has(o, "options") || SideListRules.OptionsOk(Js.Get(o, "options"));
+
+        /// <summary>fieldOk: a field of a field group: fld_ id, a label, a known type, optional wide / hidden flags, options required on a select (kept on other types).</summary>
         public static bool FieldOk(JsValue? f)
         {
             if (!OnlyKeys(f, FieldKeys) || !IsId(Js.Get(f, "id"), "fld") || !NonBlank(Js.Get(f, "label")) || !(Js.Get(f, "type") is JsString t && FieldTypes.Contains(t.Value))
                 || !IsOptionalBool(f, "wide") || !IsOptionalBool(f, "hidden")) return false;
-            return Js.IsString(Js.Get(f, "type"), "select") ? SideListRules.OptionsOk(Js.Get(f, "options")) : !Has(f, "options");
+            return OptionsFit(f, Js.IsString(Js.Get(f, "type"), "select"));
         }
 
-        /// <summary>columnOk: a table column: col_ id, a label (string, max 200), a known kind, optional hidden, options only (and always) for a select.</summary>
+        /// <summary>columnOk: a table column: col_ id, a label (string, max 200), a known kind, optional hidden, options required on a select (kept on other kinds).</summary>
         public static bool ColumnOk(JsValue? c)
         {
             if (!OnlyKeys(c, ColumnKeys) || !IsId(Js.Get(c, "id"), "col") || Js.Get(c, "label") is not JsString l || l.Value.Length > 200 || !(Js.Get(c, "kind") is JsString k && ColumnKinds.Contains(k.Value))
                 || !IsOptionalBool(c, "hidden")) return false;
-            return Js.IsString(Js.Get(c, "kind"), "select") ? SideListRules.OptionsOk(Js.Get(c, "options")) : !Has(c, "options");
+            return OptionsFit(c, Js.IsString(Js.Get(c, "kind"), "select"));
         }
 
-        /// <summary>blockOk: exactly the block keys: a known type (never changed once stored), a title (may be empty, max 200), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. Saved fields keep their type, saved columns their kind, and no saved field or column is dropped.</summary>
+        /// <summary>blockOk: exactly the block keys: a known type (never changed once stored), a title (may be empty, max 200), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. No saved field or column is dropped; a saved field's type and a saved column's kind may change (owner 2026-12-21).</summary>
         public static bool BlockOk(JsValue? c, JsValue? stored)
         {
             if (!AllKeys(c, BlockKeys) || !(Js.Get(c, "type") is JsString type && BlockTypes.Contains(type.Value)) || Js.Get(c, "title") is not JsString title || title.Value.Length > 200
@@ -96,8 +101,8 @@ namespace VersionTracker.Domain.Permissions.Requirements
             if (was is not null && !Js.StrictEquals(was.Get("type"), type)) return false;
             JsValue? wasCfg = was is not null && was.Get("config") is JsObject wc ? wc : new JsObject();
             if (type.Value == "fields")
-                return AllKeys(k, "layout", "fields") && k.Get("layout") is JsNumber n && Layouts.Contains(n.Value) && PartsOk(k.Get("fields"), Js.Get(wasCfg, "fields"), MaxFields, FieldOk, "type");
-            return AllKeys(k, "columns", "numbered") && IsBool(k.Get("numbered")) && PartsOk(k.Get("columns"), Js.Get(wasCfg, "columns"), MaxColumns, ColumnOk, "kind");
+                return AllKeys(k, "layout", "fields") && k.Get("layout") is JsNumber n && Layouts.Contains(n.Value) && PartsOk(k.Get("fields"), Js.Get(wasCfg, "fields"), MaxFields, FieldOk);
+            return AllKeys(k, "columns", "numbered") && IsBool(k.Get("numbered")) && PartsOk(k.Get("columns"), Js.Get(wasCfg, "columns"), MaxColumns, ColumnOk);
         }
 
         /// <summary>componentDocOk: a sound new component file: schemaVersion 1, id = file name, a valid def, and (when present) a map of at most 100 sound blk_ blocks.</summary>

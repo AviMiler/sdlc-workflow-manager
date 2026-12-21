@@ -1,4 +1,4 @@
-// Server-mode store: the same interface as storage.createStorage, over the C# API (POST <api>/api/<method>, X-VT-User = the acting user); error envelopes come back as errors with the same names the JS store throws, and a lost connection looks like a failed disk read or write in folder mode.
+// The page's store (its only one): the storage interface (readJson, save, createDocument, ...) over the C# API (POST <api>/api/<method>, X-VT-User = the acting user); error envelopes come back as errors with the API's names (ForbiddenError with its verdict, NotFoundError, ...), and a lost connection comes back like a failed read or write (status 'failed' / state 'unreadable'), so the edits stay in the form.
 (function (root) {
   'use strict';
 
@@ -26,7 +26,7 @@
   /**
    * @param {{api:string, fetch:(url:string, init:Object)=>Promise<{ok:boolean, status:number, text:()=>Promise<string>}>, userId?:()=>(string|null)}} opts
    *   api: base address of the API, e.g. "http://127.0.0.1:5080"; userId: the signed-in user's id (used when a call names no actor)
-   * @returns {Object} the storage API of js/core/storage.js (readJson, save, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, isNotFound)
+   * @returns {Object} the storage API (readJson, save, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, isNotFound)
    */
   function createHttpStore(opts) {
     const base = String(opts.api).replace(/\/+$/, '');
@@ -72,7 +72,7 @@
     }
 
     /**
-     * The save algorithm runs on the server; an empty dirty returns the base without a call (as storage.save does).
+     * The save algorithm runs on the server; an empty dirty returns the base without a call.
      * @param {string} path @param {{base:Object, dirty:Object, actor:{id:string,name:string}, resolutions?:Object, requireNoteOnOverride?:boolean}} req
      * @returns {Promise<Object>} the storage.save result; a lost connection = {status:'failed', error}
      */
@@ -134,7 +134,7 @@
       return { entries, cache: next };
     }
 
-    /** @param {string} path @param {{actor?:Object}} [ropts] @returns {Promise<void>} rejects with ForbiddenError (`.verdict`) or NotFoundError like storage.remove */
+    /** @param {string} path @param {{actor?:Object}} [ropts] @returns {Promise<void>} rejects with the API's ForbiddenError (`.verdict`) or NotFoundError */
     async function remove(path, ropts) {
       await call('remove', { path }, ropts && ropts.actor);
     }

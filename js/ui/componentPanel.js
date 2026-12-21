@@ -1,4 +1,4 @@
-// A component's tab in the team notebook (SPEC 5.13): its name and description, then its visible blocks in the builder's order: a field group (1, 2 or 3 columns; a wide field takes the full row) edited in place through the field-type engine, or a table (js/ui/componentTable.js). Full screen, the tab's "⋯" (show removed rows, edit the component in the library, remove it from the version). Also draws the builder's live preview (over a throw-away session, no tools).
+// A component's tab in the team notebook (SPEC 5.13): its name and description, then its visible blocks in the builder's order: a field group (1, 2 or 3 columns; a wide field takes the full row) edited in place through the field-type engine (a value entered under an older field type is shown frozen by that type, with "עריכה" for an empty editor of the current type), or a table (js/ui/componentTable.js). Full screen, the tab's "⋯" (show removed rows, edit the component in the library, remove it from the version). Also draws the builder's live preview (over a throw-away session, no tools).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -23,7 +23,7 @@
     const focus = { nodes: {} };
     const isStale = o.isStale || (() => false);
     const fields = {}; // field id -> { host, dirty, field, sig }: the control built for it and the stored value it was built from
-    const sigOf = (f) => JSON.stringify(CD.valueOf(session.working, cmpId, f.id));
+    const sigOf = (f) => JSON.stringify([CD.valueOf(session.working, cmpId, f.id), CD.valueKindOf(session.working, cmpId, f.id)]);
 
     const fullBtn = o.fullScreen ? h('button', { type: 'button', class: 'btn btn-command cmp-full', onClick: () => o.fullScreen.set(!o.fullScreen.get()) }) : null;
     const hasTable = blocks.some((b) => b.type === 'table');
@@ -41,9 +41,8 @@
       return {
         ctx, item, doc: () => session.working, readOnly: !o.editable, now: () => ctx.now(), preview: !!o.preview,
         setData(partial, note) {
-          const cur = item().value.data;
-          const merged = root.VT.versionEdit ? root.VT.versionEdit.mergeData(cur, partial) : Object.assign({}, cur, partial);
-          session.set(CD.FIELD_PATH(cmpId, f.id), { data: merged }, note);
+          const merge = root.VT.versionEdit ? root.VT.versionEdit.mergeData : (cur, p) => Object.assign({}, cur, p);
+          session.set(CD.FIELD_PATH(cmpId, f.id), CD.valueContent(session.working, cmpId, f, partial, merge), note);
           fields[f.id].sig = sigOf(f);
           o.onChange();
         },
@@ -51,10 +50,22 @@
       };
     }
 
-    /** @returns {HTMLElement} the editor (or the plain value) of one field, built over its stored value now */
-    function control(f) {
-      const item = CD.fieldItem(session.working, cmpId, f);
+    /**
+     * @param {boolean} [fresh] the user chose "עריכה" on a frozen value: an empty editor of the current type
+     * @returns {HTMLElement} the editor (or the plain value) of one field, built over its stored value now; a value entered under an older type is shown read-only by that type, with "עריכה"
+     */
+    function control(f, fresh) {
       const env = envFor(f);
+      const frozen = fresh ? null : CD.frozenItem(session.working, cmpId, f);
+      if (frozen) {
+        const old = CD.frozenFieldKind(session.working, cmpId, f);
+        const host = h('div', { class: 'cmp-field-frozen' });
+        const note = h('div', { class: 'muted cmp-frozen-note' }, 'הוזן כ' + CB.fieldLabel(old) + '. עריכה תחליף את הערך לפי הסוג הנוכחי (' + CB.fieldLabel(f.type) + ').');
+        const edit = o.editable ? h('button', { type: 'button', class: 'btn btn-ghost btn-small cmp-frozen-edit', 'aria-label': 'עריכת ' + f.label + ' לפי הסוג החדש', onClick: () => root.VT.dom.mount(host, control(f, true)) }, 'עריכה') : null;
+        root.VT.dom.mount(host, root.VT.ui.fieldReadOnly.render(frozen, Object.assign({}, env, { readOnly: true, item: () => frozen })), note, edit);
+        return host;
+      }
+      const item = CD.fieldItem(session.working, cmpId, f);
       return o.editable ? root.VT.ui.fieldRenderers.render(item, env) : root.VT.ui.fieldReadOnly.render(item, env);
     }
 

@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const { test } = require('./helpers/harness.js');
 
 const ORDER = [
-  'core/ids', 'core/team', 'core/urls', 'core/elements', 'core/paths', 'core/merge', 'core/session', 'core/schema', 'core/storage',
+  'core/ids', 'core/team', 'core/urls', 'core/elements', 'core/paths', 'core/merge', 'core/session', 'core/schema',
   'model/listTypes', 'model/fieldTypes', 'model/compute', 'model/sideLists', 'model/componentBlocks', 'model/componentLibrary', 'model/versionComponents', 'model/rules', 'model/templates', 'model/fieldConfig', 'model/structure',
   'model/defaults', 'model/users', 'model/settings', 'model/config', 'model/identity', 'model/csv', 'model/componentData', 'model/versions', 'model/linkedScreens', 'model/archive',
-  'model/managerGrants', 'model/permissions', 'model/versionAccess', 'model/permissionsRequiredSideLists', 'model/permissionsRequiredComponents', 'model/permissionsRequiredAccess', 'model/permissionsRequired', 'model/permissionsAdmin', 'model/authorize',
+  'model/managerGrants', 'model/permissions', 'model/versionAccess', 'model/permissionsAdmin', 'model/permissionsFile',
   'ui/dom', 'ui/format', 'ui/router', 'ui/saveFlow'
 ];
 
@@ -26,8 +26,8 @@ function loadAll() {
 
 test('all modules load in the documented order and register on window.VT', () => {
   const VT = loadAll();
-  ['ids', 'team', 'urls', 'elements', 'paths', 'merge', 'session', 'schema', 'storage', 'listTypes', 'fieldTypes', 'compute', 'rules', 'templates', 'defaults',
-    'users', 'settings', 'csv', 'versions', 'linkedScreens', 'archive', 'managerGrants', 'permissions', 'versionAccess', 'sideLists', 'permissionsRequiredSideLists', 'permissionsRequiredComponents', 'componentBlocks', 'componentLibrary', 'versionComponents', 'componentData', 'permissionsRequiredAccess', 'permissionsRequired', 'permissionsAdmin', 'authorize', 'fieldConfig', 'structure', 'config', 'identity', 'dom', 'format', 'saveFlow'].forEach((n) => assert.ok(VT[n], 'VT.' + n));
+  ['ids', 'team', 'urls', 'elements', 'paths', 'merge', 'session', 'schema', 'listTypes', 'fieldTypes', 'compute', 'rules', 'templates', 'defaults',
+    'users', 'settings', 'csv', 'versions', 'linkedScreens', 'archive', 'managerGrants', 'permissions', 'versionAccess', 'sideLists', 'componentBlocks', 'componentLibrary', 'versionComponents', 'componentData', 'permissionsAdmin', 'permissionsFile', 'fieldConfig', 'structure', 'config', 'identity', 'dom', 'format', 'saveFlow'].forEach((n) => assert.ok(VT[n], 'VT.' + n));
 });
 
 test('the browser build works end to end: default template -> version -> session edit -> summary', () => {

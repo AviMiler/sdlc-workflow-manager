@@ -1,4 +1,4 @@
-// Requests and results of StorageService, each with the exact JS-shaped object js/core/storage.js returns (the API sends these unchanged).
+// Requests and results of StorageService, each with the exact JS-shaped object the former js/core/storage.js returns (the API sends these unchanged).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Application.Authorization;

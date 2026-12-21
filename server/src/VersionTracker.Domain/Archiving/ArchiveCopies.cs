@@ -1,4 +1,4 @@
-// The two copies of a version (live in versions/, archived in archive/<year>/) as the archive and restore rules compare them (port of archive.archivePathFor and sameVersion / equalExceptStatus in js/model/authorize.js): where the archive copy lives, and the comparisons that ignore the archive copy's component snapshot (and, for a restore, meta.status).
+// The two copies of a version (live in versions/, archived in archive/<year>/) as the archive and restore rules compare them (port of archive.archivePathFor and sameVersion / equalExceptStatus in the former js/model/authorize.js): where the archive copy lives, and the comparisons that ignore the archive copy's component snapshot (and, for a restore, meta.status).
 using System;
 using VersionTracker.Domain.Components;
 using VersionTracker.Domain.Elements;

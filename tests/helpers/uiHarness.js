@@ -1,35 +1,46 @@
-// UI test harness: boots tracker.html's script list in a vm over a fake DOM and offers small interaction helpers (click, type, select, find by label).
+// UI test harness: boots tracker.html's script list in a vm over a fake DOM, served as if from the app's web host and talking to the REAL C# API over a scratch data folder (tests/helpers/apiServer.js), and offers small interaction helpers (click, type, select, find by label).
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createFakeDocument, findAll, textOf, fire, byText } = require('./fakeDom.js');
-const { createFakeFs } = require('./fakeFs.js');
+const { createDataFolder, bootstrapConfig } = require('./dataFolder.js');
+const AS = require('./apiServer.js');
+const NET = require('./serverFetch.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const IDS = ['topbar', 'view', 'modal-root', 'toast-root', 'tour-root', 'banner-root', 'pick-screen', 'pick-error', 'pick-btn', 'restore-btn'];
+const IDS = ['topbar', 'view', 'modal-root', 'toast-root', 'tour-root', 'banner-root'];
+/** How long flush() waits for the page to go idle before it gives up (a hung request fails the test instead of the whole run). */
+const FLUSH_LIMIT_MS = 20000;
 
 const scriptList = () => Array.from(fs.readFileSync(path.join(ROOT, 'tracker.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)).map((m) => m[1]);
 
-/** Lets every pending promise chain run to completion. */
-const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); };
+/** Lets every pending promise chain run to completion, including the page's requests to the test API. */
+const flush = async () => {
+  const end = Date.now() + FLUSH_LIMIT_MS;
+  for (let quiet = 0; quiet < 25;) {
+    await new Promise((r) => setImmediate(r));
+    if (!NET.pending()) { quiet++; continue; }
+    quiet = 0;
+    if (Date.now() > end) throw new Error('flush: requests to the test API still pending after ' + FLUSH_LIMIT_MS + ' ms');
+    await NET.someSettled();
+  }
+};
 
 /**
- * Loads tracker.html's scripts into a fresh fake browser. The folder gate and fs adapter are replaced so the app runs over an in-memory fs.
- * @param {{fakeFs?:Object, storage?:Object<string,string>, supportsPicker?:boolean, hash?:string, clean?:boolean, protocol?:string, fetch?:Function}} [opts] hash = initial location.hash; clean = start from a truly empty folder (no fixture roles/templates);
- *   protocol = location.protocol (none = like file://, no server probe); fetch = window.fetch (server mode tests)
- * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object, picks:{count:number}}>} picks.count = how often the folder gate was asked for a folder
+ * Loads tracker.html's scripts into a fresh fake browser, served over http by the app's web host: the page reads vt-server.json and works against the test API (server mode, the only mode).
+ * @param {{fakeFs?:Object, storage?:Object<string,string>, hash?:string, clean?:boolean, protocol?:string, fetch?:Function}} [opts] fakeFs = the world (a createDataFolder(); default: a fresh one); hash = initial location.hash;
+ *   clean = start from a truly empty folder (no fixture roles/templates); protocol = location.protocol (default 'http:'); fetch = window.fetch instead of the one over the test API (then the test API is neither started nor its config bootstrapped)
+ * @returns {Promise<{win:Object, doc:Object, mem:Object, store:Map, handlers:Object, logged:string[], $:Function, errorToasts:Function, VT:Object, api:string|null}>} api = the test API address (null when the caller gave its own fetch)
  */
 async function boot(opts) {
   const o = opts || {};
   const doc = createFakeDocument();
   IDS.forEach((id) => doc.register(id, id === 'topbar' ? 'header' : 'div'));
-  doc.getElementById('pick-screen').hidden = true;
   const store = new Map(Object.entries(o.storage || {}));
   const handlers = {};
   const logged = [];
-  const location = { reload() { location.reloads++; }, reloads: 0, hash: o.hash || '', protocol: o.protocol };
-  const picks = { count: 0 };
+  const location = { reload() { location.reloads++; }, reloads: 0, hash: o.hash || '', protocol: o.protocol || 'http:' };
   const win = {
     document: doc, setTimeout: () => 0, location,
     // pushState/replaceState only change location.hash and are logged (like a browser, they fire no hashchange)
@@ -38,25 +49,25 @@ async function boot(opts) {
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } },
     addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); }
   };
-  if (o.supportsPicker !== false) win.showDirectoryPicker = () => { throw new Error('not used in tests'); };
-  if (o.fetch) win.fetch = o.fetch;
   win.window = win;
   const ctx = vm.createContext(win);
-  const mem = o.fakeFs || createFakeFs();
-  mem.mkdir = async () => {};
+  const mem = o.fakeFs || createDataFolder();
   if (!o.clean) seedLegacyStart(mem);
+  let api = null;
+  if (o.fetch) win.fetch = o.fetch; // the caller's own server (or none): the test API is not started
+  else {
+    api = (await AS.ensureServer()).api;
+    bootstrapConfig(mem);
+    win.fetch = NET.createFetch(mem, api);
+  }
   for (const src of scriptList()) {
-    if (src === 'js/ui/app.js' && o.supportsPicker !== false) {
-      win.VT.ui.folderGate.acquire = async () => { picks.count++; return {}; };
-      win.VT.fsAccess.createFs = () => mem;
-    }
     const file = path.join(ROOT, src);
     vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
   }
   await flush();
   const $ = (id) => doc.getElementById(id);
   const errorToasts = () => findAll($('toast-root'), (n) => String(n.className).indexOf('toast-error') !== -1).map(textOf);
-  return { win, doc, mem, store, handlers, logged, $, errorToasts, VT: win.VT, picks };
+  return { win, doc, mem, store, handlers, logged, $, errorToasts, VT: win.VT, api };
 }
 
 /** Simulates the user changing the address-bar hash / pressing back or forward: sets location.hash and fires hashchange. */
@@ -150,8 +161,8 @@ function seedLegacyStart(mem) {
 }
 
 /**
- * Writes a tool folder into the in-memory fs before boot (append-only helper; nothing here is needed unless a test seeds a world).
- * @param {Object} mem fake fs (createFakeFs) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, templates?:Object<string,Object|string>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean, owners?:string[], versionManagerGrants?:string[]}} [o]
+ * Writes a tool folder into the test API's data folder before boot (append-only helper; nothing here is needed unless a test seeds a world).
+ * @param {Object} mem the world (createDataFolder) @param {{users?:Object, perms?:Object, versions?:Object<string,Object>, templates?:Object<string,Object|string>, archive?:Object<string,Object>, products?:{id:string,name:string}[], settingsV2?:boolean, owners?:string[], versionManagerGrants?:string[]}} [o]
  *   users/perms: complete documents; versions: file name -> version doc (versions/<file>); templates: template id -> template doc (templates/<id>.json; a string is written as raw text, e.g. a corrupt file), replacing the seeded default of that id;
  *   archive: path under archive/ -> doc; products: written into settings (an old per-system riskRule, ignored since 2026-12-17, is kept as given); settingsV2: settings.json at schemaVersion 2 (positions + frozen roles); owners: "<prd>:<usr>" keys written as system owners; versionManagerGrants: the raw list written into settings.versionManagerGrants (garbage allowed)
  * @returns {Object} mem
@@ -179,12 +190,12 @@ function seedWorld(mem, o) {
 
 /**
  * Boots the app with `userId` already signed in (vt.userId set before boot), over a world seeded by `opts.world` (see seedWorld).
- * @param {string} userId @param {{world?:Object, fakeFs?:Object, hash?:string, storage?:Object<string,string>, supportsPicker?:boolean}} [opts]
+ * @param {string} userId @param {{world?:Object, fakeFs?:Object, hash?:string, storage?:Object<string,string>}} [opts]
  * @returns {Promise<Object>} the boot() result
  */
 async function bootAs(userId, opts) {
   const o = opts || {};
-  const mem = o.fakeFs || createFakeFs();
+  const mem = o.fakeFs || createDataFolder();
   seedWorld(mem, o.world);
   return boot(Object.assign({}, o, { fakeFs: mem, storage: Object.assign({ 'vt.userId': userId }, o.storage || {}) }));
 }
@@ -192,6 +203,6 @@ async function bootAs(userId, opts) {
 module.exports = {
   seedWorld, bootAs,
   boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, comboOf, openCombo, pickUser, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
-  tplPathByName, templateCard, openTemplate, createFakeFs,
+  tplPathByName, templateCard, openTemplate, createDataFolder,
   hasClass, ofClass, btnNamed, titleIn, stageCard, fieldCard, fieldLabels, inspectorOf, savebarOf, menuItem, pickMenu, pickType, switchNamed
 };

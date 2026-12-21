@@ -21,7 +21,7 @@ function world(over) {
   }, over && over.users || {}));
   return w;
 }
-const bootFresh = async (w) => boot({ fakeFs: H.seedWorld(H.createFakeFs(), w) });
+const bootFresh = async (w) => boot({ fakeFs: H.seedWorld(H.createDataFolder(), w) });
 const cardByTitle = (app, title) => findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => h.tag === 'h3' && textOf(h).trim() === title).length > 0)[0];
 const usersOnDisk = (app) => app.mem.peek('config/users.json').users;
 const idOf = (app, name) => Object.keys(usersOnDisk(app)).find((k) => usersOnDisk(app)[k].name === name);

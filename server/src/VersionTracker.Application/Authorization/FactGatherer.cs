@@ -1,4 +1,4 @@
-// The IO side of the archive, restore and new-version rules (port of gatherFacts in js/model/authorize.js): reads the other copy of a version on disk (and the template a new version names, and the archive folders) so a whole-file operation is judged by what is stored, never by what the caller hands in.
+// The IO side of the archive, restore and new-version rules (port of gatherFacts in the former js/model/authorize.js): reads the other copy of a version on disk (and the template a new version names, and the archive folders) so a whole-file operation is judged by what is stored, never by what the caller hands in.
 using System;
 using System.Collections.Generic;
 using System.Linq;

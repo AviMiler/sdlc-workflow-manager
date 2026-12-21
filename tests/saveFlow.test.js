@@ -1,21 +1,24 @@
-// Tests for js/ui/saveFlow.js: runSave drives storage.save through conflict choices, override notes, and failure messages, using real storage over the fake fs.
+// Tests for js/ui/saveFlow.js: runSave drives storage.save through conflict choices, override notes, and failure messages, through the real API over a scratch data folder.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
 const SF = require('../js/ui/saveFlow.js');
 const S = require('../js/core/session.js');
 const P = require('../js/core/paths.js');
-const { createStorage } = require('../js/core/storage.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
+const { createDataFolder, bootstrapConfig } = require('./helpers/dataFolder.js');
+const { otherClient } = require('./helpers/otherClient.js');
 const { DANA, YOSI, T0, T2, T3, makeVersionDoc } = require('./helpers/fixtures.js');
 
 const PATH = 'versions/a.json';
 const TASK = 'item:itm_task0001.value';
 const TEXT = 'item:itm_text0001.value';
 
-function setup() {
-  const fs = createFakeFs();
-  const store = createStorage(fs);
+/** A data folder holding one version; `store` acts as YOSI (the saving user), `other` as DANA (a second browser). */
+async function setup() {
+  const fs = createDataFolder();
+  bootstrapConfig(fs);
+  const other = await otherClient(fs, DANA);
+  const store = await otherClient(fs, YOSI);
   fs.put(PATH, JSON.stringify(makeVersionDoc()));
   const doc = fs.peek(PATH);
   const mine = S.createSession(doc, { actor: YOSI, now: () => T2 });
@@ -26,19 +29,19 @@ function setup() {
   };
   const notify = (kind, message) => calls.notify.push({ kind, message });
   const run = (extra) => SF.runSave(Object.assign({ store, path: PATH, session: mine, actor: YOSI, dialogs, notify }, extra || {}));
-  return { fs, store, mine, calls, dialogs, notify, run };
+  return { fs, store, other, mine, calls, dialogs, notify, run };
 }
 
-/** Another user (DANA) loads the file and saves one change through storage, like a second browser would. */
+/** Another user (DANA) loads the file and saves one change through the API, like a second browser would. */
 async function otherSaves(env, edits) {
   const theirs = S.createSession(env.fs.peek(PATH), { actor: DANA, now: () => T3 });
   edits(theirs);
-  const r = await env.store.save(PATH, { base: theirs.base, dirty: theirs.dirty, actor: DANA });
+  const r = await env.other.save(PATH, { base: theirs.base, dirty: theirs.dirty, actor: DANA });
   assert.strictEqual(r.status, 'saved');
 }
 
 test('a clean save writes the change, clears the session dirty state and says "saved"', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TASK, { data: { done: true } });
   const r = await env.run();
   assert.strictEqual(r.status, 'saved');
@@ -48,7 +51,7 @@ test('a clean save writes the change, clears the session dirty state and says "s
 });
 
 test('saving with nothing dirty is a no-op that does not show a success message', async () => {
-  const env = setup();
+  const env = await setup();
   const r = await env.run();
   assert.strictEqual(r.status, 'saved');
   assert.strictEqual(env.fs.writeCount, 0);
@@ -56,7 +59,7 @@ test('saving with nothing dirty is a no-op that does not show a success message'
 });
 
 test('two users editing different fields: both changes survive and no dialog is opened (acceptance 1)', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TASK, { data: { done: true } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'release/4.2' } }));
   const r = await env.run();
@@ -67,7 +70,7 @@ test('two users editing different fields: both changes survive and no dialog is 
 });
 
 test('same field: the dialog gets who/when/why and both values; choosing mine with a note saves my value over theirs (acceptance 2)', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }, 'כי כך'));
   env.dialogs.resolveConflicts = async (conflicts) => {
@@ -89,7 +92,7 @@ test('same field: the dialog gets who/when/why and both values; choosing mine wi
 });
 
 test('choosing mine without a note when overriding another user asks for the note, then saves with it', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
   env.dialogs.resolveConflicts = async () => ({ [TEXT]: { choice: 'mine' } });
@@ -101,7 +104,7 @@ test('choosing mine without a note when overriding another user asks for the not
 });
 
 test('overriding a value another user set (no conflict) asks for a note; cancelling the prompt writes nothing and keeps my edit', async () => {
-  const env = setup();
+  const env = await setup();
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
   const fresh = S.createSession(env.fs.peek(PATH), { actor: YOSI, now: () => T2 });
   fresh.patch(TEXT, { data: { text: 'mine' } });
@@ -115,7 +118,7 @@ test('overriding a value another user set (no conflict) asks for a note; cancell
 });
 
 test('choosing theirs drops my edit: nothing of mine is written and the session shows their value', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
   env.dialogs.resolveConflicts = async () => ({ [TEXT]: { choice: 'theirs' } });
@@ -129,7 +132,7 @@ test('choosing theirs drops my edit: nothing of mine is written and the session 
 });
 
 test('choosing edit returns to the form: the field is reloaded with their value, other edits stay dirty, nothing is written', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   env.mine.patch(TASK, { data: { done: true } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
@@ -144,7 +147,7 @@ test('choosing edit returns to the form: the field is reloaded with their value,
 });
 
 test('cancelling the conflict dialog writes nothing and keeps every edit', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
   env.dialogs.resolveConflicts = async () => null;
@@ -156,7 +159,7 @@ test('cancelling the conflict dialog writes nothing and keeps every edit', async
 });
 
 test('if the field changes again while the dialog is open, the user is asked again about the newer value', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs 1' } }));
   const seen = [];
@@ -172,7 +175,7 @@ test('if the field changes again while the dialog is open, the user is asked aga
 });
 
 test('a dialog that leaves a conflict without a choice is a programming error and throws instead of guessing', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TEXT, { data: { text: 'mine' } });
   await otherSaves(env, (s) => s.patch(TEXT, { data: { text: 'theirs' } }));
   env.dialogs.resolveConflicts = async () => ({});
@@ -180,7 +183,7 @@ test('a dialog that leaves a conflict without a choice is a programming error an
 });
 
 test('a write failure reports a visible error, says the edits stay in the form, and keeps them dirty', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TASK, { data: { done: true } });
   env.fs.hooks.failWrite = () => true;
   const r = await env.run();
@@ -193,14 +196,14 @@ test('a write failure reports a visible error, says the edits stay in the form, 
 });
 
 test('corrupt, newer-schema and missing files give distinct error messages and never write', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.patch(TASK, { data: { done: true } });
   const writes = env.fs.writeCount;
   env.fs.put(PATH, '{"schemaVersion":1,');
   const corrupt = await env.run();
   env.fs.put(PATH, JSON.stringify(Object.assign(makeVersionDoc(), { schemaVersion: 9 })));
   const newer = await env.run();
-  await env.fs.remove(PATH);
+  env.fs.files.delete(PATH);
   const missing = await env.run();
   assert.deepStrictEqual([corrupt.status, newer.status, missing.status], ['corrupt', 'readonly', 'missing']);
   assert.strictEqual(env.fs.writeCount, writes);
@@ -230,7 +233,7 @@ function slowStore(store, onWritten) {
 }
 
 test('an edit typed while the save is in flight stays in the session as dirty on top of the saved doc', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.set(TASK, { value: 'sent' }, '');
   const store = slowStore(env.store, async () => { env.mine.set(TEXT, { value: 'typed late' }, ''); });
   const out = await env.run({ store });
@@ -246,7 +249,7 @@ test('an edit typed while the save is in flight stays in the session as dirty on
 });
 
 test('a second edit to a field that was being saved is kept over the saved value', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.set(TASK, { value: 'first' }, '');
   const store = slowStore(env.store, async () => { env.mine.set(TASK, { value: 'second' }, ''); });
   await env.run({ store });
@@ -258,7 +261,7 @@ test('a second edit to a field that was being saved is kept over the saved value
 });
 
 test('with no edit during the save, accept still clears everything', async () => {
-  const env = setup();
+  const env = await setup();
   env.mine.set(TASK, { value: 'x' }, '');
   await env.run();
   assert.strictEqual(env.mine.isDirty(), false);

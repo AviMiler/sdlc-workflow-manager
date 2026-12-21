@@ -172,7 +172,7 @@
    * a mousedown outside closes it. Choosing an item closes the menu and runs onSelect (errors become toasts).
    * @param {string|{label?:string, icon?:string, title?:string}} trigger button text, or icon (+ title as its accessible name)
    * @param {({label:string, icon?:string, danger?:boolean, disabled?:boolean, onSelect:()=>(void|Promise<void>)}|'separator')[]} items
-   * @param {{align?:'start'|'end'}} [o] which trigger edge the list lines up with (default end); on each open the list flips upward if it would overflow the viewport bottom
+   * @param {{align?:'start'|'end'}} [o] which trigger edge the list lines up with (default end); on each open the list is placed position:fixed from the trigger rect (never clipped by a scrolling ancestor) and flips upward if it would overflow the viewport bottom; scrolling elsewhere or resizing closes it
    * @returns {HTMLDivElement} .menu-wrap containing the trigger and the list
    */
   function menu(trigger, items, o) {
@@ -190,15 +190,38 @@
     const focusAt = (i) => { if (!enabled.length) return; index = (i + enabled.length) % enabled.length; enabled[index].focus(); };
     const onDoc = (e) => { if (!wrap.contains(e.target)) close(false); };
     const baseClass = list.className;
-    /** Opens the list upward (.menu.is-up) when it would pass the viewport bottom and the trigger has more room above than below; no layout (tests) = stays downward. */
+    /**
+     * Places the open list with position:fixed from the trigger's rect (.menu.is-fixed), so a scrolling/clipping ancestor (.cmp-table-wrap, overflow:auto) can't cut it
+     * or grow a scrollbar. Flips upward (.is-up) when it would pass the viewport bottom and the trigger has more room above. No layout (tests) = stays CSS-positioned.
+     */
     function placeList() {
       list.className = baseClass;
+      list.style.top = ''; list.style.left = '';
       const win = root.window || root;
       if (typeof list.getBoundingClientRect !== 'function' || typeof btn.getBoundingClientRect !== 'function' || !(win.innerHeight > 0)) return;
       const t = btn.getBoundingClientRect();
-      const need = list.getBoundingClientRect().height + 6;
+      const box = list.getBoundingClientRect();
+      const need = box.height + 6;
       const below = win.innerHeight - t.bottom;
-      if (need > below && t.top > below) list.className = baseClass + ' is-up';
+      const up = need > below && t.top > below;
+      if (up) list.className = baseClass + ' is-up';
+      if (!(box.width > 0) || !(win.innerWidth > 0)) return;
+      const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(wrap) : null;
+      const rtl = ((cs && cs.direction) || root.document.documentElement.dir || '') === 'rtl';
+      const alignRight = (o && o.align === 'start') ? rtl : !rtl; // the list's edge that lines up with the trigger: its right edge or its left edge
+      const left = alignRight ? t.right - box.width : t.left;
+      const top = up ? t.top - 6 - box.height : t.bottom + 6;
+      list.className += ' is-fixed';
+      list.style.left = Math.round(Math.max(8, Math.min(left, win.innerWidth - box.width - 8))) + 'px';
+      list.style.top = Math.round(Math.max(8, top)) + 'px';
+    }
+    /** A fixed list is detached from its trigger, so any scroll outside it (or a resize) closes it. */
+    const onMove = (e) => { if (!(e && e.target && e.target.nodeType && list.contains(e.target))) close(false); };
+    function watchMove(on) {
+      const fn = on ? 'addEventListener' : 'removeEventListener';
+      if (typeof root[fn] !== 'function') return;
+      root[fn]('scroll', onMove, true);
+      root[fn]('resize', onMove);
     }
     function open(last) {
       list.hidden = false;
@@ -206,12 +229,15 @@
       btn.setAttribute('aria-expanded', 'true');
       wrap.className = 'menu-wrap is-open';
       root.document.addEventListener('mousedown', onDoc);
+      watchMove(true);
       focusAt(last ? enabled.length - 1 : 0);
     }
     function close(refocus) {
       if (list.hidden) return;
       list.hidden = true;
       list.className = baseClass;
+      list.style.top = ''; list.style.left = '';
+      watchMove(false);
       btn.setAttribute('aria-expanded', 'false');
       wrap.className = 'menu-wrap';
       root.document.removeEventListener('mousedown', onDoc);

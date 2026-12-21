@@ -72,7 +72,7 @@
           h('h3', null, model.complete ? 'המערכת מוכנה' : 'הקמת המערכת'),
           h('p', { class: 'view-subtitle' }, model.complete
             ? 'כל שלבי ההקמה הושלמו. אפשר לחזור לכאן בכל עת מתפריט המשתמש.'
-            : 'מתיקייה ריקה ועד הגירסה הראשונה. עברו על השלבים לפי הסדר; כל שלב מסומן כשהוא הושלם.')),
+            : 'ממערכת ריקה ועד הגירסה הראשונה. עברו על השלבים לפי הסדר; כל שלב מסומן כשהוא הושלם.')),
         h('div', { class: 'setup-progress' },
           h('span', { class: 'setup-progress-text' }, model.done + ' מתוך ' + model.total + ' חובה' + (model.optionalTotal ? ' · ' + model.optionalTotal + ' רשות' : '')),
           h('span', { class: 'setup-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(model.total), 'aria-valuenow': String(model.done), 'aria-label': 'התקדמות ההקמה' }, h('span', { style: { width: percent + '%' } })))),

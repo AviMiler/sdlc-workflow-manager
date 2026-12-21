@@ -1,4 +1,4 @@
-// The new-version rule (port of createVersion / itemsToCheck in js/model/permissionsRequiredAccess.js and templatePerformers in js/model/authorize.js): a new version file is a faithful copy of an existing template (stages, fields, defs, performers, component list), opened by an owner of its system as creator and only manager, with a team of position holders.
+// The new-version rule (port of createVersion / itemsToCheck in the former js/model/permissionsRequiredAccess.js and templatePerformers in the former js/model/authorize.js): a new version file is a faithful copy of an existing template (stages, fields, defs, performers, component list), opened by an owner of its system as creator and only manager, with a team of position holders.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Components;

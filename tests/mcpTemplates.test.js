@@ -1,4 +1,4 @@
-// Templates built by the MCP server open in the page (docs/MCP_PLAN.md §9): every golden file in server/tests/parity/mcp-golden (written by the C# GoldenTemplateTests through create_template) classifies ok, has performers on every value field, valid field configs, gives a version the authorizer's create rules accept, and opens in the process builder without errors.
+// Templates built by the MCP server open in the page (docs/MCP_PLAN.md §9): every golden file in server/tests/parity/mcp-golden (written by the C# GoldenTemplateTests through create_template) classifies ok, has performers on every value field, valid field configs, and opens in the process builder without errors.
 'use strict';
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,9 +11,6 @@ const E = require('../js/core/elements.js');
 const FC = require('../js/model/fieldConfig.js');
 const ST = require('../js/model/structure.js');
 const R = require('../js/model/rules.js');
-const V = require('../js/model/versions.js');
-const RQ = require('../js/model/permissionsRequired.js');
-const { DANA, T0 } = require('./helpers/fixtures.js');
 
 const DIR = path.join(__dirname, '..', 'server', 'tests', 'parity', 'mcp-golden');
 const goldens = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f, text: fs.readFileSync(path.join(DIR, f), 'utf8') }));
@@ -21,13 +18,6 @@ const goldens = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().ma
 test('mcp golden: the folder holds the golden templates', () => {
   assert.deepStrictEqual(goldens.map((g) => g.name), ['all-types.json', 'sample-release.json']);
 });
-
-/** The facts the authorizer gathers for a new version, taken from the TEMPLATE (so the version's structure is compared with it). */
-const factsFromTemplate = (tpl) => {
-  const t = { stages: {}, items: {}, stageDefs: {}, itemDefs: {} };
-  tpl.stages.forEach((st) => { t.stages[st.id] = true; t.stageDefs[st.id] = E.contentOf(st.def); st.items.forEach((i) => { t.items[i.id] = i.access ? { performers: E.contentOf(i.access).performers } : null; t.itemDefs[i.id] = E.contentOf(i.def); }); });
-  return { templateExists: true, templatePerformers: t };
-};
 
 goldens.forEach((g) => {
   test('mcp golden ' + g.name + ': schema ok, performers everywhere, configs, rules and field definitions valid', () => {
@@ -43,16 +33,9 @@ goldens.forEach((g) => {
     }));
   });
 
-  test('mcp golden ' + g.name + ': a version created from it passes the authorizer create rules', () => {
-    const tpl = JSON.parse(g.text);
-    const ver = V.createVersionFromTemplate(tpl, { name: 'גירסה', productId: 'prd_aaaa0001', versionNumber: '1.0' }, DANA, T0, { rng: () => 0.5 });
-    const res = RQ.requiredForDocument('create', 'versions/prd_aaaa0001__1.0__abcd.json', ver, { actor: DANA, facts: factsFromTemplate(tpl) });
-    assert.deepStrictEqual(res.invalid, []);
-  });
-
   test('mcp golden ' + g.name + ': opens in the process builder', async () => {
     const tpl = JSON.parse(g.text);
-    const mem = H.createFakeFs();
+    const mem = H.createDataFolder();
     H.seedWorld(mem, { templates: { [tpl.id]: tpl } });
     const app = await H.boot({ fakeFs: mem });
     const view = app.$('view');

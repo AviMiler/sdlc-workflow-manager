@@ -1,4 +1,4 @@
-// One table block of a component in the team notebook (SPEC 5.13): the table title, the rows (optional row number, the table's columns), editing in the row, "+ שורה" at the end, and removing a row (hidden; a never-saved row just goes away) or restoring it. Typing never rebuilds the table: only a change of the rows shown does.
+// One table block of a component in the team notebook (SPEC 5.13): the table title, the rows (optional row number, the table's columns), editing in the row (a cell entered under an older column kind is shown frozen by that kind, with "עריכה" for an empty editor of the current kind), "+ שורה" at the end, and removing a row (hidden; a never-saved row just goes away) or restoring it. Typing never rebuilds the table: only a change of the rows shown does.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -62,10 +62,37 @@
       commit(r.id, () => ({ hidden }));
     }
 
-    /** One cell editor by column kind. */
-    function cellEditor(r, col, i) {
-      const v = col.get({ cells: r.cells });
-      const set = (x) => commit(r.id, (cur) => ({ cells: col.set({ cells: cur.cells }, x).cells }));
+    /** @param {Object} col a listTypes column @param {string} kind an older kind @returns {Object} the column as it read under that kind (a select keeps its saved options, hidden ones too) */
+    const asKind = (col, kind) => {
+      const def = ((block.config && block.config.columns) || []).find((c) => c.id === col.key) || {};
+      return Object.assign({}, col, { kind, options: def.options || [] });
+    };
+
+    /** @returns {string} a cell as display text by the kind it was entered under ('—' when empty) */
+    const cellText = (r, c) => {
+      const old = CD.frozenCellKind(r, { id: c.key, kind: c.kind });
+      return root.VT.listTypes.cellText(old ? asKind(c, old) : c, c.get({ cells: r.cells }), textCtx) || '—';
+    };
+
+    /**
+     * A cell entered under an older kind: its value read-only by that kind and "עריכה", which swaps in an EMPTY editor of the column's current kind (the first input replaces the old value).
+     * @returns {HTMLElement}
+     */
+    function frozenCell(r, col, i, old) {
+      const host = h('div', { class: 'cmp-cell-frozen' });
+      const label = col.label + ' (שורה ' + (r.num || '') + ')';
+      const edit = h('button', { type: 'button', class: 'btn btn-ghost btn-small cmp-frozen-edit', 'aria-label': 'עריכת ' + label + ' לפי הסוג החדש', title: 'הערך הוזן כ' + CB.columnLabel(old) + '. עריכה תחליף אותו לפי הסוג הנוכחי (' + CB.columnLabel(col.kind) + ').',
+        onClick: () => { root.VT.dom.mount(host, cellEditor(r, col, i, true)); const n = o.focus.nodes['cell:' + r.id + ':' + i]; if (n && n.focus) n.focus(); } }, 'עריכה');
+      root.VT.dom.mount(host, h('span', { class: 'cmp-cell-text', title: 'הוזן כ' + CB.columnLabel(old) }, cellText(r, col)), edit);
+      return host;
+    }
+
+    /** One cell editor by column kind (fresh: an empty editor, replacing a frozen value). */
+    function cellEditor(r, col, i, fresh) {
+      const old = fresh ? null : CD.frozenCellKind(r, { id: col.key, kind: col.kind });
+      if (old) return frozenCell(r, col, i, old);
+      const v = fresh ? null : col.get({ cells: r.cells });
+      const set = (x) => commit(r.id, (cur) => CD.setCell(cur, { id: col.key, kind: col.kind }, x));
       const label = col.label + ' (שורה ' + (r.num || '') + ')';
       const reg = (node) => { node.setAttribute('aria-label', label); return K.focusKey(o.focus, 'cell:' + r.id + ':' + i, node); };
       switch (col.kind) {
@@ -93,7 +120,7 @@
       const editable = o.editable && !r.hidden;
       const tr = h('tr', { class: 'cmp-row', dataset: { id: r.id } },
         numbered ? h('td', { class: 'cmp-num' }, r.hidden ? '—' : String(num)) : null,
-        cols.map((c, i) => h('td', { class: 'cmp-cell cmp-col-' + c.kind }, editable ? cellEditor(r, c, i) : h('span', { class: 'cmp-cell-text' }, root.VT.listTypes.cellText(c, c.get({ cells: r.cells }), textCtx) || '—'))),
+        cols.map((c, i) => h('td', { class: 'cmp-cell cmp-col-' + c.kind }, editable ? cellEditor(r, c, i) : h('span', { class: 'cmp-cell-text' }, cellText(r, c)))),
         h('td', { class: 'cmp-actions' }, o.editable ? rowMenu(r) : null));
       tr.className = rowClass(r);
       return tr;

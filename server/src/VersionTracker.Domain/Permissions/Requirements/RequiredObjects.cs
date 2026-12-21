@@ -1,4 +1,4 @@
-// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules).
+// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in the former js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules).
 using System;
 using System.Collections.Generic;
 using System.Linq;

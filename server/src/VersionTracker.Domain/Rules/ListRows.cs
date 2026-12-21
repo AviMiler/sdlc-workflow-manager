@@ -42,7 +42,8 @@ namespace VersionTracker.Domain.Rules
 
         private static bool NonBlank(JsValue? s) => s is JsString str && Js.Trim(str.Value).Length > 0;
 
-        private static bool IsEmptyCell(JsValue? v) => v switch
+        /// <summary>isEmptyCell (js/model/listTypes.js): an empty cell (null, blank text, a non-finite number, a link with neither url nor label); a boolean is never empty.</summary>
+        public static bool IsEmptyCell(JsValue? v) => v switch
         {
             null => true,
             JsNull _ => true,

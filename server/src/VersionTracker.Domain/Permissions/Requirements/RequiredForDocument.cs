@@ -1,4 +1,4 @@
-// What a whole-file operation needs (port of requiredForDocument / createTemplate in js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage) or a config file (permissions.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk.
+// What a whole-file operation needs (port of requiredForDocument / createTemplate in the former js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage) or a config file (permissions.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk.
 using System.Linq;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;

@@ -1,9 +1,9 @@
-// Acceptance criteria 1-6, 8-15 (SPEC §9) as end-to-end scenarios over the in-memory fs with two simulated clients.
+// Acceptance criteria 1-15 (SPEC §9; 7 and 14 in their logic part) as end-to-end scenarios against the real C# API over a scratch data folder, with several simulated clients (each its own user and store).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { createFakeFs } = require('./helpers/fakeFs.js');
-const { createStorage } = require('../js/core/storage.js');
+const { createDataFolder, bootstrapConfig } = require('./helpers/dataFolder.js');
+const { otherClient } = require('./helpers/otherClient.js');
 const S = require('../js/core/session.js');
 const P = require('../js/core/paths.js');
 const E = require('../js/core/elements.js');
@@ -24,9 +24,9 @@ const META = { name: 'גבייה 4.2', versionNumber: '4.2.0', productId: 'prd_a
 
 /** Fresh world: default templates installed, one version created from the regular template with a team (dev: YOSI, qa: RINA, dba: DANA). */
 async function world(file) {
-  const fs = createFakeFs();
-  let tick = 0;
-  const store = createStorage(fs, { now: () => new Date(Date.parse(T0) + ++tick * 60000).toISOString() });
+  const fs = createDataFolder();
+  bootstrapConfig(fs);
+  const store = await otherClient(fs, DANA);
   await D.installDefaults(store, T0);
   const tpl = fs.peek('templates/tpl_default_regular.json');
   const doc = V.createVersionFromTemplate(tpl, META, DANA, T0, { picks: { dev: [YOSI.id], qa: [RINA.id], dba: [DANA.id] } });
@@ -35,14 +35,15 @@ async function world(file) {
   return { fs, store, path, doc, tpl };
 }
 
-/** A client = a user with a session over the version as currently on disk. */
+/** A client = a user (registered in users.json) with their own store and a session over the version as currently on disk. */
 async function client(w, user, path) {
-  const r = await w.store.readJson(path || w.path);
+  const store = await otherClient(w.fs, user);
+  const r = await store.readJson(path || w.path);
   assert.strictEqual(r.state, 'ok');
   const session = S.createSession(r.doc, { actor: user, now: () => NOW });
   return {
     user, session,
-    save: (extra) => w.store.save(path || w.path, Object.assign({ base: session.base, dirty: session.dirty, actor: { id: user.id, name: user.name } }, extra || {}))
+    save: (extra) => store.save(path || w.path, Object.assign({ base: session.base, dirty: session.dirty, actor: { id: user.id, name: user.name } }, extra || {}))
   };
 }
 const item = (doc, label) => { for (const s of doc.stages) for (const i of s.items) if (i.def.label === label) return i; throw new Error(label); };
@@ -300,7 +301,7 @@ test('criterion 9: the CSV bytes start with a UTF-8 BOM and Hebrew survives a ro
   assert.ok(text.includes(YOSI.name));
 });
 
-test('criterion 7 (logic part): 50 versions load and summarise, re-load is served from the cache without reading files', async () => {
+test('criterion 7 (logic part): 50 versions load and summarise, re-load is served from the cache (the server sends no unchanged file again)', async () => {
   const w = await world();
   for (let i = 0; i < 49; i++) {
     const d = V.createVersionFromTemplate(w.tpl, Object.assign({}, META, { versionNumber: '5.' + i }), DANA, T0);
@@ -310,10 +311,9 @@ test('criterion 7 (logic part): 50 versions load and summarise, re-load is serve
   assert.strictEqual(first.entries.length, 50);
   const rows = first.entries.map((e) => V.summarize(e.doc, { productName: (id) => id, userName: (id) => id }, NOW));
   assert.strictEqual(rows.length, 50);
-  let reads = 0;
-  w.fs.hooks.beforeRead = async () => { reads++; };
-  await w.store.loadVersions(first.cache);
-  assert.strictEqual(reads, 0);
+  const again = await w.store.loadVersions(first.cache);
+  assert.strictEqual(again.entries.length, 50);
+  assert.ok(again.entries.every((e) => e === first.cache[e.file]), 'every entry came from the cache');
 });
 
 test('process builder (DATA_MODEL §6): one user moves a field to another stage while another fills its value; both changes survive, in both save orders', async () => {
@@ -347,9 +347,9 @@ const FIXT = require('./helpers/fixtures.js');
 
 /** world() plus four list fields (text with allowNoContent, checklist, risks, tasks) in the first stage. */
 async function listWorld() {
-  const fs = createFakeFs();
-  let tick = 0;
-  const store = createStorage(fs, { now: () => new Date(Date.parse(T0) + ++tick * 60000).toISOString() });
+  const fs = createDataFolder();
+  bootstrapConfig(fs);
+  const store = await otherClient(fs, DANA);
   await D.installDefaults(store, T0);
   const tpl = fs.peek('templates/tpl_default_regular.json');
   const doc = V.createVersionFromTemplate(tpl, META, DANA, T0);

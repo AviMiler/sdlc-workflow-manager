@@ -62,9 +62,9 @@
     const ready = templates.filter(templateReady);
     const holders = usersWithRoles(f.usersDoc);
     const steps = [
-      { id: 'folder', title: 'תיקייה ומשתמש', done: true, optional: false, action: '', actionLabel: '',
-        text: 'הכלי מחובר לתיקייה המשותפת ואתם רשומים בו. כל המידע נשמר כקובצי JSON בתיקייה, וכל מי שפותח אותה רואה את אותם נתונים.',
-        tips: ['לגיבוי: העתיקו את התיקייה כולה.'] },
+      { id: 'folder', title: 'שרת ומשתמש', done: true, optional: false, action: '', actionLabel: '',
+        text: 'הכלי מחובר לשרת הנתונים ואתם רשומים בו. כל המידע נשמר בשרת, כקובצי JSON בתיקיית הנתונים שלו, וכל מי שעובד מול אותו שרת רואה את אותם נתונים.',
+        tips: ['לגיבוי: העתיקו את תיקיית הנתונים של השרת כולה.'] },
       { id: 'products', title: 'הוספת מערכות', done: products.length > 0, optional: false, action: 'settings', actionLabel: 'להגדרות: מערכות',
         detail: products.length ? countText(products.length, 'מערכת אחת', 'מערכות') : '',
         text: 'כל גירסה שייכת למערכת (למשל "שכר" או "גבייה"). הוסיפו את המערכות שאתם משחררים להן גירסאות.',

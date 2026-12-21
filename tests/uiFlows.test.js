@@ -6,7 +6,7 @@ const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText, tplPathByName, openTemplate } = H;
 const S_MAIN = require('../js/core/session.js');
-const ST_MAIN = require('../js/core/storage.js');
+const { otherClient } = require('./helpers/otherClient.js');
 
 const OTHER = { id: 'usr_other001', name: 'משה אחר' };
 
@@ -14,7 +14,7 @@ const OTHER = { id: 'usr_other001', name: 'משה אחר' };
 async function otherRenames(app, p, name, note) {
   const theirs = S_MAIN.createSession(app.mem.peek(p), { actor: OTHER });
   theirs.patch('def', { name }, note);
-  const r = await ST_MAIN.createStorage(app.mem).save(p, { base: theirs.base, dirty: theirs.dirty, actor: OTHER });
+  const r = await (await otherClient(app.mem, OTHER)).save(p, { base: theirs.base, dirty: theirs.dirty, actor: OTHER });
   assert.strictEqual(r.status, 'saved');
 }
 const radio = (app, value) => findAll(app.$('modal-root'), (n) => n.tag === 'input' && n.value === value)[0];

@@ -1,4 +1,4 @@
-// Version component parity fixture generator (free-form builder round 2): runs the library index (componentLibrary.fromEntries / definitions), the version's component list (versionComponents entries / nextOrder / isLocked / tabs / addable / suggestion / idsOf) and a component's data in a version (componentData rows / skippedCount / numbers / newRow / valueOf / fieldItem) over fixed documents and writes input + JS result to server/tests/parity/version-components.json. Usage: TZ=Asia/Jerusalem node tools/parity/versionComponentCases.js
+// Version component parity fixture generator (free-form builder round 2): runs the library index (componentLibrary.fromEntries / definitions), the version's component list (versionComponents entries / nextOrder / isLocked / tabs / addable / suggestion / idsOf) and a component's data in a version (componentData rows / skippedCount / numbers / newRow / valueOf / valueKindOf / frozenFieldKind / frozenCellKind / fieldItem) over fixed documents and writes input + JS result to server/tests/parity/version-components.json. Usage: TZ=Asia/Jerusalem node tools/parity/versionComponentCases.js
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -75,12 +75,14 @@ const LIBS = {
 
 // ---------- version documents ----------
 
-const rec = (blockId, cells, order, hidden, at) => el({ blockId, cells, order, hidden }, at || T0);
+const KIND = { col_name0001: 'text', col_qty00001: 'number', col_done0001: 'bool', col_unknown1: 'text' };
+const kindsOf = (cells) => { const k = {}; Object.keys(cells).forEach((c) => { k[c] = KIND[c] || 'text'; }); return k; };
+const rec = (blockId, cells, order, hidden, at, kinds) => el({ blockId, cells, kinds: kinds || kindsOf(cells), order, hidden }, at || T0);
 
 function versionDocs() {
   const records = {
     rec_aaaa0001: rec('blk_tabl0001', { col_name0001: 'שרת א', col_qty00001: 2 }, 10, false),
-    rec_aaaa0002: rec('blk_tabl0001', { col_name0001: 'שרת ב' }, 20, false),
+    rec_aaaa0002: rec('blk_tabl0001', { col_name0001: 'שרת ב', col_qty00001: 'שלוש' }, 20, false, undefined, { col_name0001: 'text', col_qty00001: 'text' }),
     rec_aaaa0003: rec('blk_tabl0001', { col_name0001: 'מוסתרת' }, 30, true),
     rec_aaaa0004: rec('blk_tabl0001', { col_name0001: 'אותו סדר, מאוחר' }, 20, false, T1),
     rec_aaaa0005: rec('blk_tabl0002', { col_name0001: 'שורה', col_done0001: true }, 10, false),
@@ -109,7 +111,7 @@ function versionDocs() {
   const data = {
     cmp_main0001: {
       records,
-      fields: { fld_text0001: el({ data: { text: 'הערה' } }, T0), fld_pick0001: el({ data: { selected: 'opt_xtra0001' } }, T0), fld_chk00001: el({ data: 'x' }), fld_old00001: 'junk' }
+      fields: { fld_text0001: el({ data: { text: 'הערה' }, kind: 'text' }, T0), fld_pick0001: el({ data: { text: 'נכתב כטקסט' }, kind: 'text' }, T0), fld_chk00001: el({ data: 'x', kind: 'checkbox' }), fld_old00001: 'junk' }
     }
   };
   return {
@@ -130,7 +132,7 @@ const libOf = (name) => CL.fromEntries(clone(LIBS[name]));
 // ---------- cases ----------
 
 const tag = (fn, props, result) => Object.assign({ fn }, props, result);
-const sum = (r) => ({ id: r.id, blockId: r.blockId, cells: r.cells, order: r.order, hidden: r.hidden });
+const sum = (r) => ({ id: r.id, blockId: r.blockId, cells: r.cells, kinds: r.kinds, order: r.order, hidden: r.hidden });
 
 function libraryCases() {
   const out = [];
@@ -172,7 +174,12 @@ function dataCases() {
       out.push(tag('componentData.rows', { docName, cmpId, blockId, includeHidden }, capture(() => CD.rows(clone(DOCS[docName]), cmpId, blockId, { includeHidden }).map(sum))));
       out.push(tag('componentData.numbers', { docName, cmpId, blockId, includeHidden }, capture(() => CD.numbers(CD.rows(clone(DOCS[docName]), cmpId, blockId, { includeHidden })))));
     }));
-    ['fld_text0001', 'fld_pick0001', 'fld_chk00001', 'fld_old00001', 'fld_none0001'].forEach((fieldId) => out.push(tag('componentData.valueOf', { docName, cmpId, fieldId }, capture(() => CD.valueOf(clone(DOCS[docName]), cmpId, fieldId)))));
+    ['fld_text0001', 'fld_pick0001', 'fld_chk00001', 'fld_old00001', 'fld_none0001'].forEach((fieldId) => {
+      out.push(tag('componentData.valueOf', { docName, cmpId, fieldId }, capture(() => CD.valueOf(clone(DOCS[docName]), cmpId, fieldId))));
+      out.push(tag('componentData.valueKindOf', { docName, cmpId, fieldId }, capture(() => CD.valueKindOf(clone(DOCS[docName]), cmpId, fieldId))));
+    });
+    def().blocks.filter((b) => b.type === 'fields').forEach((b) => b.config.fields.forEach((field) => out.push(tag('componentData.frozenFieldKind', { docName, cmpId, field }, capture(() => CD.frozenFieldKind(clone(DOCS[docName]), cmpId, clone(field)))))));
+    def().blocks.filter((b) => b.type === 'table').forEach((b) => b.config.columns.forEach((column) => CD.rows(clone(DOCS[docName]), cmpId, b.id, { includeHidden: true }).forEach((r) => out.push(tag('componentData.frozenCellKind', { docName, cmpId, rowId: r.id, columnId: column.id, columnKind: column.kind }, capture(() => CD.frozenCellKind(r, { id: column.id, kind: column.kind })))))));
     def().blocks.filter((b) => b.type === 'fields').forEach((b) => b.config.fields.forEach((field) => out.push(tag('componentData.fieldItem', { docName, cmpId, field }, capture(() => CD.fieldItem(clone(DOCS[docName]), cmpId, clone(field)))))));
   });
   let seed = 7;
@@ -185,7 +192,7 @@ function main() {
   Object.keys(DOCS).forEach((k) => { docs[k] = DOCS[k]; });
   Object.keys(LIBS).forEach((k) => { docs['lib:' + k] = { entries: LIBS[k] }; });
   const cases = [].concat(libraryCases(), listCases(), dataCases());
-  const head = '{"generatedBy":' + JSON.stringify('tools/parity/versionComponentCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to versionComponents.js, componentData.js, componentBlocks.js or componentLibrary.fromEntries / definitions)') + ',\n"docs":' + JSON.stringify(docs);
+  const head = '{"generatedBy":' + JSON.stringify('tools/parity/versionComponentCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to versionComponents.js, componentData.js, componentBlocks.js, listTypes.isEmptyCell or componentLibrary.fromEntries / definitions)') + ',\n"docs":' + JSON.stringify(docs);
   fs.writeFileSync(OUT, head + ',\n"cases":[\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]}\n');
   console.log('version-components.json: ' + cases.length + ' cases');
 }

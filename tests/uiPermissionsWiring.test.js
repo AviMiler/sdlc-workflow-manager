@@ -1,8 +1,8 @@
-// Tests that the running app wires permissions in: the authorizer inside ctx.store, and ctx.perms / ctx.permsState / ctx.access / ctx.reloadAccess.
+// Tests that the running app wires permissions in: the server's authorizer behind ctx.store (real test API), and ctx.perms / ctx.permsState / ctx.access / ctx.reloadAccess.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { boot, createFakeFs } = require('./helpers/uiHarness.js');
+const { boot, createDataFolder } = require('./helpers/uiHarness.js');
 const { el, makePerms, makeUsers } = require('./helpers/permFixtures.js');
 const E = require('../js/core/elements.js');
 
@@ -16,7 +16,7 @@ const SEED_PERMS = (over) => makePerms(Object.assign({
 }, over || {}));
 
 async function bootWith(files) {
-  const mem = createFakeFs();
+  const mem = createDataFolder();
   // first-run files cannot be created while permissions are enforced, so the folder already has its settings
   if (!files['config/settings.json']) mem.put('config/settings.json', JSON.stringify(require('../js/model/settings.js').defaultSettings({ id: 'system', name: 'מערכת' }, '2026-11-30T09:00:00.000Z')));
   Object.keys(files).forEach((p) => mem.put(p, JSON.stringify(files[p])));

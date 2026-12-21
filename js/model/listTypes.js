@@ -91,6 +91,7 @@
 
   // ---------- columns and cells ----------
 
+  /** @param {*} v a cell value @returns {boolean} an empty cell (null, blank text, a non-finite number, a link with neither url nor label); a boolean is never empty */
   const isEmptyCell = (v) => {
     if (v === null || v === undefined) return true;
     if (typeof v === 'string') return v.trim() === '';
@@ -351,7 +352,7 @@
   }
 
   const api = {
-    LIST_TYPES, TABLE_KINDS, isList, hasStatus, defaultConfig, newColumn, columnsFor, cellText, rowsOf, rowContent, hasMain, countedRows, isClosed, rowProgress,
+    LIST_TYPES, TABLE_KINDS, isList, hasStatus, defaultConfig, newColumn, columnsFor, isEmptyCell, cellText, rowsOf, rowContent, hasMain, countedRows, isClosed, rowProgress,
     nextOrder, newRow, editRow, localNow, noContentValid, complete, blocked, filled, rowText, csvValue, printTable, rowTitle, openTasksFor, cleanConfig, validateConfig
   };
   const VT = (root.VT = root.VT || {});
