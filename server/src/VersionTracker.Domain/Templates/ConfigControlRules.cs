@@ -30,7 +30,7 @@ namespace VersionTracker.Domain.Templates
                             errors.Add(control.Label + ": הערך חייב להיות אחד מ " + string.Join(", ", control.Options.Select(o => o.Id)));
                         break;
                     case "role":
-                        if (!(value is JsString r && positions.ContainsKey(r.Value))) errors.Add(control.Label + ": התפקיד אינו קיים בהגדרות");
+                        if (!(value is JsString r && positions.TryGetValue(r.Value, out bool hidden) && !hidden)) errors.Add(control.Label + ": התפקיד אינו קיים בהגדרות או מוסתר");
                         break;
                 }
             }

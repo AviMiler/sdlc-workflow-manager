@@ -10,7 +10,7 @@ namespace VersionTracker.Domain.Tests.Templates
 {
     public sealed class ConfigControlRulesTests
     {
-        private static readonly Dictionary<string, bool> Positions = new Dictionary<string, bool> { ["qa"] = false, ["dev"] = false };
+        private static readonly Dictionary<string, bool> Positions = new Dictionary<string, bool> { ["qa"] = false, ["dev"] = false, ["ops"] = true };
 
         private static List<string> Run(string type, JsObject config)
         {
@@ -38,6 +38,7 @@ namespace VersionTracker.Domain.Tests.Templates
         [Fact] public void TextareaZeroRowsIsRejected() => Assert.Contains("field-config", Run("textarea", Js.Obj(("rows", 0))));
         [Fact] public void TextareaFourRowsIsValid() => Assert.DoesNotContain("field-config", Run("textarea", Js.Obj(("rows", 4))));
         [Fact] public void UnknownPersonRoleIsRejected() => Assert.Contains("field-config", Run("person", Js.Obj(("role", "nobody"))));
+        [Fact] public void HiddenPersonRoleIsRejected() => Assert.Contains("field-config", Run("person", Js.Obj(("role", "ops"))));
         [Fact] public void KnownOrNullPersonRoleIsValid()
         {
             Assert.DoesNotContain("field-config", Run("person", Js.Obj(("role", "qa"))));
