@@ -92,14 +92,7 @@
     return out;
   }
 
-  /** @param {Object} doc @returns {Object<string,{order:number,hidden:boolean}>} the content of every visible entry (what a new version must carry) */
-  function visibleContent(doc) {
-    const out = {};
-    entries(doc).forEach((x) => { out[x.id] = { order: x.order, hidden: false }; });
-    return out;
-  }
-
-  const api = { PATH, entries, isListed, nextOrder, isLocked, tabs, addable, suggestion, idsOf, copyList, visibleContent };
+  const api = { PATH, entries, isListed, nextOrder, isLocked, tabs, addable, suggestion, idsOf, copyList };
   const VT = (root.VT = root.VT || {});
   VT.versionComponents = api;
   if (isNode) module.exports = api;

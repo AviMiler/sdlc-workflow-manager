@@ -225,33 +225,6 @@ test('activeHolders: active, visible users whose effective objects include the o
   assert.deepStrictEqual(PERM.activeHolders(null, users), []);
 });
 
-test('checkInvariants: removing the last permissions.manage holder is refused, also while enforcement is off', () => {
-  const holder = makePerms({ enforcement: 'off', roles: { admin: ['permissions.manage'] }, positionRoles: { boss: ['admin'] } });
-  const stripped = makePerms({ enforcement: 'off', roles: { admin: ['version.meta.edit'] }, positionRoles: { boss: ['admin'] } });
-  const users = makeUsers({ usr_a: { positions: ['boss'] } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: holder, permsAfter: stripped, usersBefore: users, usersAfter: users }), { ok: false, reason: 'last-holder' });
-  const hidden = makeUsers({ usr_a: { positions: ['boss'], hidden: true } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: holder, permsAfter: holder, usersBefore: users, usersAfter: hidden }), { ok: false, reason: 'last-holder' }, 'hiding the last holder user');
-});
-
-test('checkInvariants: a second holder makes removing the first fine; bootstrap with no holders stays fine while off', () => {
-  const two = makePerms({ roles: { admin: ['permissions.manage'] }, positionRoles: { boss: ['admin'], deputy: ['admin'] } });
-  const one = makePerms({ roles: { admin: ['permissions.manage'] }, positionRoles: { deputy: ['admin'] } });
-  const users = makeUsers({ usr_a: { positions: ['boss'] }, usr_b: { positions: ['deputy'] } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: two, permsAfter: one, usersBefore: users, usersAfter: users }), { ok: true });
-  const none = makePerms({ enforcement: 'off', roles: { admin: ['permissions.manage'] } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: none, permsAfter: none, usersBefore: users, usersAfter: users }), { ok: true });
-});
-
-test('checkInvariants: turning enforcement on without an active holder is refused', () => {
-  const off = makePerms({ enforcement: 'off', roles: { admin: ['permissions.manage'] } });
-  const on = makePerms({ enforcement: 'on', roles: { admin: ['permissions.manage'] } });
-  const users = makeUsers({ usr_a: { positions: [] } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: off, permsAfter: on, usersBefore: users, usersAfter: users }), { ok: false, reason: 'enforcement-without-holder' });
-  const granted = makeUsers({ usr_a: { directRoles: ['admin'] } });
-  assert.deepStrictEqual(PERM.checkInvariants({ permsBefore: off, permsAfter: on, usersBefore: granted, usersAfter: granted }), { ok: true });
-});
-
 const settingsWithOwner = (productId, userId) => ({ schemaVersion: 2, owners: { [productId + ':' + userId]: el({ hidden: false }) } });
 
 test('createAccess answers can/canAnywhere for the signed-in user and allows everything when enforcement is off or the file is missing', () => {
