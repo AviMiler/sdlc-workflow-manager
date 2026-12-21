@@ -69,6 +69,26 @@ namespace VersionTracker.Domain.Templates
             return output;
         }
 
+        /// <summary>The rule for the copy: every soon rule follows its stage to the new stage id ('last' stays); a rule naming a stage the source does not have is dropped.</summary>
+        private static JsObject RemapRiskRule(JsObject rule, JsArray srcStages, IReadOnlyDictionary<string, string> map)
+        {
+            var stageIds = new HashSet<string>(srcStages.Items.Select(s => Js.ToJsString(Js.Get(s, "id"))), StringComparer.Ordinal);
+            var soon = new JsArray();
+            foreach (JsValue r in ((JsArray)rule.Get("soonRules")!).Items)
+            {
+                string stage = Js.ToJsString(Js.Get(r, "stage"));
+                if (stage != "last" && !stageIds.Contains(stage)) continue;
+                var copy = new JsObject();
+                Js.AssignInto(copy, r);
+                copy.Set("stage", stage == "last" ? "last" : map[stage]);
+                soon.Add(copy);
+            }
+            var output = new JsObject();
+            Js.AssignInto(output, rule);
+            output.Set("soonRules", soon);
+            return output;
+        }
+
         /// <summary>cloneTemplate: all new ids (stages and fields first, then the template), dependencies remapped, fresh rev-1 elements, a valid risk rule and the visible components copied, name + " (עותק)".</summary>
         public static JsObject CloneTemplate(JsObject src, Actor actor, string now, Func<double>? rng = null)
         {
@@ -83,7 +103,7 @@ namespace VersionTracker.Domain.Templates
             JsObject copy = NewTemplate(Js.Obj(("name", Js.ToJsString(srcDef.Get("name")) + " (עותק)"), ("description", Js.Get(src.Get("def"), "description"))), actor, now, rng);
             copy.Set("rules", ElementModel.NewElement(ElementModel.ContentOf(src.Get("rules")), actor, now));
             JsValue? risk = src.Get("riskRule");
-            if (Js.Truthy(risk) && RiskRules.IsRiskRule(ElementModel.ContentOf(risk))) copy.Set("riskRule", ElementModel.NewElement(ElementModel.ContentOf(risk), actor, now));
+            if (Js.Truthy(risk) && RiskRules.IsRiskRule(ElementModel.ContentOf(risk))) copy.Set("riskRule", ElementModel.NewElement(RemapRiskRule(ElementModel.ContentOf(risk), stages, map), actor, now));
             JsObject components = CopyComponentList(src, actor, now);
             if (components.Count > 0) copy.Set("components", components);
             var newStages = new JsArray();

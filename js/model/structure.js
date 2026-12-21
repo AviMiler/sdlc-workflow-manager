@@ -99,7 +99,7 @@
   }
 
   /**
-   * Permanently deletes a stage and all its fields from a TEMPLATE. Dependencies on the stage and on its fields are removed from the others.
+   * Permanently deletes a stage and all its fields from a TEMPLATE. Dependencies on the stage and on its fields are removed from the others, and its soon rules from the template's risk rule.
    * @param {Object} session over a template @param {string} stageId @throws {Error} unknown stage; a version document
    */
   function deleteStage(session, stageId) {
@@ -108,6 +108,9 @@
     if (!stage) throw new Error('Unknown stage: ' + stageId);
     const itemIds = (stage.items || []).map((i) => i.id);
     dropDependencies(session, [stageId], itemIds);
+    const risk = session.working.riskRule && E.contentOf(session.working.riskRule);
+    // the template's risk rule must not name the deleted stage (blocked is kept)
+    if (risk && Array.isArray(risk.soonRules) && risk.soonRules.some((r) => r && r.stage === stageId)) session.patch('riskRule', { soonRules: risk.soonRules.filter((r) => !(r && r.stage === stageId)) });
     itemIds.forEach((id) => session.remove('item:' + id));
     session.remove('stage:' + stageId);
   }

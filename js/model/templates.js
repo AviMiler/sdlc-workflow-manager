@@ -90,7 +90,13 @@
     const remap = (deps, key) => (deps || []).map((d) => Object.assign({}, d, { [key]: map[d[key]] || d[key] }));
     const copy = newTemplate({ name: E.contentOf(src.def).name + ' (עותק)', description: src.def.description }, actor, now, { rng });
     copy.rules = E.newElement(E.contentOf(src.rules), actor, now);
-    if (src.riskRule && C.isRiskRule(E.contentOf(src.riskRule))) copy.riskRule = E.newElement(E.contentOf(src.riskRule), actor, now); // an invalid rule reads as the default anyway: it is not carried on
+    if (src.riskRule && C.isRiskRule(E.contentOf(src.riskRule))) { // an invalid rule reads as the default anyway: it is not carried on
+      const rule = E.contentOf(src.riskRule);
+      const stageIds = src.stages.map((s) => s.id);
+      // each soon rule follows its stage to the copy's new id ('last' stays); a rule naming a stage the source no longer has is dropped
+      const soonRules = rule.soonRules.filter((r) => r.stage === 'last' || stageIds.indexOf(r.stage) !== -1).map((r) => Object.assign({}, r, { stage: r.stage === 'last' ? 'last' : map[r.stage] }));
+      copy.riskRule = E.newElement(Object.assign({}, rule, { soonRules }), actor, now);
+    }
     const components = VC.copyList(src, actor, now); // the visible components, same order (removed ones are not carried on)
     if (Object.keys(components).length) copy.components = components;
     const fresh = (el) => (el ? { access: E.newElement(E.contentOf(el), actor, now) } : {});

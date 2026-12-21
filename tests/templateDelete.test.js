@@ -6,6 +6,7 @@ const ST = require('../js/model/structure.js');
 const T = require('../js/model/templates.js');
 const S = require('../js/core/session.js');
 const P = require('../js/core/paths.js');
+const E = require('../js/core/elements.js');
 const M = require('../js/core/merge.js');
 const { newWorld } = require('./helpers/otherClient.js');
 const { DANA, YOSI, T0, T2, makeVersionDoc } = require('./helpers/fixtures.js');
@@ -58,6 +59,28 @@ test('deleteStage deletes its fields too and strips dependencies on the stage an
   const disk = fs.peek(FILE);
   assert.deepStrictEqual(disk.stages.map((x) => x.id), ['stg_bbbbbbbb']);
   assert.strictEqual(P.findItem(disk, 'itm_one00001'), null);
+});
+
+test('deleteStage removes its soon rules from the risk rule in the same session, keeps blocked and the other rules', async () => {
+  const { fs, store, s } = await setup();
+  s.set('riskRule', { blocked: false, soonRules: [{ stage: 'last', days: 7 }, { stage: 'stg_aaaaaaaa', days: 3 }, { stage: 'stg_bbbbbbbb', days: 1 }] });
+  assert.strictEqual((await save(store, s)).status, 'saved');
+  const s2 = open(fs.peek(FILE));
+  ST.deleteStage(s2, 'stg_aaaaaaaa');
+  assert.deepStrictEqual(E.contentOf(P.getAt(s2.working, 'riskRule')), { blocked: false, soonRules: [{ stage: 'last', days: 7 }, { stage: 'stg_bbbbbbbb', days: 1 }] });
+  assert.strictEqual((await save(store, s2)).status, 'saved');
+  assert.deepStrictEqual(E.contentOf(fs.peek(FILE).riskRule).soonRules.map((r) => r.stage), ['last', 'stg_bbbbbbbb']);
+  const s3 = open(fs.peek(FILE));
+  ST.deleteStage(s3, 'stg_bbbbbbbb');
+  assert.deepStrictEqual(E.contentOf(P.getAt(s3.working, 'riskRule')).soonRules, [{ stage: 'last', days: 7 }]);
+  assert.strictEqual(s3.dirty.riskRule.baseRev, fs.peek(FILE).riskRule.rev);
+});
+
+test('deleteStage leaves a template without a risk rule alone', async () => {
+  const { s } = await setup();
+  ST.deleteStage(s, 'stg_aaaaaaaa');
+  assert.strictEqual('riskRule' in s.working, false);
+  assert.strictEqual(s.dirty.riskRule, undefined);
 });
 
 test('deleting something never saved just drops the pending add', async () => {

@@ -209,6 +209,11 @@ namespace VersionTracker.Mcp.Tests
             JsObject doc = h.ReadFile(path);
             Assert.Single(((JsArray)doc.Get("stages")!).Items);
             Assert.Empty(((JsArray)At(doc, "stages", "0", "def", "dependsOn")!).Items);
+            // the risk rule no longer names the deleted stage (blocked stays, the 'last' rule stays) and the template reads clean
+            Assert.DoesNotContain(plan, JsonWriter.Stringify(At(doc, "riskRule", "soonRules")));
+            Assert.Equal("last", Js.AsString(At(doc, "riskRule", "soonRules", "0", "stage")));
+            Assert.Equal(1, ((JsArray)At(doc, "riskRule", "soonRules")!).Count);
+            Assert.Empty(((JsArray)(await h.OkAsync("get_template", Js.Obj(("templateId", id)))).Get("warnings")!).Items);
         }
 
         [Fact]
@@ -234,6 +239,13 @@ namespace VersionTracker.Mcp.Tests
             Assert.NotEqual(id, cloneId);
             JsObject ct = await TemplateAsync(h, cloneId);
             Assert.Equal("עותק שלי", Js.AsString(At(ct, "def", "name")));
+            // the risk rule follows the copy's own stage ids, not the source's
+            JsObject cloneDoc = h.ReadFile("templates/" + cloneId + ".json");
+            string cloneStageId = Js.AsString(At(cloneDoc, "stages", "0", "id"))!;
+            Assert.NotEqual(Js.AsString(At(await TemplateAsync(h, id), "stages", "0", "id")), cloneStageId);
+            Assert.Equal(cloneStageId, Js.AsString(At(cloneDoc, "riskRule", "soonRules", "1", "stage")));
+            Assert.Equal("last", Js.AsString(At(cloneDoc, "riskRule", "soonRules", "0", "stage")));
+            Assert.Empty(((JsArray)(await h.OkAsync("get_template", Js.Obj(("templateId", cloneId)))).Get("warnings")!).Items);
             Assert.Equal(new[] { "cmp_form0001" }, ((JsArray)ct.Get("visibleComponents")!).Items.Select(x => Js.AsString(x)));
         }
 

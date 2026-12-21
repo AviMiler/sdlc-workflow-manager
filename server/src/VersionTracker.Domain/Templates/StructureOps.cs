@@ -109,6 +109,8 @@ namespace VersionTracker.Domain.Templates
             if (!Js.Truthy(stage)) throw new Exception("Unknown stage: " + stageId);
             List<string> itemIds = Js.ArrayOrEmpty(Js.Get(stage, "items"), "stage.items").Items.Select(i => Js.ToJsString(Js.Get(i, "id"))).ToList();
             DropDependencies(session, new[] { stageId }, itemIds);
+            if (session.Working.Get("riskRule") is JsObject riskEl && ElementModel.ContentOf(riskEl).Get("soonRules") is JsArray soon && soon.Items.Any(r => Js.IsString(Js.Get(r, "stage"), stageId)))
+                session.Patch("riskRule", Js.Obj(("soonRules", new JsArray(soon.Items.Where(r => !Js.IsString(Js.Get(r, "stage"), stageId))))));
             foreach (string id in itemIds) session.Remove("item:" + id);
             session.Remove("stage:" + stageId);
         }

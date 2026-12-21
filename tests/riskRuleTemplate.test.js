@@ -70,6 +70,15 @@ test('cloneTemplate copies a valid riskRule as a fresh rev-1 element, and drops 
   assert.strictEqual('riskRule' in T.cloneTemplate(tpl(), DANA, NOW), false);
 });
 
+test('cloneTemplate points the rule at the copy own stage ids (last stays), and drops a rule whose stage the source no longer has', () => {
+  const src = tpl({ blocked: false, soonRules: [{ stage: 'last', days: 5 }, { stage: 'stg_qa000001', days: 3 }, { stage: 'stg_gone0001', days: 2 }] });
+  src.stages.push(T.newStage({ title: 'QA', order: 10 }, DANA, T0, { id: 'stg_qa000001' }));
+  const copy = T.cloneTemplate(src, DANA, NOW);
+  assert.deepStrictEqual(E.contentOf(copy.riskRule), { blocked: false, soonRules: [{ stage: 'last', days: 5 }, { stage: copy.stages[0].id, days: 3 }] });
+  assert.notStrictEqual(copy.stages[0].id, 'stg_qa000001');
+  assert.strictEqual(C.isRiskRule(E.contentOf(copy.riskRule)), true);
+});
+
 test('a version made from a template with a rule gets no copy of it (only rules is copied)', () => {
   const doc = V.createVersionFromTemplate(tpl(RULE), { name: 'v', versionNumber: '1', productId: 'prd_a1b2c3d4' }, DANA, NOW);
   assert.strictEqual('riskRule' in doc, false);
