@@ -1,4 +1,4 @@
-// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, loadDir, list, exists, migrate, initializePermissions, the MCP dry runs checkSave/checkCreate/checkWrite (docs/MCP_PLAN.md §8) and mcpToolCatalog (the Hebrew MCP tool catalog, SPEC §5.16). Each turns a request body + caller (id, and whether it is the MCP server) into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
+// The API methods (docs/SERVER_PLAN.md §5): readJson, save, createDocument, writeVerified, remove, delete (permanent), loadDir, list, exists, migrate, initializePermissions, the dry runs checkSave/checkCreate/checkWrite/checkDelete (docs/MCP_PLAN.md §8) and mcpToolCatalog (the Hebrew MCP tool catalog, SPEC §5.16). Each turns a request body + caller (id, and whether it is the MCP server) into a StorageService call (initializePermissions: PermissionsSetup) and returns the JS-shaped result.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +18,7 @@ namespace VersionTracker.Api.Endpoints
     /// <summary>The method table behind POST /api/&lt;method&gt;.</summary>
     public sealed class StoreMethods
     {
-        private static readonly HashSet<string> Writes = new HashSet<string>(StringComparer.Ordinal) { "save", "createDocument", "writeVerified", "remove", "migrate", "initializePermissions" };
+        private static readonly HashSet<string> Writes = new HashSet<string>(StringComparer.Ordinal) { "save", "createDocument", "writeVerified", "remove", "delete", "migrate", "initializePermissions" };
 
         private readonly StorageService storage;
         private readonly ActorResolver actors;
@@ -38,6 +38,7 @@ namespace VersionTracker.Api.Endpoints
                 ["createDocument"] = CreateDocument,
                 ["writeVerified"] = WriteVerified,
                 ["remove"] = Remove,
+                ["delete"] = Delete,
                 ["loadDir"] = LoadDir,
                 ["list"] = List,
                 ["exists"] = Exists,
@@ -46,6 +47,7 @@ namespace VersionTracker.Api.Endpoints
                 ["checkSave"] = CheckSave,
                 ["checkCreate"] = CheckCreate,
                 ["checkWrite"] = CheckWrite,
+                ["checkDelete"] = CheckDelete,
                 ["mcpToolCatalog"] = McpToolCatalogAsync
             };
         }
@@ -126,6 +128,19 @@ namespace VersionTracker.Api.Endpoints
             Actor? actor = await ActorFor("remove", c.UserId, path, null, null);
             await storage.RemoveAsync(path, actor, c.ViaMcp);
             return new JsObject();
+        }
+
+        private Task<JsValue> Delete(RequestBody b, Caller c) => DeleteOrCheck(b, c, false);
+
+        /// <summary>delete without the removal; identity as for delete.</summary>
+        private Task<JsValue> CheckDelete(RequestBody b, Caller c) => DeleteOrCheck(b, c, true);
+
+        private async Task<JsValue> DeleteOrCheck(RequestBody b, Caller c, bool dryRun)
+        {
+            string path = b.RequiredString("path");
+            string stamp = b.RequiredString("stamp");
+            Actor? actor = await ActorFor("delete", c.UserId, path, null, null);
+            return (await storage.DeleteAsync(path, stamp, actor, c.ViaMcp, dryRun)).ToJs();
         }
 
         private async Task<JsValue> LoadDir(RequestBody b, Caller c)

@@ -1,4 +1,4 @@
-// add_system, rename_system, set_system_hidden, add_system_owner, remove_system_owner (docs/MCP_STAGE7_PLAN.md §2): the "מערכות" card of the settings page (the settings.products list, one element for all systems; a system owner is its own element owner:<prd>:<usr> that is hidden, never deleted). Add and the owner tools take no rev (they add to / set one state of the latest file); rename and hide take the list's rev from get_settings revs.systems (a different rev = conflict, never an overwrite). Who may do it (products.manage) is the authorizer's.
+// add_system, rename_system, set_system_hidden, add_system_owner, remove_system_owner (docs/MCP_STAGE7_PLAN.md §2): the "מערכות" card of the settings page (the settings.products list, one element for all systems; a system owner is its own element owner:<prd>:<usr> that removal hides; delete_system and delete_system_owner are in Tools/Delete). Add and the owner tools take no rev (they add to / set one state of the latest file); rename and hide take the list's rev from get_settings revs.systems (a different rev = conflict, never an overwrite). Who may do it (products.manage) is the authorizer's.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -27,11 +27,11 @@ namespace VersionTracker.Mcp.Tools.Settings
                 new[] { ("name", Schema.Str("System name")) }, new[] { "name" }, AddAsync),
             Tool("rename_system", "Rename system", "Rename a system (hidden ones too). rev = get_settings revs.systems. A name another system already has is allowed, as on the page, and comes back as a warning. A name equal to the current one is unchanged. Needs products.manage.",
                 new[] { SystemIdArg, RevArg, ("name", Schema.Str("New name")) }, new[] { "systemId", "rev", "name" }, RenameAsync),
-            Tool("set_system_hidden", "Hide or restore system", "Hide a system (it can no longer be chosen for new versions; versions keep it) or restore it. Systems are never deleted. rev = get_settings revs.systems. Needs products.manage.",
+            Tool("set_system_hidden", "Hide or restore system", "Hide a system (it can no longer be chosen for new versions; versions keep it) or restore it. Deletes nothing (delete_system does). rev = get_settings revs.systems. Needs products.manage.",
                 new[] { SystemIdArg, RevArg, ("hidden", Schema.Bool("true = hide, false = restore")) }, new[] { "systemId", "rev", "hidden" }, HideAsync),
             Tool("add_system_owner", "Add system owner", "Make a user an owner of a visible system (adds; never replaces the other owners). An owner manages every version of the system and is the only one (besides users with all-scope) who opens versions in it. The user must be active and not hidden. An owner who was removed is restored. Already an owner = unchanged. No rev needed. Needs products.manage.",
                 new[] { SystemIdArg, UserIdArg }, new[] { "systemId", "userId" }, AddOwnerAsync),
-            Tool("remove_system_owner", "Remove system owner", "Remove a user from the owners of a visible system (the owner entry is hidden, not deleted). Not an owner = unchanged. Warns when the system is left without an owner. No rev needed. Needs products.manage.",
+            Tool("remove_system_owner", "Remove system owner", "Remove a user from the owners of a visible system (the owner entry is hidden; delete_system_owner deletes it). Not an owner = unchanged. Warns when the system is left without an owner. No rev needed. Needs products.manage.",
                 new[] { SystemIdArg, UserIdArg }, new[] { "systemId", "userId" }, RemoveOwnerAsync)
         };
 

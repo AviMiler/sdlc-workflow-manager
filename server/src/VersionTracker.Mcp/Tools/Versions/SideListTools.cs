@@ -19,7 +19,7 @@ namespace VersionTracker.Mcp.Tools.Versions
         private static JsObject OptionSchema() => Js.Obj(("type", "object"), ("additionalProperties", false), ("properties", Js.Obj(
             ("id", Schema.Str("Existing option id opt_xxxxxxxx; omit for a new option")), ("label", Schema.Str("Option text")), ("hidden", Schema.Bool("true = hidden option")))));
 
-        private static JsObject ColumnsSchema() => Schema.Array("The columns of a list_table, in order. A column: {label, kind: text|number|date|select|person|link, id?, hidden?, options?} where a select column's options are [{label, id?, hidden?}]. Give the id of an existing column (from get_side_lists config) to keep it; a column without an id is new. When updating, a saved column or option you leave out is kept, hidden (never deleted), and a saved column's kind cannot change.",
+        private static JsObject ColumnsSchema() => Schema.Array("The columns of a list_table, in order. A column: {label, kind: text|number|date|select|person|link, id?, hidden?, options?} where a select column's options are [{label, id?, hidden?}]. Give the id of an existing column (from get_side_lists config) to keep it; a column without an id is new. When updating, a saved column or option you leave out is kept, hidden (delete_side_list_part deletes one), and a saved column's kind cannot change.",
             Js.Obj(("type", "object"), ("additionalProperties", false), ("properties", Js.Obj(
                 ("id", Schema.Str("Existing column id col_xxxxxxxx; omit for a new column")), ("label", Schema.Str("Column name")),
                 ("kind", Schema.Enum("Cell kind", "text", "number", "date", "select", "person", "link")), ("hidden", Schema.Bool("true = hidden column")),
@@ -89,7 +89,7 @@ namespace VersionTracker.Mcp.Tools.Versions
                     ConfigKeepResult keep = ConfigKeep.Apply("list_table", list.Config, cleaned);
                     NotebookAccess.RequireValid(keep.Problems, "side list columns");
                     foreach (KeptEntry k in keep.Kept) kept.Add(Js.Obj(("list", k.List), ("id", k.Id), ("label", k.Label)));
-                    if (kept.Count > 0) warnings.Add(kept.Count + " saved column(s) or option(s) you left out were kept, hidden (see keptHidden); a saved entry is never deleted.");
+                    if (kept.Count > 0) warnings.Add(kept.Count + " saved column(s) or option(s) you left out were kept, hidden (see keptHidden); delete_side_list_part deletes one for good.");
                     content.Set("config", Js.Obj(("columns", keep.Config.Get("columns"))));
                 }
                 if (name is not null) content.Set("name", name);

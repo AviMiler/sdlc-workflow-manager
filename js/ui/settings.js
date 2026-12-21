@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), rename/hide actions; tags, roles, parameters) for products (add/rename/hide), owners, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), rename/hide/delete actions; tags, roles, parameters) for products (add/rename/hide/delete), owners (removed ones can be deleted), tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -63,6 +63,21 @@
     async function renameProduct(p) {
       const name = await modal.prompt('שינוי שם מערכת', 'שם המערכת', { initial: p.name });
       if (name) applyResult('systems', 'products', SET.renameProduct(settings(), p.id, name), PRODUCT_ERRORS);
+    }
+    async function deleteProduct(p) {
+      const remove = (s) => {
+        const r = SET.deleteProduct(s.working, p.id);
+        if (!r.ok) return;
+        s.set('products', r.content);
+        r.ownerPaths.forEach((path) => s.remove(path));
+      };
+      const PD = root.VT.ui.permanentDelete;
+      if (await PD.inUse(ctx, PATH, session.base, remove)) return;
+      if (await PD.confirm('מחיקת מערכת', 'את המערכת "' + p.name + '"', 'אחראי המערכת יוסרו איתה. גירסאות בארכיון לא נבדקו, ובהן יוצג מזהה במקום שם המערכת. המחיקה תתבצע בשמירה.')) remove(session);
+    }
+    /** A removed (hidden) owner stays in the file; this deletes the record. */
+    async function deleteOwner(p, id, name) {
+      if (await root.VT.ui.permanentDelete.confirm('מחיקת אחראי מערכת', 'את הרשומה של ' + name + ' כאחראי "' + p.name + '"', 'המחיקה תתבצע בשמירה.')) session.remove(SET.ownerPath(p.id, id));
     }
     async function renameTag(t) {
       const name = await modal.prompt('שינוי שם תגית', 'שם התגית', { initial: t.name });
@@ -159,8 +174,8 @@
     const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
 
     /**
-     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; an owner element is hidden, never deleted)
-     * and rename/hide; the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
+     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; removing an owner hides the element, which can then be deleted)
+     * and rename/hide/delete; the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
      */
     function systemsCard() {
       const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
@@ -169,15 +184,18 @@
       const ownersCell = (p) => {
         const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
         const options = active.concat(owners.filter((id) => active.indexOf(id) === -1 && users[id])).map((id) => ({ id, label: nameOf(id) }));
-        return root.VT.ui.multiCombo.create(options, owners, (ids) => {
+        const removed = Object.keys(settings().owners || {}).filter((k) => k.indexOf(p.id + ':') === 0 && settings().owners[k].hidden).map((k) => k.slice(p.id.length + 1));
+        const combo = root.VT.ui.multiCombo.create(options, owners, (ids) => {
           owners.filter((id) => ids.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(true)));
           ids.filter((id) => owners.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(false)));
           draw();
         }, { readOnly: productsReadOnly, label: 'אחראי מערכת ' + p.name, placeholder: 'חיפוש משתמש…', emptyCatalogText: 'אין משתמשים' });
+        return [combo, productsReadOnly ? null : root.VT.ui.permanentDelete.removed(removed.map((id) => ({ name: nameOf(id), onDelete: guard('מחיקת אחראי מערכת', () => deleteOwner(p, id, nameOf(id))) })))];
       };
       const actionsCell = (p) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
         h('button', { type: 'button', class: 'btn btn-small', onClick: guard('שינוי שם מערכת', () => renameProduct(p)) }, 'שינוי שם'),
-        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הסתרת מערכת', () => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }) }, p.hidden ? 'שחזור' : 'הסתרה')));
+        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הסתרת מערכת', () => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }) }, p.hidden ? 'שחזור' : 'הסתרה'),
+        h('button', { type: 'button', class: 'btn btn-small settings-delete', onClick: guard('מחיקת מערכת', () => deleteProduct(p)) }, 'מחיקה')));
       const rows = settings().products.list.map((p) => h('tr', { class: p.hidden ? 'is-hidden' : '', dataset: { product: p.id } },
         h('td', { class: 'settings-name' }, sysDot(p), p.name, p.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
         p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, ownersCell(p)),

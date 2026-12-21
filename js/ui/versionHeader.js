@@ -22,6 +22,7 @@
    * @typedef {Object} VersionHeaderOptions
    * @property {Object} session @property {Object} ctx @property {boolean} readOnly @property {boolean} archived opened from the archive (the crumb goes back to it)
    * @property {Object} perm what the user may do (exportV, structure ...) @property {()=>void} onOpenDetails @property {()=>void} onPull @property {()=>void} onPrint @property {()=>void} onExport
+   * @property {(()=>void)|null} [onDelete] "מחיקת גירסה" (null when the user may not)
    * @property {{id:string,label:string}[]} [tabs] @property {string} [activeTab] @property {(id:string)=>void} [onTab] the tabs repeated in the compact sticky bar (QA 48)
    */
 
@@ -51,6 +52,7 @@
       }
       if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
       if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
+      if (o.onDelete) items.push({ label: 'מחיקת גירסה', icon: 'x', danger: true, onSelect: o.onDelete });
       return items;
     }
     const menuSlot = h('span', { class: 'vh-menu-slot' });

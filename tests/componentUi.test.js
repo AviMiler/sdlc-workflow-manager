@@ -326,3 +326,54 @@ test('template builder: the "רכיבים" card adds a library component to the 
   await flush();
   assert.ok(plain(app.session.dirtyPaths()).indexOf('component:' + CMP) !== -1);
 });
+
+const removedButton = (app, root, label) => findAll(ofClass(root, 'removed-list')[0], (n) => n.tag === 'button' && textOf(n) === label)[0];
+
+test('a removed version component is listed under "הוסרו" in the notebook: "שחזור" brings its tab back with the data, "מחיקה" deletes it and the data', async () => {
+  const gone = () => open({ list: { [CMP]: el({ order: 10, hidden: true }) }, records: { rec_aaaaaaa1: row(10) } });
+  const back = await gone();
+  click(ofClass(view(back), 'sidedrawer-handle')[0]);
+  click(removedButton(back, drawer(back), 'שחזור'));
+  await flush();
+  assert.strictEqual(tabLabels(back)[0], 'טופס עלייה');
+  await saveNotebook(back);
+  assert.strictEqual(disk(back).components[CMP].hidden, false);
+  assert.ok(disk(back).componentData[CMP].records.rec_aaaaaaa1);
+
+  const app = await gone();
+  click(ofClass(view(app), 'sidedrawer-handle')[0]);
+  click(removedButton(app, drawer(app), 'מחיקה'));
+  await flush();
+  click(modalBtn(app, 'מחיקה'));
+  await flush();
+  assert.strictEqual(ofClass(drawer(app), 'removed-list').length, 0);
+  await saveNotebook(app);
+  assert.strictEqual(disk(app).components[CMP], undefined);
+  assert.strictEqual(disk(app).componentData[CMP], undefined);
+});
+
+test('template builder: a removed component is listed under "הוסרו" with "שחזור" and "מחיקה"', async () => {
+  const app = await open({
+    mutate: (doc, a) => {
+      const tplPath = Array.from(a.mem.files.keys()).find((k) => k.startsWith('templates/'));
+      const tpl = a.mem.peek(tplPath);
+      tpl.components = { [CMP]: el({ order: 10, hidden: true }), [CMP2]: el({ order: 20, hidden: true }) };
+      a.mem.put(tplPath, JSON.stringify(tpl));
+    }
+  });
+  const tplName = app.mem.peek(Array.from(app.mem.files.keys()).find((k) => k.startsWith('templates/'))).def.name;
+  await H.openTemplate(app, tplName);
+  await flush();
+  const card = () => ofClass(view(app), 'tpl-cmp-card')[0];
+  assert.strictEqual(ofClass(card(), 'removed-item').length, 2);
+  click(removedButton(app, card(), 'שחזור'));
+  await flush();
+  assert.strictEqual(ofClass(card(), 'tpl-cmp-row').length, 1);
+  click(removedButton(app, card(), 'מחיקה'));
+  await flush();
+  click(modalBtn(app, 'מחיקה'));
+  await flush();
+  assert.strictEqual(ofClass(card(), 'removed-list').length, 0);
+  assert.strictEqual(app.session.dirty['component:' + CMP2].deleted, true);
+  assert.strictEqual(plain(app.session.working.components[CMP]).hidden, false);
+});

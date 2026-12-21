@@ -168,6 +168,15 @@
       draw();
     }
 
+    /** "מחיקת גירסה": for good, as it is on screen; unsaved edits go with it. */
+    async function deleteVersion() {
+      const name = metaValue('name') + ' ' + metaValue('versionNumber');
+      const gone = await root.VT.ui.permanentDelete.file(ctx, path, session.base, { title: 'מחיקת גירסה', what: 'את הגירסה "' + name.trim() + '" עם כל מה שמולא בה', note: session.isDirty() ? 'גם השינויים שלא נשמרו יאבדו.' : '' });
+      if (!gone) return;
+      ctx.untrackSession(session);
+      ctx.nav(archived ? 'archive' : 'dashboard');
+    }
+
     async function pull() {
       if (await root.VT.ui.pullDialog.open(session, ctx)) { editor.refresh(); draw(); }
     }
@@ -265,7 +274,8 @@
       view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
       if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
+        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv),
+        onDelete: !ctx.readOnly && r.state === 'ok' && canManage() ? guard('מחיקת גירסה', deleteVersion) : null
       });
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });

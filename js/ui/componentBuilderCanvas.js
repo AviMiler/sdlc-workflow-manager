@@ -1,4 +1,4 @@
-// Component builder canvas (SPEC 5.13): a card per block in order (number, type, title, chips, move up / down, hide or remove), field cards inside a field group (type tile, label, type, a disabled preview of the real editor; hide or remove, move up / down), the columns of a table as a header preview, "+ הוספת שדה" and "+ הוספת בלוק". A click selects a block or a field for the inspector. A saved block, field or column is only hidden, never deleted.
+// Component builder canvas (SPEC 5.13): a card per block in order (number, type, title, chips, move up / down, hide or remove), field cards inside a field group (type tile, label, type, a disabled preview of the real editor; hide or remove, move up / down), the columns of a table as a header preview, "+ הוספת שדה" and "+ הוספת בלוק". A click selects a block or a field for the inspector. A saved block or field can be hidden, or deleted from its menu (refused while a version holds data in it).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -28,6 +28,30 @@
     return out;
   }
 
+  /**
+   * Permanent delete of a saved block or field: refused with the places that hold data in it, else confirmed; applies at save.
+   * @param {Object} b builder @param {string} what Hebrew phrase for the dialog @param {(session:Object)=>void} remove the removal on a session
+   */
+  function erase(b, what, remove) {
+    const PD = root.VT.ui.permanentDelete;
+    const run = async () => {
+      if (await PD.inUse(b.ctx, CL.pathOf(b.session.base.id), b.session.base, remove)) return;
+      if (!(await PD.confirm('מחיקה', what, 'המחיקה תתבצע בשמירה.'))) return;
+      b.state.selection = null;
+      remove(b.session);
+      b.touched();
+      b.refresh();
+    };
+    run().catch((e) => root.VT.ui.toast.reportError('מחיקה', e));
+  }
+
+  /** @param {Object} session @param {string} blockId @param {string} fieldId drops one field from the block's content */
+  function removeField(session, blockId, fieldId) {
+    const c = root.VT.elements.deepClone(root.VT.elements.contentOf(session.get('block:' + blockId)));
+    c.config.fields = c.config.fields.filter((x) => x.id !== fieldId);
+    session.set('block:' + blockId, c);
+  }
+
   /** @param {Object} b builder @param {Object} block @param {Object} f @param {Object[]} all every field of the block @returns {HTMLElement} one field card */
   function fieldCard(b, block, f, all) {
     const sel = b.state.selection;
@@ -44,11 +68,11 @@
     const renderAs = CB.fieldItem(f, {}).def;
     const actions = b.readOnly ? null : h('div', { class: 'b-card-actions' },
       K.iconBtn(saved ? (f.hidden ? 'eye' : 'eye-off') : 'x', saved ? (f.hidden ? 'שחזור' : 'הסתרה') : 'הסרה', hideOrRemove),
-      f.hidden ? null : C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
+      f.hidden && !saved ? null : C.menu({ icon: 'more', title: 'פעולות נוספות' }, (f.hidden ? [] : [
         { label: 'עריכה', icon: 'settings', onSelect: () => b.select({ kind: 'field', blockId: block.id, id: f.id }) },
         { label: 'הזז למעלה', disabled: k <= 0, onSelect: k <= 0 ? () => {} : move(-1) },
         { label: 'הזז למטה', disabled: k === shown.length - 1, onSelect: k === shown.length - 1 ? () => {} : move(1) }
-      ]));
+      ]).concat(saved ? [{ label: 'מחיקה', icon: 'x', danger: true, onSelect: () => erase(b, 'את השדה "' + (f.label || CB.fieldLabel(f.type)) + '"', (s) => removeField(s, block.id, f.id)) }] : [])));
     const card = h('article', {
       class: 'b-field cb-field' + (selected ? ' is-selected' : '') + (f.hidden ? ' is-hidden' : '') + (f.wide ? ' is-wide' : ''), tabIndex: 0, 'aria-label': (f.label || CB.fieldLabel(f.type)) + ' (' + CB.fieldLabel(f.type) + ')',
       onKeydown: (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.select({ kind: 'field', blockId: block.id, id: f.id }); } }
@@ -109,11 +133,11 @@
     };
     const actions = b.readOnly ? null : h('div', { class: 'b-card-actions' },
       K.iconBtn(saved ? (block.hidden ? 'eye' : 'eye-off') : 'x', saved ? (block.hidden ? 'שחזור בלוק' : 'הסתרת בלוק') : 'הסרת בלוק', hideOrRemove),
-      block.hidden ? null : C.menu({ icon: 'more', title: 'פעולות בלוק' }, [
+      block.hidden && !saved ? null : C.menu({ icon: 'more', title: 'פעולות בלוק' }, (block.hidden ? [] : [
         { label: 'עריכת בלוק', icon: 'settings', onSelect: () => b.select({ kind: 'block', id: block.id }) },
         { label: 'הזז למעלה', disabled: k <= 0, onSelect: k <= 0 ? () => {} : swapOrder(-1) },
         { label: 'הזז למטה', disabled: k === shown.length - 1, onSelect: k === shown.length - 1 ? () => {} : swapOrder(1) }
-      ]));
+      ]).concat(saved ? [{ label: 'מחיקה', icon: 'x', danger: true, onSelect: () => erase(b, 'את הבלוק "' + (block.title || CB.blockLabel(block.type)) + '"', (s) => s.remove('block:' + block.id)) }] : [])));
     const title = block.title || CB.blockLabel(block.type);
     const chips = block.title && block.title !== CB.blockLabel(block.type) ? [C.chip(CB.blockLabel(block.type), 'primary')] : [];
     if (block.type === 'fields' && (block.config.layout || 1) > 1) chips.push(C.chip(block.config.layout + ' עמודות', 'neutral'));

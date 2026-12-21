@@ -5,6 +5,7 @@
   const E = isNode ? require('./elements.js') : root.VT.elements;
   const P = isNode ? require('./paths.js') : root.VT.paths;
   const M = isNode ? require('./merge.js') : root.VT.merge;
+  const D = isNode ? require('./deletion.js') : root.VT.deletion;
 
   /**
    * @typedef {Object} Session
@@ -125,19 +126,19 @@
     };
 
     /**
-     * Deletes a whole stage (with the fields it still holds) or field. Never saved: the pending add (and edits of it) just disappears.
-     * Saved: a deletion entry {baseRev: def rev, deleted:true, newContent:null} that storage checks against that rev. Template-only (merge and authorizer refuse it for versions).
+     * Permanently deletes an element (deletion.deletable kinds). Never saved: the pending add (and edits of it) just disappears.
+     * Saved: a deletion entry {baseRev, deleted:true, newContent:null, stamp} that storage checks against that rev and stamp.
      * Callers delete a stage's fields first (structure.deleteStage) so each one is checked against its own rev.
      */
     s.remove = (path) => {
       const p = P.parsePath(path);
-      if (p.kind !== 'stage' && p.kind !== 'item') throw new Error('session.remove works on a whole stage or item: ' + path);
-      if (s.base.meta) throw new Error('Nothing is deleted from a version: hide it instead');
-      const prefix = path + '.';
-      Object.keys(s.dirty).forEach((k) => { if (k === path || k.indexOf(prefix) === 0) delete s.dirty[k]; });
+      if (!D.deletable(p.kind)) throw new Error('This element cannot be deleted: ' + path);
+      const prefixes = [path + '.'].concat(p.kind === 'component' ? ['cmp:' + p.key + '.'] : []);
+      Object.keys(s.dirty).forEach((k) => { if (k === path || prefixes.some((x) => k.indexOf(x) === 0)) delete s.dirty[k]; });
       const saved = P.getAt(s.base, path);
-      if (saved) s.dirty[path] = { baseRev: saved.def.rev, deleted: true, newContent: null, note: '' };
+      if (saved) s.dirty[path] = { baseRev: D.headRev(p, saved), deleted: true, newContent: null, note: '', stamp: D.stampOf(s.base, p, saved) };
       P.removeWhole(s.working, path);
+      if (!saved) foldIntoPendingAdd(path);
     };
 
     s.addUser = (userId, element) => {
@@ -190,6 +191,8 @@
         const entry = keep[path];
         const p = P.parsePath(path);
         if (entry.deleted) { P.removeWhole(s.working, path); s.dirty[path] = entry; return; }
+        // an edit of something deleted meanwhile is not written locally (that would bring it back); it stays dirty so the save reports it
+        if (!p.whole && typeof entry.baseRev === 'number' && !P.getAt(fresh, path)) { s.dirty[path] = entry; return; }
         // a pending whole add the fresh file already has (created by another client) is moot: keep the one that exists
         if (p.whole && entry.baseRev === null && P.getAt(s.working, path)) return;
         if (p.whole && entry.baseRev === null) P.addWhole(s.working, path, E.deepClone(entry.newContent), entry.parent);

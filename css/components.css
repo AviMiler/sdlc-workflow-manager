@@ -9,7 +9,7 @@
 .nb-suggest[hidden] { display: none; }
 .nb-suggest-text { flex: 1 1 200px; }
 .sidedrawer.is-fullscreen { top: 0; bottom: 0; left: 0; right: 0; width: auto !important; max-width: none; border-radius: 0; z-index: 90; }
-.sidedrawer.is-fullscreen .sidedrawer-tabrow, .sidedrawer.is-fullscreen .sidedrawer-grip, .sidedrawer.is-fullscreen .nb-suggest { display: none; }
+.sidedrawer.is-fullscreen .sidedrawer-tabrow, .sidedrawer.is-fullscreen .sidedrawer-grip, .sidedrawer.is-fullscreen .nb-suggest, .sidedrawer.is-fullscreen .nb-removed { display: none; }
 
 /* ---------- component tab (js/ui/componentPanel.js, js/ui/componentTable.js) ---------- */
 .cmp-tab { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
@@ -123,3 +123,10 @@
 .tpl-cmp-name { flex: 1 1 auto; min-width: 0; font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tpl-cmp-actions { display: flex; align-items: center; gap: var(--sp-0-5); }
 .tpl-cmp-empty { margin: var(--sp-2) 0; }
+
+/* permanent delete: entries removed earlier that can still be deleted, and paired actions */
+.removed-list { margin-block-start: var(--sp-1); }
+.removed-item { display: inline-block; margin-inline-end: var(--sp-3); }
+.team-delete { margin-inline-start: var(--sp-1); }
+.cmp-unavailable-actions { display: flex; gap: var(--sp-2); justify-content: center; }
+.nb-removed:not(:empty) { padding: var(--sp-1) var(--sp-3); }

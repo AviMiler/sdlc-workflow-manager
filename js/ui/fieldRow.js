@@ -101,6 +101,10 @@
         session.discard(valuePath + '.entries.' + rowId);
         o.onChange();
       },
+      deleteRow(rowId) {
+        session.remove(valuePath + '.entries.' + rowId);
+        o.onChange();
+      },
       isSavedRow: (rowId) => !!P.getAt(session.base, valuePath + '.entries.' + rowId),
       now: () => ctx.now()
     };

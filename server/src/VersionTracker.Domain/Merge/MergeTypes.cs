@@ -15,15 +15,15 @@ namespace VersionTracker.Domain.Merge
         /// <summary>The dirty path.</summary>
         public string Path { get; init; } = "";
         /// <summary>The element rev written (undefined for whole/scalar/deletion).</summary>
-        public JsValue? Rev { get; init; }
+        public JsValue? Rev { get; set; }
         /// <summary>A whole stage/item/user add.</summary>
         public bool Whole { get; init; }
         /// <summary>A scalar write.</summary>
         public bool Scalar { get; init; }
         /// <summary>The scalar value written.</summary>
         public JsValue? Value { get; init; }
-        /// <summary>A template stage/field deletion.</summary>
-        public bool Deleted { get; init; }
+        /// <summary>A permanent deletion.</summary>
+        public bool Deleted { get; set; }
         /// <summary>Already on disk (nothing written for it).</summary>
         public bool Already { get; init; }
 

@@ -1,4 +1,4 @@
-// Permissions screen, "משתמשים" tab: the users card (search, status filter with counts, rows with chips, approve/reject (with an optional reason), "more" menu for editing positions and direct roles, hide) and the pre-provisioning dialog.
+// Permissions screen, "משתמשים" tab: the users card (search, status filter with counts, rows with chips, approve/reject (with an optional reason), "more" menu for editing positions and direct roles, hide, delete) and the pre-provisioning dialog.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -87,6 +87,14 @@
     };
     const hide = (id, on) => setUser(id, Object.assign(E.contentOf(elOf(id)), { hidden: on }));
 
+    const erase = async (id) => {
+      const name = elOf(id).name;
+      const remove = (s) => s.remove('user:' + id);
+      const PD = VT.ui.permanentDelete;
+      if (await PD.inUse(ctx, 'config/users.json', env.usersSession.base, remove)) return;
+      if (await PD.confirm('מחיקת משתמש', 'את המשתמש "' + name + '"', 'גירסאות בארכיון לא נבדקו, ובהן יוצג מזהה במקום השם. המחיקה תתבצע בשמירה.')) remove(env.usersSession);
+    };
+
     const all = U.listUsers(env.users(), { includeHidden: true });
     const filter = env.state.usersFilter || 'all';
     const chips = (names, variant) => names.map((n) => C.chip(n, variant));
@@ -107,7 +115,8 @@
           pending ? h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => reject(u.id)) }, 'דחייה') : null,
           C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
             { label: 'עריכת תפקידים', icon: 'edit', onSelect: run('עריכת תפקידים', () => edit(u.id)) },
-            { label: u.hidden ? 'שחזור' : 'הסתרה', icon: u.hidden ? 'eye' : 'hide', onSelect: run('הסתרת משתמש', () => hide(u.id, !u.hidden)) }]))));
+            { label: u.hidden ? 'שחזור' : 'הסתרה', icon: u.hidden ? 'eye' : 'hide', onSelect: run('הסתרת משתמש', () => hide(u.id, !u.hidden)) },
+            { label: 'מחיקה', icon: 'x', danger: true, onSelect: run('מחיקת משתמש', () => erase(u.id)) }]))));
     };
     const shown = all.filter((u) => matches(filter, u));
     const rows = shown.map(row);

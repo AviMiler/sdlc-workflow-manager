@@ -16,9 +16,6 @@ namespace VersionTracker.Domain.Templates
     /// <summary>Same behaviour as js/model/structure.js for the ported functions. rng feeds every new id (JS: Math.random).</summary>
     public static class StructureOps
     {
-        /// <summary>structure.js DELETE_VERSION_FORBIDDEN.</summary>
-        public const string DeleteVersionForbidden = "לא מוחקים מגירסה: אפשר רק להסתיר";
-
         private static List<JsValue> ByOrder(IEnumerable<JsValue> list)
         {
             var indexed = list.Select((x, i) => (x, i)).ToList();
@@ -92,19 +89,17 @@ namespace VersionTracker.Domain.Templates
             }
         }
 
-        /// <summary>deleteField: permanently deletes a field of a TEMPLATE (dependencies on it removed first).</summary>
+        /// <summary>deleteField: permanently deletes a field of a template or a version (dependencies on it removed first).</summary>
         public static void DeleteField(EditSession session, string itemId)
         {
-            if (IsVersion(session.Working)) throw new Exception(DeleteVersionForbidden);
             if (DocumentPaths.FindItem(session.Working, itemId) is null) throw new Exception("Unknown field: " + itemId);
             DropDependencies(session, Array.Empty<string>(), new[] { itemId });
             session.Remove("item:" + itemId);
         }
 
-        /// <summary>deleteStage: permanently deletes a stage and its fields of a TEMPLATE (dependencies on them removed first; fields before the stage).</summary>
+        /// <summary>deleteStage: permanently deletes a stage and its fields of a template or a version (dependencies on them removed first; fields before the stage).</summary>
         public static void DeleteStage(EditSession session, string stageId)
         {
-            if (IsVersion(session.Working)) throw new Exception(DeleteVersionForbidden);
             JsValue? stage = DocumentPaths.FindStage(session.Working, new JsString(stageId));
             if (!Js.Truthy(stage)) throw new Exception("Unknown stage: " + stageId);
             List<string> itemIds = Js.ArrayOrEmpty(Js.Get(stage, "items"), "stage.items").Items.Select(i => Js.ToJsString(Js.Get(i, "id"))).ToList();

@@ -1,4 +1,4 @@
-// What the builder's config editor never lets a version lose (port of the isSaved rules of js/ui/configEditors.js, which have no model function in JS): an option, checklist entry or table column that is saved in the file is hidden, never deleted, when it is removed (values point at its id), and a saved column keeps its kind (a component table may change it: allowKindChange).
+// What the builder's config editor never lets a version lose (port of the isSaved rules of js/ui/configEditors.js, which have no model function in JS): an option, checklist entry or table column that is saved in the file is hidden, not lost, when an edit leaves it out (deleting it is a separate, explicit action) (values point at its id), and a saved column keeps its kind (a component table may change it: allowKindChange).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;

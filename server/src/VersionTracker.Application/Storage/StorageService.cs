@@ -1,4 +1,4 @@
-// Storage over IDocumentStore (port of the former js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
+// Storage over IDocumentStore (port of the former js/core/storage.js): classified reads, the save algorithm (fresh read, merge, write, read-back verify, up to 3 attempts), createDocument, writeVerified, remove, delete (permanent, against the document stamp), migrate, loadDir, the dry runs checkSave/checkCreate/checkWrite/checkDelete (server only, for the MCP), with the authorizer hooks where storage.js calls them and a per-path lock around every write operation.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -250,6 +250,25 @@ namespace VersionTracker.Application.Storage
                 if (!v.Ok) throw new ForbiddenException(string.IsNullOrEmpty(v.Error) ? "Not allowed to remove " + path : v.Error!, v);
             }
             await store.RemoveAsync(path).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Permanently deletes a document the caller has seen: refused as 'conflict' when anything in it changed since (Deletion.DocStamp differs from `stamp`), then authorized (op 'delete', which also refuses
+        /// a document still in use). dryRun = the same checks without removing ('ok').
+        /// </summary>
+        public async Task<DeleteResult> DeleteAsync(string path, string stamp, Actor? actor, bool viaMcp = false, bool dryRun = false)
+        {
+            using IDisposable held = await locks.AcquireAsync(path).ConfigureAwait(false);
+            ReadOutcome r = await ReadJsonAsync(path).ConfigureAwait(false);
+            if (r.State == "missing") return new DeleteResult("missing");
+            if (!r.IsOk) return new DeleteResult("failed", Error: r.Error ?? r.State);
+            if (!string.Equals(Deletion.DocStamp(r.Doc!), stamp, StringComparison.Ordinal))
+                return new DeleteResult("conflict", Error: "The document changed since it was read");
+            Verdict v = await AuthorizeAsync("delete", path, r.Doc, actor, viaMcp).ConfigureAwait(false);
+            if (!v.Ok) return new DeleteResult("forbidden", Reason: v.Reason, Denied: v.DeniedJs(), Error: v.Error);
+            if (dryRun) return new DeleteResult("ok");
+            await store.RemoveAsync(path).ConfigureAwait(false);
+            return new DeleteResult("deleted");
         }
 
         /// <summary>Upgrades a settings/users file to its newest schemaVersion with the fixed upgrade in SchemaRules. Not authorized: it changes no content.</summary>

@@ -1,4 +1,4 @@
-// Tab "רשימות" of the team notebook (js/ui/sideDrawer.js): the version's informational lists (a הכל / משותף / אישי filter, add by type + name + scope, fill with the list-field widget, rename / hide / restore, edit table columns), and their print section (shared lists only). All logic lives in VT.sideLists.
+// Tab "רשימות" of the team notebook (js/ui/sideDrawer.js): the version's informational lists (a הכל / משותף / אישי filter, add by type + name + scope, fill with the list-field widget, rename / hide / restore / delete, edit table columns), and their print section (shared lists only). All logic lives in VT.sideLists.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -66,6 +66,14 @@
     function hide(id) {
       if (P.getAt(session.base, SL.PATH(id))) writeList(id, Object.assign(SL.contentOf(session.get(SL.PATH(id))), { hidden: true }));
       else { session.discard(SL.PATH(id)); o.onChange(); } // never saved: it (and the rows added to it) just disappears
+    }
+
+    /** Deletes a list with its rows for good (applies at save; a never-saved one just goes away). */
+    async function erase(sl) {
+      if (!(await root.VT.ui.permanentDelete.confirm('מחיקת רשימה', 'את הרשימה "' + (sl.name || '(ללא שם)') + '" וכל השורות שבה', 'המחיקה תתבצע בשמירה.'))) return;
+      session.remove(SL.PATH(sl.id));
+      o.onChange();
+      update();
     }
 
     function restore(id) {
@@ -189,6 +197,7 @@
         setRow(rowId, content, note) { session.set(SL.ENTRY_PATH(id, rowId), content, note); o.onChange(); },
         patchValue() { /* a side list has no value element: no "no content" mark */ },
         discardRow(rowId) { session.discard(SL.ENTRY_PATH(id, rowId)); o.onChange(); },
+        deleteRow(rowId) { session.remove(SL.ENTRY_PATH(id, rowId)); o.onChange(); },
         isSavedRow: (rowId) => !!P.getAt(session.base, SL.ENTRY_PATH(id, rowId)),
         now: () => ctx.now()
       };
@@ -205,7 +214,8 @@
       const actions = !canEdit ? [] : [
         btn('שינוי שם', () => openRenameForm(sl.id)),
         sl.type === 'list_table' ? btn('עריכת עמודות', () => openColumnsForm(sl.id)) : null,
-        sl.hidden ? btn('שחזור', () => { restore(sl.id); update(); }) : btn('הסתרה', () => { hide(sl.id); update(); })];
+        sl.hidden ? btn('שחזור', () => { restore(sl.id); update(); }) : btn('הסתרה', () => { hide(sl.id); update(); }),
+        btn('מחיקה', () => { erase(sl).catch((e) => root.VT.ui.toast.reportError('מחיקת רשימה', e)); })];
       return [K.typeTile(sl.type, 'sm'), h('h4', { class: 'sidelist-name' }, sl.name || '(ללא שם)'), h('span', { class: 'sidelist-type muted' }, K.typeLabel(sl.type)), marks, h('span', { class: 'sidelist-actions row-hover-actions' }, actions)];
     }
 

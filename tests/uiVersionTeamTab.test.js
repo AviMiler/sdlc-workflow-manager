@@ -232,3 +232,44 @@ test('QA 36: "שבצו אותי" shows only for a holder of the position who is 
   await flush();
   assert.strictEqual(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && textOf(n) === 'שבצו אותי').length, 0, 'already on it');
 });
+
+test('removed assignments and managers are listed under "הוסרו": "שחזור" brings one back, "מחיקה" deletes the record; only a manager of the version sees them', async () => {
+  const w = world();
+  w.docs.a1.team['qa:' + QA1] = el({ hidden: true });
+  w.docs.a1.team['qa:' + SYS] = el({ hidden: true }); // does not hold qa: only deletion is offered
+  w.docs.a1.managers = Object.assign({}, w.docs.a1.managers, { [QA1]: el({ hidden: true }) });
+  const outsider = await openTeam(SYS, w);
+  assert.strictEqual(ofClass(outsider.$('view'), 'removed-list').length, 0);
+  const app = await openTeam(LEAD, w);
+  const items = (inClass) => ofClass(ofClass(app.$('view'), inClass)[0], 'removed-item');
+  const button = (item, label) => findAll(item, (n) => n.tag === 'button' && textOf(n) === label)[0];
+  const stale = items('team-roles').find((i) => textOf(i).indexOf('בודק') === -1);
+  assert.strictEqual(button(stale, 'שחזור'), undefined);
+  click(button(stale, 'מחיקה'));
+  await flush();
+  click(modalBtn(app, 'מחיקה'));
+  await flush();
+  click(button(items('team-roles')[0], 'שחזור'));
+  await flush();
+  assert.match(textOf(teamRow(app, 'qa')), /בודק/);
+  click(button(items('team-managers')[0], 'שחזור'));
+  await flush();
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  assert.strictEqual(disk(app, w).team['qa:' + QA1].hidden, false);
+  assert.strictEqual(disk(app, w).team['qa:' + SYS], undefined);
+  assert.strictEqual(disk(app, w).managers[QA1].hidden, false);
+});
+
+test('a removed manager can be deleted for good from the "הוסרו" list', async () => {
+  const w = world();
+  w.docs.a1.managers = Object.assign({}, w.docs.a1.managers, { [QA1]: el({ hidden: true }) });
+  const app = await openTeam(LEAD, w);
+  click(findAll(ofClass(app.$('view'), 'team-managers')[0], (n) => n.tag === 'button' && n.attrs['aria-label'] === 'מחיקה לצמיתות: בודק')[0]);
+  await flush();
+  click(modalBtn(app, 'מחיקה'));
+  await flush();
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  assert.strictEqual(disk(app, w).managers[QA1], undefined);
+});

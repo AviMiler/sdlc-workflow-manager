@@ -4,11 +4,13 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('./elements.js') : root.VT.elements;
   const P = isNode ? require('./paths.js') : root.VT.paths;
+  const D = isNode ? require('./deletion.js') : root.VT.deletion;
+  const CC = isNode ? require('./configCleanup.js') : root.VT.configCleanup;
 
   /**
-   * @typedef {{baseRev: number|null, newContent: *, note?: string, parent?: string}} DirtyEntry
+   * @typedef {{baseRev: number|null, newContent: *, note?: string, parent?: string, deleted?: boolean, stamp?: string}} DirtyEntry
    * @typedef {{choice: 'mine'|'theirs'|'edit', rev: number, note?: string}} Resolution
-   *   `rev` is the current (theirs) rev the user decided against; a stale rev re-raises the conflict.
+   *   `rev` is the conflict's theirRev the user decided against (the current rev; for a deletion with a stamp, the current stamp); a stale one re-raises the conflict.
    * @typedef {{path:string, mine:*, theirs:*, theirRev:number, by:Object, at:string, note:string, baseRev:number|null, orphan?:boolean}} Conflict
    * @typedef {{path:string, rev?:number, whole?:boolean, scalar?:boolean, value?:*, already?:boolean}} Applied
    */
@@ -67,6 +69,18 @@
     // deletions go first, a field before its stage, so a stage is only removed once the fields the user deleted with it are gone
     const order = (path) => (dirty[path] && dirty[path].deleted ? (path.indexOf('item:') === 0 ? -2 : -1) : rank(path));
     const paths = Object.keys(dirty).sort((a, b) => order(a) - order(b));
+    const edited = []; // [path, the element it replaced]: cleaned up once every edit of this save is in
+
+    /** Cleans what pointed at dropped options / entries / columns, and re-reads the revs of the elements this save wrote. */
+    function cleanUp() {
+      edited.forEach(([path, before]) => CC.afterChange(merged, path, before, P.getAt(merged, path), ctx.actor, ctx.now));
+      out.applied.forEach((a) => {
+        if (a.deleted || a.rev === undefined) return;
+        const el = P.getAt(merged, a.path);
+        if (el) a.rev = el.rev;
+        else { delete a.rev; a.deleted = true; }
+      });
+    }
 
     const conflictFor = (path, entry, existing, orphan) => ({
       path, mine: entry.newContent, baseRev: entry.baseRev, orphan: !!orphan,
@@ -76,20 +90,27 @@
     });
 
     /**
-     * A deletion entry `{baseRev:<def rev>, deleted:true, newContent:null}` on a whole template stage/item path (DATA_MODEL §7): absent = already gone;
-     * the element's def rev must still be baseRev (else the usual theirs/mine choice); a stage is removed with whatever fields it holds.
-     * A stage that still holds fields the user did not delete (added by someone else) is a conflict as well. Never for a version document.
+     * A deletion entry `{baseRev, deleted:true, newContent:null, stamp?}` (DATA_MODEL §7): absent = already gone. The element's head rev (deletion.headRev)
+     * must still be baseRev and, when a stamp is given, nothing inside it may have changed (else the usual theirs/mine choice).
+     * A stage is removed with whatever fields it holds; one that still holds fields the user did not delete (added by someone else) is a conflict as well.
      */
     function mergeDeletion(path, p, entry) {
-      if (merged.meta || (p.kind !== 'stage' && p.kind !== 'item') || typeof entry.baseRev !== 'number') throw new Error('Deletion is only allowed for a template stage or field: ' + path);
+      if (!D.deletable(p.kind) || typeof entry.baseRev !== 'number') throw new Error('This element cannot be deleted: ' + path);
       const node = P.getAt(merged, path);
       if (!node) { out.alreadyApplied.push(path); out.applied.push({ path, deleted: true, already: true }); return; }
       const unseen = p.kind === 'stage' && (node.items || []).some((i) => !(dirty['item:' + i.id] && dirty['item:' + i.id].deleted));
       const blocked = p.kind === 'stage' && !unseen && (node.items || []).length > 0; // its own fields could not be deleted (conflict, kept): the stage stays
       if (blocked) return;
-      if (node.def.rev !== entry.baseRev || unseen) {
+      const head = D.headRev(p, node);
+      const stamp = typeof entry.stamp === 'string' ? D.stampOf(merged, p, node) : null;
+      const current = stamp === null ? head : stamp;
+      if (head !== entry.baseRev || (stamp !== null && stamp !== entry.stamp) || unseen) {
         const res = resolutions[path];
-        if (!res || res.rev !== node.def.rev) { out.conflicts.push(conflictFor(path, entry, node.def, false)); return; }
+        if (!res || res.rev !== current) {
+          const theirs = p.kind === 'stage' || p.kind === 'item' ? node.def : node;
+          out.conflicts.push(Object.assign(conflictFor(path, entry, theirs, false), { theirRev: current }));
+          return;
+        }
         if (res.choice === 'theirs') { out.dropped.push(path); return; }
         if (res.choice === 'edit') { out.editPaths.push(path); return; }
       }
@@ -97,11 +118,19 @@
       out.applied.push({ path, deleted: true });
     }
 
+    /** @returns {boolean} true when the edit is of something that no longer exists, so writing it would bring a deleted element back */
+    function goneByDeletion(path, p, entry) {
+      if (!p.whole && typeof entry.baseRev === 'number' && !P.getAt(merged, path)) return true;
+      // data of a component that was deleted from this version
+      return !!merged.meta && (p.kind === 'cmpRecord' || p.kind === 'cmpField') && !dirty['component:' + p.componentId] && !P.getAt(merged, 'component:' + p.componentId);
+    }
+
     for (const path of paths) {
       const entry = dirty[path];
       const p = P.parsePath(path);
 
       if (entry.deleted) { mergeDeletion(path, p, entry); continue; }
+      if (p.kind !== 'scalar' && goneByDeletion(path, p, entry)) { out.conflicts.push(conflictFor(path, entry, null, true)); continue; }
 
       if (p.kind === 'scalar') {
         merged[p.name] = entry.newContent;
@@ -151,9 +180,11 @@
       if (override && ctx.requireNoteOnOverride && !note.trim()) { out.needsNote.push(path); continue; }
       const next = E.applyChange(existing, entry.newContent, ctx.actor, ctx.now, note);
       P.setAt(merged, path, next);
+      edited.push([path, existing]);
       out.applied.push({ path, rev: next.rev });
     }
 
+    cleanUp();
     if (typeof merged.rev === 'number' && out.applied.some((a) => !a.already)) merged.rev += 1;
     return out;
   }

@@ -63,6 +63,13 @@ namespace VersionTracker.Application.Storage
         public JsObject ToJs() => Js.Obj(("ok", Ok), ("status", SaveResult.S(Status)), ("state", SaveResult.S(State)), ("reason", SaveResult.S(Reason)), ("denied", Denied), ("error", SaveResult.S(Error)));
     }
 
+    /// <summary>The result of delete (checkDelete: 'ok' instead of 'deleted'): status 'deleted' | 'conflict' (changed since read) | 'missing' | 'failed' | 'forbidden'.</summary>
+    public sealed record DeleteResult(string Status, string? Reason = null, JsArray? Denied = null, string? Error = null)
+    {
+        /// <summary>{status, reason?, denied?, error?}.</summary>
+        public JsObject ToJs() => Js.Obj(("status", Status), ("reason", SaveResult.S(Reason)), ("denied", Denied), ("error", SaveResult.S(Error)));
+    }
+
     /// <summary>The result of migrate: status 'migrated' | 'current' | 'missing' | 'corrupt' | 'failed'.</summary>
     public sealed record MigrateResult(string Status, string? Error = null)
     {

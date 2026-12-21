@@ -1,4 +1,4 @@
-// Templates tab (SPEC 5.3): card grid (name, description, stage track, stage / field / active-version counts) with "פתח בבונה" and a "⋯" menu (clone, rename, hide), a new-template card, a show-hidden switch and the selected template's structure (stages with their fields) under the grid; plus the template editor hosting the process builder with save via saveFlow.
+// Templates tab (SPEC 5.3): card grid (name, description, stage track, stage / field / active-version counts) with "פתח בבונה" and a "⋯" menu (clone, rename, hide, delete), a new-template card, a show-hidden switch and the selected template's structure (stages with their fields) under the grid; plus the template editor hosting the process builder with save via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -40,7 +40,7 @@
     return { stages: stages.length, fields, updatedAt };
   }
 
-  /** The card's "⋯" menu: clone needs template.create, rename and hide need template.edit; no menu at all when nothing is allowed. */
+  /** The card's "⋯" menu: clone needs template.create, rename, hide and delete need template.edit; no menu at all when nothing is allowed. */
   function menuEl(ctx, info, actions) {
     if (ctx.readOnly) return null;
     const A = root.VT.ui.access;
@@ -48,7 +48,8 @@
     if (A.can(ctx, 'template.create')) items.push({ label: 'שכפול', icon: 'duplicate', onSelect: actions.clone });
     if (A.can(ctx, 'template.edit')) {
       if (items.length) items.push('separator');
-      items.push({ label: 'שינוי שם', icon: 'edit', onSelect: actions.rename }, { label: info.hidden ? 'שחזור' : 'הסתרה', icon: info.hidden ? 'eye' : 'eye-off', onSelect: actions.hide });
+      items.push({ label: 'שינוי שם', icon: 'edit', onSelect: actions.rename }, { label: info.hidden ? 'שחזור' : 'הסתרה', icon: info.hidden ? 'eye' : 'eye-off', onSelect: actions.hide },
+        { label: 'מחיקה', icon: 'x', danger: true, onSelect: actions.remove });
     }
     return items.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, items) : null;
   }
@@ -87,13 +88,14 @@
     };
     const clone = async () => { await createTemplate(ctx, T.cloneTemplate(doc, ctx.user, ctx.now()), 'נוצר עותק'); };
     const toggleHidden = () => editAndSave(ctx, doc, (s) => s.patch('def', { hidden: !info.hidden }));
+    const remove = () => root.VT.ui.permanentDelete.file(ctx, pathOf(doc.id), doc, { title: 'מחיקת תבנית', what: 'את התבנית "' + info.name + '"', note: 'גירסאות בארכיון לא נבדקו.' });
     const stat = (label, value, title) => h('div', { class: 'tpl-stat', title: title || null }, h('dt', null, label), h('dd', { class: 'tabular' }, value));
     const active = o.activeCounts ? String(o.activeCounts[info.id] || 0) : '—';
     return h('article', { class: 'tpl-card' + (info.hidden ? ' is-hidden' : '') + (o.selected ? ' is-selected' : '') },
       h('header', { class: 'tpl-card-head' },
         h('div', { class: 'tpl-card-titles' }, h('h3', null, h('button', { type: 'button', class: 'tpl-pick', 'aria-pressed': o.selected ? 'true' : 'false', title: 'הצגת מבנה התבנית', onClick: () => o.select(info.id) }, info.name)),
           info.hidden ? h('div', { class: 'b-chips' }, C.chip('מוסתרת', 'warn')) : null),
-        menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden) })),
+        menuEl(ctx, info, { clone: act('שכפול', clone), rename: act('שינוי שם', rename), hide: act('הסתרה', toggleHidden), remove: act('מחיקת תבנית', remove) })),
       h('p', { class: 'tpl-desc' + (info.description ? '' : ' muted') }, info.description || 'ללא תיאור'),
       trackEl(sum.stages),
       h('dl', { class: 'tpl-stats' }, stat('שלבים', String(sum.stages)), stat('שדות', String(sum.fields)), stat('גירסאות פעילות', active, 'גירסאות פעילות שנוצרו מהתבנית'),
