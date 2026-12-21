@@ -39,6 +39,14 @@ namespace VersionTracker.Mcp.Tools.Templates
                     })));
                 }
             }
+            if ((type == "select" || type == "multiselect") && given?.Get("doneOptions") is not null && cfg.Get("doneOptions") is JsArray givenDone)
+            {
+                JsArray known = cfg.Get("options") as JsArray ?? new JsArray();
+                foreach (JsValue d in givenDone.Items)
+                {
+                    if (!known.Items.Any(o => Js.StrictEquals(Js.Get(o, "id"), d))) throw ToolFailure.Invalid("doneOptions names an option that does not exist: " + Js.ToJsString(d));
+                }
+            }
             if (type == "list_table" && cfg.Get("columns") is JsArray columns)
             {
                 EnsureIds(columns, "col", rng);
