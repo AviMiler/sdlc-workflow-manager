@@ -25,7 +25,7 @@
     const current = rules();
     return h('div', { class: 'card' },
       h('h3', null, 'כללי אכיפה'),
-      C.row('שער שחרור (מעבר לסטטוס released)', C.select(GATES, current.releaseGate, (v) => apply({ releaseGate: v }), { disabled: !!o.readOnly })),
+      C.row('שער שחרור (מעבר לסטטוס שוחרר)', C.select(GATES, current.releaseGate, (v) => apply({ releaseGate: v }), { disabled: !!o.readOnly })),
       C.checkbox('הערה חובה בדריסת ערך של משתמש אחר', current.requireNoteOnOverride !== false, (v) => apply({ requireNoteOnOverride: v }), !!o.readOnly),
       h('p', { class: 'muted' }, 'רמת הדרישה של כל שדה ותלויות בין שלבים ושדות מוגדרות בעריכת השדה או השלב.'));
   }

@@ -209,7 +209,7 @@ test('the linked-screens panel editing needs version.screens.edit', async () => 
 
 test('structure tab: read-only without version.structure.edit; rules editor follows version.rules.edit on its own; pull needs structure.edit', async () => {
   const openStructure = async (objects) => { const app = await openA1(objects); click(byText(app.$('view'), 'button', 'מבנה')); await flush(); return app; };
-  const rulesSelect = (app) => selects(rowByLabel(app.$('view'), 'שער שחרור (מעבר לסטטוס released)'))[0];
+  const rulesSelect = (app) => selects(rowByLabel(app.$('view'), 'שער שחרור (מעבר לסטטוס שוחרר)'))[0];
   const none = await openStructure([NEUTRAL]);
   assert.ok(textOf(none.$('view')).indexOf('לקריאה בלבד') !== -1);
   assert.ok(!buttonText(none, '+ שלב'));

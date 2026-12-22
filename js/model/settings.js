@@ -1,4 +1,4 @@
-// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, the generated id of a new position, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -158,6 +158,27 @@
     return { ok: true, content: { list: positionsOf(settings).list.map((r) => Object.assign({}, r)).concat([{ id, name: String(name).trim() }]) } };
   }
 
+  const MAX_SLUG = 40;
+
+  /**
+   * The id of a new position (the user types only the name, never the id): a name written in plain Latin characters gives a slug ("Team Lead" -> team_lead, then team_lead_2...);
+   * any other name (Hebrew, mixed, starting with a digit, a reserved word) gives "pos_<8 base36 chars>".
+   * @param {Object} settings @param {string} name @param {string[]} [alsoTaken] ids that must not be handed out although no position has them (e.g. still held by a user) @param {() => number} [rng]
+   * @returns {string} an id that no position (hidden ones included) has, valid as a position id for the page and the server
+   */
+  function newPositionId(settings, name, alsoTaken, rng) {
+    const taken = new Set(positionsOf(settings).list.map((r) => r.id).concat(alsoTaken || []));
+    const clean = String(name || '').trim();
+    const slug = /^[\x20-\x7e]+$/.test(clean) ? clean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+/, '').slice(0, MAX_SLUG).replace(/_+$/, '') : '';
+    let id = slug;
+    if (TEAM.isPositionId(slug)) {
+      for (let n = 2; taken.has(id); n++) id = slug + '_' + n;
+      return id;
+    }
+    do { id = 'pos_' + IDS.rand4(rng) + IDS.rand4(rng); } while (taken.has(id));
+    return id;
+  }
+
   function editRole(settings, id, patch) {
     if (!positionsOf(settings).list.some((r) => r.id === id)) return { ok: false, error: 'unknown' };
     return { ok: true, content: { list: positionsOf(settings).list.map((r) => (r.id === id ? Object.assign({}, r, patch) : Object.assign({}, r))) } };
@@ -254,7 +275,7 @@
   const api = {
     DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
-    positionsOf, positionsPath, addRole, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
+    positionsOf, positionsPath, addRole, newPositionId, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };
   const VT = (root.VT = root.VT || {});
   VT.settings = api;
