@@ -16,7 +16,7 @@
   function render(o) {
     const ro = !!o.readOnly;
     const current = () => { const el = o.session.get('riskRule'); return CMP.riskRuleOrDefault(el ? E.contentOf(el) : undefined); };
-    const stageOptions = () => [LAST].concat(CMP.visibleStages(o.session.working).map((s) => ({ id: s.id, label: E.contentOf(s.def).title || s.id })));
+    const stageOptions = () => [LAST].concat(CMP.visibleStages(o.session.working).map((s) => ({ id: s.id, label: E.contentOf(s.def).title || 'שלב ללא שם' })));
     const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
     const list = h('div', { class: 'risk-rules-list' });
     const addHolder = h('div', { class: 'risk-rules-add' });
@@ -31,7 +31,7 @@
     function rowFor(rule, i, options, used) {
       const known = options.some((x) => x.id === rule.stage);
       const choices = options.filter((x) => x.id === rule.stage || used.indexOf(x.id) === -1);
-      if (!known) choices.unshift({ id: rule.stage, label: 'שלב שאינו קיים (' + rule.stage + ')' });
+      if (!known) choices.unshift({ id: rule.stage, label: 'שלב שאינו קיים' });
       const stage = C.select(choices, rule.stage, (id) => { setRules(current().soonRules.map((x, j) => (j === i ? { stage: id, days: x.days } : x))); draw(i); }, { disabled: ro });
       stage.setAttribute('aria-label', 'שלב לכלל ' + (i + 1));
       const days = C.numberInput(rule.days, (n) => {

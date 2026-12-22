@@ -41,7 +41,7 @@
       r = await A.restoreVersion(ctx.store, entry.path, Object.assign({ status }, opts));
     }
     if (r.status === 'restored') { toast.show('success', 'הגירסה שוחזרה לפעילות'); return true; }
-    toast.show('error', 'שחזור נכשל: ' + (RESTORE_ERRORS[r.status] || r.error || r.status));
+    toast.show('error', 'שחזור נכשל: ' + (RESTORE_ERRORS[r.status] || VT.format.fileError(r.error) || r.status));
     return false;
   }
 
@@ -90,7 +90,7 @@
       const years = Array.from(new Set(shown.map((e) => e.year))).sort().reverse();
       VT.dom.mount(body,
         bad.map((e) => h('div', { class: e.state === 'newer' ? 'banner banner-warn' : 'banner banner-error', role: 'alert' },
-          (e.state === 'newer' ? 'קובץ מסכמה חדשה יותר, אינו מוצג: ' : 'קובץ ארכיון פגום או לא קריא, מדולג (לא נדרס): ') + e.year + '/' + e.file + (e.error ? ' - ' + e.error : ''))),
+          (e.state === 'newer' ? 'קובץ מסכמה חדשה יותר, אינו מוצג: ' : 'קובץ ארכיון פגום או לא קריא, מדולג (לא נדרס): ') + e.year + '/' + e.file + (e.error ? ' - ' + VT.format.fileError(e.error) : ''))),
         years.length ? years.map((y) => h('section', { class: 'archive-year' },
           h('div', { class: 'vgroup-head' }, y, h('span', { class: 'vgroup-n' }, String(shown.filter((e) => e.year === y).length))),
           h('table', { class: 'data archive-list' },

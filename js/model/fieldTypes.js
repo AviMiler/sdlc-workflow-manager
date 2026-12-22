@@ -75,7 +75,7 @@
       complete: (p) => { const keys = TEAM.slotKeys(p.item); return keys.length > 0 && keys.every((k) => entryData(p.entries, k).vote === 'go'); },
       blocked: (p) => TEAM.slotKeys(p.item).some((k) => entryData(p.entries, k).vote === 'no_go'),
       filled: (p) => TEAM.slotKeys(p.item).some((k) => ['go', 'no_go'].indexOf(entryData(p.entries, k).vote) !== -1),
-      csv: (p, ctx) => TEAM.slotKeys(p.item).map((k) => ctx.roleName(k) + ': ' + (entryData(p.entries, k).vote || 'pending')).join('; ') },
+      csv: (p, ctx) => TEAM.slotKeys(p.item).map((k) => ctx.roleName(k) + ': ' + (VOTE_TEXT[entryData(p.entries, k).vote || 'pending'] || String(entryData(p.entries, k).vote))).join('; ') },
     text: { label: 'טקסט', group: 'data', description: 'שורת טקסט קצרה, כמו שם ענף או מספר build', defaultConfig: () => ({ placeholder: '', pattern: '' }),
       complete: (p) => nonBlank(p.data.text) && matchesPattern(p.cfg.pattern, p.data.text), filled: (p) => nonBlank(p.data.text),
       csv: (p) => p.data.text || '' },

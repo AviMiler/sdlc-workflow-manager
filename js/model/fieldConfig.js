@@ -93,7 +93,11 @@
   const VALIDATORS = {
     checklist: (c) => (visible(c.entries).length ? [] : ['צ׳קליסט חייב לכלול לפחות פריט אחד']),
     select: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
-    multiselect: (c) => (visible(c.options).length ? [] : ['יש להגדיר לפחות אפשרות אחת']),
+    multiselect: (c) => {
+      const count = visible(c.options).length;
+      if (!count) return ['יש להגדיר לפחות אפשרות אחת'];
+      return typeof c.min === 'number' && c.min > count ? ['מינימום הבחירות גדול ממספר האפשרויות'] : [];
+    },
     approval: (c) => (c.approvalMode === undefined || c.approvalMode === 'any' || c.approvalMode === 'all' ? [] : ['סוג האישור אינו תקין']),
     heading: (c) => (blank(c.text) ? ['יש להזין טקסט לכותרת'] : []),
     info: (c) => (blank(c.text) ? ['יש להזין טקסט להנחיה'] : []),

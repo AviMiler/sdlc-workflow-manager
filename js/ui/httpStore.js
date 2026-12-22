@@ -48,14 +48,14 @@
         res = await doFetch(base + '/api/' + method, { method: 'POST', headers, body: JSON.stringify(body) });
         text = await res.text();
       } catch (e) {
-        throw namedError(TRANSPORT, 'The server did not answer (' + method + '): ' + messageOf(e));
+        throw namedError(TRANSPORT, 'השרת לא ענה. בדקו שהוא פועל ונסו שוב.');
       }
       let parsed;
       try { parsed = JSON.parse(text); } catch (e) { parsed = undefined; }
       if (res.ok && parsed !== undefined) return parsed;
       const err = parsed && typeof parsed === 'object' ? parsed.error : null;
       if (!res.ok && err && typeof err.name === 'string') throw namedError(err.name, String(err.message || err.name), err.verdict || undefined);
-      throw namedError(TRANSPORT, 'Unexpected answer from the server (' + method + '): HTTP ' + res.status);
+      throw namedError(TRANSPORT, 'התקבלה תשובה לא צפויה מהשרת (קוד ' + res.status + ')');
     }
 
     /** @param {*} e @returns {boolean} the call never got the API's answer */

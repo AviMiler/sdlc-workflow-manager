@@ -1,4 +1,4 @@
-// Guided tour engine (SPEC 5.11): a spotlight on one control of the real screen plus an explanation bubble; a step advances by itself when its `done` check passes (polled), or by "הבא". Lives in #tour-root above the app and below dialogs (hidden while a dialog is open).
+// Guided tour engine (SPEC 5.11): a spotlight on one control of the real screen plus an explanation bubble; a step advances by itself when its `done` check passes (polled), or by "הבא" (a step revisited with "הקודם" waits for "הבא"). Lives in #tour-root above the app and below dialogs (hidden while a dialog is open).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -24,7 +24,7 @@
    * @property {'success'} [tone] the finishing bubble of a part
    */
 
-  const state = { steps: null, index: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {}, revealer: null, lock: null, lastLock: null };
+  const state = { steps: null, index: 0, reached: 0, ctx: null, timer: null, busy: false, onEnd: null, lastTarget: null, scrolled: false, opts: {}, revealer: null, lock: null, lastLock: null };
 
   /** @returns {Object} the #tour-root element (created under <body> when the page lacks it) */
   function rootEl() {
@@ -92,6 +92,9 @@
   const isActive = () => !!state.steps;
   const step = () => (state.steps ? state.steps[state.index] : null);
 
+  /** A step behind the furthest one reached (the user went back): its action may already be done, so it never advances by itself. */
+  const revisiting = () => state.index < state.reached;
+
   /** Places the spotlight around `el` and the bubble next to it (below, else above; clamped to the window). Without layout (tests) only classes change. */
   function place(spot, pop, el) {
     const vw = root.innerWidth || 0;
@@ -118,7 +121,7 @@
   function bubble(s, el) {
     const total = state.steps.length;
     const dots = h('div', { class: 'tour-dots', 'aria-hidden': 'true' }, state.steps.map((x, i) => h('span', { class: 'tour-dot' + (i < state.index ? ' is-done' : i === state.index ? ' is-current' : '') })));
-    const waiting = !!s.done;
+    const waiting = !!s.done && !revisiting();
     const btn = (label, cls, fn) => h('button', { type: 'button', class: 'btn btn-small ' + cls, onClick: () => Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)) }, label);
     return h('div', { class: 'tour-pop' + (s.tone === 'success' ? ' is-success' : '') + (el ? '' : ' is-center'), role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'tour-title' },
       h('div', { class: 'tour-pop-head' },
@@ -134,7 +137,7 @@
         h('span', { class: 'topbar-spacer' }),
         state.index > 0 && s.tone !== 'success' ? btn('הקודם', 'btn-ghost', () => go(state.index - 1)) : null,
         (s.actions || []).map((a) => btn(a.label, a.primary ? 'btn-primary' : 'btn-secondary', a.run)),
-        !s.actions && !s.done ? btn(state.index === total - 1 ? 'סיום' : 'הבא', 'btn-primary', () => go(state.index + 1)) : null,
+        !s.actions && !waiting ? btn(state.index === total - 1 ? 'סיום' : 'הבא', 'btn-primary', () => go(state.index + 1)) : null,
         waiting ? btn('דלג', 'btn-ghost', () => go(state.index + 1)) : null));
   }
 
@@ -174,7 +177,7 @@
     try {
       const s = step();
       // done first: the action that completes a step may itself leave the step's view (e.g. creating a version opens it)
-      if (s.done && (await s.done(findTarget(s.target), state.ctx))) { if (step() === s) { state.busy = false; await go(state.index + 1); } return; }
+      if (s.done && !revisiting() && (await s.done(findTarget(s.target), state.ctx))) { if (step() === s) { state.busy = false; await go(state.index + 1); } return; }
       if (!isActive() || step() !== s) return;
       if (s.view && currentView() !== s.view && !modalOpen()) await state.ctx.nav(s.view, s.params);
       if (!isActive() || step() !== s) return;
@@ -189,6 +192,7 @@
     if (!isActive()) return;
     if (i >= state.steps.length) { stop('finished'); return; }
     state.index = Math.max(0, i);
+    state.reached = Math.max(state.reached, state.index);
     state.lastTarget = undefined;
     state.lastLock = null;
     state.lock = null;
@@ -215,7 +219,7 @@
    */
   async function start(ctx, steps, opts) {
     if (isActive()) stop('replaced');
-    Object.assign(state, { lock: null, lastLock: null, steps, index: 0, ctx, busy: false, onEnd: (opts && opts.onEnd) || null, lastTarget: undefined, scrolled: false, opts: opts || {} });
+    Object.assign(state, { lock: null, lastLock: null, steps, index: 0, reached: 0, ctx, busy: false, onEnd: (opts && opts.onEnd) || null, lastTarget: undefined, scrolled: false, opts: opts || {} });
     const doc = root.document;
     if (doc.addEventListener) doc.addEventListener('keydown', onKey);
     if (root.addEventListener) { root.addEventListener('resize', onLayout); root.addEventListener('scroll', onLayout, true); }

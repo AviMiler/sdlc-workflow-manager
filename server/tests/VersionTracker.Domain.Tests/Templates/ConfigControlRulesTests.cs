@@ -33,7 +33,7 @@ namespace VersionTracker.Domain.Tests.Templates
         [Fact] public void ZeroMaxFailedIsValid() => Assert.DoesNotContain("field-config", Run("testResults", Js.Obj(("maxFailed", 0))));
         [Fact] public void UnknownToneIsRejected() => Assert.Contains("field-config", Run("info", Js.Obj(("text", "x"), ("tone", "loud"))));
         [Fact] public void WarningToneIsValid() => Assert.DoesNotContain("field-config", Run("info", Js.Obj(("text", "x"), ("tone", "warning"))));
-        [Fact] public void MultiselectMinAboveOptionCountIsRejected() => Assert.Contains("field-config", Run("multiselect", Js.Obj(("options", Opts("a", "b")), ("min", 3))));
+        [Fact] public void MultiselectMinAboveOptionCountIsRejected() => Assert.Contains("field", Run("multiselect", Js.Obj(("options", Opts("a", "b")), ("min", 3))));
         [Fact] public void MultiselectMinWithinOptionsIsValid() => Assert.DoesNotContain("field-config", Run("multiselect", Js.Obj(("options", Opts("a", "b")), ("min", 2))));
         [Fact] public void TextareaZeroRowsIsRejected() => Assert.Contains("field-config", Run("textarea", Js.Obj(("rows", 0))));
         [Fact] public void TextareaFourRowsIsValid() => Assert.DoesNotContain("field-config", Run("textarea", Js.Obj(("rows", 4))));

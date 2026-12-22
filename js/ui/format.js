@@ -293,7 +293,17 @@
     return y === 1 ? 'לפני שנה' : 'לפני ' + y + ' שנים';
   }
 
-  const api = { formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, versionDueText, agoText };
+  /** @param {number} n @param {string} one the whole singular phrase @param {string} many the plural noun @returns {string} "1 X" is never written */
+  const countText = (n, one, many) => (n === 1 ? one : n + ' ' + many);
+
+  /** @param {string} error why a file could not be read (schema.classify words it in English; a transport error is already Hebrew) @returns {string} Hebrew */
+  function fileError(error) {
+    const text = String(error || '');
+    if (!text || /[א-ת]/.test(text)) return text;
+    return text.indexOf('JSON parse failed') === 0 ? 'תוכן הקובץ אינו JSON תקין' : 'תוכן הקובץ אינו תקין';
+  }
+
+  const api = { countText, fileError, formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, versionDueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

@@ -1,4 +1,4 @@
-// Server-side enforcement of the config controls the field-type catalog advertises (integer / minimum of a number, membership in a select's options, multiselect minimum within the visible options, person role as a known position): stricter than the page's fieldConfig.validate, used by the template validator only.
+// Server-side enforcement of the config controls the field-type catalog advertises (integer / minimum of a number, membership in a select's options, person role as a known position): stricter than the page's fieldConfig.validate, used by the template validator only.
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
@@ -33,11 +33,6 @@ namespace VersionTracker.Domain.Templates
                         if (!(value is JsString r && positions.TryGetValue(r.Value, out bool hidden) && !hidden)) errors.Add(control.Label + ": התפקיד אינו קיים בהגדרות או מוסתר");
                         break;
                 }
-            }
-            if (def.Id == "multiselect" && Js.Get(config, "min") is JsNumber m && m.Value >= 1)
-            {
-                int visible = Js.ArrayOrEmpty(Js.Get(config, "options"), "options").Items.Count(o => !Js.Truthy(Js.Get(o, "hidden")));
-                if (m.Value > visible) errors.Add("מינימום הבחירות גדול ממספר האפשרויות");
             }
             return errors;
         }

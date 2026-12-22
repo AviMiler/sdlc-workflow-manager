@@ -28,24 +28,25 @@
       isSavedRow: () => false,
       now: () => new Date(),
       decide: (input) => {
-        if (input.entryKey) item.value.entries[input.entryKey] = { data: { vote: input.vote, comment: input.comment || '' } };
+        const answer = input.vote !== undefined ? { vote: input.vote } : { decision: input.decision };
+        if (input.entryKey) item.value.entries[input.entryKey] = { data: Object.assign(answer, { comment: input.comment || '' }) };
         else item.value.data = { decision: input.decision, comment: input.comment || '' };
         return { ok: true };
       }
     };
   }
 
-  /** @param {Object} def item def content (draft or element) @returns {Object} a throw-away item with an empty value */
-  const scratchItem = (def) => ({ id: 'itm_preview0', def: Object.assign(E.contentOf(def), { config: E.deepClone(def.config || {}) }), value: { data: {}, entries: {}, na: null } });
+  /** @param {Object} def item def content (draft or element) @param {Object} [access] who performs it (go/no-go and "all" approvals draw a slot per position) @returns {Object} a throw-away item with an empty value */
+  const scratchItem = (def, access) => ({ id: 'itm_preview0', def: Object.assign(E.contentOf(def), { config: E.deepClone(def.config || {}) }), access: access ? E.deepClone(access) : undefined, value: { data: {}, entries: {}, na: null } });
 
   /**
    * The real editor of a field type over an empty throw-away value.
-   * @param {Object} def item def (draft or element) @param {Object} ctx app context @param {{live?:boolean}} [o] live = interactive (default: disabled, look only)
+   * @param {Object} def item def (draft or element) @param {Object} ctx app context @param {{live?:boolean, access?:Object}} [o] live = interactive (default: disabled, look only); access = the field's performers
    * @returns {HTMLElement}
    */
   function fieldPreview(def, ctx, o) {
     const live = !!(o && o.live);
-    const item = scratchItem(def);
+    const item = scratchItem(def, o && o.access);
     let node;
     try {
       node = root.VT.ui.fieldRenderers.render(item, scratchEnv(item, ctx));
@@ -63,7 +64,7 @@
     return h('div', { class: 'b-pv-row' },
       h('div', { class: 'b-pv-label' }, d.label, d.requirement === 'block' ? h('span', { class: 'required-mark', 'aria-hidden': 'true' }, '*') : null),
       d.help ? h('div', { class: 'b-pv-help' }, d.help) : null,
-      fieldPreview(d, ctx, { live: true }));
+      fieldPreview(d, ctx, { live: true, access: item.access }));
   }
 
   /**

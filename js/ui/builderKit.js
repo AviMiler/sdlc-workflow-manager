@@ -44,7 +44,7 @@
     if (!F.isDisplayOnly(def.type)) out.push(C.chip(REQ_TEXT[def.requirement] || def.requirement, REQ_TONE[def.requirement]));
     if (def.type === 'approval' && TEAM.approvalModeOf(item) === 'all') out.push(C.chip('אישור של כולם', 'primary'));
     if (!F.isDisplayOnly(def.type)) root.VT.ui.teamChips.specChips(ctx, item).forEach((c) => out.push(c));
-    if ((def.dependsOn || []).length) out.push(C.chip('תלוי ב-' + def.dependsOn.length + ' שדות', 'primary'));
+    if ((def.dependsOn || []).length) out.push(C.chip(def.dependsOn.length === 1 ? 'תלוי בשדה אחד' : 'תלוי ב-' + def.dependsOn.length + ' שדות', 'primary'));
     if (def.allowNA) out.push(C.chip('"לא רלוונטי" מותר', 'neutral'));
     if (def.hidden) out.push(C.chip('מוסתר', 'warn'));
     return out;
@@ -63,7 +63,7 @@
     TEAM.stagePositions(stage).forEach((p) => out.push(C.chip(SET.roleName(ctx.settings, p), 'info')));
     const bad = invalidCount(doc, stage.id);
     if (bad) out.push(C.chip(bad === 1 ? 'שדה אחד ללא מבצעים' : bad + ' שדות ללא מבצעים', 'danger'));
-    if ((def.dependsOn || []).length) out.push(C.chip('תלוי ב-' + def.dependsOn.length + ' שלבים', 'primary'));
+    if ((def.dependsOn || []).length) out.push(C.chip(def.dependsOn.length === 1 ? 'תלוי בשלב אחד' : 'תלוי ב-' + def.dependsOn.length + ' שלבים', 'primary'));
     if (def.hidden) out.push(C.chip('מוסתר', 'warn'));
     return out;
   }

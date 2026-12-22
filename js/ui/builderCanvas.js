@@ -79,7 +79,7 @@
         actions),
       d.help ? h('div', { class: 'b-field-help' }, d.help) : null,
       h('div', { class: 'b-chips' }, K.fieldChips(item, b.ctx, b.kind)),
-      PV.fieldPreview(d, b.ctx)));
+      PV.fieldPreview(d, b.ctx, { access: item.access })));
     card.addEventListener('click', (e) => { if (!fromControl(e, card)) b.select({ kind: 'item', id: item.id }); });
     if (!b.readOnly) {
       card.addEventListener('dragstart', (e) => {

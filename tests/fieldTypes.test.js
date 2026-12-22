@@ -197,7 +197,7 @@ test('csvValue renders each type as readable Hebrew/plain text', () => {
   );
   assert.strictEqual(
     F.csvValue(mk('gonogo', {}, {}, { qa: entry({ vote: 'go' }) }, ['qa', 'dba']), ctx),
-    'QA: go; DBA: pending'
+    'QA: Go; DBA: ממתין'
   );
 });
 

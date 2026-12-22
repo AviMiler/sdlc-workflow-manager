@@ -90,7 +90,7 @@
       if (name) applyResult('tags', 'tags', SET.renameTag(settings(), t.id, name), TAG_ERRORS);
     }
     async function deleteTag(t) {
-      const ok = await modal.confirm('מחיקת תגית', 'למחוק את התגית "' + t.name + '"?\nהתגית תפסיק להופיע בגירסאות שהשתמשו בה.', { okLabel: 'מחיקה', danger: true });
+      const ok = await root.VT.ui.permanentDelete.confirm('מחיקת תגית', 'את התגית "' + t.name + '"', 'התגית תפסיק להופיע בגירסאות שהשתמשו בה.');
       if (ok) applyResult('tags', 'tags', SET.deleteTag(settings(), t.id), TAG_ERRORS);
     }
     async function renameRole(r) {
@@ -112,15 +112,16 @@
       const blocked = SET.deleteRole(settings(), r.id, usage);
       if (!blocked.ok) {
         if (blocked.error === 'in_use') {
-          const parts = [usage.users ? usage.users + ' משתמשים' : '', usage.templates ? usage.templates + ' תבניות' : '', usage.versions ? usage.versions + ' גירסאות פעילות' : ''].filter(Boolean);
+          const count = root.VT.format.countText;
+          const parts = [usage.users ? count(usage.users, 'משתמש אחד', 'משתמשים') : '', usage.templates ? count(usage.templates, 'תבנית אחת', 'תבניות') : '', usage.versions ? count(usage.versions, 'גירסה פעילה אחת', 'גירסאות פעילות') : ''].filter(Boolean);
           msgs.roles = ROLE_ERRORS.in_use + ' בשימוש אצל: ' + parts.join(', ') + '.';
         } else applyResult('roles', SET.positionsPath(settings()), blocked, ROLE_ERRORS);
         return;
       }
       const notes = ['בדקנו משתמשים, תבניות וגירסאות פעילות, ולא נמצא שימוש בתפקיד.'];
-      if (docs.unreadable) notes.push('שימו לב: ' + docs.unreadable + ' קבצים לא נקראו ולא נבדקו.');
-      const ok = await modal.confirm('מחיקת תפקיד', 'למחוק את התפקיד "' + r.name + '" (' + r.id + ')?\n' + notes.join(' ') +
-        '\nהמחיקה היא סופית. גירסאות בארכיון, ושלבים ושדות מוסתרים, לא נבדקו ועדיין עשויים להפנות לתפקיד, ולכן הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true });
+      if (docs.unreadable) notes.push('שימו לב: ' + (docs.unreadable === 1 ? 'קובץ אחד לא נקרא ולא נבדק.' : docs.unreadable + ' קבצים לא נקראו ולא נבדקו.'));
+      const ok = await root.VT.ui.permanentDelete.confirm('מחיקת תפקיד', 'את התפקיד "' + r.name + '"', notes.join(' ') +
+        '\nגירסאות בארכיון, ושלבים ושדות מוסתרים, לא נבדקו ועדיין עשויים להפנות לתפקיד, ולכן הסתרה בטוחה יותר.');
       if (ok) applyResult('roles', SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
     }
 

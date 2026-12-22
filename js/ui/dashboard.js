@@ -94,7 +94,7 @@
   function warningEls(warnings) {
     const NOTE = { newer: 'גירסה מסכמה חדשה יותר, אינה מוצגת: ' };
     return warnings.map((w) => h('div', { class: w.kind === 'newer' ? 'banner banner-warn' : 'banner banner-error', role: 'alert' },
-      (NOTE[w.kind] || 'קובץ פגום או לא קריא, מדולג (לא נדרס): ') + w.file + (w.error ? ' - ' + w.error : '')));
+      (NOTE[w.kind] || 'קובץ פגום או לא קריא, מדולג (לא נדרס): ') + w.file + (w.error ? ' - ' + FMT.fileError(w.error) : '')));
   }
 
   /**

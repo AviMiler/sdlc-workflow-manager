@@ -115,7 +115,7 @@ test('httpStore: a lost connection reads like an unreadable file and saves like 
   const t = store(async () => { throw new TypeError('Failed to fetch'); });
   const r = await t.s.readJson('config/settings.json');
   assert.strictEqual(r.state, 'unreadable');
-  assert.match(r.error, /did not answer \(readJson\): Failed to fetch/);
+  assert.match(r.error, /^השרת לא ענה/);
   assert.strictEqual((await t.s.save('versions/a.json', { base: {}, dirty: { 'meta.x': {} }, actor: ACTOR })).status, 'failed');
   assert.strictEqual((await t.s.createDocument('templates/t.json', {}, { actor: ACTOR })).status, 'failed');
   assert.deepStrictEqual(Object.keys(await t.s.writeVerified('templates/t.json', {}, { actor: ACTOR })), ['ok', 'error']);

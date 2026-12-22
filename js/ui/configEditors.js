@@ -10,11 +10,16 @@
    * @property {{id:string,name:string,hidden?:boolean}[]} roles all roles from settings (hidden ones are shown only when already selected)
    * @property {(entryId:string)=>boolean} [isSaved] true if the option/entry exists in the saved field (removing it then hides it);
    *   default: entries present when the editor opened count as saved
+   * @property {()=>void} [changed] called after a confirmed permanent delete: it happens after the dialog, so the host gets no click/change event for it
    */
 
   /** Permanent delete of a saved option / entry / column: confirmed, then `drop` removes it from the draft (it is gone when the form is saved). */
-  function erase(what, drop) {
-    root.VT.ui.permanentDelete.confirm('מחיקה', what, 'ערכים שנבחרו או מולאו בו נמחקים איתו. המחיקה תתבצע בשמירה.').then((ok) => { if (ok) drop(); });
+  function erase(env, what, drop) {
+    root.VT.ui.permanentDelete.confirm('מחיקה', what, 'ערכים שנבחרו או מולאו בו נמחקים איתו. המחיקה תתבצע בשמירה.').then((ok) => {
+      if (!ok) return;
+      drop();
+      if (env.changed) env.changed();
+    });
   }
 
   const eraseButton = (label, onClick) => h('button', { type: 'button', class: 'btn btn-small btn-ghost', 'aria-label': 'מחיקה לצמיתות: ' + label, onClick }, 'מחיקה');
@@ -73,7 +78,7 @@
         small('↑', () => swap(i, i - 1), 'למעלה'),
         small('↓', () => swap(i, i + 1), 'למטה'),
         entry.hidden ? small('שחזור', () => restore(entry)) : C.removeButton({ onClick: () => remove(i) }),
-        isSaved(entry.id) ? eraseButton(entry.label || '', () => erase('את "' + (entry.label || '') + '"', () => { list().splice(list().indexOf(entry), 1); forget(config, entry.id); changed(); })) : null,
+        isSaved(entry.id) ? eraseButton(entry.label || '', () => erase(env, 'את "' + (entry.label || '') + '"', () => { list().splice(list().indexOf(entry), 1); forget(config, entry.id); changed(); })) : null,
         entry.hidden ? h('span', { class: 'muted' }, 'מוסתר') : null));
       const add = h('button', { type: 'button', class: 'btn btn-small', onClick: () => { list().push(FC.newEntry(type, ctl.key)); changed(); } }, '+ הוספה');
       root.VT.dom.mount(host, rows, add);
@@ -124,7 +129,7 @@
             if (isSaved(col.id)) col.hidden = true; else list().splice(i, 1);
             changed();
           } }),
-          isSaved(col.id) ? eraseButton(col.label || '', () => erase('את העמודה "' + (col.label || '') + '"', () => { list().splice(list().indexOf(col), 1); changed(); })) : null,
+          isSaved(col.id) ? eraseButton(col.label || '', () => erase(env, 'את העמודה "' + (col.label || '') + '"', () => { list().splice(list().indexOf(col), 1); changed(); })) : null,
           hidden ? h('span', { class: 'muted' }, 'מוסתר') : null);
         const options = col.kind === 'select' && !hidden ? h('div', { class: 'col-options' }, listEditor({ key: 'options', label: 'אפשרויות', idPrefix: 'opt' }, 'list_table', col, refresh, nested)) : null;
         return h('div', { class: 'col-row' + (hidden ? ' is-hidden' : '') }, head, options);
