@@ -60,3 +60,11 @@ test('F4.1: the narrow rail and the MCP approvals log wrap instead of scrolling 
   assert.ok(/flex-wrap: wrap;/.test(rail) && !/overflow-x/.test(rail));
   assert.ok(/table\.data\.mcp-log th, table\.data\.mcp-log td \{[^}]*white-space: normal;/.test(read('css/permissions.css')));
 });
+
+test('long header notes print in full: the cut text is for the screen only; the timeline pill is capped', () => {
+  const print = read('css/print.css');
+  assert.ok(/\.vh-notes-short \{ display: none; \}/.test(print));
+  assert.ok(/\.vh-notes-full \{ display: inline;/.test(print));
+  assert.ok(/\.vh-notes-full \{ display: none; \}/.test(read('css/version.css')));
+  assert.ok(/\.tl-track \.tl-pill \{ max-width: calc\(2 \* \(var\(--pct\) \* 1% \+ var\(--sp-10\)\)\); \}/.test(read('css/dashboard.css')));
+});

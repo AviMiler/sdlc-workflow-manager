@@ -52,6 +52,8 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* a pill is centred on its date: its width is capped by the room up to the system names (the date's distance from the start plus the track margin), so a long number is cut with "…" (full in the tooltip) */
+.tl-track .tl-pill { max-width: calc(2 * (var(--pct) * 1% + var(--sp-10))); }
 .tl-pill.h-risk { border-color: var(--h-risk-dot); }
 .tl-pill.h-late { border-color: var(--h-late-dot); }
 .tl-pill:hover { border-color: var(--c-text-2); }

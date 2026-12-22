@@ -22,6 +22,7 @@
 .ltr-num { font-variant-numeric: tabular-nums; }
 .vh-link { color: var(--c-primary); }
 .vh-notes { color: var(--c-text-2); font-weight: var(--fw-regular); }
+.vh-notes-full { display: none; } /* shown in print only (css/print.css) */
 .dirty-marker:not(:empty) { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-3); border-radius: var(--radius-full); background: var(--c-primary-tint); color: var(--c-primary-ink); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .form-row.dirty > label::after { content: " ●"; color: var(--c-dirty); }
 .form-row.dirty input, .form-row.dirty select, .form-row.dirty textarea { border-color: var(--c-primary-soft-border); background-color: var(--bg-dirty); }

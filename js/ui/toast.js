@@ -5,9 +5,12 @@
 
   const AUTO_CLOSE_MS = { success: 4000, warn: 10000, info: 6000 };
 
-  /** @param {*} err @returns {string} message text of an Error or any thrown value */
+  /** @param {*} err @returns {string} message of an Error or any thrown value: the server's and known English texts in Hebrew, the page's own exceptions as they are (the original is what gets logged) */
   function messageOf(err) {
-    return err && err.message ? err.message : String(err);
+    const text = err && err.message ? err.message : String(err);
+    if (err && err.fromServer) return root.VT.format.errorText(text);
+    const known = root.VT.format.knownError(text);
+    return known === null ? text : known;
   }
 
   /**

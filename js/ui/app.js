@@ -202,7 +202,7 @@
 
   ctx.reloadConfig = async function reloadConfig() {
     const cfg = await VT.config.loadConfig(ctx.store);
-    if (cfg.fatal.length) throw new Error(cfg.fatal.join('\n'));
+    if (cfg.fatal.length) throw new Error(cfg.fatal.map(fatalText).join('\n'));
     ctx.settings = cfg.settings.doc;
     ctx.usersDoc = cfg.users.doc;
     ctx.readOnly = cfg.readOnly;
@@ -271,10 +271,16 @@
     afterFirstOpen();
   };
   /** Config files unusable: a reload (the data folder is the server's). */
+  /** @param {string} message "<config file>: <why>" (config.loadConfig) @returns {string} the same with the reason in Hebrew */
+  function fatalText(message) {
+    const cut = message.indexOf(': ');
+    return cut < 0 ? VT.format.fileError(message) : message.slice(0, cut + 2) + VT.format.fileError(message.slice(cut + 2));
+  }
+
   function showFatal(messages) {
     VT.ui.topbar.clear();
     VT.dom.mount($('view'), h('div', { class: 'banner banner-error', role: 'alert' },
-      h('p', null, 'לא ניתן להפעיל את הכלי: קובצי הגדרות פגומים או לא קריאים. הקבצים לא נדרסו.'), messages.map((m) => h('div', { class: 'ltr' }, m))),
+      h('p', null, 'לא ניתן להפעיל את הכלי: קובצי הגדרות פגומים או לא קריאים. הקבצים לא נדרסו.'), messages.map((m) => h('div', null, fatalText(m)))),
       h('button', { type: 'button', class: 'btn', onClick: () => root.location.reload() }, 'טעינה מחדש'));
   }
 

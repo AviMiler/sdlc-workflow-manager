@@ -67,7 +67,7 @@
     if (r.state !== 'ok' && r.state !== 'newer') {
       const why = r.state === 'missing' ? 'הגירסה לא נמצאה (ייתכן שהועברה לארכיון או נמחקה)' : 'הקובץ פגום או לא קריא ולא נדרס';
       root.VT.dom.mount(container, h('div', { class: 'view-header' }, root.VT.ui.controls.crumb([{ label: archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(archived ? 'archive' : 'dashboard') }], 'גירסה')),
-        h('div', { class: 'banner banner-error', role: 'alert' }, why + ': ' + path + (r.error ? ' - ' + r.error : '')));
+        h('div', { class: 'banner banner-error', role: 'alert' }, why + ': ' + path + (r.error ? ' - ' + root.VT.format.fileError(r.error) : '')));
       return undefined;
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || archived;

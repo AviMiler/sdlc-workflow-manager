@@ -187,7 +187,7 @@
       delete meta.templateId;
       const doc = V.createVersionFromTemplate(tpl, meta, ctx.user, ctx.now(), { picks });
       const w = await writeNew(ctx, doc, f.productId, meta.versionNumber);
-      if (w.error) { toast.show('error', 'יצירת הגירסה נכשלה: ' + w.error); return; }
+      if (w.error) { toast.show('error', 'יצירת הגירסה נכשלה: ' + root.VT.format.errorText(w.error)); return; }
       toast.show('success', 'הגירסה נוצרה: ' + meta.name);
       await ctx.nav('version', { file: w.file });
     }

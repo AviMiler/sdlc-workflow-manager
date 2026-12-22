@@ -22,7 +22,7 @@
   async function createTemplate(ctx, doc, verb) {
     const r = await ctx.store.createDocument(pathOf(doc.id), doc, { actor: ctx.user });
     if (r.status === 'created') { toast.show('success', verb + ': ' + doc.def.name); return true; }
-    toast.show('error', 'יצירת התבנית נכשלה: ' + (r.status === 'forbidden' ? root.VT.saveFlow.messageFor(r) : r.error || r.status));
+    toast.show('error', 'יצירת התבנית נכשלה: ' + (r.status === 'forbidden' ? root.VT.saveFlow.messageFor(r) : root.VT.format.errorText(r.error || r.status)));
     return false;
   }
 

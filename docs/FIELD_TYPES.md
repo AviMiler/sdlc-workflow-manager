@@ -42,7 +42,7 @@
 | `date` | תאריך | — | `{ "date": "YYYY-MM-DD" }` | יש ערך |
 | `datetime` | תאריך ושעה | — | `{ "datetime": "ISO" }` | יש ערך |
 | `select` | בחירה יחידה | `{ "options": [{ "id", "label" }], "doneOptions": [] }` | `{ "selected": "opt_id" }` | נבחר ערך (ואם הוגדרו `doneOptions`, אחד מהם) |
-| `multiselect` | בחירה מרובה | `{ "options": [...], "min": 1 }` | `{ "selected": [] }` | לפחות `min` |
+| `multiselect` | בחירה מרובה | `{ "options": [...], "min": 1 }` | `{ "selected": [] }` | לפחות `min`; `min` לא גדול ממספר האפשרויות הגלויות (חוסם שמירה) |
 | `person` | משתמש אחראי | `{ "role": null }` (מגביל לתפקיד) | `{ "userId": "" }` | נבחר |
 | `link` | URL או נתיב בכונן | — | `{ "url": "", "label": "" }` | יש `url` (ראו "כתובות URL" למטה) |
 | `testResults` | תוצאות בדיקות | `{ "maxFailed": 0 }` | `{ "passed": 0, "failed": 0, "blocked": 0, "total": 0 }` | `total` > 0 ו־`failed` ≤ `maxFailed` |

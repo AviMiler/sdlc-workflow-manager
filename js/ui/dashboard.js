@@ -207,7 +207,7 @@
         const CLU = VT.ui.componentLibrary;
         await CLU.load(ctx); // the archived copy keeps a snapshot of its components' definitions (SPEC 5.13); a library that cannot be read only means no snapshot
         const r = await VT.archive.sweep(ctx.store, candidates, { now, days, snapshotFor: (doc) => CLU.snapshotFor(ctx, doc) });
-        r.errors.forEach((e) => reportOnce('error', 'ארכוב נכשל (' + e.file + ')', e.error));
+        r.errors.forEach((e) => reportOnce('error', 'ארכוב נכשל (' + e.file + ')', FMT.errorText(e.error)));
         if (r.archived.length) toast.show('info', 'גירסאות שהועברו לארכיון: ' + r.archived.length);
         return r.archived.length > 0;
       } catch (e) {

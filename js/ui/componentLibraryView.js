@@ -28,7 +28,7 @@
   async function create(ctx, path, doc, what) {
     const r = await ctx.store.createDocument(path, doc, { actor: ctx.user });
     if (r.status === 'created') return true;
-    toast.show('error', r.status === 'forbidden' ? 'אין לך הרשאה ליצור ' + what + ' (נדרשת הרשאת "ניהול ספריית רכיבים").' : 'יצירת ' + what + ' נכשלה' + (r.error ? ': ' + r.error : '.'));
+    toast.show('error', r.status === 'forbidden' ? 'אין לך הרשאה ליצור ' + what + ' (נדרשת הרשאת "ניהול ספריית רכיבים").' : 'יצירת ' + what + ' נכשלה' + (r.error ? ': ' + root.VT.format.errorText(r.error) : '.'));
     return false;
   }
 

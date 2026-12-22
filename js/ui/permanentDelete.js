@@ -29,7 +29,7 @@
     if (r.reason === 'in-use') return root.VT.saveFlow.inUseMessage(r.denied);
     if (r.status === 'conflict') return 'הפריט שונה בינתיים על ידי משתמש אחר, ולכן לא נמחק. רעננו ונסו שוב.';
     if (r.status === 'forbidden') return 'אין לך הרשאה למחוק את הפריט.';
-    return 'המחיקה נכשלה: ' + (r.error || r.status);
+    return 'המחיקה נכשלה: ' + root.VT.format.errorText(r.error || r.status);
   }
 
   /**

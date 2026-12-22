@@ -54,7 +54,7 @@
       try { parsed = JSON.parse(text); } catch (e) { parsed = undefined; }
       if (res.ok && parsed !== undefined) return parsed;
       const err = parsed && typeof parsed === 'object' ? parsed.error : null;
-      if (!res.ok && err && typeof err.name === 'string') throw namedError(err.name, String(err.message || err.name), err.verdict || undefined);
+      if (!res.ok && err && typeof err.name === 'string') throw Object.assign(namedError(err.name, String(err.message || err.name), err.verdict || undefined), { fromServer: true });
       throw namedError(TRANSPORT, 'התקבלה תשובה לא צפויה מהשרת (קוד ' + res.status + ')');
     }
 

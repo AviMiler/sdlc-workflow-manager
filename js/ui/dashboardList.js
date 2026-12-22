@@ -9,7 +9,7 @@
   const toast = VT.ui.toast;
 
   const STAGE_TEXT = { not_started: 'לא התחיל', in_progress: 'בתהליך', blocked: 'חסום', done: 'הושלם', hidden: 'מוסתר' };
-  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר', unstaffed: 'עמדות ללא משובץ', teamDamaged: 'צוות פגום' };
+  const ALERT_TEXT = { blocked: 'חסום', rejected: 'אישור נדחה', overdue: 'באיחור', pastDue: 'תאריך יעד עבר', unstaffed: 'תפקידים לא משובצים', teamDamaged: 'צוות פגום' };
   const ALERT_TITLE = { teamDamaged: 'רשימת הצוות בקובץ פגומה. פרטים בלשונית "צוות" של הגירסה' };
   /** Health -> pill class and Hebrew label (released/cancelled are neutral). */
   const HEALTH = {
@@ -53,7 +53,7 @@
       if (kind === 'teamDamaged') return 'צוות פגום';
       if (kind === 'unstaffed') {
         const names = Array.isArray(row.unstaffedPositions) ? row.unstaffedPositions : [];
-        return list[0].count === 1 && names.length === 1 ? 'אין משובץ: ' + positionName(names[0]) : list[0].count + ' תפקידים ללא משובץ';
+        return list[0].count === 1 && names.length === 1 ? 'אין משובץ: ' + positionName(names[0]) : list[0].count === 1 ? 'תפקיד אחד לא משובץ' : list[0].count + ' תפקידים לא משובצים';
       }
       if (kind === 'pastDue') return 'תאריך יעד עבר';
       const word = { rejected: ['אישור נדחה', 'אישורים נדחו'], blocked: ['חסום', 'שדות חסומים'], overdue: ['שלב באיחור', 'שלבים באיחור'] }[kind];

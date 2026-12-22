@@ -152,6 +152,14 @@
       return safe ? h('a', { class: 'vh-link ltr', href: safe, target: '_blank', rel: 'noopener noreferrer' }, String(link).trim().replace(/^https?:\/\//i, '')) : h('span', { class: 'ltr' }, String(link).trim());
     }
 
+    /** @returns {HTMLElement} the notes; long ones are cut on screen (full in the tooltip) and printed in full */
+    function notesValue(notes) {
+      const cut = notes.length > NOTES_MAX;
+      return h('span', { class: 'vh-notes', title: notes },
+        h('span', { class: cut ? 'vh-notes-short' : null }, cut ? notes.slice(0, NOTES_MAX) + '…' : notes),
+        cut ? h('span', { class: 'vh-notes-full' }, notes) : null);
+    }
+
     /** @returns {string} the current stage ("title n/m"), with the lifecycle when the version is not running (on hold / released / cancelled) */
     function stageText(doc) {
       const cur = CMP.stageForNow(doc);
@@ -193,7 +201,7 @@
         unstaffed ? fact('צוות', h('span', { class: 'chip chip-warn vh-unstaffed' }, unstaffedText(unstaffed))) : null,
         jira ? fact('Jira', jira) : null,
         tags.length ? fact('תגיות', h('span', { class: 'tag-list' }, tags.map((t) => C.chip(t, 'neutral')))) : null,
-        notes ? fact('הערות', h('span', { class: 'vh-notes', title: notes }, notes.length > NOTES_MAX ? notes.slice(0, NOTES_MAX) + '…' : notes)) : null);
+        notes ? fact('הערות', notesValue(notes)) : null);
       if (stuck) drawSticky();
     }
     update();

@@ -53,6 +53,7 @@
     } catch (e) {
       node = h('span', { class: 'muted' }, 'אין תצוגה מקדימה לשדה זה');
     }
+    root.VT.ui.controls.nameFields(node, def.label || 'תצוגה מקדימה');
     if (!live) K.disableTree(node);
     return h('div', { class: 'b-field-preview' + (live ? ' is-live' : ''), inert: live ? null : '', 'aria-hidden': live ? null : 'true' }, node);
   }

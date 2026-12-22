@@ -296,14 +296,44 @@
   /** @param {number} n @param {string} one the whole singular phrase @param {string} many the plural noun @returns {string} "1 X" is never written */
   const countText = (n, one, many) => (n === 1 ? one : n + ' ' + many);
 
-  /** @param {string} error why a file could not be read (schema.classify words it in English; a transport error is already Hebrew) @returns {string} Hebrew */
-  function fileError(error) {
-    const text = String(error || '');
-    if (!text || /[א-ת]/.test(text)) return text;
-    return text.indexOf('JSON parse failed') === 0 ? 'תוכן הקובץ אינו JSON תקין' : 'תוכן הקובץ אינו תקין';
+  /** English error texts (the server's, the transport's, the JSON reader's) and file states, and what the user reads instead. The server keeps its English texts: the MCP client reads them too. */
+  const KNOWN_ERRORS = [
+    [/^JSON parse failed/, 'תוכן הקובץ אינו JSON תקין'],
+    [/^File is not a JSON object/, 'תוכן הקובץ אינו תקין'],
+    [/^The server did not answer|^Failed to fetch|abort/i, 'השרת לא ענה'],
+    [/^Unexpected answer from the server/, 'התקבלה תשובה לא צפויה מהשרת'],
+    [/^HTTP (\d+)/, 'התקבלה תשובה לא צפויה מהשרת (קוד $1)'],
+    [/^Write failed/, 'כתיבת הקובץ נכשלה'],
+    [/^Verification failed: another write/, 'שמירה אחרת דרסה את השינוי בזמן הכתיבה'],
+    [/^Verification failed/, 'הקובץ שנכתב אינו תואם למה שנשמר'],
+    [/^(Permission denied|Not allowed)/, 'אין לך הרשאה לבצע את הפעולה'],
+    [/^Refused:/, 'השרת דחה את הפעולה'],
+    [/^missing$/, 'הקובץ לא נמצא'],
+    [/^unreadable$/, 'לא ניתן לקרוא את הקובץ']
+  ];
+
+  /** @param {string} text @returns {string|null} Hebrew for a known English error; the text itself when it is empty or already Hebrew; else null */
+  function knownError(text) {
+    const hit = KNOWN_ERRORS.find((k) => k[0].test(text));
+    if (hit) { const m = hit[0].exec(text); return hit[1].replace('$1', m[1] || ''); }
+    return !text || /[א-ת]/.test(text) ? text : null;
   }
 
-  const api = { countText, fileError, formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, versionDueText, agoText };
+  /** @param {string} [error] the error of an operation (save, create, delete, a thrown message) @returns {string} Hebrew; '' for none */
+  function errorText(error) {
+    const text = String(error || '');
+    const known = knownError(text);
+    return known === null ? 'אירעה שגיאה טכנית' : known;
+  }
+
+  /** @param {string} [error] why a file could not be read or is not usable @returns {string} Hebrew; '' for none */
+  function fileError(error) {
+    const text = String(error || '');
+    const known = knownError(text);
+    return known === null ? 'תוכן הקובץ אינו תקין' : known;
+  }
+
+  const api = { countText, knownError, errorText, fileError, formatDate, formatDateTime, relativeTime, describeContent, contentContext, pathLabel, toneIndex, dayDiff, shortDate, dueText, versionDueText, agoText };
   const VT = (root.VT = root.VT || {});
   VT.format = api;
   if (isNode) module.exports = api;

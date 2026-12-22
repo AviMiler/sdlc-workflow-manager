@@ -346,3 +346,10 @@ test('Ctrl+S saves exactly once with the drawer closed and with it open (one vis
     assert.strictEqual(app.mem.writeCount - before, 1, 'one write');
   }
 });
+
+test('long header notes are cut on screen and also rendered whole for print', async () => {
+  const long = 'מילה '.repeat(60).trim();
+  const app = await openVersion((doc) => { doc.meta.notes.value = long; });
+  assert.strictEqual(textOf(ofClass(app.$('view'), 'vh-notes-short')[0]), long.slice(0, 90) + '…');
+  assert.strictEqual(textOf(ofClass(app.$('view'), 'vh-notes-full')[0]), long);
+});

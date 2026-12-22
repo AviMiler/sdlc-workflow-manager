@@ -156,7 +156,9 @@ test('a technical save error is shown in Hebrew, the server\'s own message is ke
   assert.match(failed('The server did not answer (save): fetch failed'), /השמירה נכשלה: השרת לא ענה\n/);
   assert.match(failed('Unexpected answer from the server (save): HTTP 500'), /תשובה לא צפויה מהשרת/);
   assert.match(SF.messageFor({ status: 'corrupt', error: 'JSON parse failed: Unexpected token' }), /תוכן הקובץ אינו JSON תקין/);
-  assert.match(failed('Verification failed: another write replaced x'), /Verification failed/);
+  assert.match(failed('Verification failed: another write replaced x'), /שמירה אחרת דרסה/);
+  assert.match(failed('Write failed: disk full'), /כתיבת הקובץ נכשלה\n/);
+  assert.match(failed('Something nobody listed'), /אירעה שגיאה טכנית/);
   const notes = [];
   const store = { save: async () => ({ status: 'saved', doc: {}, applied: [], dropped: ['meta.name'] }) };
   await SF.runSave({ store, path: VPATH, session: { dirty: {}, accept() {} }, actor: DANA, dialogs: {}, notify: (kind, message) => notes.push(message) });
@@ -237,4 +239,20 @@ test('the version header says how many positions are unstaffed (SPEC 5.2ב)', as
   assert.match(textOf(H.ofClass(app.$('view'), 'vh')[0]), /3 תפקידים לא משובצים/);
   const one = await onVersion((doc) => { ['dev', 'qa'].forEach((p) => { doc.team[p + ':' + DANA.id] = { rev: 1, by: DANA, at: T2, note: '', history: [], hidden: false }; }); });
   assert.match(textOf(H.ofClass(one.$('view'), 'vh')[0]), /תפקיד אחד לא משובץ/);
+});
+
+test('server errors reach the screen in Hebrew; the page keeps its own exception texts; builder previews have names', async () => {
+  const app = await bootSignedIn();
+  const T = app.VT.ui.toast;
+  const fromServer = (message) => Object.assign(new Error(message), { fromServer: true });
+  assert.strictEqual(T.messageOf(fromServer('Permission denied: a.json (needs x)')), 'אין לך הרשאה לבצע את הפעולה');
+  assert.strictEqual(T.messageOf(fromServer("'path' is required")), 'אירעה שגיאה טכנית');
+  assert.strictEqual(T.messageOf(new Error('Write failed: x')), 'כתיבת הקובץ נכשלה');
+  assert.strictEqual(T.messageOf(new Error('boom')), 'boom');
+  assert.strictEqual(app.VT.format.fileError('missing'), 'הקובץ לא נמצא');
+  const def = { type: 'text', label: 'שדה בדיקה', config: {} };
+  const preview = app.VT.ui.builderPreview.fieldPreview(def, app.VT.ui.app.ctx);
+  const fields = findAll(preview, (n) => n.tag === 'input');
+  assert.ok(fields.length > 0);
+  fields.forEach((n) => assert.strictEqual(n.attrs['aria-label'], 'שדה בדיקה'));
 });

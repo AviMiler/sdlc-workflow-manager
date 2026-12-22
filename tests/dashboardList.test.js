@@ -80,14 +80,14 @@ test('list row: up to four team avatars with initials and a "+N" for the rest; t
   assert.ok(first(rowOf(app, '2.0.0'), 'vrow-team').attrs.title.indexOf('usr_f0000001') !== -1);
 });
 
-test('list row note: no team = "N תפקידים ללא משובץ"; a damaged team wins over it; the other alert kinds count as "ועוד N"; the badges stay for assistive technology', async () => {
+test('list row note: no team = "N תפקידים לא משובצים"; a damaged team wins over it; the other alert kinds count as "ועוד N"; the badges stay for assistive technology', async () => {
   const app = await boot();
   addVersion(app, { number: '1.0.0', members: null });
   addVersion(app, { number: '2.0.0', members: null, edit: (d) => { d.team = 'x'; } });
   addVersion(app, { number: '3.0.0', members: null, meta: { plannedRelease: '2026-12-01' } });
   await open(app, 'שחרורים');
   const note = (n) => textOf(first(rowOf(app, n), 'vrow-note'));
-  assert.match(note('1.0.0'), /^\d+ תפקידים ללא משובץ/);
+  assert.match(note('1.0.0'), /^\d+ תפקידים לא משובצים/);
   assert.match(note('2.0.0'), /^צוות פגום/);
   assert.match(note('3.0.0'), /ועוד \d/, 'unstaffed first, the late date and fields are "and more"');
   assert.ok(first(rowOf(app, '3.0.0'), 'vrow-note').attrs.title.indexOf('תאריך יעד עבר') !== -1, 'the tooltip has the full list');
@@ -226,4 +226,20 @@ test('empty folder (setup complete, no versions): the heading and an empty state
   assert.strictEqual(first(app.$('view'), 'dash-timeline').hidden, true);
   assert.match(viewText(app), /אין גירסאות פעילות/);
   assert.ok(byText(app.$('view'), 'button', 'ייצוא'));
+});
+
+test('F4.10: cut names keep their full text in a tooltip; a long pill is capped by its room up to the system names; one unstaffed position is worded in the singular', async () => {
+  const app = await boot();
+  const longNumber = '1.0.0-' + 'x'.repeat(80);
+  addVersion(app, { number: longNumber, meta: { name: 'n'.repeat(90), plannedRelease: '2026-12-20' } });
+  await open(app, 'שחרורים');
+  const row = rows(app)[0];
+  assert.strictEqual(first(row, 'vrow-name').children[0].attrs.title, 'n'.repeat(90) + ' · ' + longNumber);
+  const stage = first(row, 'vrow-stage-title');
+  assert.strictEqual(stage.attrs.title, textOf(stage));
+  const pill = first(app.$('view'), 'tl-pill');
+  assert.match(pill.attrs.style, /--pct:\d+\.\d\d;/);
+  assert.ok(pill.attrs.title.indexOf(longNumber) !== -1);
+  const note = app.VT.ui.dashboardList.noteOf({ alertList: [{ kind: 'unstaffed', count: 1 }], unstaffedPositions: [] }, String);
+  assert.strictEqual(note.text, 'תפקיד אחד לא משובץ');
 });

@@ -28,7 +28,7 @@
   /** Reads users.json fresh so duplicate checks and picks see everyone who registered meanwhile. @returns {Promise<Object>} the users document */
   async function freshUsers(ctx) {
     const r = await ctx.store.readJson(USERS_PATH);
-    if (r.state !== 'ok' && r.state !== 'newer') throw new Error('קובץ המשתמשים אינו קריא (' + r.state + '): ' + (r.error || USERS_PATH));
+    if (r.state !== 'ok' && r.state !== 'newer') throw new Error('קובץ המשתמשים אינו קריא (' + r.state + '): ' + (root.VT.format.fileError(r.error) || USERS_PATH));
     ctx.setUsersDoc(r.doc);
     return r.doc;
   }

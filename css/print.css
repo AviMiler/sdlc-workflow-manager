@@ -40,6 +40,9 @@
   table.data th, table.data td { position: static !important; box-sizing: border-box; width: auto !important; min-width: 0 !important; height: auto !important; padding: 1mm 1.5mm !important; white-space: normal !important; overflow-wrap: anywhere; vertical-align: top; }
   table.data th { padding-inline: 3mm !important; } /* a header a bit wider than its word keeps short values (a status) in one piece */
   .crumb-current { white-space: normal; overflow: visible; }
+  /* long header notes are cut on screen only */
+  .vh-notes-short { display: none; }
+  .vh-notes-full { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   .field-row { display: block; break-inside: avoid; page-break-inside: avoid; padding: 2mm 0; border-width: 0 0 1px; }
   .field-row.bg-changed { margin: 0; padding-inline: 0; }

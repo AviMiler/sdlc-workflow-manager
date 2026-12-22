@@ -230,7 +230,7 @@
         const why = b.refusal((session) => applyExisting(b, sel, d, session));
         if (why) { showErrors([why]); b.state.pending = true; return; }
         applyExisting(b, sel, d);
-      } catch (e) { showErrors([e.message || String(e)]); b.state.pending = true; return; }
+      } catch (e) { showErrors([root.VT.ui.toast.messageOf(e)]); b.state.pending = true; return; }
       applied = now;
       b.applied();
     }

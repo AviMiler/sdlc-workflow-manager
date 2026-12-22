@@ -73,7 +73,7 @@
       if (bad.length) { toast.show('error', bad.map((x) => labelOf(x.t) + ': ' + x.why).join('\n')); return; }
       if (admin.state === 'missing') {
         const c = await ctx.store.createDocument(M.ADMIN_PATH, M.emptyAdminDoc(), { actor: ctx.user });
-        if (c.status !== 'created' && c.status !== 'exists') { toast.show('error', 'יצירת קובץ הגדרות הכלים נכשלה: ' + (c.error || c.status)); return; }
+        if (c.status !== 'created' && c.status !== 'exists') { toast.show('error', 'יצירת קובץ הגדרות הכלים נכשלה: ' + root.VT.format.errorText(c.error || c.status)); return; }
         await loadAdmin();
       }
       const dirty = {};
@@ -90,7 +90,7 @@
       } else if (r.status === 'forbidden') {
         toast.show('error', 'אין הרשאה לשנות את הגדרות הכלים (נדרש "ניהול כלי AI (MCP)").');
       } else {
-        toast.show('error', 'שמירת הגדרות הכלים נכשלה: ' + (r.error || r.status));
+        toast.show('error', 'שמירת הגדרות הכלים נכשלה: ' + root.VT.format.errorText(r.error || r.status));
       }
       draw();
     }

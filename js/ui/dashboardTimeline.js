@@ -19,7 +19,7 @@
     const hp = HEALTH()[p.health] || HEALTH().ok;
     const folded = p.folded || [];
     return h('button', {
-      type: 'button', class: 'tl-pill ' + hp.cls, style: pctStyle(p.pct) + ';--row:' + p.rowIndex, dataset: { file: p.file },
+      type: 'button', class: 'tl-pill ' + hp.cls, style: pctStyle(p.pct) + ';--pct:' + p.pct.toFixed(2) + ';--row:' + p.rowIndex, dataset: { file: p.file },
       'aria-label': p.versionNumber + ' ' + (p.name || '') + ' · ' + hp.label + ' · ' + FMT.shortDate(p.date),
       title: [dateLabel(p)].concat(folded.map(dateLabel)).join('\n'), onClick: openIn(ctx, p.file)
     }, h('span', { class: 'tl-pill-num' }, p.versionNumber), folded.length ? h('span', { class: 'tl-pill-more' }, '+' + folded.length) : null);

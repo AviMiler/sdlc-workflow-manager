@@ -68,7 +68,7 @@
       h('p', null, h('strong', null, 'השרת לא זמין')),
       h('p', null, 'הדף נפתח מהאתר המקומי, אבל שרת הנתונים לא ענה. ודאו ששרת הנתונים פועל (סקריפט ההפעלה server/start-local.ps1) ונסו שוב.'),
       h('div', { class: 'ltr' }, info.api || CONFIG_PATH),
-      info.error ? h('div', { class: 'muted' }, info.error) : null),
+      info.error ? h('div', { class: 'muted' }, root.VT.format.errorText(info.error)) : null),
     h('button', { type: 'button', class: 'btn btn-primary', onClick: onRetry }, 'נסו שוב'));
   }
 

@@ -42,7 +42,7 @@
       if (res.status === 'saved') toast.show('success', { approved: 'הבקשה אושרה. הסוכן יבצע אותה כשיקרא שוב לאותו כלי עם אותם פרמטרים.', rejected: 'הבקשה נדחתה', cancelled: 'הבקשה בוטלה' }[status]);
       else if (res.status === 'conflicts' || res.status === 'edit') toast.show('error', 'הבקשה השתנתה בינתיים (אולי כבר בוצעה). הרשימה נטענה מחדש.');
       else if (res.status === 'forbidden') toast.show('error', 'הפעולה נדחתה בשרת: רק המשתמש שהפעיל את הסוכן מחליט, ורק במסך הזה.');
-      else toast.show('error', 'השמירה נכשלה: ' + (res.error || res.status));
+      else toast.show('error', 'השמירה נכשלה: ' + root.VT.format.errorText(res.error || res.status));
       await load();
     }
 

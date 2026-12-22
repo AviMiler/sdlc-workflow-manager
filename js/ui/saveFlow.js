@@ -54,23 +54,9 @@
     return 'אין לך הרשאה לבצע את הפעולה. נדרשת אחת מההרשאות: ' + labels.join(', ') + '.' + KEPT;
   }
 
-  /** Technical error texts (the transport's and the JSON reader's, English) and what the user reads instead. */
-  const TECHNICAL = [
-    [/^JSON parse failed/, 'תוכן הקובץ אינו JSON תקין'],
-    [/^The server did not answer/, 'השרת לא ענה'],
-    [/^Unexpected answer from the server/, 'התקבלה תשובה לא צפויה מהשרת']
-  ];
-
-  /** @param {string} [error] @returns {string} Hebrew for a technical error; a message the server wrote itself is kept as it is */
-  function errorText(error) {
-    const err = String(error || '');
-    const hit = TECHNICAL.find((t) => t[0].test(err));
-    return hit ? hit[1] : err;
-  }
-
   /** @param {{status:string, error?:string, reason?:string, denied?:Object[]}} result failed/corrupt/readonly/missing/forbidden @returns {string} Hebrew message; always says the edits stay in the form */
   function messageFor(result) {
-    const err = errorText(result.error);
+    const err = F.errorText(result.error);
     switch (result.status) {
       case 'forbidden': return forbiddenMessage(result);
       case 'corrupt': return 'הקובץ פגום ולא נדרס: ' + err + '\nהשינויים נשארו בטופס, אך לא ניתן לשמור אותם עד שהקובץ יתוקן.';
