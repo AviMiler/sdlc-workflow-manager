@@ -55,7 +55,7 @@
 .tl-pill.h-risk { border-color: var(--h-risk-dot); }
 .tl-pill.h-late { border-color: var(--h-late-dot); }
 .tl-pill:hover { border-color: var(--c-text-2); }
-.tl-pill-num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.tl-pill-num { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
 .tl-undated { height: auto; min-height: 40px; }
 .tl-flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-10); }
 .tl-pill-flow { position: static; translate: none; }

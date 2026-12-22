@@ -1057,6 +1057,10 @@ tr.is-hidden { opacity: .55; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* Names typed by users may be very long and without spaces (F4.10): they break inside the word instead of widening the page. "anywhere" (not "break-word") so flex and grid items may also shrink. */
+.view-title, .vh, .stage-head > div, .stage-title, .stage-warn, .field-note, .field-waiting, .field-label, .field-name, .pipe-text b, .vgroup-head, .vrow-sub, .task-group-head h3, .task-stage, .archive-name, .modal h2, .modal h3, .modal-body, .toast { min-width: 0; overflow-wrap: anywhere; }
+table.data.archive-list td.archive-name, table.data.archive-list td:first-child { overflow-wrap: anywhere; }
+
 /* Print-only blocks (e.g. the dynamic list print table): hidden on screen, shown by css/print.css. */
 .print-only { display: none; }
 /* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */

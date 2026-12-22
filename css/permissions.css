@@ -152,3 +152,7 @@ table.data.mcp-tools td.mcp-tool-name { white-space: normal; }
 .mcp-explanation p { margin: var(--sp-1) 0 var(--sp-3); white-space: pre-wrap; }
 .mcp-actions { margin-top: var(--sp-3); }
 .mcp-history { margin-top: var(--sp-6); }
+/* the approvals log (F4.1): seven columns fit the sheet at every width, so its cells wrap instead of keeping the dashboard grids' single line */
+table.data.mcp-log th, table.data.mcp-log td { padding: var(--sp-2) var(--sp-1-5); white-space: normal; overflow-wrap: break-word; vertical-align: top; }
+table.data.mcp-log td:nth-child(2), table.data.mcp-log td:nth-child(3), table.data.mcp-log td:nth-child(6), table.data.mcp-log td:nth-child(7) { overflow-wrap: anywhere; }
+.mcp-log .mcp-args { overflow-wrap: anywhere; }

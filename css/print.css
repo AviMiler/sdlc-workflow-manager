@@ -27,6 +27,20 @@
   .stage-fields { margin: 2mm 0 0; }
   .stage.is-locked .stage-field .field-label { opacity: 1; }
 
+  /* a chosen status / multi-select option is a button: it is the field's value, so it prints (the other options stay hidden) */
+  .fseg-btn.is-on, .chip-toggle.is-on { display: inline-block !important; opacity: 1; }
+  /* a text box cannot grow or break across pages: js/ui/fieldWidgets.js copies its full text into .print-mirror before printing */
+  textarea:has(+ .print-mirror), input:has(+ .print-mirror) { display: none !important; }
+  .print-mirror { display: block; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--print-border); }
+
+  /* wide tables fit the page: cells wrap, nothing scrolls or sticks, no column is cut off (screen rules in grid.css / fields.css keep them on one line) */
+  .table-wrap { overflow: visible !important; }
+  table.data { width: 100%; table-layout: auto !important; font-size: 9pt; }
+  table.data th { overflow-wrap: break-word !important; }
+  table.data th, table.data td { position: static !important; box-sizing: border-box; width: auto !important; min-width: 0 !important; height: auto !important; padding: 1mm 1.5mm !important; white-space: normal !important; overflow-wrap: anywhere; vertical-align: top; }
+  table.data th { padding-inline: 3mm !important; } /* a header a bit wider than its word keeps short values (a status) in one piece */
+  .crumb-current { white-space: normal; overflow: visible; }
+
   .field-row { display: block; break-inside: avoid; page-break-inside: avoid; padding: 2mm 0; border-width: 0 0 1px; }
   .field-row.bg-changed { margin: 0; padding-inline: 0; }
   .field-sub, .field-help { color: var(--print-muted); }

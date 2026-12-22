@@ -307,17 +307,17 @@ body:has(#topbar:empty) .sheet-host { margin: 0; min-height: 0; height: 100vh; h
 /* ---------- narrow screens: the rail becomes a sticky horizontal strip (brand, search, tabs, user avatar); labels, counts, icons and the systems list drop away ---------- */
 @media (max-width: 900px) {
   body { padding-inline-start: 0; display: flex; flex-direction: column; }
-  .rail { flex: none; position: sticky; inset-block: 0 auto; inset-inline: 0 auto; z-index: 60; width: auto; flex-direction: row; align-items: center; gap: var(--sp-1); padding: var(--sp-2-5) var(--sp-2); overflow-x: auto; overflow-y: hidden; background: var(--c-bg); }
+  .rail { flex: none; position: sticky; inset-block: 0 auto; inset-inline: 0 auto; z-index: 60; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-1); padding: var(--sp-2-5) var(--sp-2); background: var(--c-bg); } /* no sideways scroll (F4.1): what does not fit moves to a second line */
   .rail-brand { flex: none; padding: 0 var(--sp-1-5) 0 var(--sp-2-5); }
   .app-name, .rail > .badge { display: none; }
   .rail-find { flex: none; width: 40px; margin: 0; justify-content: center; }
   .rail-find-label, .rail-find .kbd { display: none; }
-  .rail-nav { flex: 0 0 auto; flex-direction: row; overflow: visible; }
-  .tabs { flex-direction: row; }
+  .rail-nav { flex: 1 1 0; flex-direction: row; flex-wrap: wrap; min-width: 0; overflow: visible; }
+  .tabs { flex-direction: row; flex-wrap: wrap; }
   .tabs-admin { margin-inline-start: var(--sp-1-5); padding-inline-start: var(--sp-1-5); border-inline-start: 1px solid var(--c-border-strong); } /* the strip has no room for the group heading: a divider instead */
   .tab { flex: none; width: auto; padding: 0 var(--sp-3); }
   .tab .icon, .tab::after, .rail-group, .rail-systems { display: none; }
-  .rail-me { flex: none; position: sticky; inset-inline-end: 0; z-index: 1; margin-inline-start: auto; padding: 0 0 0 var(--sp-1); background: var(--c-bg); } /* QA 21: the user button (avatar only) stays on the strip's inline-end edge instead of scrolling out of sight */
+  .rail-me { flex: none; margin-inline-start: auto; padding: 0 0 0 var(--sp-1); } /* QA 21: the user button (avatar only) stays on the strip's inline-end edge */
   .user-btn { flex: none; }
   .user-btn { width: auto; min-height: 0; padding: var(--sp-1); }
   .user-btn-text { display: none; }

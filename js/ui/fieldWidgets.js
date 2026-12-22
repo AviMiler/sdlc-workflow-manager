@@ -1,4 +1,4 @@
-// Small shared widgets of the value editors: segmented control (radio buttons), toggle chip, and a thin progress bar; each keeps its own state so editors never redraw.
+// Small shared widgets of the value editors: segmented control (radio buttons), toggle chip, and a thin progress bar; each keeps its own state so editors never redraw. Also the print hook that copies the full text of the screen's text boxes for paper.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -61,7 +61,28 @@
     return { el, update };
   }
 
+  // ---------- print: the full text of every text box (a box is one line or a fixed height on paper) ----------
+  const PRINT_BOXES = '#view textarea, #view input[type="text"]:not([role="combobox"])';
+
+  /** Removes the copies made by addPrintMirrors. */
+  function removePrintMirrors() {
+    root.document.querySelectorAll('.print-mirror').forEach((m) => m.remove());
+  }
+
+  /** After every non-empty text box of the screen, a plain block with its current (also unsaved) text; css/print.css shows it instead of the box. */
+  function addPrintMirrors() {
+    removePrintMirrors();
+    root.document.querySelectorAll(PRINT_BOXES).forEach((box) => {
+      if (box.value) box.after(h('div', { class: 'print-mirror print-only' }, box.value));
+    });
+  }
+
+  if (root.addEventListener) {
+    root.addEventListener('beforeprint', addPrintMirrors);
+    root.addEventListener('afterprint', removePrintMirrors);
+  }
+
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldWidgets = { segmented, chipToggle, miniProgress, percentOf };
+  VT.ui.fieldWidgets = { segmented, chipToggle, miniProgress, percentOf, addPrintMirrors, removePrintMirrors };
 })(window);
