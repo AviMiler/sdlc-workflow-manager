@@ -120,7 +120,7 @@
       const notes = ['בדקנו משתמשים, תבניות וגירסאות פעילות, ולא נמצא שימוש בתפקיד.'];
       if (docs.unreadable) notes.push('שימו לב: ' + docs.unreadable + ' קבצים לא נקראו ולא נבדקו.');
       const ok = await modal.confirm('מחיקת תפקיד', 'למחוק את התפקיד "' + r.name + '" (' + r.id + ')?\n' + notes.join(' ') +
-        '\nהמחיקה היא סופית. גירסאות בארכיון ותבניות מוסתרות לא נבדקו ועדיין עשויות להפנות לתפקיד, ולכן הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true });
+        '\nהמחיקה היא סופית. גירסאות בארכיון, ושלבים ושדות מוסתרים, לא נבדקו ועדיין עשויים להפנות לתפקיד, ולכן הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true });
       if (ok) applyResult('roles', SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
     }
 
