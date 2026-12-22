@@ -72,7 +72,7 @@
       { id: 'roles', title: 'הגדרת תפקידים', done: roles.length > 0, optional: false, action: 'settings', actionLabel: 'להגדרות: תפקידים',
         detail: roles.length ? countText(roles.length, 'תפקיד אחד', 'תפקידים') : '',
         text: 'תפקידים הם מי שממלא את השדות בתהליך: למשל ראש צוות, בודק QA, DBA. כל שדה בתבנית משויך לתפקידים שמבצעים אותו.',
-        tips: ['במסך ההגדרות, בכרטיס "תפקידים": מזהה קצר באנגלית (למשל qa) ושם בעברית.', 'שמרו (Ctrl+S).'] },
+        tips: ['במסך ההגדרות, בכרטיס "תפקידים": הקלידו שם ולחצו "הוספה".', 'שמרו (Ctrl+S).'] },
       { id: 'people', title: 'שיוך אנשים לתפקידים', done: holders > 0, optional: false, action: 'editRoles', actionLabel: 'התפקידים שלי',
         detail: holders ? countText(holders, 'משתמש אחד עם תפקיד', 'משתמשים עם תפקיד') : '',
         text: 'בצוות של גירסה אפשר לשבץ רק מי שמחזיק בתפקיד. כל אחד בוחר את התפקידים שלו, או שמנהל ההרשאות מגדיר אותם.',
@@ -87,7 +87,7 @@
         tips: ['מסך "הרשאות" ← "הפעל ניהול הרשאות".', 'מי שמפעיל הופך למנהל הכלי.'] },
       { id: 'version', title: 'יצירת הגירסה הראשונה', done: !!f.hasVersion, optional: false, action: 'versionNew', actionLabel: 'גירסה חדשה',
         text: 'בחרו מערכת ותבנית, מספר גירסה ותאריך יעד, ושבצו אנשים לכל תפקיד בצוות.',
-        tips: ['אחרי היצירה הגירסה מופיעה בדשבורד, וכל אחד רואה את המשימות שלו ב"המשימות שלי".'] }
+        tips: ['אחרי היצירה הגירסה מופיעה במסך "שחרורים", וכל אחד רואה את המשימות שלו ב"המשימות שלי".'] }
     ];
     const required = steps.filter((s) => !s.optional);
     const done = required.filter((s) => s.done).length;

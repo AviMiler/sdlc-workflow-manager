@@ -224,7 +224,7 @@
   }
 
   const api = {
-    MAX_POSITIONS, DISPLAY_ONLY, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, activeIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount, fieldCount,
+    MAX_POSITIONS, DISPLAY_ONLY, isPositionId, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, activeIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount, fieldCount,
     itemsWithoutPerformers, specAllows, slotAllows, canPerform, approvalModeOf, isSlotted, slotKeys, canActForSlot, isApproved, isRejected
   };
   const VT = (root.VT = root.VT || {});

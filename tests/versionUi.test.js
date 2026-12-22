@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass } = H;
+const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass, chooseTemplate } = H;
 const { makeVersionDoc, YOSI, T0 } = require('./helpers/fixtures.js');
 const SESSION = require('../js/core/session.js');
 const { otherClient } = require('./helpers/otherClient.js');
@@ -82,6 +82,7 @@ test('version creation: validates, checks duplicates, writes the file from the t
 
   typeInto(inputs(rowByLabel(view, 'שם הגירסה'))[0], 'גבייה 5');
   typeInto(inputs(rowByLabel(view, 'מספר גירסה'))[0], '5.0.0');
+  chooseTemplate(view);
   click(byText(view, 'button', 'צור גירסה'));
   await flush();
   const files = Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/'));
@@ -98,6 +99,7 @@ test('version creation: validates, checks duplicates, writes the file from the t
   await flush();
   typeInto(inputs(rowByLabel(app.$('view'), 'שם הגירסה'))[0], 'שוב');
   typeInto(inputs(rowByLabel(app.$('view'), 'מספר גירסה'))[0], '5.0.0');
+  chooseTemplate(app.$('view'));
   click(byText(app.$('view'), 'button', 'צור גירסה'));
   await flush();
   assert.match(viewText(app), /כבר קיימת/);
@@ -119,7 +121,7 @@ test('version form: editing marks the row dirty, shows computed state, save writ
   assert.doesNotMatch(viewText(app), /שדות הושלמו/, 'QA 47: header shows the ring only');
   assert.strictEqual(ofClass(app.$('view'), 'vh-progress')[0].attrs['aria-label'], '0/5 שדות הושלמו');
   const row = () => rowOf(app, 'Branch');
-  assert.match(textOf(row()), /טרם עודכן/);
+  assert.strictEqual(ofClass(row(), 'field-meta')[0].hidden, true, 'never updated: no footer strip');
   typeInto(textIn(row()), 'release/4.2');
   assert.match(row().className, /dirty/);
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), true);
@@ -199,12 +201,11 @@ test('release gate: enforce blocks the move to released and lists the missing fi
 test('"not relevant" needs allowNA, takes a reason and completes the field', async () => {
   const app = await boot2b();
   await openVersion(app, (d) => { d.stages[0].items[1].def.allowNA = true; });
-  assert.strictEqual(findAll(rowOf(app, 'Code Review'), (n) => n.tag === 'label' && textOf(n).indexOf('לא רלוונטי') !== -1).length, 0);
+  assert.strictEqual(findAll(rowOf(app, 'Code Review'), (n) => n.attrs.role === 'menuitem' && textOf(n).indexOf('לא רלוונטי') !== -1).length, 0);
   const row = () => rowOf(app, 'Branch');
-  const na = findAll(row(), (n) => n.tag === 'label' && textOf(n).indexOf('לא רלוונטי') !== -1)[0];
-  setChecked(inputs(na)[0], true);
+  click(findAll(row(), (n) => n.attrs.role === 'menuitem' && textOf(n).indexOf('לא רלוונטי') !== -1)[0]);
   const reason = inputs(row()).filter((n) => n.attrs.type === 'text')[1];
-  assert.strictEqual(reason.hidden, false);
+  assert.strictEqual(ofClass(row(), 'na-row')[0].hidden, false);
   typeInto(reason, 'לא בשימוש');
   await saveForm(app);
   assert.deepStrictEqual(app.mem.peek('versions/' + VFILE).stages[0].items[1].value.na, { reason: 'לא בשימוש' });
@@ -279,7 +280,7 @@ test('auto-refresh: untouched fields update from disk, an edited field keeps my 
   await tick.fn();
   await flush();
   assert.strictEqual(inputs(rowOf(app, 'Code Review'))[0].checked, true);
-  assert.match(rowOf(app, 'Code Review').className, /^field-row$/);
+  assert.match(rowOf(app, 'Code Review').className, /^field-row is-compact$/, 'completed by someone else: nothing of mine to show');
   assert.match(rowOf(app, 'Branch').className, /bg-changed/);
   assert.strictEqual(textIn(rowOf(app, 'Branch')).value, 'my-branch');
   assert.match(textOf(rowOf(app, 'Code Review')), /עודכן על ידי משה אחר/);

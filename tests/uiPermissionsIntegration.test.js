@@ -18,6 +18,7 @@ async function createVersion(app, name, number) {
   const view = app.$('view');
   typeInto(inputs(rowByLabel(view, 'שם הגירסה'))[0], name);
   typeInto(inputs(rowByLabel(view, 'מספר גירסה'))[0], number);
+  H.chooseTemplate(view);
   click(byText(view, 'button', 'צור גירסה'));
   await flush();
 }
@@ -99,15 +100,14 @@ test('the settings screen edits the positions list of a schema-2 file (positions
   click(tab(app, 'הגדרות'));
   await flush();
   const card = findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => h.tag === 'h3' && textOf(h).trim() === 'תפקידים').length > 0)[0];
-  const [idInput, nameInput] = inputs(card).filter((n) => n.attrs.placeholder);
-  typeInto(idInput, 'architect');
-  typeInto(nameInput, 'ארכיטקט');
+  const [nameInput] = inputs(card).filter((n) => n.attrs.placeholder);
+  typeInto(nameInput, 'Architect');
   click(byText(card, 'button', '+ הוספה'));
   await flush();
   click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const disk = app.mem.peek('config/settings.json');
-  assert.ok(disk.positions.list.some((r) => r.id === 'architect'));
+  assert.ok(disk.positions.list.some((r) => r.name === 'Architect' && /^pos_[a-z0-9]{8}$/.test(r.id)));
   assert.strictEqual(JSON.stringify(disk.roles.list), frozen);
   assert.deepStrictEqual(app.errorToasts(), []);
 });

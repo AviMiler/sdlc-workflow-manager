@@ -71,10 +71,12 @@ test('mcp settings: the page model accepts every state the tools left (rename, d
   assert.strictEqual(SET.renameProduct(doc, view.systems[0].id, 'חדש').ok, true);
   assert.strictEqual(SET.addProduct(doc, 'חיוב').error, 'duplicate');
   assert.strictEqual(SET.addTag(doc, 'q1 2027').error, 'duplicate');
-  assert.strictEqual(SET.addRole(doc, 'team_lead', 'x').error, 'duplicate');
-  assert.strictEqual(SET.addRole(doc, 'release_mgr', 'מנהל שחרור').ok, true, 'a deleted position id is free for the page (the tools warn against reusing it)');
+  const hidden = view.positions.find((p) => p.name === 'מוביל צוות');
+  assert.match(hidden.id, /^pos_[a-z0-9]{8}$/);
+  assert.strictEqual(SET.addRole(doc, 'pos_new00000', hidden.name).error, 'duplicate');
+  assert.strictEqual(SET.addRole(doc, 'pos_new00000', 'מנהל שחרור').ok, true, 'the name of a deleted position is free');
   assert.strictEqual(SET.deleteRole(doc, 'qa', { users: 1, templates: 0, versions: 0 }).error, 'in_use');
-  assert.strictEqual(SET.deleteRole(doc, 'team_lead').ok, true);
+  assert.strictEqual(SET.deleteRole(doc, hidden.id).ok, true);
 });
 
 test('mcp settings: the settings screen shows what the tools wrote', async () => {

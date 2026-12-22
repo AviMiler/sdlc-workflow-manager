@@ -42,7 +42,7 @@ async function open(filled, readOnly) {
   return app;
 }
 const rowOf = (app, label) => findAll(app.$('view'), (n) => /(^| )field-row( |$)/.test(n.className) && textOf(n).indexOf(label) !== -1)[0];
-const controls = (el) => findAll(el, (n) => ['input', 'select', 'textarea', 'fieldset'].indexOf(n.tag) !== -1 || (n.tag === 'button' && n.className !== 'history-link'));
+const controls = (el) => findAll(el, (n) => ['input', 'select', 'textarea', 'fieldset'].indexOf(n.tag) !== -1 || (n.tag === 'button' && ['field-compact', 'menu-item', 'btn btn-ghost btn-icon menu-trigger'].indexOf(n.className) === -1)); // opening the row and its "⋯" menu are not editors
 const LABELS = ['שדה טקסט', 'שדה תאריך', 'שדה בחירה', 'שדה משימה', 'שדה צקליסט', 'שדה רשימה', 'שדה אישור', 'שדה החלטה'];
 
 test('a non-editor sees every representative type as text: no input, select, button or fieldset (the due date and the responsible people included)', async () => {

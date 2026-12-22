@@ -1,4 +1,4 @@
-// One field row of the version form (checklist style: status icon, label with "חובה" and positions · type, then the editor): label, type editor (or, for a user who may not edit, the value as read-only data), "not relevant" with reason, due date and the responsible people (derived from the team), "updated by X, Y ago", performers and the "waiting for staffing" line, history popup, dirty / locked state.
+// One field row of the version form (checklist style): a completed field is one compact line (label + value as text, a safe link field as a link) until opened; otherwise label with "חובה", positions · type and the responsible people, the type editor (read-only data for a user who may not edit), the "not relevant" reason, the "updated by" footer, notices, dirty / locked state, and a "⋯" menu (history, "not relevant").
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -50,6 +50,19 @@
     return modal.open({ title: 'היסטוריה: ' + (item.def.label || ''), body: sections.length ? sections : h('p', { class: 'muted' }, 'אין היסטוריה'), buttons: [{ label: 'סגירה', value: true }], width: '700px' });
   }
 
+  /** A target link (My Tasks) keeps the field highlighted this long. */
+  const HIGHLIGHT_MS = 2500;
+
+  /** @param {Object} item @returns {boolean} the field shows a warning about what was entered (it must stay open even when it counts as completed) */
+  function hasValueWarning(item) {
+    if (F.valueProblem(item)) return true;
+    if (item.def.type !== 'testResults') return false;
+    const d = (item.value && item.value.data) || {};
+    const n = (k) => (typeof d[k] === 'number' && d[k] > 0 ? d[k] : 0);
+    const max = item.def.config && typeof item.def.config.maxFailed === 'number' ? item.def.config.maxFailed : 0;
+    return (n('total') > 0 && n('total') < n('passed') + n('failed') + n('blocked')) || n('failed') > max;
+  }
+
   let typeNames = null;
   /** @param {string} type field type id @returns {string} its Hebrew name from the type catalog (the id when unknown) */
   function typeName(type) {
@@ -59,7 +72,8 @@
 
   /**
    * Builds the row. update() re-evaluates classes, lock state, texts from session.working without touching the editor widgets (so focus survives typing).
-   * @param {FieldRowOptions} o @returns {{el:HTMLElement, update:()=>void}}
+   * A completed field with nothing to say (no lock, waiting, warning, damage, unsaved or background change) starts compact; it is never collapsed again once open, until the form is rebuilt.
+   * @param {FieldRowOptions} o @returns {{id:string, el:HTMLElement, update:()=>void, reveal:()=>void}} reveal() opens, highlights, focuses and scrolls to the field (a link to it)
    */
   function create(o) {
     const { session, ctx, itemId } = o;
@@ -108,28 +122,27 @@
     if (display) {
       const row = h('div', { class: 'field-row field-display' }, root.VT.ui.fieldRenderers.render(item(), env));
       return {
+        id: itemId,
         el: row,
+        reveal() { if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' }); },
         update() { row.className = 'field-row field-display' + (VE.isItemDirty(session, itemId) ? ' dirty' : '') + (o.isStale(itemId) ? ' bg-changed' : ''); }
       };
     }
 
     const def = item().def;
-    /** The editor (value editor + "not relevant") of a user who may edit: a fieldset built fresh whenever the field opens, so it shows the current value. */
+    let lastReason = (item().value && item().value.na && item().value.na.reason) || '';
+    let naUi = null; // the "not relevant" line of the mounted editor
+    /** The editor (value editor + the "not relevant" reason) of a user who may edit: a fieldset built fresh whenever the field opens, so it shows the current value. */
     function buildEditorBox() {
       const na = item().value && item().value.na;
       // the field counts as completed only once the reason is typed (SPEC 5.4): the cue stays until then
       const cue = h('p', { class: 'muted na-cue', role: 'status' }, 'המשימה תיחשב כהושלמה רק אחרי שתוזן סיבה');
       const showCue = (on, text) => { cue.hidden = !on || String(text || '').trim() !== ''; };
-      const reason = C.text(na && na.reason, (v) => { session.patch(valuePath, { na: { reason: v } }); showCue(true, v); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
-      reason.hidden = !na;
+      const reason = C.text(na && na.reason, (v) => { lastReason = v; session.patch(valuePath, { na: { reason: v } }); showCue(true, v); o.onChange(); }, { placeholder: 'סיבה (חובה)', 'aria-label': 'סיבת "לא רלוונטי"' });
+      const naRow = h('div', { class: 'list-row na-row', hidden: !na }, h('span', { class: 'na-label' }, 'לא רלוונטי'), reason, cue);
       showCue(!!na, na && na.reason);
-      const naBox = def.allowNA && !TEAM.isSlotted(item()) ? h('div', { class: 'list-row na-row' }, C.switch('לא רלוונטי', !!na, (on) => {
-        session.patch(valuePath, { na: on ? { reason: reason.value } : null });
-        reason.hidden = !on;
-        showCue(on, reason.value);
-        o.onChange();
-      }), reason, cue) : null;
-      return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), naBox);
+      naUi = { reason, show: (on) => { naRow.hidden = !on; reason.value = on ? lastReason : ''; showCue(on, lastReason); } };
+      return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), def.allowNA && !TEAM.isSlotted(item()) ? naRow : null);
     }
     // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
     const valueSlot = h('div', { class: 'field-value' });
@@ -147,11 +160,11 @@
       root.VT.dom.mount(valueSlot, h('div', { class: 'field-readonly' }, root.VT.ui.fieldReadOnly.render(item(), env), root.VT.ui.fieldReadOnly.naNote(item())));
       shown.value = 'view';
     }
-    function paintDetails() { root.VT.dom.mount(detailsSlot, root.VT.ui.fieldReadOnly.planning(item(), env)); }
-    paintValue();
-    paintDetails();
+    function paintDetails() {
+      root.VT.dom.mount(detailsSlot, root.VT.ui.fieldReadOnly.planning(item(), env));
+      detailsSlot.hidden = root.VT.ui.fieldReadOnly.responsibleText(item(), env) === performerNames(); // "כל חברי הגירסה" is already on the line
+    }
     const updated = h('span', { class: 'field-updated' });
-    const history = h('button', { type: 'button', class: 'history-link', onClick: () => { showHistory(item(), ctx, env.doc()).catch((e) => root.VT.ui.toast.reportError('היסטוריה', e)); } }, 'היסטוריה');
     const note = h('div', { class: 'field-note' });
     const dirtyNote = h('span', { class: 'dirty-note', hidden: true }, 'לא נשמר');
     const staleNote = h('span', { class: 'stale-note', hidden: true }, 'שונה ברקע');
@@ -159,14 +172,59 @@
     const spec = () => TEAM.performersSpec(item());
     const performerNames = () => (spec().damaged ? 'ללא מבצעים' : spec().mode === 'all' ? 'כל חברי הגירסה' : spec().mode === 'positions' ? spec().positions.map((p) => root.VT.ui.teamChips.label(ctx, p)).join(', ') : '');
     const sub = h('span', { class: 'field-sub', title: performerNames() ? 'מבצעים: ' + performerNames() : null }, [performerNames(), typeName(def.type)].filter(Boolean).join(' · '));
-    const label = h('div', { class: 'field-label' }, h('b', { class: 'field-name' }, def.label), def.requirement === 'block' ? h('span', { class: 'req', title: 'חובה חוסמת' }, 'חובה') : null, sub,
+    const label = h('div', { class: 'field-label' }, h('b', { class: 'field-name' }, def.label), def.requirement === 'block' ? h('span', { class: 'req', title: 'חובה חוסמת' }, 'חובה') : null, sub, detailsSlot,
       def.help ? h('div', { class: 'muted field-help' }, def.help) : null,
       spec().damaged ? h('div', { class: 'banner banner-error field-damaged', role: 'alert' }, 'לשדה אין מבצעים תקינים, ולכן הוא סגור לעריכה. בעל הרשאת עריכת מבנה צריך לתקן אותם בלשונית "מבנה".') : null);
+    paintValue();
+    paintDetails();
     const waitingText = h('span', { class: 'field-waiting-text' });
     const staffLink = o.openTeam ? h('button', { type: 'button', class: 'link-btn field-staff', onClick: () => o.openTeam() }, 'לשיבוץ') : null;
     const waitingLine = h('div', { class: 'field-waiting muted', role: 'status', hidden: true }, waitingText, staffLink);
-    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, label, valueSlot, h('div', { class: 'field-meta' }, dirtyNote, staleNote, updated, history, detailsSlot), waitingLine, note));
+    const meta = h('div', { class: 'field-meta' }, dirtyNote, staleNote, updated);
+    const compactValue = h('span', { class: 'field-compact-value' });
+    const compactBtn = h('button', { type: 'button', class: 'field-compact', 'aria-expanded': 'false', onClick: () => open() }, h('span', { class: 'field-compact-name' }, def.label), compactValue);
+    // a sibling of the button, never inside it: the link opens in a new tab and leaves the row compact
+    const compactLink = h('a', { class: 'field-compact-link', target: '_blank', rel: 'noopener noreferrer', hidden: true });
+    let linked = false;
+    const menuSlot = h('div', { class: 'field-menu' });
+    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, compactBtn, compactLink, label, valueSlot, meta, waitingLine, note), menuSlot);
     let shownMark = null;
+    let shownMenu = null;
+    let compact = null; // decided by the first update(); after that it can only turn off
+    let highlighted = false;
+    let baseClass = 'field-row';
+    const paintClass = () => { row.className = baseClass + (compact ? ' is-compact' : '') + (compact && linked ? ' has-compact-link' : '') + (highlighted ? ' is-target' : ''); };
+
+    /** @param {Object} el gives it the keyboard focus without moving the page */
+    const focusOn = (el) => { if (el && typeof el.focus === 'function') el.focus({ preventScroll: true }); };
+    const focusRow = () => { row.setAttribute('tabindex', '-1'); focusOn(row); };
+    /** Opens a compact field and moves the focus into it (the first control, else the row). */
+    function open() {
+      compact = false;
+      paintClass();
+      const first = valueSlot.querySelector ? valueSlot.querySelector('input,select,textarea,button') : null;
+      if (first) focusOn(first); else focusRow();
+    }
+
+    function setNA(on) {
+      compact = false;
+      session.patch(valuePath, { na: on ? { reason: lastReason } : null });
+      if (naUi) naUi.show(on);
+      o.onChange();
+      if (on && naUi) focusOn(naUi.reason);
+    }
+
+    /** The "⋯" menu, rebuilt only when what it offers changes. */
+    function paintMenu() {
+      const naOn = !!(item().value && item().value.na);
+      const offerNA = !!def.allowNA && !TEAM.isSlotted(item()) && shown.value === 'edit';
+      const key = offerNA ? String(naOn) : 'history';
+      if (key === shownMenu) return;
+      shownMenu = key;
+      const items = [{ label: 'היסטוריה', onSelect: () => showHistory(item(), ctx, env.doc()) }];
+      if (offerNA) items.push({ label: naOn ? 'ביטול "לא רלוונטי"' : 'סימון כ"לא רלוונטי"', onSelect: () => setNA(!naOn) });
+      root.VT.dom.mount(menuSlot, C.menu({ icon: 'more', title: 'פעולות לשדה ' + def.label }, items));
+    }
 
     function update() {
       const es = R.itemEditState(session.working, itemId);
@@ -176,21 +234,45 @@
       paintValue();
       // the due date stays editable at all times (dependency locks and "not applicable" do not close it) for whoever may edit planning data; others see it as text
       paintDetails();
+      paintMenu();
       const info = VE.updateInfo(item());
-      updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : 'טרם עודכן';
+      updated.textContent = info ? 'עודכן על ידי ' + info.by.name + ', ' + FMT.relativeTime(info.at, ctx.now()) : '';
       const lines = es.blocks.map((d) => 'נעול עד להשלמת ' + VE.dependencyText(d)).concat(es.warnings.map((d) => 'אזהרה: ' + VE.dependencyText(d) + ' טרם הושלם'));
       note.textContent = lines.join(' · ');
       note.hidden = lines.length === 0;
       const dirty = VE.isItemDirty(session, itemId);
       const stale = !!o.isStale(itemId);
       dirtyNote.hidden = !dirty;
-      updated.hidden = dirty; // an unsaved edit must not wear the old "updated by" line (QA 26)
+      updated.hidden = dirty || !info; // an unsaved edit must not wear the old "updated by" line (QA 26)
       staleNote.hidden = !stale;
+      meta.hidden = !dirty && !stale && !info; // no footer strip with nothing to say
       const kind = VE.fieldMark(item(), { locked: es.locked, waiting });
       if (kind !== shownMark) { shownMark = kind; root.VT.dom.mount(markSlot, root.VT.ui.statusIcon.create(kind)); markSlot.className = 'field-mark mark-' + kind; }
-      row.className = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
+      const quiet = (kind === 'done' || kind === 'na') && !lines.length && !spec().damaged && !dirty && !stale && !hasValueWarning(item());
+      compact = compact === null ? quiet : compact && quiet;
+      if (compact) {
+        const text = root.VT.ui.fieldReadOnly.summary(item(), env);
+        const url = root.VT.ui.fieldReadOnly.summaryUrl(item());
+        linked = url !== null;
+        compactValue.textContent = linked ? '' : text;
+        compactLink.textContent = linked ? text : '';
+        compactLink.hidden = !linked;
+        if (linked) { compactLink.setAttribute('href', url); compactLink.setAttribute('title', url); }
+        compactBtn.title = 'אחראי: ' + root.VT.ui.fieldReadOnly.responsibleText(item(), env);
+      }
+      baseClass = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
+      paintClass();
     }
-    return { el: row, update };
+
+    function reveal() {
+      compact = false;
+      highlighted = true;
+      paintClass();
+      if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+      focusRow();
+      root.setTimeout(() => { highlighted = false; paintClass(); }, HIGHLIGHT_MS);
+    }
+    return { id: itemId, el: row, update, reveal };
   }
 
   const VT = (root.VT = root.VT || {});

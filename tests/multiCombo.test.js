@@ -206,6 +206,7 @@ test('new version form: the tags field is the combo and the created file stores 
   H.click(optionsOf(row).find((o) => textOf(o) === 'קריטי'));
   H.typeInto(H.inputs(H.rowByLabel(view, 'שם הגירסה'))[0], 'עם תגיות');
   H.typeInto(H.inputs(H.rowByLabel(view, 'מספר גירסה'))[0], '9.9.9');
+  H.chooseTemplate(view);
   H.click(byText(view, 'button', 'צור גירסה'));
   await H.flush();
   const file = Array.from(app.mem.files.keys()).find((k) => k.startsWith('versions/') && app.mem.peek(k).meta.versionNumber.value === '9.9.9');

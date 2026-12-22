@@ -102,6 +102,7 @@ test('QA 24: the "צוות הגירסה" heading on the new-version screen is ou
   const app = await bootWorld('#/dashboard');
   await app.VT.ui.app.ctx.nav('versionNew');
   await H.flush();
+  H.chooseTemplate(app.$('view'));
   const heading = findAll(app.$('view'), (n) => n.tag === 'h3' && textOf(n) === 'צוות הגירסה')[0];
   assert.ok(heading, 'heading shown');
   assert.ok(!hasCls(heading.parent, 'form-grid'));

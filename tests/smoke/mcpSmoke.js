@@ -391,11 +391,12 @@ async function main() {
       assert.deepStrictEqual((await rpc.tool('whoami')).structuredContent.ownedSystems.map((s) => s.id), [sys.systemId]);
       await call('add_tag', { name: 'דחוף' }, 'saved');
       await call('add_tag', { name: 'דחוף' }, 'invalid');
-      const pos = await call('add_position', { positionId: 'team_lead', name: 'ראש צוות' }, 'saved');
+      const pos = await call('add_position', { name: 'ראש צוות' }, 'saved');
+      await call('add_position', { name: 'ראש צוות' }, 'invalid');
       const used = await call('delete_position', { positionId: 'dev', rev: pos.rev, confirm: true }, 'invalid');
       assert.strictEqual(used.code, 'in_use'); // the template built above names dev
-      await call('delete_position', { positionId: 'team_lead', rev: pos.rev }, 'invalid'); // no confirm
-      await call('delete_position', { positionId: 'team_lead', rev: pos.rev, confirm: true }, 'saved');
+      await call('delete_position', { positionId: pos.positionId, rev: pos.rev }, 'invalid'); // no confirm
+      await call('delete_position', { positionId: pos.positionId, rev: pos.rev, confirm: true }, 'saved');
       await call('set_settings_parameters', { archiveAfterDays: 45, refreshSeconds: 20 }, 'saved');
       await call('set_settings_parameters', { refreshSeconds: 3 }, 'invalid');
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));

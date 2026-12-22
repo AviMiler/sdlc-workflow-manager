@@ -34,6 +34,17 @@
 .vh-fields { grid-template-columns: minmax(0, 1fr); }
 .vh-fields textarea { min-height: 84px; }
 .vh-drawer-foot { display: flex; gap: var(--sp-2); margin-top: auto; }
+/* the stage target dates, one collapsible group */
+.vh-dates { grid-column: 1 / -1; border: 1px solid var(--c-border); border-radius: var(--radius-lg); padding: 0 var(--sp-3); }
+.vh-dates[open] { padding-bottom: var(--sp-2); }
+.vh-dates[open] > .vh-dates-head { margin-bottom: var(--sp-2); }
+.vh-dates-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 44px; font-weight: var(--fw-semibold); cursor: pointer; }
+.vh-dates-head::before { content: "‹"; color: var(--c-muted); transition: transform var(--t-fast) var(--ease); }
+.vh-dates[open] > .vh-dates-head::before { transform: rotate(-90deg); }
+.vh-dates-head > :first-of-type { margin-inline-end: auto; }
+.vh-dates-head:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
+.vh-dates-head.dirty > :first-of-type::after { content: " ●"; color: var(--c-dirty); }
+.vh-dates-count { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 
 /* ---------- only the area below the tabs (.vscroll) scrolls: the header, full or collapsed, sits above it, so the scrollbar starts under it and nothing is covered. A short or very narrow window has no room for that: there .vscroll is no box at all and the whole sheet scrolls, with the compact bar sticky over it (also the print layout) ---------- */
 .vscroll { display: contents; }
@@ -149,8 +160,33 @@
 .field-help { flex-basis: 100%; font-size: var(--fs-sm); line-height: 1.5; }
 .field-value { margin-top: var(--sp-2-5); min-width: 0; }
 .field-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3-5); margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--c-faint); }
-.field-meta .history-link { padding: 0; border: 0; background: none; color: var(--c-primary); font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
-.field-meta .history-link:hover { text-decoration: underline; }
+.field-menu { position: absolute; top: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 1; }
+.field-menu:focus-within { z-index: 3; }
+.field-label, .field-compact { padding-inline-end: var(--sp-8); }
+/* a completed field as one line (js/ui/fieldRow.js): only on screen, paper always gets the full row */
+.field-compact, .field-compact-link { display: none; }
+@media screen {
+  .field-row.is-compact .field-menu { top: 0; bottom: 0; display: flex; align-items: center; }
+  .field-row.is-compact .field-compact { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-4); width: 100%; padding-block: 0; padding-inline-start: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.5; text-align: start; cursor: pointer; }
+  .field-row.is-compact .field-body > :not(.field-compact):not(.field-compact-link) { display: none; }
+  .field-compact::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); } /* the whole card opens the field */
+  .field-compact:focus-visible { outline: none; }
+  .field-compact:focus-visible::after { box-shadow: var(--ring); }
+  .field-compact:hover::after { background: var(--c-hover); opacity: .35; }
+  .field-compact-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+  .field-compact-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text-2); unicode-bidi: plaintext; text-align: right; }
+  /* a safe link field: the link takes the value column beside the button, above the button's card-wide click area */
+  .field-row.is-compact.has-compact-link .field-body { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-4); }
+  .field-row.is-compact.has-compact-link .field-compact { grid-template-columns: minmax(0, 1fr); padding-inline-end: 0; }
+  .field-row.is-compact .field-compact-link:not([hidden]) { display: block; position: relative; z-index: 1; justify-self: start; min-width: 0; max-width: calc(100% - var(--sp-8)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; unicode-bidi: plaintext; }
+}
+@media screen {
+  @container sheet (max-width: 700px) {
+    .field-row.is-compact .field-compact { grid-template-columns: minmax(0, 1fr); }
+    .field-row.is-compact.has-compact-link .field-body { grid-template-columns: minmax(0, 1fr); }
+    .field-row.is-compact.has-compact-link .field-compact { padding-inline-end: var(--sp-8); }
+  }
+}
 .dirty-note { color: var(--c-warn); font-weight: var(--fw-semibold); }
 .stale-note { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--radius-full); background: var(--c-bg-changed); color: var(--c-on-bg-changed); font-weight: var(--fw-semibold); font-size: var(--fs-xs); }
 .dirty-note[hidden], .stale-note[hidden] { display: none; }
@@ -163,19 +199,15 @@
 .field-row.bg-changed { margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); border-radius: var(--radius-lg); background: var(--bg-changed); }
 .field-row.dirty .field-mark::after { content: ""; position: absolute; inset-inline-start: -10px; top: 24px; width: 4px; height: 4px; border-radius: 50%; background: var(--c-dirty); }
 fieldset.field-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
-/* fixed slots in a field row (the same x position in every row and in every state): the "not relevant" switch has a fixed-width slot, the reason input its own slot beside it (it keeps its place while hidden), and the meta line is a grid of fixed columns (a hidden note keeps its cell) */
+/* the "not relevant" line: a fixed-width label and the reason input beside it; the meta line shows only what it has to say, from the start edge */
 .list-row.na-row { display: grid; grid-template-columns: 9.5rem minmax(0, 24rem); align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); padding: 0; }
-.list-row.na-row > :first-child { flex: none; min-width: 0; }
-.na-row > input[hidden] { display: block; visibility: hidden; }
+.list-row.na-row[hidden] { display: none; }
+.na-label { color: var(--c-text-2); font-weight: var(--fw-medium); }
 .na-row > .na-cue { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); }
 .na-row > .na-cue[hidden] { display: none; }
-.field-meta { display: grid; grid-template-columns: 5.5rem 5.5rem minmax(0, 1.4fr) 4.5rem minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); justify-items: start; }
-.field-meta > * { min-width: 0; }
-.field-meta > [hidden] { display: block; visibility: hidden; }
+.field-row .field-body > .field-meta[hidden] { display: none; }
 @container sheet (max-width: 700px) {
   .list-row.na-row { grid-template-columns: minmax(0, 1fr); }
-  .field-meta { display: flex; flex-wrap: wrap; }
-  .field-meta > [hidden] { display: none; }
 }
 /* a field the user may not edit is data (SPEC 5.10): plain text, no frame, no cursor change, no focus ring; a locked field shows "—" */
 .field-readonly { line-height: 1.45; cursor: default; }
@@ -418,25 +450,24 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
   .stage-head { align-items: center; padding: var(--sp-3-5) var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
   .stage-fields { display: flex; flex-direction: column; gap: var(--sp-2-5); margin-top: var(--sp-2-5); }
   .stage-field { min-width: 0; border-bottom: 0; }
-  .stage-field > .field-row { padding: var(--sp-3-5) var(--sp-5) 0; border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
+  .stage-field > .field-row { padding: var(--sp-3-5) var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface); }
+  .stage-field > .field-row:has(> .field-body > .field-meta:not([hidden])):not(.is-compact) { padding-bottom: 0; }
+  .stage-field > .field-row.is-compact { padding-block: var(--sp-2-5); }
   .stage-field > .field-row .field-body { display: flex; flex-direction: column; }
   .stage-field > .field-row .field-meta { order: 99; margin: var(--sp-3-5) calc(-1 * (var(--sp-5) + 40px)) 0 calc(-1 * var(--sp-5)); padding: var(--sp-1-5) var(--sp-5); border-top: 1px solid var(--c-border-subtle); border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); background: var(--c-surface-2); }
-  /* footer strip: the "updated by" text stays on one line (its column sizes to the text; the other slots keep their fixed width) */
-  .stage-field > .field-row .field-meta { grid-template-columns: 5.5rem 5.5rem minmax(max-content, 1.4fr) 4.5rem minmax(0, 1fr); }
-  .stage-field > .field-row .field-meta > .dirty-note { grid-column: 1; }
-  .stage-field > .field-row .field-meta > .stale-note { grid-column: 2; }
-  .stage-field > .field-row .field-meta > .field-updated { grid-column: 3; white-space: nowrap; }
-  .stage-field > .field-row .field-meta > .history-link { grid-column: 4; }
-  .stage-field > .field-row .field-meta > :nth-child(5) { grid-column: 5; }
   .stage-field > .field-row.bg-changed { margin-inline: 0; padding-inline: var(--sp-5); background: var(--bg-changed); }
   .stage-field > .field-row.dirty .field-mark::after { inset-inline-start: 7px; top: 22px; }
   .stage-field > .field-row.field-display { padding: 0; border: 0; border-radius: 0; background: none; }
+  /* a field opened by a link (My Tasks) is outlined for a moment */
+  .stage-field > .field-row.is-target { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-soft-border); animation: field-target 2s ease-out; scroll-margin-block: var(--sp-10); }
   .stage-pager { margin-top: var(--sp-4); }
+}
+@keyframes field-target { from, 40% { background: var(--c-primary-tint); } }
+@media (prefers-reduced-motion: reduce) {
+  .stage-field > .field-row.is-target { animation: none; }
 }
 @media screen {
   @container sheet (max-width: 900px) {
-    .stage-field > .field-row .field-meta { display: flex; flex-wrap: wrap; }
-    .stage-field > .field-row .field-meta > .field-updated { white-space: normal; }
     .pipe { padding: var(--sp-2) var(--sp-3); }
     .stage { padding: 0 0 var(--sp-4); }
   }
