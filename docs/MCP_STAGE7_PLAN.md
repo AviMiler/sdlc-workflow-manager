@@ -28,8 +28,8 @@ js/model/settings.js (addProduct, addTag, rename*, setProductHidden, setRoleHidd
 | rename_tag | שינוי שם | כן | |
 | delete_tag | מחיקה | כן | confirm, destructive; מחזיר כמה גרסאות פעילות מחזיקות בתגית |
 | get_position_usage | קריאה | | משתמשים, תבניות, גרסאות |
-| add_position | הוספה | | מזהה slug, לא שמור |
-| rename_position / set_position_hidden | | כן | הסתרה מחזירה שימוש |
+| add_position | הוספה | | שם בלבד; מזהה `pos_` + 8 נוצר בשרת (2026-12-22); שם כפול נדחה |
+| rename_position / set_position_hidden | | כן | שינוי לשם של תפקיד אחר נדחה (2026-12-22); הסתרה מחזירה שימוש |
 | delete_position | מחיקה | כן | confirm, destructive; חסומה כשבשימוש (`in_use`) גם ב-dry_run |
 | set_settings_parameters | פרמטרים | | archiveAfterDays שלם >= 1, refreshSeconds >= 5 |
 

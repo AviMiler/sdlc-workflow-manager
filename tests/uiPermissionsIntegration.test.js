@@ -107,7 +107,7 @@ test('the settings screen edits the positions list of a schema-2 file (positions
   click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   const disk = app.mem.peek('config/settings.json');
-  assert.ok(disk.positions.list.some((r) => r.id === 'architect'));
+  assert.ok(disk.positions.list.some((r) => r.name === 'Architect' && /^pos_[a-z0-9]{8}$/.test(r.id)));
   assert.strictEqual(JSON.stringify(disk.roles.list), frozen);
   assert.deepStrictEqual(app.errorToasts(), []);
 });

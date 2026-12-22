@@ -1,4 +1,4 @@
-// Settings parity fixture generator (docs/MCP_STAGE7_PLAN.md §4): runs js/model/settings.js (addProduct / renameProduct / setProductHidden, tags, addRole / renameRole / setRoleHidden / deleteRole, roleUsage, positionsOf / positionsPath / tagsOf, the parameter readers and validateParams, ownerPath / ownerContent) over fixed settings, users, template and version documents and writes input + JS result to server/tests/parity/settings.json. Usage: TZ=Asia/Jerusalem node tools/parity/settingsCases.js
+// Settings parity fixture generator (docs/MCP_STAGE7_PLAN.md §4): runs js/model/settings.js (addProduct / renameProduct / setProductHidden, tags, addRole / renameRole / setRoleHidden / deleteRole, roleUsage, newPositionId, positionsOf / positionsPath / tagsOf, the parameter readers and validateParams, ownerPath / ownerContent) over fixed settings, users, template and version documents and writes input + JS result to server/tests/parity/settings.json. Usage: TZ=Asia/Jerusalem node tools/parity/settingsCases.js
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -91,6 +91,8 @@ const usersDocs = {
 
 const NAMES = ['  נתב  ', 'Billing', 'billing', '  BILLING CORE ', 'גבייה', 'ISTANBUL', 'ünï', 'ÜNÏ', '', '   ', undefined, 'שם חדש'];
 const IDS = ['prd_aaaa0001', 'prd_aaaa0003', 'prd_zzzz0000', 'tag_aaaa0001', 'tag_aaaa0002', 'qa', 'ops', 'nope', 'constructor', ''];
+/** Names against the existing positions: same, other case and spaces, a hidden one's name. */
+const POSITION_NAMES = ['QA', ' qa ', 'פיתוח', 'תפעול', ' תפעול ', 'dBa', 'QA 2'];
 const ROLE_IDS = ['qa', 'dev', 'team_lead', 'Qa', '1x', 'x-y', 'x y', '', '_x', 'x_', 'a1_b2', 'constructor', 'prototype', '__proto__', 'ops', 'qa\n', undefined, 'é'];
 
 function listCases(docs) {
@@ -119,6 +121,13 @@ function listCases(docs) {
     ROLE_IDS.forEach((id) => ['QA', '  מנהל  ', '', undefined].forEach((name) => {
       out.push(Object.assign({ fn: 'addRole', docName, id, name }, capture(() => SET.addRole(clone(docs[docName]), id, name))));
     }));
+    POSITION_NAMES.forEach((name) => {
+      out.push(Object.assign({ fn: 'addRole', docName, id: 'new_one', name }, capture(() => SET.addRole(clone(docs[docName]), 'new_one', name))));
+      ['qa', 'dev', 'ops', 'nope'].forEach((id) => out.push(Object.assign({ fn: 'renameRole', docName, id, name }, capture(() => SET.renameRole(clone(docs[docName]), id, name)))));
+    });
+    [[], ['pos_taken000', 'qa']].forEach((alsoTaken) => {
+      out.push(Object.assign({ fn: 'newPositionId', docName, alsoTaken }, seeded(seed++, () => SET.newPositionId(clone(docs[docName]), alsoTaken, Math.random))));
+    });
     out.push(Object.assign({ fn: 'positionsOf', docName }, capture(() => SET.positionsOf(clone(docs[docName])))));
     out.push(Object.assign({ fn: 'positionsPath', docName }, capture(() => SET.positionsPath(clone(docs[docName])))));
     out.push(Object.assign({ fn: 'tagsOf', docName }, capture(() => SET.tagsOf(clone(docs[docName])))));

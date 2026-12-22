@@ -1,10 +1,10 @@
-// add_position, rename_position, set_position_hidden, delete_position, get_position_usage (docs/MCP_STAGE7_PLAN.md §2): the "תפקידים" card of the settings page = the TEAM positions (`settings.positions`, in an old file `settings.roles`) that field performers and the version team use. NOT permission roles (those are never reachable here). Add takes no rev; rename, hide and delete take the list's rev from get_settings revs.positions. delete_position is irreversible and guarded as on the page (refused while users, templates or active versions reference it; confirm=true; destructiveHint). Who may do it (settings.manage) is the authorizer's.
+// add_position, rename_position, set_position_hidden, delete_position, get_position_usage (docs/MCP_STAGE7_PLAN.md §2): the "תפקידים" card of the settings page = the TEAM positions (`settings.positions`, in an old file `settings.roles`) that field performers and the version team use. NOT permission roles (those are never reachable here). Add takes no rev and no id (the id is always generated, as on the page); add and rename refuse a name another position has (hidden ones included). Rename, hide and delete take the list's rev from get_settings revs.positions. delete_position is irreversible and guarded as on the page (refused while users, templates or active versions reference it; confirm=true; destructiveHint). Who may do it (settings.manage) is the authorizer's.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;
 using VersionTracker.Domain.Settings;
-using VersionTracker.Domain.Team;
+using VersionTracker.Domain.Users;
 using VersionTracker.Mcp.Tools.Templates;
 using VersionTracker.Mcp.Tools.Versions;
 
@@ -25,9 +25,9 @@ namespace VersionTracker.Mcp.Tools.Settings
         {
             new ToolSpec("get_position_usage", "Position usage", "What still references a team position, as the page counts before it allows a delete: users holding it, templates and active versions whose visible fields name it as a performer (or, in a version, whose team has someone in it). Hidden users, stages and fields and archived versions are not counted; unreadable files are reported.",
                 Schema.Object(new[] { IdArg }, "positionId"), true, false, UsageAsync),
-            Tool("add_position", "Add position", "Add a team position (תפקיד) that field performers and the version team can use: positionId = lower-case Latin letters, digits and underscore starting with a letter (not constructor / prototype), name = display name. The id is permanent and cannot be reused after a delete. A name another position has comes back as a warning. Returns the list's new rev. Needs settings.manage (the server decides)." + NotPermissionRole,
-                new[] { ("positionId", Schema.Str("New position id, e.g. team_lead")), ("name", Schema.Str("Display name")) }, new[] { "positionId", "name" }, AddAsync),
-            Tool("rename_position", "Rename position", "Change the display name of a team position (its id stays). rev = get_settings revs.positions. Needs settings.manage." + NotPermissionRole,
+            Tool("add_position", "Add position", "Add a team position (תפקיד) that field performers and the version team can use: a name, trimmed; another position with the same name, ignoring case (hidden ones included), is refused. The id is generated (pos_xxxxxxxx) and returned as positionId, together with the list's new rev; a deleted position added again gets a new id. Needs settings.manage (the server decides)." + NotPermissionRole,
+                new[] { ("name", Schema.Str("Display name")) }, new[] { "name" }, AddAsync),
+            Tool("rename_position", "Rename position", "Change the display name of a team position (its id stays). A name another position has (ignoring case, hidden ones included) is refused. rev = get_settings revs.positions. Needs settings.manage." + NotPermissionRole,
                 new[] { IdArg, RevArg, ("name", Schema.Str("New display name")) }, new[] { "positionId", "rev", "name" }, RenameAsync),
             Tool("set_position_hidden", "Hide or restore position", "Hide a team position (the safe way to retire it: users, templates and versions keep working with it; new fields cannot name it) or restore it. Hiding returns the usage counts. rev = get_settings revs.positions. Needs settings.manage." + NotPermissionRole,
                 new[] { IdArg, RevArg, ("hidden", Schema.Bool("true = hide, false = restore")) }, new[] { "positionId", "rev", "hidden" }, HideAsync),
@@ -93,22 +93,20 @@ namespace VersionTracker.Mcp.Tools.Settings
 
         private static Task<JsObject> AddAsync(ToolContext ctx)
         {
-            string id = ctx.Args.String("positionId");
             string name = ctx.Args.String("name");
             return SettingsWriter.EditAsync(ctx, (session, extras) =>
             {
-                if (!TeamRules.IsPositionId(new JsString(id))) throw ToolFailure.Invalid("'positionId' must be lower-case Latin letters, digits and underscore, starting with a letter, and not constructor or prototype (like team_lead)", Js.Obj(("code", "id")));
+                IEnumerable<JsValue> held = ctx.Gate.UsersDoc?.Get("users") is JsObject users
+                    ? users.Keys.SelectMany(k => UserRules.PositionsOf(users.Get(k)))
+                    : Enumerable.Empty<JsValue>();
+                string id = SettingsOps.NewPositionId(session.Base, held, ctx.Rng);
                 SettingsChange c = SettingsOps.AddRole(session.Base, id, name);
-                if (!c.Ok) throw SettingsWriter.Problem(c, "position", c.Error == "id" ? "positionId" : id);
+                if (!c.Ok) throw SettingsWriter.Problem(c, "position", Js.Trim(name));
                 string path = SettingsOps.PositionsPath(session.Base);
-                var warnings = new JsArray();
-                foreach (JsValue other in SettingsOps.PositionList(session.Base).Items)
-                    if (SettingsOps.SameName(Js.Get(other, "name"), name)) warnings.Add("Another position (" + Js.ToJsString(Js.Get(other, "id")) + ") has the same name; the page allows it, so the change is saved.");
                 session.Set(path, c.Content, ctx.Args.Note);
                 extras.Set("path", path);
                 extras.Set("positionId", id);
                 extras.Set("name", Js.Trim(name));
-                extras.Set("warnings", warnings);
             });
         }
 
@@ -126,7 +124,7 @@ namespace VersionTracker.Mcp.Tools.Settings
                 string path = SettingsOps.PositionsPath(session.Base);
                 FieldAccess.CheckRev(session.Base, path, rev, "The positions list");
                 SettingsChange c = SettingsOps.RenameRole(session.Base, id, name);
-                if (!c.Ok) throw SettingsWriter.Problem(c, "position", id);
+                if (!c.Ok) throw SettingsWriter.Problem(c, "position", c.Error == "duplicate" ? clean : id);
                 session.Set(path, c.Content, ctx.Args.Note);
                 extras.Set("path", path);
                 extras.Set("previousName", Js.Get(p, "name"));
@@ -184,7 +182,7 @@ namespace VersionTracker.Mcp.Tools.Settings
                 extras.Set("positionId", id);
                 extras.Set("name", Js.Get(p, "name"));
                 CopyTo(extras, UsageText(usage, unreadable));
-                var warnings = new JsArray(new JsValue[] { "Not checked: archived versions, hidden stages and fields, hidden users. Do not add a position with this id again." });
+                var warnings = new JsArray(new JsValue[] { "Not checked: archived versions, hidden stages and fields, hidden users." });
                 if (unreadable > 0) warnings.Add(unreadable + " files could not be read and were not checked.");
                 extras.Set("warnings", warnings);
             }).ConfigureAwait(false);

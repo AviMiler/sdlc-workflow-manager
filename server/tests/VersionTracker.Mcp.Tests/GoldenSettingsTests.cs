@@ -53,11 +53,11 @@ namespace VersionTracker.Mcp.Tests
             Assert.NotEqual(urgent, quarter);
 
             // team positions (an old file: the `roles` key)
-            await h.OkAsync("add_position", Args(("positionId", "team_lead"), ("name", "ראש צוות")), "saved");
-            await h.OkAsync("add_position", Args(("positionId", "release_mgr"), ("name", "מנהל שחרור")), "saved");
-            await h.OkAsync("rename_position", Args(("positionId", "team_lead"), ("rev", 3), ("name", "מוביל צוות")), "saved");
-            await h.OkAsync("delete_position", Args(("positionId", "release_mgr"), ("rev", 4), ("confirm", true)), "saved");
-            await h.OkAsync("set_position_hidden", Args(("positionId", "team_lead"), ("rev", 5), ("hidden", true)), "saved");
+            string lead = Id(await h.OkAsync("add_position", Args(("name", "ראש צוות")), "saved"), "positionId");
+            string release = Id(await h.OkAsync("add_position", Args(("name", "מנהל שחרור")), "saved"), "positionId");
+            await h.OkAsync("rename_position", Args(("positionId", lead), ("rev", 3), ("name", "מוביל צוות")), "saved");
+            await h.OkAsync("delete_position", Args(("positionId", release), ("rev", 4), ("confirm", true)), "saved");
+            await h.OkAsync("set_position_hidden", Args(("positionId", lead), ("rev", 5), ("hidden", true)), "saved");
 
             await h.OkAsync("set_settings_parameters", Args(("archiveAfterDays", 60), ("refreshSeconds", 15)), "saved");
 

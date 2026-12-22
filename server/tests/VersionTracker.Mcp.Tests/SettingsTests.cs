@@ -236,25 +236,29 @@ namespace VersionTracker.Mcp.Tests
         {
             Stage3World w = await WorldAsync(Eli);
             await using McpHost h = w.H;
-            JsObject added = await h.OkAsync("add_position", Args(("positionId", "team_lead"), ("name", " ראש צוות ")), "saved");
+            JsObject added = await h.OkAsync("add_position", Args(("name", " ראש צוות ")), "saved");
+            string lead = Js.AsString(added.Get("positionId"))!;
+            Assert.Matches("^pos_[a-z0-9]{8}$", lead);
             Assert.Equal(2, Js.ToNumber(added.Get("rev")));
             JsObject stored = (JsObject)((JsArray)At(h.ReadFile(Settings), "roles", "list")!).Items.Last(); // an old file keeps the `roles` key
-            Assert.Equal("team_lead", Js.AsString(stored.Get("id")));
+            Assert.Equal(lead, Js.AsString(stored.Get("id")));
             Assert.Equal("ראש צוות", Js.AsString(stored.Get("name")));
-            Assert.Equal("ראש צוות", Js.AsString(Entry(await SettingsViewAsync(h), "positions", "team_lead").Get("name")));
+            Assert.Equal("ראש צוות", Js.AsString(Entry(await SettingsViewAsync(h), "positions", lead).Get("name")));
 
-            foreach (string bad in new[] { "Qa", "1x", "x-y", "x y", "", "_x", "constructor", "prototype", "__proto__" })
-                await h.FailAsync("add_position", Args(("positionId", bad), ("name", "x")), "invalid");
-            Assert.Equal("duplicate", Js.AsString((await h.FailAsync("add_position", Args(("positionId", "qa"), ("name", "אחר")), "invalid")).Get("code")));
-            await h.FailAsync("add_position", Args(("positionId", "newone"), ("name", "  ")), "invalid");
-            JsObject same = await h.OkAsync("add_position", Args(("positionId", "qa2"), ("name", "qa")), "saved"); // QA exists with that name (ignoring case): a warning
-            Assert.Single(((JsArray)same.Get("warnings")!).Items);
+            await h.FailAsync("add_position", Args(("name", "  ")), "invalid");
+            foreach (string taken in new[] { " qa ", "ראש צוות" }) // another position has the name, ignoring case
+                Assert.Equal("duplicate", Js.AsString((await h.FailAsync("add_position", Args(("name", taken)), "invalid")).Get("code")));
 
-            await h.OkAsync("rename_position", Args(("positionId", "team_lead"), ("rev", 3), ("name", "ראש צוות")), "unchanged");
-            await h.FailAsync("rename_position", Args(("positionId", "team_lead"), ("rev", 2), ("name", "מוביל")), "conflict");
-            JsObject renamed = await h.OkAsync("rename_position", Args(("positionId", "team_lead"), ("rev", 3), ("name", "מוביל")), "saved");
+            await h.OkAsync("rename_position", Args(("positionId", lead), ("rev", 2), ("name", "ראש צוות")), "unchanged");
+            await h.FailAsync("rename_position", Args(("positionId", lead), ("rev", 1), ("name", "מוביל")), "conflict");
+            Assert.Equal("duplicate", Js.AsString((await h.FailAsync("rename_position", Args(("positionId", lead), ("rev", 2), ("name", "Qa")), "invalid")).Get("code")));
+            JsObject renamed = await h.OkAsync("rename_position", Args(("positionId", lead), ("rev", 2), ("name", "מוביל")), "saved");
             Assert.Equal("ראש צוות", Js.AsString(renamed.Get("previousName")));
-            await h.FailAsync("rename_position", Args(("positionId", "nope"), ("rev", 4), ("name", "x")), "not-found");
+            await h.FailAsync("rename_position", Args(("positionId", "nope"), ("rev", 3), ("name", "x")), "not-found");
+
+            // a hidden position keeps its name taken
+            await h.OkAsync("set_position_hidden", Args(("positionId", lead), ("rev", 3), ("hidden", true)), "saved");
+            await h.FailAsync("add_position", Args(("name", "מוביל")), "invalid");
 
             // hiding returns the usage; users, templates and versions keep working
             JsObject hid = await h.OkAsync("set_position_hidden", Args(("positionId", "dev"), ("rev", 4), ("hidden", true)), "saved");
@@ -276,7 +280,7 @@ namespace VersionTracker.Mcp.Tests
             file.Set("schemaVersion", 2);
             file.Set("positions", Js.DeepClone(file.Get("roles")));
             h.WriteFile(Settings, file);
-            await h.OkAsync("add_position", Args(("positionId", "newone"), ("name", "חדש")), "saved");
+            await h.OkAsync("add_position", Args(("name", "חדש")), "saved");
             JsObject after = h.ReadFile(Settings);
             Assert.Equal(4, ((JsArray)At(after, "positions", "list")!).Count);
             Assert.Equal(JsonWriter.Stringify(frozen, 2), JsonWriter.Stringify(after.Get("roles"), 2));
@@ -377,9 +381,9 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("add_system", Args(("name", "חדשה"), ("dry_run", true)), "dry-run");
             await h.OkAsync("add_tag", Args(("name", "תגית")), "saved");
             await h.OkAsync("add_system_owner", Args(("systemId", Stage3World.Product), ("userId", Eli)), "saved");
-            JsObject denied = await h.FailAsync("add_position", Args(("positionId", "newone"), ("name", "חדש")), "forbidden");
+            JsObject denied = await h.FailAsync("add_position", Args(("name", "חדש")), "forbidden");
             Assert.Contains("settings.manage", Js.AsString(denied.Get("message")));
-            await h.FailAsync("add_position", Args(("positionId", "newone"), ("name", "חדש"), ("dry_run", true)), "forbidden");
+            await h.FailAsync("add_position", Args(("name", "חדש"), ("dry_run", true)), "forbidden");
             await h.FailAsync("set_settings_parameters", Args(("archiveAfterDays", 40)), "forbidden");
             await h.FailAsync("delete_position", Args(("positionId", "ops"), ("rev", 1), ("confirm", true)), "forbidden");
             Assert.NotEqual(before, h.FileText(Settings));
@@ -387,7 +391,7 @@ namespace VersionTracker.Mcp.Tests
             Assert.Equal(30, Js.ToNumber(h.ReadFile(Settings).Get("archiveAfterDays")));
 
             Grant(h, "settings.manage");
-            await h.OkAsync("add_position", Args(("positionId", "newone"), ("name", "חדש")), "saved");
+            await h.OkAsync("add_position", Args(("name", "חדש")), "saved");
             await h.OkAsync("set_settings_parameters", Args(("archiveAfterDays", 40)), "saved");
             JsObject sys = await h.FailAsync("add_system", Args(("name", "אחרת")), "forbidden");
             Assert.Contains("products.manage", Js.AsString(sys.Get("message")));
@@ -442,10 +446,10 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("add_system", Args(("name", "א")), "saved");
             await h.OkAsync("add_system_owner", Args(("systemId", Stage3World.Product), ("userId", Eli)), "saved");
             await h.OkAsync("add_tag", Args(("name", "ת")), "saved");
-            await h.OkAsync("add_position", Args(("positionId", "pos1"), ("name", "פ")), "saved");
+            string pos = Js.AsString((await h.OkAsync("add_position", Args(("name", "פ")), "saved")).Get("positionId"))!;
             await h.OkAsync("set_settings_parameters", Args(("archiveAfterDays", 12)), "saved");
-            await h.OkAsync("set_position_hidden", Args(("positionId", "pos1"), ("rev", 2), ("hidden", true)), "saved");
-            await h.OkAsync("delete_position", Args(("positionId", "pos1"), ("rev", 3), ("confirm", true), ("dry_run", true)), "dry-run");
+            await h.OkAsync("set_position_hidden", Args(("positionId", pos), ("rev", 2), ("hidden", true)), "saved");
+            await h.OkAsync("delete_position", Args(("positionId", pos), ("rev", 3), ("confirm", true), ("dry_run", true)), "dry-run");
             Assert.NotEmpty(writes);
             Assert.All(writes, x => Assert.True(x is "save config/settings.json" or "checkSave config/settings.json", x));
             Assert.Equal(users, h.FileText("config/users.json"));

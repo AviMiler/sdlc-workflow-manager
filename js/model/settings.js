@@ -1,4 +1,4 @@
-// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, the generated id of a new position, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, unique position names, the random id of a new position, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -149,32 +149,24 @@
   /**
    * Content for session.set('roles', content) with a new role appended.
    * @param {Object} settings @param {string} id slug [a-z][a-z0-9_]* @param {string} name
-   * @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'id'|'name'|'duplicate'}}
+   * @returns {{ok:true, content:{list:Object[]}} | {ok:false, error:'id'|'name'|'duplicate'}} duplicate = the id, or the name of any position (hidden ones included)
    */
   function addRole(settings, id, name) {
     if (!/^[a-z][a-z0-9_]*$/.test(id || '')) return { ok: false, error: 'id' };
     if (!String(name || '').trim()) return { ok: false, error: 'name' };
-    if (positionsOf(settings).list.some((r) => r.id === id)) return { ok: false, error: 'duplicate' };
+    if (positionsOf(settings).list.some((r) => r.id === id || same(r.name, String(name).trim()))) return { ok: false, error: 'duplicate' };
     return { ok: true, content: { list: positionsOf(settings).list.map((r) => Object.assign({}, r)).concat([{ id, name: String(name).trim() }]) } };
   }
 
-  const MAX_SLUG = 40;
-
   /**
-   * The id of a new position (the user types only the name, never the id): a name written in plain Latin characters gives a slug ("Team Lead" -> team_lead, then team_lead_2...);
-   * any other name (Hebrew, mixed, starting with a digit, a reserved word) gives "pos_<8 base36 chars>".
-   * @param {Object} settings @param {string} name @param {string[]} [alsoTaken] ids that must not be handed out although no position has them (e.g. still held by a user) @param {() => number} [rng]
-   * @returns {string} an id that no position (hidden ones included) has, valid as a position id for the page and the server
+   * The id of a new position (the user types only the name, never the id): always random, "pos_<8 base36 chars>", whatever the name,
+   * so a deleted position that is created again never gets its old id back (and with it old permissions or data).
+   * @param {Object} settings @param {string[]} [alsoTaken] ids that must not be handed out although no position has them (e.g. still held by a user) @param {() => number} [rng]
+   * @returns {string} an id that no position (hidden ones included) has
    */
-  function newPositionId(settings, name, alsoTaken, rng) {
+  function newPositionId(settings, alsoTaken, rng) {
     const taken = new Set(positionsOf(settings).list.map((r) => r.id).concat(alsoTaken || []));
-    const clean = String(name || '').trim();
-    const slug = /^[\x20-\x7e]+$/.test(clean) ? clean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+/, '').slice(0, MAX_SLUG).replace(/_+$/, '') : '';
-    let id = slug;
-    if (TEAM.isPositionId(slug)) {
-      for (let n = 2; taken.has(id); n++) id = slug + '_' + n;
-      return id;
-    }
+    let id;
     do { id = 'pos_' + IDS.rand4(rng) + IDS.rand4(rng); } while (taken.has(id));
     return id;
   }
@@ -184,9 +176,13 @@
     return { ok: true, content: { list: positionsOf(settings).list.map((r) => (r.id === id ? Object.assign({}, r, patch) : Object.assign({}, r))) } };
   }
 
-  /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:'name'|'unknown'}} content for session.set('roles', content) */
+  /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:'name'|'unknown'|'duplicate'}} content for session.set('roles', content); another position's name (hidden ones included) is a duplicate */
   function renameRole(settings, id, name) {
-    return String(name || '').trim() ? editRole(settings, id, { name: String(name).trim() }) : { ok: false, error: 'name' };
+    const clean = String(name || '').trim();
+    if (!clean) return { ok: false, error: 'name' };
+    const list = positionsOf(settings).list;
+    if (list.some((r) => r.id === id) && list.some((r) => r.id !== id && same(r.name, clean))) return { ok: false, error: 'duplicate' };
+    return editRole(settings, id, { name: clean });
   }
 
   /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} hiding is the safe way to retire a role (role ids live in users and field configs); deleteRole is the guarded alternative */

@@ -47,8 +47,23 @@ test('adding a position asks only for its name and the saved id is generated', a
   await H.flush();
   const saved = app.mem.peek('config/settings.json');
   const list = (saved.positions || saved.roles).list;
-  assert.strictEqual(list.find((r) => r.name === 'Team Lead').id, 'team_lead');
-  assert.match(list.find((r) => r.name === 'מוביל טכני').id, /^pos_[a-z0-9]{8}$/);
+  ['Team Lead', 'מוביל טכני'].forEach((name) => assert.match(list.find((r) => r.name === name).id, /^pos_[a-z0-9]{8}$/, name));
+});
+
+test('adding or renaming a position to another position\'s name shows the Hebrew message and changes nothing', async () => {
+  const app = await settingsScreen();
+  const add = async (name) => {
+    H.typeInto(nameInput(app), name);
+    H.click(findAll(app.$('view'), (n) => n.tag === 'button' && n.attrs['data-tour'] === 'role-add')[0]);
+    await H.flush();
+  };
+  await add('Legal');
+  await add(' legal ');
+  assert.match(textOf(app.$('view')), /תפקיד בשם הזה כבר קיים/);
+  H.click(byText(app.$('view'), 'button', 'שמירה'));
+  await H.flush();
+  const saved = app.mem.peek('config/settings.json');
+  assert.strictEqual((saved.positions || saved.roles).list.filter((r) => r.name.toLowerCase() === 'legal').length, 1);
 });
 
 test('the rail puts settings, permissions and MCP in a "ניהול" group, and shows no heading when the group is empty', async () => {

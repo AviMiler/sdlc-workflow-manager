@@ -273,7 +273,7 @@
               "hidden": true
             },
             {
-              "id": "team_lead",
+              "id": "pos_d9s7j8il",
               "name": "מוביל צוות"
             }
           ]
@@ -303,11 +303,11 @@
               "hidden": true
             },
             {
-              "id": "team_lead",
+              "id": "pos_d9s7j8il",
               "name": "מוביל צוות"
             },
             {
-              "id": "release_mgr",
+              "id": "pos_x0kso00i",
               "name": "מנהל שחרור"
             }
           ]
@@ -337,11 +337,11 @@
               "hidden": true
             },
             {
-              "id": "team_lead",
+              "id": "pos_d9s7j8il",
               "name": "ראש צוות"
             },
             {
-              "id": "release_mgr",
+              "id": "pos_x0kso00i",
               "name": "מנהל שחרור"
             }
           ]
@@ -371,7 +371,7 @@
               "hidden": true
             },
             {
-              "id": "team_lead",
+              "id": "pos_d9s7j8il",
               "name": "ראש צוות"
             }
           ]
@@ -425,7 +425,7 @@
         "hidden": true
       },
       {
-        "id": "team_lead",
+        "id": "pos_d9s7j8il",
         "name": "מוביל צוות",
         "hidden": true
       }

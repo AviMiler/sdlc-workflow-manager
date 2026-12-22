@@ -151,22 +151,35 @@ namespace VersionTracker.Domain.Settings
 
         // ---- positions (team roles)
 
-        /// <summary>addRole: a new position appended (error 'id' | 'name' | 'duplicate' by id).</summary>
+        /// <summary>newPositionId: a random "pos_&lt;8 base36&gt;" that no position (hidden ones included) has and that is not in alsoTaken (ids users still hold).</summary>
+        public static string NewPositionId(JsValue? settings, IEnumerable<JsValue>? alsoTaken = null, Func<double>? rng = null)
+        {
+            var taken = PositionList(settings).Items.Select(r => Js.Get(r, "id")).Concat(alsoTaken ?? Enumerable.Empty<JsValue>())
+                .OfType<JsString>().Select(s => s.Value).ToHashSet(StringComparer.Ordinal);
+            string id;
+            do { id = "pos_" + IdFactory.Rand4(rng) + IdFactory.Rand4(rng); } while (taken.Contains(id));
+            return id;
+        }
+
+        /// <summary>addRole: a new position appended (error 'id' | 'name' | 'duplicate'; duplicate = the id, or the name of any position, hidden ones included).</summary>
         public static SettingsChange AddRole(JsValue? settings, string? id, string? name)
         {
             if (!RoleId.IsMatch(id ?? "")) return Fail("id");
             string clean = Js.Trim(name ?? "");
             if (clean.Length == 0) return Fail("name");
             JsArray list = PositionList(settings);
-            if (list.Items.Any(r => Js.IsString(Js.Get(r, "id"), id!))) return Fail("duplicate");
+            if (list.Items.Any(r => Js.IsString(Js.Get(r, "id"), id!) || SameName(Js.Get(r, "name"), clean))) return Fail("duplicate");
             return new SettingsChange(true, null, null, Content(list.Items.Select(r => (JsValue)Copy(r)).Concat(new JsValue[] { Js.Obj(("id", id!), ("name", clean)) })));
         }
 
-        /// <summary>renameRole (error 'name' | 'unknown'; the name check comes first).</summary>
+        /// <summary>renameRole (error 'name' | 'unknown' | 'duplicate'; the name check comes first, another position's name, hidden ones included, is a duplicate).</summary>
         public static SettingsChange RenameRole(JsValue? settings, string id, string? name)
         {
             string clean = Js.Trim(name ?? "");
-            return clean.Length == 0 ? Fail("name") : EditEntry(PositionList(settings), id, e => e.Set("name", clean));
+            if (clean.Length == 0) return Fail("name");
+            JsArray list = PositionList(settings);
+            if (list.Items.Any(r => Js.IsString(Js.Get(r, "id"), id)) && list.Items.Any(r => !Js.IsString(Js.Get(r, "id"), id) && SameName(Js.Get(r, "name"), clean))) return Fail("duplicate");
+            return EditEntry(list, id, e => e.Set("name", clean));
         }
 
         /// <summary>setRoleHidden: the safe way to retire a position (its id lives in users and field performers).</summary>

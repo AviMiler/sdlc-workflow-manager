@@ -1,4 +1,4 @@
-// Parity: the settings model (add / rename / hide systems, tags and positions, delete tag and position with the usage guard, position path, parameter readers and validation, the reference counts) matches js/model/settings.js case by case, damaged documents included (fixture: tools/parity/settingsCases.js).
+// Parity: the settings model (add / rename / hide systems, tags and positions, delete tag and position with the usage guard, the id of a new position, position path, parameter readers and validation, the reference counts) matches js/model/settings.js case by case, damaged documents included (fixture: tools/parity/settingsCases.js).
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Json;
@@ -51,6 +51,7 @@ namespace VersionTracker.Domain.Tests.Settings
                 "deleteTag" => SettingsOps.DeleteTag(Doc(), Id()).ToJs(),
                 "deleteRole" => SettingsOps.DeleteRole(Doc(), Id(), Usage()).ToJs(),
                 "addRole" => SettingsOps.AddRole(Doc(), Js.AsString(A("id")), Js.AsString(A("name"))).ToJs(),
+                "newPositionId" => new JsString(SettingsOps.NewPositionId(Doc(), ((JsArray)A("alsoTaken")!).Items, rand.Dequeue)),
                 "positionsOf" => SettingsOps.PositionsOf(Doc()),
                 "positionsPath" => new JsString(SettingsOps.PositionsPath(Doc())),
                 "tagsOf" => SettingsOps.TagsOf(Doc()),

@@ -11,7 +11,7 @@
   const PATH = 'config/settings.json';
   const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
   const TAG_ERRORS = { name: 'יש להזין שם', duplicate: 'תגית בשם הזה כבר קיימת', unknown: 'התגית לא נמצאה' };
-  const ROLE_ERRORS = { name: 'יש להזין שם', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
+  const ROLE_ERRORS = { name: 'יש להזין שם', duplicate: 'תפקיד בשם הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Inline error line of a card (role=alert, hidden when there is no message). @param {string} [text] @returns {HTMLElement} */
   function errorLine(text) {
@@ -125,7 +125,7 @@
       const name = C.text('', () => {}, { placeholder: 'שם תפקיד חדש', 'data-tour': 'role-name' });
       const add = () => {
         const held = Object.values((ctx.usersDoc && ctx.usersDoc.users) || {}).flatMap(root.VT.users.positionsOf); // an id a user still holds is never handed out again
-        const id = SET.newPositionId(settings(), name.value, held);
+        const id = SET.newPositionId(settings(), held);
         if (applyResult('roles', SET.positionsPath(settings()), SET.addRole(settings(), id, name.value), ROLE_ERRORS)) name.value = '';
       };
       return h('div', { class: 'list-row' }, name, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'role-add', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
