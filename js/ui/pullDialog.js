@@ -76,7 +76,7 @@
     const warning = skippedWarning(res.skipped, r.doc);
     if (warning) toast.show('warn', warning);
     if (!res.addedStages.length && !res.addedItems.length) { if (!warning) toast.show('info', 'לא נבחר דבר להוספה'); return false; }
-    toast.show('success', 'נוספו ' + res.addedStages.length + ' שלבים ו-' + res.addedItems.length + ' שדות. יש לשמור כדי לשמור אותם בקובץ.');
+    toast.show('success', 'נוספו: ' + root.VT.format.countText(res.addedStages.length, 'שלב אחד', 'שלבים') + ', ' + root.VT.format.countText(res.addedItems.length, 'שדה אחד', 'שדות') + '. יש לשמור כדי לשמור אותם בקובץ.');
     return true;
   }
 

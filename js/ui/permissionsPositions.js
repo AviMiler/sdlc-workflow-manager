@@ -24,7 +24,7 @@
       const current = mapped(p.id);
       const count = holders.filter((list) => list.indexOf(p.id) !== -1).length;
       return h('tr', { dataset: { position: p.id } },
-        h('th', { scope: 'row', class: 'pm-rowhead' }, h('span', { class: 'pm-name' }, p.name), h('span', { class: 'pm-count' }, count + ' משתמשים')),
+        h('th', { scope: 'row', class: 'pm-rowhead' }, h('span', { class: 'pm-name' }, p.name), h('span', { class: 'pm-count' }, root.VT.format.countText(count, 'משתמש אחד', 'משתמשים'))),
         roles.map((r) => {
           const box = h('input', {
             type: 'checkbox', checked: current.indexOf(r.id) !== -1, onChange: (e) => {

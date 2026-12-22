@@ -38,7 +38,7 @@
   }
 
   /**
-   * The guide card: header with progress, then the numbered steps. The current step is open (explanation, how-to, action); done steps fold to one line.
+   * The guide card: header with progress, then the numbered steps. The current step is open (explanation, how-to, action), and so is a reached optional step; done steps fold to one line.
    * @param {Object} ctx @param {Object} model computeSteps result @param {{onChange?:()=>void, primary?:boolean}} [opts] primary=false keeps the current step's button secondary (the dashboard has one primary action)
    * @returns {HTMLElement}
    */
@@ -47,7 +47,8 @@
     const percent = Math.round((model.done / model.total) * 100);
     const stepEl = (s, i) => {
       const current = s.id === model.currentId;
-      const open = current;
+      // an optional step is never "current": it opens once every required step before it is done
+      const open = current || (s.optional && !s.done && model.steps.slice(0, i).every((x) => x.optional || x.done));
       const blocked = !open || !s.action ? '' : blockedReason(ctx, s);
       const cls = 'setup-step' + (s.done ? ' is-done' : '') + (current ? ' is-current' : '') + (s.optional ? ' is-optional' : '');
       return h('li', { class: cls, 'aria-current': current ? 'step' : null },
@@ -61,7 +62,7 @@
           open ? h('p', { class: 'setup-text' }, s.text) : null,
           open && s.tips.length ? h('ul', { class: 'setup-tips' }, s.tips.map((t) => h('li', null, t))) : null,
           open && s.action ? h('div', { class: 'setup-actions' },
-            h('button', { type: 'button', class: 'btn ' + (o.primary !== false ? 'btn-primary' : 'btn-secondary'), disabled: !!blocked,
+            h('button', { type: 'button', class: 'btn ' + (current && o.primary !== false ? 'btn-primary' : 'btn-secondary'), disabled: !!blocked,
               onClick: () => Promise.resolve(VT.ui.setupTours.startPart(ctx, s.id)).catch((e) => toast.reportError('הדרכה', e)) }, C.icon('flow'), 'הדרכה צעד אחר צעד'),
             h('button', { type: 'button', class: 'btn btn-ghost', disabled: !!blocked, onClick: () => runAction(ctx, s, o.onChange) }, s.actionLabel),
             blocked ? h('span', { class: 'setup-blocked' }, blocked) : null) : null));

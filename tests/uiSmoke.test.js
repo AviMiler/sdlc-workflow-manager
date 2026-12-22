@@ -218,7 +218,7 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   const legalRow = () => findAll(app.$('view'), (n) => n.tag === 'tr' && findAll(n, (c) => c.tag === 'td' && textOf(c).trim() === 'Legal').length > 0)[0];
   click(byText(legalRow(), 'button', 'מחיקה'));
   await flush();
-  assert.match(textOf(app.$('modal-root')), /סופית/);
+  assert.match(textOf(app.$('modal-root')), /לצמיתות/);
   click(modalBtn(app, 'מחיקה'));
   await flush();
   assert.strictEqual(legalRow(), undefined);

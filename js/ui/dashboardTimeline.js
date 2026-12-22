@@ -30,7 +30,7 @@
     if (!list.length) return null;
     const nearest = side === 'before' ? list[list.length - 1] : list[0];
     return h('button', {
-      type: 'button', class: 'tl-out is-' + side, title: list.map(dateLabel).join('\n'), 'aria-label': (side === 'before' ? 'לפני הטווח: ' : 'אחרי הטווח: ') + list.length + ' גירסאות',
+      type: 'button', class: 'tl-out is-' + side, title: list.map(dateLabel).join('\n'), 'aria-label': (side === 'before' ? 'לפני הטווח: ' : 'אחרי הטווח: ') + root.VT.format.countText(list.length, 'גירסה אחת', 'גירסאות'),
       onClick: openIn(ctx, nearest.file)
     }, side === 'before' ? [h('span', { class: 'tl-out-arrow', 'aria-hidden': 'true' }, '→'), String(list.length)] : [String(list.length), h('span', { class: 'tl-out-arrow', 'aria-hidden': 'true' }, '←')]);
   }

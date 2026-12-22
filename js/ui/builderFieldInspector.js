@@ -158,7 +158,7 @@
     const stale = b.state.stale ? h('div', { class: 'banner banner-warn b-stale', role: 'alert' }, 'השדה עודכן בינתיים על ידי אחר — בדקו לפני המשך עריכה. ',
       h('button', { type: 'button', class: 'btn btn-small', onClick: () => b.reload() }, 'טען מחדש')) : null;
     const previewHost = h('div', { class: 'b-inspector-preview-body' });
-    const drawPreview = () => root.VT.dom.mount(previewHost, PV.fieldPreview(d, b.ctx));
+    const drawPreview = () => root.VT.dom.mount(previewHost, PV.fieldPreview(d, b.ctx, { access: d.performers ? draftAccess(d) : undefined }));
     drawPreview();
     const errorBox = h('div', { class: 'form-error', role: 'alert', hidden: true });
     const showErrors = (list) => { errorBox.textContent = list.join(' · '); errorBox.hidden = list.length === 0; };
@@ -173,7 +173,7 @@
       general.push(performersBlock);
     }
     const schema = FC.schemaFor(d.type);
-    const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })
+    const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id), changed: () => onEdit() })
       : C.emptyState({ icon: 'settings', title: 'אין הגדרות נוספות', text: 'לסוג "' + K.typeLabel(d.type) + '" אין הגדרות ייחודיות.' });
     const depsPanel = display ? null : h('div', null);
     let drawnRequirement = null;

@@ -54,13 +54,18 @@
     const products = ctx.settings && ctx.settings.products ? ctx.settings.products.list : [];
     const tags = root.VT.settings.tagsOf(ctx.settings || {}).map((t) => ({ id: t.id, label: t.name }));
     const users = ctx.usersDoc ? root.VT.users.listUsers(ctx.usersDoc, { includeHidden: true }).map((u) => ({ id: u.id, label: u.name })) : [];
-    // the current stages of the loaded versions (titles), plus the chosen one so it never disappears from the list
-    const stages = [];
-    const addStage = (t) => { if (t && stages.indexOf(t) === -1) stages.push(t); };
-    try {
-      root.VT.ui.dashboard.cachedEntries(ctx).forEach((e) => { if (e.state === 'ok' && e.doc && e.doc.stages && root.VT.compute.lifecycleOf(e.doc.meta.status.value) !== 'released') { const cur = root.VT.compute.stageForNow(e.doc); if (cur) addStage(cur.title); } });
-    } catch (e) { /* the stage list is a convenience */ }
-    addStage(filters.stage);
+    /** @returns {string[]} the current stages of the loaded versions (titles), plus the chosen one so it never disappears from the list */
+    function stageTitles() {
+      const titles = [];
+      const add = (t) => { if (t && titles.indexOf(t) === -1) titles.push(t); };
+      try {
+        root.VT.ui.dashboard.cachedEntries(ctx).forEach((e) => { if (e.state === 'ok' && e.doc && e.doc.stages && root.VT.compute.lifecycleOf(e.doc.meta.status.value) !== 'released') { const cur = root.VT.compute.stageForNow(e.doc); if (cur) add(cur.title); } });
+      } catch (e) { /* the stage list is a convenience */ }
+      add(filters.stage);
+      return titles;
+    }
+    let stages = stageTitles();
+    let stagePill = null;
     let clearBtn = null;
 
     function refreshMarks() {
@@ -71,6 +76,19 @@
     const mark = (el, keys) => { marks.push({ el, keys, base: el.className }); return el; };
     const pill = (key, label, options) => mark(h('label', { class: 'filter-pill' },
       h('span', { class: 'filter-pill-label' }, label), C.select([ANY].concat(options), filters[key], set(key))), [key]);
+    const stageFilter = () => pill('stage', 'שלב', stages.map((t) => ({ id: t, label: t })));
+    /** The versions load after the panel is built (page refresh): redraws only the stage choices, and only when they changed. */
+    bar.syncStages = () => {
+      const next = stageTitles();
+      if (next.join('\n') === stages.join('\n')) return;
+      stages = next;
+      const old = stagePill;
+      const at = marks.findIndex((m) => m.el === old);
+      if (at !== -1) marks.splice(at, 1);
+      stagePill = stageFilter();
+      old.replaceWith(stagePill);
+      refreshMarks();
+    };
     const tagFilter = () => mark(h('div', { class: 'filter-pill filter-tags', role: 'group', 'aria-label': 'תגיות' },
       h('span', { class: 'filter-pill-label' }, 'תגיות'),
       root.VT.ui.multiCombo.create(tags, [].concat(filters.tag || []), (ids) => set('tag')(ids.length ? ids : ''), { label: 'סינון לפי תגיות', placeholder: 'הכל', emptyCatalogText: 'אין תגיות' })), ['tag']);
@@ -84,7 +102,7 @@
         h('div', { class: 'filter-pills' },
           pill('product', 'מערכת', products.map((p) => ({ id: p.id, label: p.name }))),
           pill('status', 'סטטוס', STATUSES),
-          pill('stage', 'שלב', stages.map((t) => ({ id: t, label: t }))),
+          (stagePill = stageFilter()),
           tagFilter(),
           pill('assignee', 'אחראי', users),
           pill('kpi', 'מדד', KPI_OPTIONS),
@@ -121,7 +139,7 @@
         segEls[v].className = 'seg-btn' + (on ? ' is-active' : '');
         segEls[v].setAttribute('aria-selected', on ? 'true' : 'false');
         segEls[v].tabIndex = on ? 0 : -1;
-        numEls[v].textContent = counts ? String(counts[v]) : '';
+        numEls[v].textContent = counts && counts[v] ? String(counts[v]) : '';
       });
     }
     function paintMore() {
@@ -160,7 +178,7 @@
     draw();
     return {
       el,
-      setCounts: (c) => { counts = c; paintSeg(); },
+      setCounts: (c) => { counts = c; paintSeg(); panel.syncStages(); },
       /** Selects a view as if its tab was clicked (saved, list redrawn). */
       setView: (v) => pickView(v),
       redraw: () => { if (!filters.view) filters.view = defaultView(ctx); draw(); }

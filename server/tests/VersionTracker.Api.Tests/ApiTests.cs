@@ -115,6 +115,7 @@ namespace VersionTracker.Api.Tests
             var (st, err) = await s.PostAsync("createDocument", Body(("path", "versions/a.json"), ("doc", VersionDoc())));
             Assert.Equal(401, st);
             Assert.Equal("UnauthenticatedError", Js.AsString(At(err, "error", "name")));
+            Assert.Equal("לא נבחר משתמש: הבקשה נשלחה בלי מזהה משתמש", Js.AsString(At(err, "error", "message"))); // shown on screen, so Hebrew
             (st, err) = await s.PostAsync("createDocument", Body(("path", "versions/a.json"), ("doc", VersionDoc())), "usr_none0001");
             Assert.Equal(401, st);
             var (rst, read) = await s.PostAsync("readJson", Body(("path", "config/users.json")));

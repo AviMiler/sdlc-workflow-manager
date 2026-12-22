@@ -9,14 +9,14 @@
 
   /**
    * @param {{id:string,label:string}[]} options the catalog, in the order a stored selection keeps
-   * @param {string[]} selected selected ids; ids missing from `options` (deleted tags) are shown as chips labeled by the id and can be removed, never added
+   * @param {string[]} selected selected ids; ids missing from `options` (deleted tags) are shown as chips labeled "תגית שנמחקה" and can be removed, never added
    * @param {(ids:string[])=>void} onChange called with the new selection: known ids in catalog order, then unknown ids in their old order
    * @param {{readOnly?:boolean, label?:string, placeholder?:string, emptyCatalogText?:string}} [o] label = accessible name of the search input
    * @returns {HTMLElement}
    */
   function create(options, selected, onChange, o) {
     const opts = o || {};
-    const labelOf = (id) => { const x = options.find((y) => y.id === id); return x ? x.label : id; };
+    const labelOf = (id) => { const x = options.find((y) => y.id === id); return x ? x.label : 'תגית שנמחקה'; }; // never the internal id
     const isKnown = (id) => options.some((x) => x.id === id);
     const unique = (ids) => (Array.isArray(ids) ? ids : []).filter((id, i, all) => typeof id === 'string' && all.indexOf(id) === i);
     const ordered = (ids) => options.map((x) => x.id).filter((id) => ids.indexOf(id) !== -1).concat(ids.filter((id) => !isKnown(id)));

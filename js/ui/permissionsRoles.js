@@ -34,11 +34,10 @@
       const u = usage(r);
       const on = !!selected && selected.id === r.id;
       return K.focusKey(env, 'role:' + r.id, h('button', {
-        type: 'button', class: 'role-item' + (on ? ' is-selected' : '') + (r.hidden ? ' is-hidden' : ''), dataset: { role: r.id, search: roleName(r) + ' ' + r.id }, 'aria-current': on ? 'true' : null,
+        type: 'button', class: 'role-item' + (on ? ' is-selected' : '') + (r.hidden ? ' is-hidden' : ''), dataset: { role: r.id, search: roleName(r) }, 'aria-current': on ? 'true' : null,
         onClick: run('בחירת רול', () => { env.state.selectedRole = r.id; })
       }, h('span', { class: 'role-item-top' }, h('strong', { class: 'role-item-name' }, roleName(r)), r.hidden ? C.chip('מוסתר', 'neutral') : null),
-      h('code', { class: 'role-item-id' }, r.id),
-      h('span', { class: 'role-item-meta' }, (r.objects || []).length + ' אובייקטים · ' + u.positions + ' תפקידים · ' + u.users + ' משתמשים')));
+      h('span', { class: 'role-item-meta' }, VT.format.countText((r.objects || []).length, 'אובייקט אחד', 'אובייקטים') + ' · ' + VT.format.countText(u.positions, 'תפקיד אחד', 'תפקידים') + ' · ' + VT.format.countText(u.users, 'משתמש אחד', 'משתמשים'))));
     });
     const miss = h('p', { class: 'muted perm-miss', hidden: true }, 'לא נמצאו רולים');
     const search = K.searchBox(env, 'roles-search', 'חיפוש רול', env.state.rolesQuery, (v) => { env.state.rolesQuery = v; K.filterRows(items, v, miss); });
@@ -65,11 +64,11 @@
       const usage = ADM.roleUsage(role.id, env.perms(), env.users());
       const blocked = ADM.deleteRole(env.perms(), role.id, usage);
       if (!blocked.ok) {
-        const parts = [usage.positions ? usage.positions + ' תפקידים' : '', usage.users ? usage.users + ' משתמשים' : ''].filter(Boolean);
+        const parts = [usage.positions ? VT.format.countText(usage.positions, 'תפקיד אחד', 'תפקידים') : '', usage.users ? VT.format.countText(usage.users, 'משתמש אחד', 'משתמשים') : ''].filter(Boolean);
         toast.show('error', (ROLE_ERRORS[blocked.error] || blocked.error) + (parts.length ? ' בשימוש אצל: ' + parts.join(', ') + '.' : ''));
         return;
       }
-      if (await modal.confirm('מחיקת רול', 'למחוק את הרול "' + roleName(role) + '"?\nהמחיקה סופית. הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true })) {
+      if (await VT.ui.permanentDelete.confirm('מחיקת רול', 'את הרול "' + roleName(role) + '"', 'הסתרה בטוחה יותר.')) {
         if (apply(env, blocked)) env.state.selectedRole = null;
       }
     };

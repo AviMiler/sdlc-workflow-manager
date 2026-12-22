@@ -109,7 +109,7 @@
         h('td', null, K.person(u.name)), h('td', { class: 'ltr perm-id' }, u.maskedId), h('td', { title: u.status === 'rejected' && el.rejectReason ? 'סיבת הדחייה: ' + el.rejectReason : null }, K.statusChip(u.status, u.hidden)),
         h('td', null, h('div', { class: 'perm-chips' }, chips(u.roles.map(nameOfPosition), 'neutral'), requested.map((n) => h('span', { class: 'chip chip-requested' }, 'ביקש: ' + n)), u.roles.length || requested.length ? null : h('span', { class: 'muted' }, '—'))),
         h('td', null, h('div', { class: 'perm-chips' }, direct.length ? chips(direct, 'primary') : h('span', { class: 'muted' }, '—'))),
-        h('td', { title: objects.map((o) => PERM.CATALOG_BY_ID[o].label).join(', ') }, objects.length + ' הרשאות'),
+        h('td', { title: objects.map((o) => PERM.CATALOG_BY_ID[o].label).join(', ') }, VT.format.countText(objects.length, 'הרשאה אחת', 'הרשאות')),
         h('td', { class: 'perm-actions' }, h('div', { class: 'perm-row-actions' },
           approvable ? h('button', { type: 'button', class: 'btn btn-small', onClick: run('אישור משתמש', () => approve(u.id)) }, 'אישור') : null,
           pending ? h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: run('דחיית משתמש', () => reject(u.id)) }, 'דחייה') : null,

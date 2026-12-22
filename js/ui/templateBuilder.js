@@ -62,7 +62,7 @@
       return p && root.VT.settings ? root.VT.settings.roleName(ctx.settings, p) : '';
     };
     return h('section', { class: 'tpl-stage' },
-      h('header', { class: 'tpl-stage-head' }, n ? h('span', { class: 'tpl-stage-n' }, String(n)) : null, h('b', null, stage.def.title), h('span', { class: 'tpl-stage-count' }, items.length + ' שדות')),
+      h('header', { class: 'tpl-stage-head' }, n ? h('span', { class: 'tpl-stage-n' }, String(n)) : null, h('b', null, stage.def.title), h('span', { class: 'tpl-stage-count' }, root.VT.format.countText(items.length, 'שדה אחד', 'שדות'))),
       h('div', { class: 'tpl-chips' }, items.map((i) => h('span', { class: 'tpl-chip' }, who(i) ? h('small', null, who(i)) : null, i.def.label))));
   }
 
@@ -106,7 +106,7 @@
 
   function loadProblems(entries) {
     return entries.filter((e) => e.state !== 'ok').map((e) => h('div', { class: e.state === 'newer' ? 'banner banner-warn' : 'banner banner-error', role: 'alert' },
-      (e.state === 'newer' ? 'תבנית מגירסת סכמה חדשה יותר, אינה מוצגת: ' : 'קובץ תבנית פגום או לא קריא, מדולג (לא נדרס): ') + e.file + (e.error ? ' - ' + e.error : '')));
+      (e.state === 'newer' ? 'תבנית מגירסת סכמה חדשה יותר, אינה מוצגת: ' : 'קובץ תבנית פגום או לא קריא, מדולג (לא נדרס): ') + e.file + (e.error ? ' - ' + root.VT.format.fileError(e.error) : '')));
   }
 
   /** The templates card grid with the selected template's structure below it. Returns a cleanup that stops late redraws (the versions count read, a pending redraw) from painting over the next screen. */
@@ -177,7 +177,7 @@
     const r = await ctx.store.readJson(path);
     const back = h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => ctx.nav('templates') }, C.icon('back'), 'לכל התבניות');
     if (r.state !== 'ok' && r.state !== 'newer') {
-      root.VT.dom.mount(container, h('div', { class: 'view-header' }, back), h('div', { class: 'banner banner-error', role: 'alert' }, 'לא ניתן לפתוח את התבנית (' + r.state + '): ' + (r.error || path)));
+      root.VT.dom.mount(container, h('div', { class: 'view-header' }, back), h('div', { class: 'banner banner-error', role: 'alert' }, 'לא ניתן לפתוח את התבנית (' + r.state + '): ' + (root.VT.format.fileError(r.error) || path)));
       return undefined;
     }
     const readOnly = r.state === 'newer' || !!ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.edit');

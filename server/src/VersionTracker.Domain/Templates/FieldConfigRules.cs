@@ -113,8 +113,11 @@ namespace VersionTracker.Domain.Templates
             switch (type)
             {
                 case "checklist": return VisibleCount(Js.Get(c, "entries")) > 0 ? new List<string>() : new List<string> { "צ׳קליסט חייב לכלול לפחות פריט אחד" };
-                case "select":
-                case "multiselect": return VisibleCount(Js.Get(c, "options")) > 0 ? new List<string>() : new List<string> { "יש להגדיר לפחות אפשרות אחת" };
+                case "select": return VisibleCount(Js.Get(c, "options")) > 0 ? new List<string>() : new List<string> { "יש להגדיר לפחות אפשרות אחת" };
+                case "multiselect":
+                    int count = VisibleCount(Js.Get(c, "options"));
+                    if (count == 0) return new List<string> { "יש להגדיר לפחות אפשרות אחת" };
+                    return Js.Get(c, "min") is JsNumber atLeast && atLeast.Value > count ? new List<string> { "מינימום הבחירות גדול ממספר האפשרויות" } : new List<string>();
                 case "approval":
                     JsValue? mode = Js.Get(c, "approvalMode");
                     return mode is null || Js.IsString(mode, "any") || Js.IsString(mode, "all") ? new List<string>() : new List<string> { "סוג האישור אינו תקין" };

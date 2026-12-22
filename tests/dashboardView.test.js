@@ -204,7 +204,7 @@ test('dashboard: an eligible released version is archived on load; a failing arc
   app.mem.hooks.failWrite = (p) => p.startsWith('archive/');
   await open(app, 'תבניות');
   await open(app, 'שחרורים');
-  assert.match(app.errorToasts().join(' '), /simulated write failure/);
+  assert.match(app.errorToasts().join(' '), /השרת לא ענה/);
   assert.match(viewText(app), /2\.0\.0/);
 });
 

@@ -191,7 +191,7 @@ test('a write failure reports a visible error, says the edits stay in the form, 
   assert.strictEqual(env.mine.isDirty(), true);
   assert.strictEqual(env.calls.notify.length, 1);
   assert.strictEqual(env.calls.notify[0].kind, 'error');
-  assert.match(env.calls.notify[0].message, /simulated write failure/);
+  assert.match(env.calls.notify[0].message, /השרת לא ענה/);
   assert.match(env.calls.notify[0].message, /בטופס/);
 });
 

@@ -131,7 +131,7 @@
       const head = h('div', { class: 'team-head', 'aria-hidden': 'true' }, h('span', null, 'תפקיד'), h('span', null, 'משובצים'), h('span', null, ''), h('span', null, 'שדות'));
       return h('section', { class: 'team-roles' },
         h('div', { class: 'team-title-row' }, h('h2', null, 'תפקידים בגירסה'),
-          unstaffedCount ? h('span', { class: 'team-summary' }, h('span', { class: 'chip chip-warn team-summary-warn' }, unstaffedCount + ' תפקידים לא משובצים')) : null),
+          unstaffedCount ? h('span', { class: 'team-summary' }, h('span', { class: 'chip chip-warn team-summary-warn' }, unstaffedCount === 1 ? 'תפקיד אחד לא משובץ' : unstaffedCount + ' תפקידים לא משובצים')) : null),
         h('p', { class: 'muted' }, 'כל תפקיד שהשדות משתמשים בו. משתמש משובץ לתפקיד ממלא את שדות התפקיד. תפקיד בלי משובץ נועל את שדותיו לכולם.'),
         edit ? null : h('p', { class: 'muted team-readonly-hint' }, o.readOnly ? 'הגירסה לקריאה בלבד, לכן אי אפשר לערוך את הצוות.' : 'רק מנהלי הגירסה יכולים לערוך את הצוות.'),
         idx.damagedMap ? h('div', { class: 'banner banner-error team-damaged', role: 'alert' }, 'מפת הצוות בקובץ פגומה ולכן אין בגירסה משובצים. שיבוץ חדש יחליף אותה.') : null,

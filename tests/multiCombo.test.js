@@ -122,14 +122,14 @@ test('multiCombo: Esc closes the list; a click outside closes it, a click inside
   assert.strictEqual((doc.listeners.mousedown || []).length, 0, 'the document listener is removed on close');
 });
 
-test('multiCombo: an id missing from the catalog shows as a chip labelled by the id, can be removed, and survives other changes', async () => {
+test('multiCombo: an id missing from the catalog shows as a chip that says it was deleted (never the id), can be removed, and survives other changes', async () => {
   const { el, got } = await make(['tag_gone', 'tag_a']);
-  assert.deepStrictEqual(chipTexts(el), ['קריטי', 'tag_gone']);
+  assert.deepStrictEqual(chipTexts(el), ['קריטי', 'תגית שנמחקה']);
   fire(inputOf(el), 'focus');
   assert.deepStrictEqual(optionTexts(el), ['קריטי', 'Security Fix', 'תשתית'], 'an unknown id is not offered');
   H.click(optionsOf(el)[1]);
   assert.deepStrictEqual(got[0], ['tag_a', 'tag_b', 'tag_gone']);
-  H.click(xBtn(el, 'tag_gone'));
+  H.click(xBtn(el, 'תגית שנמחקה'));
   assert.deepStrictEqual(got[1], ['tag_a', 'tag_b']);
 });
 
@@ -139,13 +139,13 @@ test('multiCombo: garbage selections never crash; an empty catalog with nothing 
   assert.ok(M.create(TAGS, null, () => {}));
   assert.ok(M.create(TAGS, [1, null, 'tag_a', 'tag_a'], () => {}));
   assert.ok(textOf(M.create([], [], () => {})).indexOf('אין תגיות') !== -1);
-  assert.deepStrictEqual(chipTexts(M.create([], ['tag_x'], () => {})), ['tag_x']);
+  assert.deepStrictEqual(chipTexts(M.create([], ['tag_x'], () => {})), ['תגית שנמחקה']);
 });
 
 test('multiCombo: read-only is plain chips: no input, no "×", no buttons', async () => {
   const { el } = await make(['tag_a', 'tag_gone'], { readOnly: true });
   assert.deepStrictEqual(findAll(el, (n) => n.tag === 'input' || n.tag === 'button').length, 0);
-  assert.strictEqual(textOf(el), 'קריטיtag_gone');
+  assert.strictEqual(textOf(el), 'קריטיתגית שנמחקה');
   const { el: none } = await make([], { readOnly: true });
   assert.strictEqual(textOf(none), '—');
 });
@@ -172,11 +172,11 @@ test('version details: the tags row is the combo; picking saves the same value s
   const row = H.rowByLabel(app.$('view'), 'תגיות');
   assert.ok(inputOf(row) && listOf(row), 'a combo, not checkboxes');
   assert.strictEqual(findAll(row, (n) => n.tag === 'input' && n.attrs.type === 'checkbox').length, 0);
-  assert.deepStrictEqual(chipTexts(row), ['tag_gone']);
+  assert.deepStrictEqual(chipTexts(row), ['תגית שנמחקה']);
   fire(inputOf(row), 'focus');
   H.click(optionsOf(row).find((o) => textOf(o) === 'תשתית'));
   H.click(optionsOf(row).find((o) => textOf(o) === 'קריטי'));
-  H.click(xBtn(row, 'tag_gone'));
+  H.click(xBtn(row, 'תגית שנמחקה'));
   const savebars = ofClass(app.$('view'), 'savebar'); // the structure editor has its own, hidden; the form's is the last
   H.click(byText(savebars[savebars.length - 1], 'button', 'שמירה'));
   await H.flush();

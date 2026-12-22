@@ -38,8 +38,8 @@ namespace VersionTracker.Application.Identity
         {
             if (!request.IsWrite) return null;
             string? id = request.UserId;
-            if (string.IsNullOrEmpty(id)) throw new UnauthenticatedException("The X-VT-User header is required for " + request.Method);
-            if (!UserIdPattern.IsMatch(id)) throw new UnauthenticatedException("Invalid user id in X-VT-User");
+            if (string.IsNullOrEmpty(id)) throw new UnauthenticatedException("לא נבחר משתמש: הבקשה נשלחה בלי מזהה משתמש");
+            if (!UserIdPattern.IsMatch(id)) throw new UnauthenticatedException("מזהה המשתמש שנשלח אינו תקין");
 
             ReadOutcome users = await storage.ReadJsonAsync(ConfigDefaults.UsersPath).ConfigureAwait(false);
             JsValue? map = users.State == "ok" || users.State == "newer" ? users.Doc!.Get("users") : null;
@@ -49,7 +49,7 @@ namespace VersionTracker.Application.Identity
             bool selfRegistration = request.Method == "save" && request.Path == ConfigDefaults.UsersPath
                 && request.SaveDirty is not null && request.SaveDirty.Has("user:" + id) && !string.IsNullOrWhiteSpace(request.ActorName);
             if (selfRegistration) return new Actor(id, request.ActorName!);
-            throw new UnauthenticatedException("Unknown user: " + id);
+            throw new UnauthenticatedException("המשתמש אינו מוכר בשרת");
         }
     }
 }
