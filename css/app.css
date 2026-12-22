@@ -643,6 +643,9 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .form-error { color: var(--c-danger-dark); font-size: var(--fs-sm); line-height: 1.5; margin: var(--sp-1-5) 0; }
 .form-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); flex-wrap: wrap; }
 .required-mark { color: var(--c-danger); margin-inline-start: var(--sp-1); font-weight: var(--fw-bold); }
+.form-row[data-required] > label::after { content: "*" / ""; color: var(--c-danger); margin-inline-start: var(--sp-1); font-weight: var(--fw-bold); } /* empty alt text: the control says aria-required */
+.form-row > .field-error { margin: 0; }
+.form-row > [aria-invalid=true]:focus { box-shadow: 0 0 0 3px var(--c-focus-halo); } /* the focused wrong field stays distinguishable from the other wrong ones */
 .check { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: normal; cursor: pointer; min-height: 32px; }
 .check-group { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); padding: var(--sp-1) 0; }
 

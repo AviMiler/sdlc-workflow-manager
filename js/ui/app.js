@@ -172,9 +172,9 @@
     if (why) { showGate(why); return true; }
     const route = VT.ui.routeHash.parseHash(hash);
     let problem = null;
-    if (hash && hash !== '#' && hash !== '#/' && !route) problem = 'כתובת לא תקינה, נפתח הדשבורד';
-    else if (route && !router.getView(route.name)) problem = 'מסך לא קיים: ' + route.name + ', נפתח הדשבורד';
-    else if (route) { const why = await routeProblem(route); if (why) problem = why + ' (נפתח הדשבורד)'; }
+    if (hash && hash !== '#' && hash !== '#/' && !route) problem = 'כתובת לא תקינה, נפתח מסך השחרורים';
+    else if (route && !router.getView(route.name)) problem = 'מסך לא קיים: ' + route.name + ', נפתח מסך השחרורים';
+    else if (route) { const why = await routeProblem(route); if (why) problem = why + ' (נפתח מסך השחרורים)'; }
     if (!route || problem) {
       if (problem) toast.show('error', problem);
       return navigate('dashboard', {}, 'replace');
