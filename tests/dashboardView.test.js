@@ -227,12 +227,12 @@ test('my tasks: open fields I am assigned to on the version team are grouped by 
   const late = rows.filter((r) => String(r.className).indexOf('has-alert') !== -1);
   const mine = late.find((r) => textOf(r).indexOf(item.def.label) !== -1);
   assert.ok(mine, 'the overdue QA field is highlighted');
-  assert.match(textOf(mine), /לפי הצוות/, 'the reason is the team assignment');
-  const link = byText(mine, 'a', 'פתיחה');
-  assert.strictEqual(link.attrs.href, '#/version?file=' + encodeURIComponent(file) + '&stage=' + stageOf(doc, item), 'a real link (QA 43)');
-  click(link);
+  assert.doesNotMatch(textOf(mine), /לפי הצוות/, 'the usual reason has no badge');
+  assert.strictEqual(mine.tag, 'a', 'the whole row is the link');
+  assert.strictEqual(mine.attrs.href, '#/version?file=' + encodeURIComponent(file) + '&stage=' + stageOf(doc, item) + '&field=' + item.id, 'a real link (QA 43)');
+  click(mine);
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: stageOf(doc, item) } }], 'opens the stage of the field');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: stageOf(doc, item), field: item.id } }], 'opens the stage at the field');
 });
 
 test('my tasks: a manager of a version with an unstaffed position gets a "לשבץ <תפקיד>" entry that opens the version on its team tab', async () => {
@@ -246,7 +246,7 @@ test('my tasks: a manager of a version with an unstaffed position gets a "לשב
   const staff = findAll(app.$('view'), (n) => /(^| )task-staff( |$)/.test(n.className));
   assert.strictEqual(staff.length, TEAM.positionsOfDoc(doc).length, 'one entry per unstaffed position');
   assert.ok(staff.some((r) => /לשבץ QA/.test(textOf(r)) && /נעול/.test(textOf(r))));
-  click(byText(staff.find((r) => /לשבץ QA/.test(textOf(r))), 'a', 'פתיחה'));
+  click(staff.find((r) => /לשבץ QA/.test(textOf(r))));
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, tab: 'team' } }]);
 });
@@ -266,7 +266,7 @@ test('my tasks: the version card shows number and health; a side-list row opens 
   assert.ok(findAll(card, (n) => /(^| )hpill( |$)/.test(n.className)).length === 1, 'one health pill in the card head');
   const line = findAll(card, (n) => /(^| )task-row( |$)/.test(n.className) && textOf(n).indexOf('לבדוק רישוי') !== -1)[0];
   assert.ok(line, 'the side-list row is listed');
-  click(byText(line, 'a', 'פתיחה'));
+  click(line);
   await flush();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file } }]);
 });
@@ -406,9 +406,9 @@ test('my tasks: an open row of a list_tasks field assigned to me is its own line
   assert.match(text, /20\/11\/2026/);
   assert.match(String(lines[0].className), /has-alert/);
   assert.doesNotMatch(viewText(app), /כבר בוצע|של מישהו אחר/);
-  click(byText(lines[0], 'a', 'פתיחה'));
+  click(lines[0]);
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id } }], 'a list row opens the stage of its field');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(app.navs)), [{ name: 'version', params: { file, stage: doc.stages[0].id, field: list.id } }], 'a list row opens the stage at its field');
 });
 
 test('dashboard (QA 44): "N need attention" in the subtitle is a link that selects the attention view and scrolls to the list', async () => {

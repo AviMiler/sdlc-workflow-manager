@@ -1,4 +1,4 @@
-// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team, open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version into cards (number, health pill, relative due date), overdue/blocked highlighted; each row's "פתיחה" opens the version at the field's stage (`stage` route param), staff entries on the team tab.
+// "My tasks" view (SPEC 5.7; only versions the user may see): open fields of active versions I am assigned to perform on the version team, open list_tasks rows assigned to me, and for managers the "לשבץ <תפקיד>" entries of unstaffed positions (opening the version on its team tab), grouped by version into cards (earliest planned release first; number, health pill, relative due date), overdue/blocked highlighted; each whole row is a link that opens the version at the field (`stage` and `field` route params), staff entries on the team tab.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -8,7 +8,7 @@
 
   const HEALTH = () => VT.ui.dashboardList.HEALTH;
 
-  /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, in file order; health is the saved document's under its template's risk rule (compute.healthOfDoc, templateRiskRules) */
+  /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, earliest planned release first (no date last, ties in file order); health is the saved document's under its template's risk rule (compute.healthOfDoc, templateRiskRules) */
   function groupTasks(ctx, entries, prefs) {
     const split = D.splitEntries(entries);
     const byId = {};
@@ -23,34 +23,32 @@
       }
       g.tasks.push(t);
     });
-    return groups;
+    const rank = (g) => g.plannedRelease || '9999';
+    return groups.sort((a, b) => rank(a).localeCompare(rank(b)));
   }
 
-  /** the badge of a field entry (a list row has its own: "משימה ברשימה") */
-  const REASON_TEXT = { performer: 'לפי הצוות', slot: 'התפקיד שלי' };
-
   /**
-   * Where "פתיחה" goes: a field or list row opens its stage, a staff entry the team tab, a side-list row the version.
-   * @param {{file:string}} group @param {Object} t task @returns {{file:string, stage?:string, tab?:string}} version route params
+   * Where a row goes: a field or list row opens its stage at the field, a staff entry the team tab, a side-list row the version.
+   * @param {{file:string}} group @param {Object} t task @returns {{file:string, stage?:string, field?:string, tab?:string}} version route params
    */
   function targetOf(group, t) {
     if (t.kind === 'staff') return { file: group.file, tab: 'team' };
-    if (t.stageId && !t.sideList) return { file: group.file, stage: t.stageId };
+    if (t.stageId && !t.sideList) return { file: group.file, stage: t.stageId, field: t.itemId };
     return { file: group.file };
   }
 
-  function openBtn(ctx, group, t) {
+  /** @returns {HTMLElement} the whole row as a real link (opens in a new tab too) */
+  function rowLink(ctx, group, t, cls, children) {
     const params = targetOf(group, t);
-    return h('a', Object.assign({ class: 'btn btn-small task-open' }, VT.ui.routeHash.linkProps('version', params, () => Promise.resolve(ctx.nav('version', params)).catch((e) => toast.reportError('פתיחת גירסה', e)))), 'פתיחה');
+    return h('a', Object.assign({ class: 'task-row' + cls }, VT.ui.routeHash.linkProps('version', params, () => Promise.resolve(ctx.nav('version', params)).catch((e) => toast.reportError('פתיחת גירסה', e)))), children);
   }
 
   /** A "staff" entry (managers only): a position of the version nobody is assigned to; it opens the version on its team tab. */
   function staffRow(ctx, group, t) {
     const name = VT.settings.roleName(ctx.settings, t.positionId);
-    return h('div', { class: 'task-row has-alert task-staff' },
-      h('div', { class: 'task-main' }, h('b', { class: 'task-label' }, 'לשבץ ' + name), h('span', { class: 'task-stage' }, 'צוות הגירסה')),
-      h('div', { class: 'task-flags' }, h('span', { class: 'badge' }, 'שיבוץ'), h('span', { class: 'badge badge-blocked' }, t.lockedCount === 1 ? 'שדה אחד נעול' : t.lockedCount + ' שדות נעולים')),
-      openBtn(ctx, group, t));
+    return rowLink(ctx, group, t, ' has-alert task-staff', [
+      h('span', { class: 'task-main' }, h('b', { class: 'task-label' }, 'לשבץ ' + name), h('span', { class: 'task-stage' }, 'צוות הגירסה')),
+      h('span', { class: 'task-flags' }, h('span', { class: 'badge' }, 'שיבוץ'), h('span', { class: 'badge badge-blocked' }, t.lockedCount === 1 ? 'שדה אחד נעול' : t.lockedCount + ' שדות נעולים'))]);
   }
 
   function taskRow(ctx, group, t) {
@@ -58,11 +56,13 @@
     const due = t.dueDate ? VT.ui.dashboard.dmy(t.dueDate) : '';
     // fixed slots (SPEC 5.10 layout rule): blocked | late | reason | date always sit in the same column; an absent one leaves an empty placeholder
     const slot = (el) => el || h('span', { class: 'slot-empty', 'aria-hidden': 'true' });
+    // the reason is shown only when it is not the usual one (the field is mine through the team)
+    const reason = t.kind === 'row' ? 'משימה ברשימה' : t.reason === 'slot' ? 'התפקיד שלי' : '';
     const flags = [slot(t.blocked ? h('span', { class: 'badge badge-blocked' }, 'חסום') : null), slot(t.overdue ? h('span', { class: 'badge badge-overdue' }, 'באיחור') : null),
-      h('span', { class: 'badge' }, t.kind === 'row' ? 'משימה ברשימה' : REASON_TEXT[t.reason] || 'לפי הצוות'), slot(due ? h('span', { class: 'task-due tabular' + (t.overdue ? ' is-late' : '') }, due) : null)];
-    return h('div', { class: 'task-row' + (t.overdue || t.blocked ? ' has-alert' : '') },
-      h('div', { class: 'task-main' }, h('b', { class: 'task-label' }, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('span', { class: 'task-stage' }, t.stageName)),
-      h('div', { class: 'task-flags' }, flags), openBtn(ctx, group, t));
+      slot(reason ? h('span', { class: 'badge' }, reason) : null), slot(due ? h('span', { class: 'task-due tabular' + (t.overdue ? ' is-late' : '') }, due) : null)];
+    return rowLink(ctx, group, t, t.overdue || t.blocked ? ' has-alert' : '', [
+      h('span', { class: 'task-main' }, h('b', { class: 'task-label' }, t.kind === 'row' ? t.label + ' › ' + t.rowTitle : t.label), h('span', { class: 'task-stage' }, t.stageName)),
+      h('span', { class: 'task-flags' }, flags)]);
   }
 
   function groupEl(ctx, group) {
@@ -98,7 +98,7 @@
       const what = prefs.scope === 'current' ? 'בשלב הנוכחי (באיחור מוצג תמיד)' : 'פתוחות';
       subtitle.textContent = open ? open + ' משימות ' + what + ' בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
       VT.dom.mount(body,
-        unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בדשבורד).') : null,
+        unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בשחרורים).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))
           : h('div', { class: 'card' }, VT.ui.controls.emptyState({ icon: 'check', title: 'אין משימות פתוחות עבורך.', text: 'שדות בגירסאות פעילות שאתם משובצים לבצע בצוות הגירסה יופיעו כאן.' })));
     }

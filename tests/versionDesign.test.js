@@ -1,4 +1,4 @@
-// Tests for the redesigned version form: stage pipeline (js/ui/stageStepper.js), header progress ring and key meta (versionHeader.js), "not relevant" switch (fieldRow.js).
+// Tests for the redesigned version form: stage pipeline (js/ui/stageStepper.js), header progress ring and key meta (versionHeader.js), "not relevant" menu item (fieldRow.js).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -71,14 +71,13 @@ test('header: a progress ring shows the version progress and the key facts name 
   assert.match(textOf(meta), /בעוד \d+ (ימים|שבועות)|מחר|היום|איחור/);
 });
 
-test('field row: "not relevant" is a switch that shows the reason box', async () => {
+test('field row: "not relevant" is chosen from the "⋯" menu and shows the reason box', async () => {
   const app = await openVersion((doc) => { doc.stages[0].items[1].def = E.newElement(Object.assign(E.contentOf(doc.stages[0].items[1].def), { allowNA: true }), DANA, T0); });
   const row = rowOf(app, 'Branch');
-  const sw = findAll(row, (n) => n.tag === 'input' && n.attrs.role === 'switch')[0];
-  const reason = H.inputs(row).find((n) => n.attrs.placeholder === 'סיבה (חובה)');
-  assert.strictEqual(reason.hidden, true);
-  H.setChecked(sw, true);
-  assert.strictEqual(reason.hidden, false);
+  const line = findAll(row, (n) => /(^| )na-row( |$)/.test(n.className))[0];
+  assert.strictEqual(line.hidden, true);
+  H.click(findAll(row, (n) => n.attrs.role === 'menuitem' && textOf(n).trim() === 'סימון כ"לא רלוונטי"')[0]);
+  assert.strictEqual(line.hidden, false);
 });
 
 // ---- QA 48: compact sticky header ----
