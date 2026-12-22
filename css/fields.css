@@ -331,6 +331,22 @@ table.data.lw-table th:last-child, table.data.lw-table td:last-child { padding-i
 .lw-table .link-text { max-width: 20rem; }
 .lw-table td:not(.lw-main):not(.lw-kind-text):not(.lw-kind-link):not(.lw-kind-url):not(.lw-actions) { width: 1%; white-space: nowrap; }
 .lw-url { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* a narrow list field: tighter columns and stacked row buttons, so the usual lists fit and the pinned actions column does not cover the status column; a table that is still too wide scrolls as above */
+@container (max-width: 820px) {
+  table.data.lw-table th, table.data.lw-table td { padding-inline: var(--sp-1); }
+  .lw-table td.lw-main, .lw-table th.lw-main { width: auto; min-width: 140px; }
+  .lw-table td.lw-kind-person { min-width: 7rem; }
+  .lw-table td.lw-kind-enum { min-width: 7rem; }
+  .lw-table td.lw-kind-enum select { min-width: 6.5rem; }
+  .lw-table td input[type="text"], .lw-table td input[type="number"], .lw-table td input[type="date"], .lw-table td select { min-width: 72px; }
+  .lw-table td.lw-actions .btn { display: flex; margin-inline: auto; min-height: 0; height: 22px; padding-inline: var(--sp-1); }
+}
+@container (max-width: 640px) {
+  .lw-table td.lw-main, .lw-table th.lw-main { min-width: 100px; }
+  .lw-table td.lw-main input[type="text"] { width: 100px; min-width: 100%; }
+  .lw-table td input[type="date"] { width: 136px; }
+  .lw-table td.lw-kind-person { min-width: 6rem; }
+}
 .lw-row.is-hidden td:not(.lw-actions) { opacity: .55; }
 .lw-row.is-closed td { color: var(--c-muted); }
 .lw-row.lw-sev-high { box-shadow: inset 3px 0 0 var(--c-danger); }
