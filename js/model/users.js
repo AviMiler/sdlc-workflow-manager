@@ -61,6 +61,13 @@
     return s === 'provisioned' || s === 'rejected' ? s : 'pending';
   }
 
+  /** @param {{users:Object}|null|undefined} usersDoc @returns {((userId:string)=>boolean)|null} false for a listed user who is hidden or not active (their positions are unstaffed); an id that is not listed is not judged; null when there is no user data */
+  function activeCheck(usersDoc) {
+    const users = usersDoc && usersDoc.users;
+    if (!users) return null;
+    return (id) => !Object.prototype.hasOwnProperty.call(users, id) || (!users[id].hidden && statusOf(users[id]) === 'active');
+  }
+
   /**
    * Builds a new user element authored by the user themself (self-registration).
    * @param {{name:string, nationalId:string, roles:string[]}} input
@@ -169,7 +176,7 @@
   }
 
   const api = {
-    validateNationalId, maskNationalId, findByNationalId, validateRegistration, positionsOf, statusOf, buildUser, buildProvisionedUser, findClaimable,
+    validateNationalId, maskNationalId, findByNationalId, validateRegistration, positionsOf, statusOf, activeCheck, buildUser, buildProvisionedUser, findClaimable,
     claimContent, approveContent, rejectContent, resendContent, positionsContent, listUsers, userRef, hasRole, rolesContent
   };
   const VT = (root.VT = root.VT || {});

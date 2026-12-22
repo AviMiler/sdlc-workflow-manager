@@ -6,6 +6,8 @@ using VersionTracker.Domain.Dashboard;
 using VersionTracker.Domain.Json;
 using VersionTracker.Domain.Permissions;
 using VersionTracker.Domain.Rules;
+using VersionTracker.Domain.Team;
+using VersionTracker.Domain.Users;
 
 namespace VersionTracker.Mcp.Tools.Read
 {
@@ -98,7 +100,13 @@ namespace VersionTracker.Mcp.Tools.Read
         /// <summary>access.mine for one version: enforcement off = every version; locked = none; on = a team member or manager of it.</summary>
         public bool IsMine(JsValue doc) => Enforcement == "off" || (Enforcement == "on" && VersionAccess.IsMine(User, doc));
 
+        /// <summary>Who can act, for judging whether a position is staffed (UserRules.ActiveCheck over users.json).</summary>
+        public System.Func<string, bool>? IsActiveUser => UserRules.ActiveCheck(UsersDoc);
+
+        /// <summary>The team as staffing counts it (a position held only by hidden or inactive users is unstaffed).</summary>
+        public TeamIndex StaffingIndex(JsValue doc) => TeamRules.ActiveIndex(TeamRules.TeamIndexOf(doc), IsActiveUser);
+
         /// <summary>The dashboard row context.</summary>
-        public RowContext RowContext() => new RowContext(ProductName, UserName, TagName, id => RuleFor(id), IsMine);
+        public RowContext RowContext() => new RowContext(ProductName, UserName, TagName, id => RuleFor(id), IsMine, IsActiveUser);
     }
 }

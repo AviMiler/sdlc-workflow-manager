@@ -7,6 +7,7 @@
   const IDS = isNode ? require('../core/ids.js') : root.VT.ids;
   const T = isNode ? require('./templates.js') : root.VT.templates;
   const F = isNode ? require('./fieldTypes.js') : root.VT.fieldTypes;
+  const C = isNode ? require('./compute.js') : root.VT.compute;
   const FC = isNode ? require('./fieldConfig.js') : root.VT.fieldConfig;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
 
@@ -254,36 +255,58 @@
     return stage.id;
   }
 
-  /** True if following dependencies from `from` reaches `target` (used to refuse dependency cycles). */
-  function reaches(from, target, depsOf, seen) {
-    if (from === target) return true;
+  /**
+   * What each stage and field (by id) waits for, in one graph so that a cycle through both kinds is seen: a stage waits for the stages it depends on and for its counted
+   * fields (it is done only when they are); a field waits for the fields it depends on and, inherited from its stage (rules.itemEditState), for the stages that stage depends on.
+   * @param {Object} doc @returns {Object<string,string[]>}
+   */
+  function waitGraph(doc) {
+    const graph = {};
+    stagesOf(doc).forEach((s) => {
+      const stageDeps = (s.def.dependsOn || []).map((d) => d.stageId);
+      const counted = s.def.hidden ? [] : itemsOf(s).filter(C.isCounted).map((i) => i.id);
+      graph[s.id] = stageDeps.concat(counted);
+      itemsOf(s).forEach((i) => { graph[i.id] = (i.def.dependsOn || []).map((d) => d.itemId).concat(stageDeps); });
+    });
+    return graph;
+  }
+
+  /** True if following the wait graph from `from` reaches one of `targets` (used to refuse dependency cycles). */
+  function reaches(graph, from, targets, seen) {
+    if (targets.indexOf(from) !== -1) return true;
     const visited = seen || {};
     if (visited[from]) return false;
     visited[from] = true;
-    return depsOf(from).some((d) => reaches(d, target, depsOf, visited));
+    return (graph[from] || []).some((d) => reaches(graph, d, targets, visited));
   }
 
+  /** @param {Object} stage @returns {Object[]} the fields of the stage another field may depend on (visible, completable) */
+  const completableItems = (stage) => itemsOf(stage).filter((i) => !i.def.hidden && !F.isDisplayOnly(i.def.type));
+
   /**
-   * Stages that may be added as a dependency of `stageId`: visible, not itself, and not (transitively) depending on it.
+   * Stages that may be added as a dependency of `stageId`: visible, not itself, and not (transitively, through stages and fields) waiting for it or for one of its fields.
    * @param {Object} doc @param {string} stageId @returns {Candidate[]} in stage order
    */
   function stageCandidates(doc, stageId) {
-    const depsOf = (id) => { const s = P.findStage(doc, id); return s ? (s.def.dependsOn || []).map((d) => d.stageId) : []; };
-    return stagesOf(doc).filter((s) => !s.def.hidden && s.id !== stageId && !reaches(s.id, stageId, depsOf)).map((s) => ({ id: s.id, label: s.def.title }));
+    const graph = waitGraph(doc);
+    const own = P.findStage(doc, stageId);
+    const targets = [stageId].concat(own ? completableItems(own).map((i) => i.id) : []); // its fields inherit the dependency
+    return stagesOf(doc).filter((s) => !s.def.hidden && s.id !== stageId && !reaches(graph, s.id, targets)).map((s) => ({ id: s.id, label: s.def.title }));
   }
 
   /**
    * Fields that may be added as a dependency of `itemId`: visible fields of visible stages that can be completed (not display-only),
-   * not itself, and not (transitively) depending on it.
-   * @param {Object} doc @param {string} itemId @returns {Candidate[]} labelled "stage › field", in document order
+   * not itself, and not (transitively, through fields and stages) waiting for it.
+   * @param {Object} doc @param {string} itemId @param {string} [newInStageId] for a field not added yet: the stage it is going into
+   * @returns {Candidate[]} labelled "stage › field", in document order
    */
-  function itemCandidates(doc, itemId) {
-    const depsOf = (id) => { const f = P.findItem(doc, id); return f ? (f.item.def.dependsOn || []).map((d) => d.itemId) : []; };
+  function itemCandidates(doc, itemId, newInStageId) {
+    const graph = waitGraph(doc);
+    const targets = newInStageId && !P.findItem(doc, itemId) ? [itemId, newInStageId] : [itemId]; // a new field will be waited for by its stage
     const out = [];
     stagesOf(doc).filter((s) => !s.def.hidden).forEach((s) => {
-      itemsOf(s).forEach((i) => {
-        if (i.id === itemId || i.def.hidden || F.isDisplayOnly(i.def.type) || reaches(i.id, itemId, depsOf)) return;
-        out.push({ id: i.id, label: s.def.title + ' › ' + i.def.label });
+      completableItems(s).forEach((i) => {
+        if (i.id !== itemId && !reaches(graph, i.id, targets)) out.push({ id: i.id, label: s.def.title + ' › ' + i.def.label });
       });
     });
     return out;

@@ -65,7 +65,7 @@ namespace VersionTracker.Mcp.Presentation
             f.Set("state", Js.Obj(
                 ("complete", FieldState.IsComplete(item)), ("blocked", FieldState.IsBlocked(item)), ("filled", FieldState.IsFilled(item)), ("counted", FieldState.IsCounted(item)), ("notRelevant", FieldState.HasValidNA(item)),
                 ("locked", edit.Get("locked")), ("unmetDependencies", Js.Obj(("blocks", edit.Get("blocks")), ("warnings", edit.Get("warnings")))),
-                ("waitingForStaffing", Js.StringArray(TeamRules.WaitingFor(item, team))), ("iAmPerformer", TeamRules.CanPerform(me, item, team)),
+                ("waitingForStaffing", Js.StringArray(TeamRules.WaitingFor(item, world.StaffingIndex(doc)))), ("iAmPerformer", TeamRules.CanPerform(me, item, team)),
                 ("mySlots", Js.StringArray(slots.Where(k => TeamRules.CanActForSlot(me, item, k, team)))),
                 ("problem", problem.Any ? new JsString(problem.English) : JsNull.Instance)));
             JsObject valueView = Stamp(value, history);

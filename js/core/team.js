@@ -107,6 +107,17 @@
     return out;
   }
 
+  /**
+   * The index as staffing sees it: only users who can act (a position held only by hidden or inactive users is unstaffed). For reporting only, never for judging who may write.
+   * @param {TeamIndex} idx @param {((userId:string)=>boolean)|null} [isActive] from users.activeCheck; absent (no user data) = the index as it is @returns {TeamIndex}
+   */
+  function activeIndex(idx, isActive) {
+    if (!isActive) return idx;
+    const byPosition = {};
+    Object.keys(idx.byPosition).forEach((p) => { const users = idx.byPosition[p].filter((u) => isActive(u)); if (users.length) byPosition[p] = users; });
+    return Object.assign({}, idx, { byPosition, members: idx.members.filter((u) => isActive(u)) });
+  }
+
   /** @param {Object} stage @returns {string[]} the positions of the stage's visible fields (the "responsible for the stage" shown in its header), once each */
   function stagePositions(stage) {
     return unique([].concat(...itemsOf(stage || {}).map((i) => performersSpec(i).positions)));
@@ -213,7 +224,7 @@
   }
 
   const api = {
-    MAX_POSITIONS, DISPLAY_ONLY, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount, fieldCount,
+    MAX_POSITIONS, DISPLAY_ONLY, usersAt, performersSpec, validatePerformers, teamKey, parseTeamKey, teamIndex, activeIndex, positionsOfDoc, stagePositions, unstaffedPositions, performersOf, waitingFor, lockedCount, fieldCount,
     itemsWithoutPerformers, specAllows, slotAllows, canPerform, approvalModeOf, isSlotted, slotKeys, canActForSlot, isApproved, isRejected
   };
   const VT = (root.VT = root.VT || {});

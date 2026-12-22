@@ -87,7 +87,7 @@ namespace VersionTracker.Mcp.Tests
             JsObject up = await h.FailAsync("add_system", Args(("name", "BILLING core")), "invalid");
             Assert.Equal("duplicate", Js.AsString(up.Get("code")));
 
-            // rename: unchanged before the rev check, conflict on an old rev, a taken name is only a warning
+            // rename: unchanged before the rev check, conflict on an old rev, a taken name is refused
             int rev = (int)Js.ToNumber(Revs(await SettingsViewAsync(h), "systems"));
             Assert.Equal(3, rev);
             await h.OkAsync("rename_system", Args(("systemId", id), ("rev", 1), ("name", " חיוב ")), "unchanged");
@@ -96,21 +96,21 @@ namespace VersionTracker.Mcp.Tests
             JsObject renamed = await h.OkAsync("rename_system", Args(("systemId", id), ("rev", 3), ("name", "חיוב חדש")), "saved");
             Assert.Equal("חיוב", Js.AsString(renamed.Get("previousName")));
             Assert.Equal(4, Js.ToNumber(renamed.Get("rev")));
-            JsObject clash = await h.OkAsync("rename_system", Args(("systemId", id), ("rev", 4), ("name", "גבייה")), "saved");
-            Assert.Single(((JsArray)clash.Get("warnings")!).Items);
+            JsObject clash = await h.FailAsync("rename_system", Args(("systemId", id), ("rev", 4), ("name", " גבייה ")), "invalid");
+            Assert.Equal("duplicate", Js.AsString(clash.Get("code")));
             await h.FailAsync("rename_system", Args(("systemId", id), ("name", "x")), "invalid"); // no rev
-            await h.FailAsync("rename_system", Args(("systemId", "prd_nope0001"), ("rev", 5), ("name", "x")), "not-found");
-            await h.FailAsync("rename_system", Args(("systemId", "abc"), ("rev", 5), ("name", "x")), "invalid");
+            await h.FailAsync("rename_system", Args(("systemId", "prd_nope0001"), ("rev", 4), ("name", "x")), "not-found");
+            await h.FailAsync("rename_system", Args(("systemId", "abc"), ("rev", 4), ("name", "x")), "invalid");
 
             // hide and restore
-            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 5), ("hidden", true)), "saved");
-            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 6), ("hidden", true)), "unchanged");
+            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 4), ("hidden", true)), "saved");
+            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 5), ("hidden", true)), "unchanged");
             Assert.True(Js.Truthy(Entry(await SettingsViewAsync(h), "systems", id).Get("hidden")));
             string hiddenBefore = h.FileText(Settings);
-            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 6), ("hidden", false), ("dry_run", true)), "dry-run");
+            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 5), ("hidden", false), ("dry_run", true)), "dry-run");
             Assert.Equal(hiddenBefore, h.FileText(Settings));
-            await h.OkAsync("rename_system", Args(("systemId", id), ("rev", 6), ("name", "ישן")), "saved"); // a hidden system can be renamed, as on the page
-            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 7), ("hidden", false)), "saved");
+            await h.OkAsync("rename_system", Args(("systemId", id), ("rev", 5), ("name", "ישן")), "saved"); // a hidden system can be renamed, as on the page
+            await h.OkAsync("set_system_hidden", Args(("systemId", id), ("rev", 6), ("hidden", false)), "saved");
             Assert.False(Js.Truthy(Entry(await SettingsViewAsync(h), "systems", id).Get("hidden")));
         }
 

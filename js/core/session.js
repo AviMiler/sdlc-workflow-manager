@@ -148,28 +148,99 @@
     s.isDirty = () => Object.keys(s.dirty).length > 0;
     s.dirtyPaths = () => Object.keys(s.dirty);
 
+    /** Element kinds that are removed by hiding them: what "the user took it away again" means once it is saved. */
+    const HIDEABLE = ['entry', 'sideEntry', 'sideList', 'screen', 'component', 'cmpRecord', 'cmpFieldEntry', 'block'];
+    const valueAt = (p, path) => (p.kind === 'scalar' ? s.working[p.name] : P.getAt(s.working, path));
+
+    /** The paths of `sent` whose pending edit is gone again (set back to the loaded value, discarded, or removed), with what the user holds there now. Call before the saved doc replaces working. */
+    function withdrawnSince(sent) {
+      return Object.keys(sent).filter((path) => !s.dirty[path] && !sent[path].deleted).map((path) => {
+        const p = P.parsePath(path);
+        return { path, p, sent: sent[path], now: E.deepClone(valueAt(p, path)) };
+      });
+    }
+
+    /** The template stages and fields whose deletion was sent and has been discarded since: what the user got back, and a field's stage. Call before the saved doc replaces working. */
+    function undeletedSince(sent) {
+      return Object.keys(sent).filter((path) => sent[path].deleted && !s.dirty[path]).map((path) => {
+        const p = P.parsePath(path);
+        const found = p.kind === 'item' ? P.findItem(s.working, p.itemId) : null;
+        return { path, p, stageId: found ? found.stage.id : null, now: E.deepClone(P.getAt(s.working, path)) };
+      });
+    }
+
+    /** Adds back, as pending adds, what the save deleted and the user had discarded the deletion of: stages first, then fields. */
+    function restoreUndeleted(undeleted) {
+      undeleted.filter((u) => u.now && !P.getAt(s.working, u.path)).sort((a, b) => (a.p.kind === 'stage' ? 0 : 1) - (b.p.kind === 'stage' ? 0 : 1)).forEach((u) => {
+        if (u.p.kind === 'stage') s.addStage(Object.assign(u.now, { items: [] }));
+        else if (P.findStage(s.working, u.stageId)) s.addItem(u.stageId, u.now);
+      });
+    }
+
+    /** Makes what the user holds now a new pending edit over the saved doc, for every withdrawn path the save did write. Another user's value kept by the save is left alone. */
+    function restoreWithdrawn(withdrawn) {
+      const gone = withdrawn.filter((w) => w.now === undefined);
+      const under = (w) => gone.some((g) => (g.p.kind === 'sideList' && w.path.indexOf(g.path + '.') === 0) || (g.p.kind === 'component' && w.path.indexOf('cmp:' + g.p.key + '.') === 0));
+      const rank = (w) => (w.p.kind === 'item' ? 0 : w.p.kind === 'stage' ? 1 : 2); // fields are deleted before their stage
+      withdrawn.slice().sort((a, b) => rank(a) - rank(b)).forEach((w) => {
+        const { path, p } = w;
+        const saved = valueAt(p, path);
+        if (saved === undefined || under(w)) return;
+        if (p.whole) {
+          if (w.now !== undefined) return;
+          if (p.kind === 'user') s.set(path, Object.assign(E.contentOf(saved), { hidden: true }));
+          else if (s.base.meta) s.patch(path + '.def', { hidden: true });
+          else s.remove(path);
+          return;
+        }
+        const written = p.kind === 'scalar' ? saved === w.sent.newContent : E.contentEquals(E.contentOf(saved), w.sent.newContent);
+        if (!written) return;
+        if (w.now !== undefined) s.set(path, p.kind === 'scalar' ? w.now : E.contentOf(w.now));
+        else if (p.kind === 'cmpField') s.set(path, Object.assign(E.contentOf(saved), { data: {} }));
+        else if (HIDEABLE.indexOf(p.kind) !== -1) s.set(path, Object.assign(E.contentOf(saved), { hidden: true }));
+      });
+    }
+
+    /** A whole add that was saved and then edited again: carries the late edits as edits of its elements. `sentContent` is what was saved. */
+    function carryLateAdd(path, p, entry, sentContent) {
+      const c = entry.newContent;
+      if (p.kind === 'user') { s.set(path, E.contentOf(c), entry.note); return; }
+      if (c.def) s.set(path + '.def', E.contentOf(c.def), entry.note);
+      if (c.access) s.set(path + '.access', E.contentOf(c.access), entry.note);
+      if (p.kind !== 'item' || !c.value) return;
+      s.set(path + '.value', E.contentOf(c.value), entry.note);
+      const rows = c.value.entries || {};
+      Object.keys(rows).forEach((k) => s.set(path + '.value.entries.' + k, E.contentOf(rows[k]), entry.note));
+      // a row that was saved with the add and taken away since
+      Object.keys((sentContent && sentContent.value && sentContent.value.entries) || {}).filter((k) => !rows[k]).forEach((k) => {
+        const rowPath = path + '.value.entries.' + k;
+        const saved = P.getAt(s.working, rowPath);
+        if (saved) s.set(rowPath, Object.assign(E.contentOf(saved), { hidden: true }));
+      });
+    }
+
     /**
      * Adopts a saved document and clears dirty. With `sent` (a deep copy of `s.dirty` taken when the save started), any edit made
-     * after that snapshot (new path, or changed content/note/deletion) is re-applied on top of the saved doc and stays dirty.
+     * after that snapshot stays pending over the saved doc: a new or changed entry is re-applied, and an edit that was withdrawn
+     * (value set back, discarded, removed) becomes the edit that brings the saved doc to what the user holds now.
+     * Without `sent` everything pending is dropped (discard).
      */
     s.accept = (saved, sent) => {
       const late = {};
       if (sent) Object.keys(s.dirty).forEach((path) => { if (JSON.stringify(s.dirty[path]) !== JSON.stringify(sent[path])) late[path] = s.dirty[path]; });
+      const withdrawn = sent ? withdrawnSince(sent) : [];
+      const undeleted = sent ? undeletedSince(sent) : [];
       s.base = E.deepClone(saved);
       s.working = E.deepClone(saved);
       s.dirty = {};
+      restoreUndeleted(undeleted); // first: a later edit of a restored element folds into its add
       const wholeFirst = (x) => (/^(stage|item):[a-z0-9_]+$/.test(x) ? 0 : /^sidelist:lst_[a-z0-9]{8}$/.test(x) ? 1 : 2);
       Object.keys(late).sort((a, b) => wholeFirst(a) - wholeFirst(b)).forEach((path) => {
         const entry = late[path];
         const p = P.parsePath(path);
         const exists = !!P.getAt(s.working, path);
         if (entry.deleted) { if (exists) s.remove(path); return; }
-        if (p.whole && exists) { // the add was saved: carry the late edits as edits of its def/value
-          const c = entry.newContent;
-          if (c.def) s.set(path + '.def', E.contentOf(c.def), entry.note);
-          if (p.kind === 'item' && c.value) s.set(path + '.value', E.contentOf(c.value), entry.note);
-          return;
-        }
+        if (p.whole && exists) { carryLateAdd(path, p, entry, sent[path] && sent[path].newContent); return; }
         if (p.whole) {
           if (p.kind === 'stage') s.addStage(E.deepClone(entry.newContent));
           else s.addItem(entry.parent, E.deepClone(entry.newContent));
@@ -177,6 +248,7 @@
         }
         s.set(path, entry.newContent, entry.note);
       });
+      restoreWithdrawn(withdrawn);
     };
 
     s.rebase = (fresh, dropPaths) => {

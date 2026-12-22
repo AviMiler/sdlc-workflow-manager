@@ -101,10 +101,12 @@ namespace VersionTracker.Domain.Versions
             foreach (VersionFileEntry e in entries)
             {
                 if (e.State != "ok" || e.Doc is null || e.Doc.Get("meta") is not JsObject meta) continue;
-                if (Js.IsString(Js.Get(meta.Get("productId"), "value"), productId) && Js.IsString(Js.Get(meta.Get("versionNumber"), "value"), versionNumber)) return e.File;
+                if (Trimmed(Js.Get(meta.Get("productId"), "value")) == Js.Trim(productId) && Trimmed(Js.Get(meta.Get("versionNumber"), "value")) == Js.Trim(versionNumber)) return e.File;
             }
             return null;
         }
+
+        private static string? Trimmed(JsValue? value) => value is JsString s ? Js.Trim(s.Value) : null;
 
         /// <summary>True for a real calendar day written YYYY-MM-DD (a plannedRelease or a stage target date).</summary>
         public static bool IsCalendarDay(string text)

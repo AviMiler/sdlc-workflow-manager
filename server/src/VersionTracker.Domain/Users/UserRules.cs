@@ -17,6 +17,13 @@ namespace VersionTracker.Domain.Users
             return Js.IsString(s, "rejected") ? "rejected" : "pending";
         }
 
+        /// <summary>activeCheck: false for a listed user who is hidden or not active (their positions are unstaffed); an id that is not listed is not judged; null when there is no user data.</summary>
+        public static System.Func<string, bool>? ActiveCheck(JsValue? usersDoc)
+        {
+            if (!Js.Truthy(usersDoc) || Js.Get(usersDoc, "users") is not JsObject users) return null;
+            return id => users.Get(id) is not JsObject rec || (!Js.Truthy(rec.Get("hidden")) && StatusOf(rec) == "active");
+        }
+
         /// <summary>positionsOf: the `positions` array, else the legacy `roles` array, else empty (a copy; the elements are whatever the file holds).</summary>
         public static List<JsValue> PositionsOf(JsValue? user)
         {

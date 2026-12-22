@@ -65,6 +65,9 @@ namespace VersionTracker.Domain.Compute
             }
         }
 
+        private static IEnumerable<JsValue> ShownEntryIds(JsValue item) =>
+            Js.ArrayOrEmpty(Js.Get(Js.Get(Js.Get(item, "def"), "config"), "entries"), "cfg.entries").Items.Where(e => !Js.Truthy(Js.Get(e, "hidden"))).Select(e => Js.Get(e, "id")!);
+
         /// <summary>fieldTypes.isFilled: something meaningful was entered (display-only and unknown types: false).</summary>
         public static bool IsTypeFilled(JsValue item)
         {
@@ -78,7 +81,7 @@ namespace VersionTracker.Domain.Compute
             {
                 case "task": return Js.StrictEquals(Js.Get(data, "done"), JsBoolean.True);
                 case "status": return Js.Truthy(Js.Get(data, "status")) && !Js.IsString(Js.Get(data, "status"), "not_started");
-                case "checklist": return Js.OwnKeys(entries).Any(k => Js.StrictEquals(Js.Get(EntryData(entries, new JsString(k)), "checked"), JsBoolean.True));
+                case "checklist": return ShownEntryIds(item).Any(k => Js.StrictEquals(Js.Get(EntryData(entries, k), "checked"), JsBoolean.True));
                 case "approval":
                     if (TeamRules.ApprovalModeOf(item) == "all")
                     {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Users;
 using VersionTracker.Domain.Team;
 using VersionTracker.Domain.Templates;
 using VersionTracker.Domain.Versions;
@@ -53,17 +54,18 @@ namespace VersionTracker.Mcp.Tools.Versions
         private static string PositionText(IEnumerable<string> ids) => string.Join(", ", ids);
 
         /// <summary>Team warnings of a change: positions that now have fields and nobody assigned, and positions that no field uses any more but still have team members.</summary>
-        public static IEnumerable<string> TeamWarnings(JsObject before, JsObject after)
+        public static IEnumerable<string> TeamWarnings(JsObject before, JsObject after, System.Func<string, bool>? isActiveUser = null)
         {
-            TeamIndex teamBefore = TeamRules.TeamIndexOf(before);
-            TeamIndex teamAfter = TeamRules.TeamIndexOf(after);
+            TeamIndex teamBefore = TeamRules.ActiveIndex(TeamRules.TeamIndexOf(before), isActiveUser);
+            TeamIndex teamAfter = TeamRules.ActiveIndex(TeamRules.TeamIndexOf(after), isActiveUser);
             if (teamAfter.DamagedMap) yield break;
             List<string> unstaffedBefore = TeamRules.UnstaffedPositions(before, teamBefore);
             List<string> newlyUnstaffed = TeamRules.UnstaffedPositions(after, teamAfter).Where(p => !unstaffedBefore.Contains(p)).ToList();
             if (newlyUnstaffed.Count > 0)
                 yield return "No one is assigned to " + PositionText(newlyUnstaffed) + " in this version's team: the fields of that position stay locked until someone is (assign_team).";
             List<string> usedAfter = TeamRules.PositionsOfDoc(after);
-            List<string> dropped = TeamRules.PositionsOfDoc(before).Where(p => !usedAfter.Contains(p) && teamAfter.UsersAt(p).Count > 0).ToList();
+            TeamIndex everyone = TeamRules.TeamIndexOf(after);
+            List<string> dropped = TeamRules.PositionsOfDoc(before).Where(p => !usedAfter.Contains(p) && everyone.UsersAt(p).Count > 0).ToList();
             if (dropped.Count > 0)
                 yield return "No field of the version uses " + PositionText(dropped) + " any more; its team members stay on the team (unassign_team removes them).";
         }
@@ -85,10 +87,10 @@ namespace VersionTracker.Mcp.Tools.Versions
                 List<TemplateProblem> after = VersionStructureValidator.Validate(session.Working, id => saved(id) ?? (edit.Exempt.TryGetValue(id, out ISet<string>? e) ? e : null), positions);
                 HashSet<string> touched = TemplateWriter.Touched(session.Dirty);
                 List<TemplateProblem> added = VersionStructureValidator.NewProblems(before, after);
-                List<TemplateProblem> errors = after.Where(p => touched.Contains(p.Element) && (edit.Primary.Contains(p.Element) || added.Contains(p))).ToList();
+                List<TemplateProblem> errors = after.Where(p => touched.Contains(p.Element) && ((edit.Primary.Contains(p.Element) && p.Code != TemplateValidator.MixedCycle) || added.Contains(p))).ToList();
                 var warnings = new JsArray(edit.Warnings.Items);
                 foreach (JsValue w in added.Where(p => !errors.Contains(p) && !touched.Contains(p.Element)).Select(p => (JsValue)Js.Obj(("at", p.Element), ("code", p.Code), ("message", p.Message)))) warnings.Add(w);
-                foreach (string w in TeamWarnings(session.Base, session.Working)) warnings.Add(w);
+                foreach (string w in TeamWarnings(session.Base, session.Working, UserRules.ActiveCheck(ctx.Gate.UsersDoc))) warnings.Add(w);
                 if (errors.Count > 0)
                     throw ToolFailure.Invalid("The change would leave the structure invalid; nothing was written.", Js.Obj(("problems", new JsArray(errors.Select(p => (JsValue)p.ToJs()))), ("warnings", warnings)));
                 extras.Set("warnings", warnings);

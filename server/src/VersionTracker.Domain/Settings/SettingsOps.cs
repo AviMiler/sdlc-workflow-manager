@@ -99,11 +99,14 @@ namespace VersionTracker.Domain.Settings
             })));
         }
 
-        /// <summary>renameProduct (error 'name' | 'unknown'; a name another system has is allowed, as on the page).</summary>
+        /// <summary>renameProduct (error 'name' | 'duplicate' | 'unknown', as on the page).</summary>
         public static SettingsChange RenameProduct(JsValue? settings, string id, string? name)
         {
             string clean = Js.Trim(name ?? "");
-            return clean.Length == 0 ? Fail("name") : EditEntry(ProductList(settings), id, e => e.Set("name", clean));
+            if (clean.Length == 0) return Fail("name");
+            JsArray list = ProductList(settings);
+            bool taken = list.Items.Any(p => Js.IsString(Js.Get(p, "id"), id)) && list.Items.Any(p => !Js.IsString(Js.Get(p, "id"), id) && SameName(Js.Get(p, "name"), clean));
+            return taken ? Fail("duplicate") : EditEntry(list, id, e => e.Set("name", clean));
         }
 
         /// <summary>setProductHidden (systems are hidden, never deleted).</summary>

@@ -109,7 +109,7 @@ namespace VersionTracker.Mcp.Presentation
             return Js.Obj(
                 ("id", Js.Get(s, "id")), ("rev", Rev(def)), ("title", Js.Get(def, "title")), ("description", Js.Get(def, "description") ?? new JsString("")),
                 ("order", Js.Get(def, "order") ?? JsNull.Instance), ("targetDate", Opt(VersionState.StageTarget(s))),
-                ("state", VersionState.StageState(s)), ("progress", VersionState.StageProgress(s)), ("overdue", VersionState.IsStageOverdue(s, now)),
+                ("state", VersionState.StageState(s)), ("progress", VersionState.StageProgress(s)), ("overdue", VersionState.IsVersionStageOverdue(doc, s, now)),
                 ("dependsOn", Slim(Js.Get(def, "dependsOn")) ?? new JsArray()), ("locked", deps.Get("locked")), ("unmetDependencies", Js.Obj(("blocks", deps.Get("blocks")), ("warnings", deps.Get("warnings")))),
                 ("fields", new JsArray(fields)));
         }
@@ -139,7 +139,7 @@ namespace VersionTracker.Mcp.Presentation
             f.Set("state", Js.Obj(
                 ("complete", FieldState.IsComplete(item)), ("blocked", FieldState.IsBlocked(item)), ("filled", FieldState.IsFilled(item)), ("counted", FieldState.IsCounted(item)),
                 ("notRelevant", FieldState.HasValidNA(item)), ("locked", edit.Get("locked")), ("unmetDependencies", Js.Obj(("blocks", edit.Get("blocks")), ("warnings", edit.Get("warnings")))),
-                ("waitingForStaffing", Js.StringArray(TeamRules.WaitingFor(item, team))), ("performerIds", Js.StringArray(TeamRules.PerformersOf(item, team))),
+                ("waitingForStaffing", Js.StringArray(TeamRules.WaitingFor(item, TeamRules.ActiveIndex(team, world.IsActiveUser)))), ("performerIds", Js.StringArray(TeamRules.PerformersOf(item, team))),
                 ("iAmPerformer", TeamRules.CanPerform(me, item, team)),
                 ("mySlots", Js.StringArray(slots.Where(k => TeamRules.CanActForSlot(me, item, k, team))))));
             return f;
@@ -155,11 +155,12 @@ namespace VersionTracker.Mcp.Presentation
 
         private static JsObject Team(JsObject doc, TeamIndex team, VersionWorld world)
         {
+            TeamIndex staffing = TeamRules.ActiveIndex(team, world.IsActiveUser);
             List<string> positions = TeamRules.PositionsOfDoc(doc);
             foreach (var kv in team.ByPosition) if (!positions.Contains(kv.Key)) positions.Add(kv.Key);
             var byPosition = new JsArray(positions.Select(p => (JsValue)Js.Obj(
                 ("positionId", p), ("positionName", world.PositionName(p)), ("users", new JsArray(team.UsersAt(p).Select(u => (JsValue)world.UserRef(u)))),
-                ("usedByFields", TeamRules.FieldCount(doc, p)), ("lockedFields", TeamRules.LockedCount(doc, p, team)))));
+                ("usedByFields", TeamRules.FieldCount(doc, p)), ("lockedFields", TeamRules.LockedCount(doc, p, staffing)))));
             var entries = new JsArray();
             if (doc.Get("team") is JsObject map)
             {
@@ -171,7 +172,7 @@ namespace VersionTracker.Mcp.Presentation
                         ("userId", parsed is null ? (JsValue)JsNull.Instance : new JsString(parsed.Value.UserId)), ("damaged", parsed is null || !Js.IsPlain(el)), ("hidden", Js.Truthy(Js.Get(el, "hidden"))), ("rev", Js.IsPlain(el) ? Rev(el) : JsNull.Instance)));
                 }
             }
-            return Js.Obj(("positions", byPosition), ("unstaffedPositions", Js.StringArray(team.DamagedMap ? new List<string>() : TeamRules.UnstaffedPositions(doc, team))),
+            return Js.Obj(("positions", byPosition), ("unstaffedPositions", Js.StringArray(team.DamagedMap ? new List<string>() : TeamRules.UnstaffedPositions(doc, staffing))),
                 ("entries", entries), ("damagedKeys", Js.StringArray(team.DamagedKeys)), ("damaged", team.DamagedMap));
         }
 

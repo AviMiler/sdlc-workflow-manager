@@ -61,9 +61,12 @@
     return { ok: true, content: { list: settings.products.list.map((p) => (p.id === id ? Object.assign({}, p, patch) : copyProduct(p))) } };
   }
 
-  /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:string}} */
+  /** @param {Object} settings @param {string} id @param {string} name @returns {{ok:boolean, content?:Object, error?:'name'|'duplicate'|'unknown'}} duplicate = another system already has the name */
   function renameProduct(settings, id, name) {
-    return String(name || '').trim() ? editProduct(settings, id, { name: String(name).trim() }) : { ok: false, error: 'name' };
+    const clean = String(name || '').trim();
+    if (!clean) return { ok: false, error: 'name' };
+    const taken = settings.products.list.some((p) => p.id === id) && settings.products.list.some((p) => p.id !== id && same(p.name, clean));
+    return taken ? { ok: false, error: 'duplicate' } : editProduct(settings, id, { name: clean });
   }
 
   /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} products are hidden, never deleted */

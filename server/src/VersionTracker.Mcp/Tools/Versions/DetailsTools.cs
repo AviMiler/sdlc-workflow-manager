@@ -1,4 +1,4 @@
-// update_version_details, set_stage_target_date, set_version_rules (docs/MCP_STAGE4_PLAN.md §2): the "עריכת פרטים" drawer of the version page (name, number, system, planned release, Jira, tags, notes: meta.<key> elements; a target date per visible stage: stage:<id>.def) and the version's enforcement rules (release gate mode, note on override: the rules element). Every changed element needs the rev the agent read (a different rev = conflict, never an overwrite; no resolutions). Locally, stricter than the page (which stores a blank name): name and number not blank, a real date, an existing system and tags. Who may edit (version.meta.edit, the owner of a new system, version.structure.edit, version.rules.edit) is the authorizer's.
+// update_version_details, set_stage_target_date, set_version_rules (docs/MCP_STAGE4_PLAN.md §2): the "עריכת פרטים" drawer of the version page (name, number, system, planned release, Jira, tags, notes: meta.<key> elements; a target date per visible stage: stage:<id>.def) and the version's enforcement rules (release gate mode, note on override: the rules element). Every changed element needs the rev the agent read (a different rev = conflict, never an overwrite; no resolutions). Checked locally: name and number not blank and no duplicate (system, number) pair (as the page does), a real date, an existing system and tags. Who may edit (version.meta.edit, the owner of a new system, version.structure.edit, version.rules.edit) is the authorizer's.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -21,7 +21,7 @@ namespace VersionTracker.Mcp.Tools.Versions
         /// <summary>The three tools.</summary>
         public static IEnumerable<ToolSpec> All() => new[]
         {
-            new ToolSpec("update_version_details", "Update version details", "Edit the version's details as the page's \"עריכת פרטים\" does: send only the keys to change, among name, versionNumber, productId (a system id), plannedRelease (YYYY-MM-DD, \"\" clears), jiraLink, tags (tag ids, replaces the list) and notes. revs = {key: rev} for every key you send, the rev from get_version details (null only for a detail that was never written); a different rev in the file means someone changed it meanwhile: you get 'conflict' and nothing is written. name and versionNumber cannot be blank, the system and tags must exist (stricter than the page). A (system, number) pair that another version already has is saved with a warning, as on the page. The system is the server's call (you need to own the new one). A value equal to the current one is unchanged. The status is not a detail: use the lifecycle tools.",
+            new ToolSpec("update_version_details", "Update version details", "Edit the version's details as the page's \"עריכת פרטים\" does: send only the keys to change, among name, versionNumber, productId (a system id), plannedRelease (YYYY-MM-DD, \"\" clears), jiraLink, tags (tag ids, replaces the list) and notes. revs = {key: rev} for every key you send, the rev from get_version details (null only for a detail that was never written); a different rev in the file means someone changed it meanwhile: you get 'conflict' and nothing is written. name and versionNumber cannot be blank, as on the page; the system and tags must exist. Changing the system or number to a pair another version already has = status 'duplicate' with its file, nothing written, as on the page. The system is the server's call (you need to own the new one). A value equal to the current one is unchanged. The status is not a detail: use the lifecycle tools.",
                 Schema.Object(Schema.Props(new (string, JsObject)[]
                 {
                     ("file", FileProp),
@@ -114,7 +114,7 @@ namespace VersionTracker.Mcp.Tools.Versions
                 {
                     string product = Js.ToJsString(Current(session.Working, "productId")), number = Js.ToJsString(Current(session.Working, "versionNumber"));
                     string? dup = VersionFactory.FindDuplicate(others.Where(e => e.File != file).Select(e => new VersionFileEntry(e.File, e.State, e.Doc)), product, number);
-                    if (dup is not null && (changed.Has("productId") || changed.Has("versionNumber"))) warnings.Add("Another version (" + dup + ") already has this system and number; the page does not check it, so the change is saved.");
+                    if (dup is not null && (changed.Has("productId") || changed.Has("versionNumber"))) throw new ToolFailure("duplicate", "A version with this system and number already exists; nothing was written.", Js.Obj(("file", dup)));
                 }
                 if (changed.Has("jiraLink") && Js.Get(changed.Get("jiraLink"), "to") is JsString link && link.Value.Trim().Length > 0 && !UrlRules.IsWebUrl(link.Value)) warnings.Add("jiraLink is not an http/https web address: the page shows it as plain text, not as a link.");
                 if (changed.Has("productId")) warnings.Add("The system changed: who may manage this version (the system's owners) changes with it.");
@@ -155,7 +155,7 @@ namespace VersionTracker.Mcp.Tools.Versions
                 JsValue after = Js.Get(session.Working, "stages") is JsArray l2 ? l2.Items.First(x => Js.IsString(Js.Get(x, "id"), stageId)) : stage;
                 extras.Set("previous", current is null ? JsNull.Instance : new JsString(current));
                 extras.Set("targetDate", date is null ? JsNull.Instance : new JsString(date));
-                extras.Set("overdue", VersionState.IsStageOverdue(after, ctx.Now()));
+                extras.Set("overdue", VersionState.IsVersionStageOverdue(session.Working, after, ctx.Now()));
                 extras.Set("path", path);
             }).ConfigureAwait(false);
         }

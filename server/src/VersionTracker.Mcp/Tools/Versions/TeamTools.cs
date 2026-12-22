@@ -102,8 +102,9 @@ namespace VersionTracker.Mcp.Tools.Versions
                 bool on = TeamRules.TeamIndexOf(doc).UsersAt(position).Contains(user);
                 if (on) session.Set("team:" + TeamRules.TeamKey(new JsString(position), new JsString(user)), Js.Obj(("hidden", true)), ctx.Args.Note);
                 var warnings = new JsArray();
-                if (on && TeamRules.PositionsOfDoc(doc).Contains(position) && TeamRules.TeamIndexOf(doc).UsersAt(position).Count == 0)
-                    warnings.Add("The position " + Js.ToJsString(world.PositionName(position)) + " is now unstaffed: " + TeamRules.LockedCount(doc, position) + " field(s) stay locked until someone is assigned.");
+                TeamIndex staffing = world.StaffingIndex(doc);
+                if (on && TeamRules.PositionsOfDoc(doc).Contains(position) && staffing.UsersAt(position).Count == 0)
+                    warnings.Add("The position " + Js.ToJsString(world.PositionName(position)) + " is now unstaffed: " + TeamRules.LockedCount(doc, position, staffing) + " field(s) stay locked until someone is assigned.");
                 if (!on) extras.Set("message", "The user is not on this position; nothing to remove.");
                 extras.Set("positionId", position);
                 extras.Set("team", TeamView.Team(doc, world));

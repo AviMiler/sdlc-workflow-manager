@@ -17,6 +17,8 @@
     const el = h('div', { class: 'team-tab team-layout' });
     const edit = o.canManage && !o.readOnly;
     const doc = () => session.working;
+    /** The team as staffing counts it: a position held only by hidden or inactive users is unstaffed (they stay listed). */
+    const staffingOf = (idx) => TEAM.activeIndex(idx, VT.users.activeCheck(ctx.usersDoc));
     const refresh = () => { o.onChange(); draw(); };
     const combos = {}; // position id -> its add-combo in the current draw (refocused after an add so several can be added in a row)
     const fail = (label) => (e) => VT.ui.toast.reportError(label, e);
@@ -37,16 +39,20 @@
     function userChip(positionId, userId) {
       const stale = !TC.holds(ctx, userId, positionId);
       const name = TC.userName(ctx, userId);
-      return h('span', { class: 'team-user' + (stale ? ' is-lost' : '') },
+      const isActive = VT.users.activeCheck(ctx.usersDoc);
+      const inactive = !stale && !!isActive && !isActive(userId);
+      return h('span', { class: 'team-user' + (stale || inactive ? ' is-lost' : '') },
         avatar(name, userId), h('span', { class: 'team-user-name', title: name }, name),
         stale ? h('span', { class: 'badge badge-warn team-lost' }, 'אינו מחזיק עוד בתפקיד') : null,
+        inactive ? h('span', { class: 'badge badge-warn team-inactive' }, 'לא פעיל') : null,
         edit ? h('button', { type: 'button', class: 'link-btn team-remove', 'aria-label': 'הסרת ' + name + ' מ' + TC.label(ctx, positionId), onClick: () => unassign(positionId, userId) }, '\u00d7') : null);
     }
 
     function positionRow(positionId, used, idx) {
       const users = TEAM.usersAt(idx, positionId);
-      const locked = used ? TEAM.lockedCount(doc(), positionId, idx) : 0;
-      const unstaffed = used && !users.length;
+      const staffing = staffingOf(idx);
+      const locked = used ? TEAM.lockedCount(doc(), positionId, staffing) : 0;
+      const unstaffed = used && !TEAM.usersAt(staffing, positionId).length;
       const fields = TEAM.fieldCount(doc(), positionId);
       const label = 'הוספה לתפקיד ' + TC.label(ctx, positionId);
       // QA 36: a searchable multi-select in the row (several holders in a row; the list stays open), plus "שבצו אותי" for a holder who is not on the position yet.
@@ -80,7 +86,8 @@
       const used = TEAM.positionsOfDoc(doc());
       const extra = Object.keys(idx.byPosition).filter((p) => used.indexOf(p) === -1);
       const broken = TEAM.itemsWithoutPerformers(doc());
-      const isEmpty = (p) => !TEAM.usersAt(idx, p).length;
+      const staffing = staffingOf(idx);
+      const isEmpty = (p) => !TEAM.usersAt(staffing, p).length;
       const ordered = used.filter(isEmpty).concat(used.filter((p) => !isEmpty(p)));
       const unstaffedCount = used.filter(isEmpty).length;
       const head = h('div', { class: 'team-head', 'aria-hidden': 'true' }, h('span', null, 'תפקיד'), h('span', null, 'משובצים'), h('span', null, ''), h('span', null, 'שדות'));

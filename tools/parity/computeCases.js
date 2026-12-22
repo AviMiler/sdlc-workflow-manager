@@ -163,7 +163,22 @@ function corpus() {
     d.team = { 'qa:usr_dana0001': el({ hidden: false }), 'dba:usr_dana0001': el({ hidden: false }) };
     d.stages[1].items[0].value.entries = {};
   });
+  v('heldlate', (d) => { d.meta.status.value = 'on_hold'; d.meta.plannedRelease.value = '2026-12-01'; });
+  v('hidchk', (d) => { d.stages[1].items.find((i) => i.id === 'itm_chkl2222').value.entries = { ent_c: el({ data: { checked: true } }) }; });
   return docs;
+}
+
+/** Who can act, for the "unstaffed" cases: one active user, one not active, one hidden; an id that is not listed is not judged. */
+const USERS_DOC = { users: { usr_dana0001: { status: 'active' }, usr_new00001: { status: 'rejected' }, usr_yosi0001: { status: 'pending' }, usr_avi00001: { status: 'active', hidden: true } } };
+const IS_ACTIVE = require('../../js/model/users.js').activeCheck(USERS_DOC);
+
+/** A one-stage version with `done` of `total` counted tasks done. */
+function countedDoc(done, total) {
+  const doc = makeVersionDoc();
+  const items = [];
+  for (let i = 0; i < total; i++) items.push(withValue(item('itm_' + String(i).padStart(8, '0'), 'task', 't', { requirement: 'warn' }), { data: { done: i < done } }));
+  doc.stages = [stage('stg_onlyone1', 'יחיד', items, { order: 10 })];
+  return doc;
 }
 
 const SETTINGS = {
@@ -177,8 +192,9 @@ const RISK_RULES = { tpl_test0001: { blocked: false, soonRules: [{ stage: 'last'
 const RULES = { none: undefined, valid: RISK_RULES.tpl_test0001, noBlock: { blocked: false, soonRules: [] }, invalid: { blocked: 'yes', soonRules: [] } };
 
 const userName = (id) => (USER_NAMES[id] ? USER_NAMES[id] : id);
-function rowCtx(viewer) {
+function rowCtx(viewer, staffing) {
   return {
+    isActiveUser: staffing ? IS_ACTIVE : undefined,
     productName: (id) => S.productName(SETTINGS, id), tagName: (id) => S.tagName(SETTINGS, id), userName,
     riskRule: (templateId) => C.riskRuleOrDefault(Object.prototype.hasOwnProperty.call(RISK_RULES, templateId) ? RISK_RULES[templateId] : undefined),
     isMine: viewer ? (doc) => VA.isMine({ id: viewer }, doc) : undefined
@@ -203,6 +219,7 @@ function docCases(docs) {
     NOWS.forEach((now) => {
       push({ fn: 'versionState', docName: name, now }, () => C.versionState(doc, now));
       push({ fn: 'alerts', docName: name, now }, () => D.alerts(doc, now));
+      push({ fn: 'alerts', docName: name, now, staffing: true }, () => D.alerts(doc, now, IS_ACTIVE));
       Object.keys(RULES).forEach((rule) => push({ fn: 'healthOfDoc', docName: name, now, rule }, () => C.healthOfDoc(doc, now, RULES[rule])));
     });
     (doc.stages || []).forEach((s) => {
@@ -266,6 +283,14 @@ function dashboardCases(docs) {
     filters.forEach((f) => out.push(Object.assign({ fn: 'filterRows', viewer, now, filters: f }, capture(() => D.filterRows(built.rows, f, now).map((r) => r.file)))));
     out.push(Object.assign({ fn: 'views', viewer, now }, capture(() => built.rows.map((r) => ({ file: r.file, attention: W.needsAttention(r, now), week: W.inWeek(r, now) })))));
   });
+  [[null, NOWS[1]], [DANA.id, NOWS[1]]].forEach(([viewer, now]) => out.push(Object.assign({ fn: 'buildDashboard', entries, viewer, now, staffing: true }, capture(() => {
+    const b = D.buildDashboard(real(entries), rowCtx(viewer, true), now);
+    return { rows: b.rows, warnings: b.warnings, docIds: b.docs.map((d) => d.id) };
+  }))));
+  [[199, 200], [200, 200], [1, 3]].forEach(([done, total]) => {
+    const doc = countedDoc(done, total);
+    out.push(Object.assign({ fn: 'inlineProgress', doc }, capture(() => C.versionProgress(doc))));
+  });
   return out;
 }
 
@@ -298,12 +323,14 @@ function myTaskCases(docs) {
       return groupTasks(split, tasks, now); // the groups hold every task in order (tasks come in document order)
     })));
   }))));
+  USERS.forEach((u) => out.push(Object.assign({ fn: 'myTasks', docNames: names, userId: u.id, scope: 'all', product: '', now: NOWS[1], staffing: true }, capture(() =>
+    groupTasks(split, D.myTasks(split.map((d) => d.doc), u, NOWS[1], { settings: SETTINGS, scope: 'all', product: '', isActiveUser: IS_ACTIVE }), NOWS[1])))));
   return out;
 }
 
 function main() {
   const docs = corpus();
-  const env = { settings: SETTINGS, userNames: USER_NAMES, riskRules: RISK_RULES, rules: RULES, nows: NOWS };
+  const env = { usersDoc: USERS_DOC, settings: SETTINGS, userNames: USER_NAMES, riskRules: RISK_RULES, rules: RULES, nows: NOWS };
   const cases = [].concat(docCases(docs), healthCases(), dashboardCases(docs), myTaskCases(docs));
   const head = '{"generatedBy":' + JSON.stringify('tools/parity/computeCases.js (do not edit; re-run with TZ=Asia/Jerusalem after any change to compute/rules/listTypes/sideLists/dashboard/dashboardViews/versions.summarize/team)') +
     ',\n"env":' + JSON.stringify(env) + ',\n"docs":' + JSON.stringify(docs);

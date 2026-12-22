@@ -7,6 +7,7 @@ using VersionTracker.Domain.Dashboard;
 using VersionTracker.Domain.Json;
 using VersionTracker.Domain.Paths;
 using VersionTracker.Domain.Permissions;
+using VersionTracker.Domain.Users;
 using VersionTracker.Tests.Shared;
 using Xunit;
 using Xunit.Sdk;
@@ -36,7 +37,9 @@ namespace VersionTracker.Domain.Tests.Compute
 
         private static JsValue? NamedRule(JsObject c) => ((JsObject)Env.Get("rules")!).Get(Js.AsString(c.Get("rule"))!);
 
-        private static RowContext Ctx(JsValue? viewer)
+        private static System.Func<string, bool>? Staffing(JsObject c) => Js.Truthy(c.Get("staffing")) ? UserRules.ActiveCheck(Env.Get("usersDoc")) : null;
+
+        private static RowContext Ctx(JsValue? viewer, Func<string, bool>? isActive = null)
         {
             JsValue ProductName(JsValue? id)
             {
@@ -49,7 +52,7 @@ namespace VersionTracker.Domain.Tests.Compute
                 return t is not null ? Js.Get(t, "name")! : new JsString("");
             }
             Func<JsValue, bool>? isMine = viewer is JsString v ? doc => VersionAccess.IsMine(Js.Obj(("id", v.Value)), doc) : null;
-            return new RowContext(ProductName, UserName, TagName, RiskRuleFor, isMine);
+            return new RowContext(ProductName, UserName, TagName, RiskRuleFor, isMine, isActive);
         }
 
         private static JsValue Stage(JsObject doc, JsObject c) => DocumentPaths.FindStage(doc, c.Get("stageId"))!;
@@ -92,7 +95,8 @@ namespace VersionTracker.Domain.Tests.Compute
                         .Select(s => (JsValue)Js.Obj(("id", s.Id), ("name", s.Name), ("type", s.Type), ("hidden", s.Hidden), ("order", s.Order), ("owner", s.Owner is null ? JsNull.Instance : (JsValue)new JsString(s.Owner)))));
                 case "sideListsSkipped": return SideLists.SkippedCount(Doc(c));
                 case "versionState": return VersionState.Of(Doc(c), now);
-                case "alerts": return DashboardRows.Alerts(Doc(c), now);
+                case "alerts": return DashboardRows.Alerts(Doc(c), now, Staffing(c));
+                case "inlineProgress": return VersionState.VersionProgress((JsObject)c.Get("doc")!);
                 case "healthOfDoc": return VersionState.HealthOfDoc(Doc(c), now, NamedRule(c));
                 case "stageState": return VersionState.StageState(Stage(Doc(c), c));
                 case "stageProgress": return VersionState.StageProgress(Stage(Doc(c), c));
@@ -122,7 +126,7 @@ namespace VersionTracker.Domain.Tests.Compute
                 case "dayDiff": return ComputeDates.DayDiff(Js.AsString(c.Get("a"))!, Js.AsString(c.Get("b"))!);
                 case "buildDashboard":
                 {
-                    DashboardResult b = DashboardRows.Build(Entries(c), Ctx(c.Get("viewer")), now);
+                    DashboardResult b = DashboardRows.Build(Entries(c), Ctx(c.Get("viewer"), Staffing(c)), now);
                     return Js.Obj(("rows", new JsArray(b.Rows)), ("warnings", new JsArray(b.Warnings.Select(w => (JsValue)w.ToJs()))), ("docIds", new JsArray(b.Docs.Select(d => d.Get("id")!))));
                 }
                 case "filterRows":
@@ -140,7 +144,7 @@ namespace VersionTracker.Domain.Tests.Compute
                     List<string> names = Parity.Strings(c.Get("docNames"));
                     var docs = names.Select(n => (File: n + ".json", Doc: Parity.Doc(File, n))).ToList();
                     string? product = Js.AsString(c.Get("product"));
-                    List<JsObject> tasks = MyTasks.Of(docs.Select(d => (JsValue)d.Doc), Js.AsString(c.Get("userId")), now, Settings, Js.AsString(c.Get("scope"))!, product);
+                    List<JsObject> tasks = MyTasks.Of(docs.Select(d => (JsValue)d.Doc), Js.AsString(c.Get("userId")), now, Settings, Js.AsString(c.Get("scope"))!, product, Staffing(c));
                     return new JsArray(MyTasks.Group(docs, tasks, now, RiskRuleFor));
                 }
                 default: throw new XunitException("unknown fn " + fn);

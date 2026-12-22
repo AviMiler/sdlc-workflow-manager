@@ -22,9 +22,9 @@ namespace VersionTracker.Domain.Dashboard
 
     /// <summary>
     /// What a row needs from outside the version: productName (settings), userName (users), tagName ('' for a deleted tag), riskRule (the template's rule by template id,
-    /// null = the default), isMine (the signed-in user's versions; null = all mine).
+    /// null = the default), isMine (the signed-in user's versions; null = all mine), isActiveUser (UserRules.ActiveCheck; null = everyone on the team counts as staffing).
     /// </summary>
-    public sealed record RowContext(Func<JsValue?, JsValue?> ProductName, Func<JsValue?, string> UserName, Func<JsValue?, JsValue?>? TagName, Func<string, JsValue?>? RiskRule, Func<JsValue, bool>? IsMine);
+    public sealed record RowContext(Func<JsValue?, JsValue?> ProductName, Func<JsValue?, string> UserName, Func<JsValue?, JsValue?>? TagName, Func<string, JsValue?>? RiskRule, Func<JsValue, bool>? IsMine, Func<string, bool>? IsActiveUser = null);
 
     /// <summary>The dashboard: rows, the documents behind them (same order) and warnings.</summary>
     public sealed record DashboardResult(List<JsObject> Rows, List<JsObject> Docs, List<EntryWarning> Warnings);
@@ -115,7 +115,7 @@ namespace VersionTracker.Domain.Dashboard
             JsValue? M(string k) => Js.Get(Js.Get(meta, k), "value");
             JsValue? tagsEl = Js.Get(meta, "tags");
             List<JsValue> tagIds = Js.Truthy(tagsEl) && Js.Get(tagsEl, "value") is JsArray ta ? ta.Items.Where(x => x is JsString).ToList() : new List<JsValue>();
-            List<string> unstaffed = TeamRules.UnstaffedPositions(doc, team);
+            List<string> unstaffed = TeamRules.UnstaffedPositions(doc, TeamRules.ActiveIndex(team, ctx.IsActiveUser));
             var alerts = new JsArray();
             var blocked = (JsArray)st.Get("blockedItems")!;
             var overdue = (JsArray)st.Get("overdueStages")!;
@@ -137,12 +137,12 @@ namespace VersionTracker.Domain.Dashboard
         }
 
         /// <summary>alerts (document form): blocked / rejected (an approval) fields, late stages, planned date passed, damaged team, unstaffed positions (not when the whole team map is damaged).</summary>
-        public static JsArray Alerts(JsValue doc, string now)
+        public static JsArray Alerts(JsValue doc, string now, Func<string, bool>? isActiveUser = null)
         {
             JsObject st = VersionState.Of(doc, now);
             JsValue? planned = Js.Get(Js.Get(Js.Get(doc, "meta"), "plannedRelease"), "value");
             TeamIndex idx = TeamRules.TeamIndexOf(doc);
-            int unstaffed = TeamRules.UnstaffedPositions(doc, idx).Count;
+            int unstaffed = TeamRules.UnstaffedPositions(doc, TeamRules.ActiveIndex(idx, isActiveUser)).Count;
             bool mapDamaged = idx.DamagedMap;
             bool teamDamaged = idx.DamagedMap || idx.DamagedKeys.Count > 0;
             var typeOf = new JsObject();
@@ -177,7 +177,7 @@ namespace VersionTracker.Domain.Dashboard
                     row.Set("productId", Js.Get(Js.Get(meta, "productId"), "value"));
                     row.Set("notes", Js.Truthy(notes) && Js.Truthy(Js.Get(notes, "value")) ? Js.ToJsString(Js.Get(notes, "value")) : "");
                     row.Set("assigneeIds", Js.StringArray(AssigneeIdsOf(doc)));
-                    row.Set("alertList", Alerts(doc, now));
+                    row.Set("alertList", Alerts(doc, now, ctx.IsActiveUser));
                     row.Set("isMine", ctx.IsMine is null || ctx.IsMine(doc));
                     row.Set("listText", ListTextOf(doc, ctx.UserName));
                     rows.Add(row);
@@ -231,10 +231,10 @@ namespace VersionTracker.Domain.Dashboard
                 ("blockedCount", (row.Get("blockedItems") as JsArray)?.Count ?? 0), ("overdueCount", (row.Get("overdueStages") as JsArray)?.Count ?? 0)), now, row.Get("riskRule"));
         }
 
-        /// <summary>dashboardViews.needsAttention: an active version that is late or at risk, has unstaffed positions, or a damaged team list.</summary>
+        /// <summary>dashboardViews.needsAttention: an active, not on-hold version that is late or at risk, has unstaffed positions, or a damaged team list.</summary>
         public static bool NeedsAttention(JsObject row, string now)
         {
-            if (!VersionState.IsActiveStatus(row.Get("status"))) return false;
+            if (!VersionState.IsActiveStatus(row.Get("status")) || VersionState.IsOnHold(row.Get("status"))) return false;
             string health = HealthOf(row, now);
             return health == "late" || health == "risk" || Js.ToNumber(Js.Or(row.Get("unstaffed"), new JsNumber(0))) > 0
                 || Js.StrictEquals(row.Get("teamDamaged"), JsBoolean.True) || Js.StrictEquals(row.Get("teamMapDamaged"), JsBoolean.True);

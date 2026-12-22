@@ -176,7 +176,7 @@
     const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })
       : C.emptyState({ icon: 'settings', title: 'אין הגדרות נוספות', text: 'לסוג "' + K.typeLabel(d.type) + '" אין הגדרות ייחודיות.' });
     const depsPanel = display ? null : root.VT.ui.depsEditor.render({
-      candidates: ST.itemCandidates(b.session.working, adding ? '__new__' : sel.id), deps: d.dependsOn, key: 'itemId', title: 'תלות בשדות אחרים',
+      candidates: ST.itemCandidates(b.session.working, adding ? '__new__' : sel.id, adding ? sel.stageId : undefined), deps: d.dependsOn, key: 'itemId', title: 'תלות בשדות אחרים',
       onChange: (deps) => { d.dependsOn = deps; }
     });
 

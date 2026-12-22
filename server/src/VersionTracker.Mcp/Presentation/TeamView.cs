@@ -21,10 +21,10 @@ namespace VersionTracker.Mcp.Presentation
             return new JsArray(all.Select(p => (JsValue)Js.Obj(("positionId", p), ("name", world.PositionName(p)), ("usedByFields", used.Contains(p)), ("users", new JsArray(idx.UsersAt(p).Select(u => (JsValue)world.UserRef(u)))))));
         }
 
-        /// <summary>[{positionId, name, lockedFields}] for the version's positions nobody is assigned to.</summary>
+        /// <summary>[{positionId, name, lockedFields}] for the version's positions no active user is assigned to.</summary>
         public static JsArray Unstaffed(JsObject doc, VersionWorld world)
         {
-            TeamIndex idx = TeamRules.TeamIndexOf(doc);
+            TeamIndex idx = world.StaffingIndex(doc);
             return new JsArray(TeamRules.UnstaffedPositions(doc, idx).Select(p => (JsValue)Js.Obj(("positionId", p), ("name", world.PositionName(p)), ("lockedFields", TeamRules.LockedCount(doc, p, idx)))));
         }
 

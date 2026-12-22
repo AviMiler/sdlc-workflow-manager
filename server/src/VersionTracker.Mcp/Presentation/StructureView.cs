@@ -39,15 +39,16 @@ namespace VersionTracker.Mcp.Presentation
         }
 
         /// <summary>The whole structure: rules, stages in order, unstaffed positions, fields without valid performers, current problems; candidates = dependency candidates for the id asked for (or null).</summary>
-        public static JsObject Of(JsObject doc, string file, IReadOnlyDictionary<string, bool> positions, string? candidatesFor)
+        public static JsObject Of(JsObject doc, string file, IReadOnlyDictionary<string, bool> positions, string? candidatesFor, System.Func<string, bool>? isActiveUser = null)
         {
             TeamIndex team = TeamRules.TeamIndexOf(doc);
+            TeamIndex staffing = TeamRules.ActiveIndex(team, isActiveUser);
             JsValue? rules = doc.Get("rules");
             var output = Js.Obj(
                 ("status", "ok"), ("file", file),
                 ("rules", rules is JsObject ? Js.Obj(("rev", Rev(rules)), ("value", ElementModel.ContentOf(rules))) : JsNull.Instance),
-                ("stages", new JsArray(StructureOps.StagesOf(doc).Select(s => (JsValue)Stage(s, team)))),
-                ("unstaffedPositions", Js.StringArray(team.DamagedMap ? new List<string>() : TeamRules.UnstaffedPositions(doc, team))),
+                ("stages", new JsArray(StructureOps.StagesOf(doc).Select(s => (JsValue)Stage(s, staffing)))),
+                ("unstaffedPositions", Js.StringArray(team.DamagedMap ? new List<string>() : TeamRules.UnstaffedPositions(doc, staffing))),
                 ("fieldsWithoutPerformers", new JsArray(TeamRules.ItemsWithoutPerformers(doc).Select(x => (JsValue)x))),
                 ("problems", new JsArray(VersionStructureValidator.Validate(doc, VersionStructureValidator.SavedPositions(doc), positions).Select(p => (JsValue)p.ToJs()))));
             if (candidatesFor is not null)

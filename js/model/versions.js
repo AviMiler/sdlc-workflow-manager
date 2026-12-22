@@ -87,10 +87,31 @@
     return clean(productId) + '__' + clean(versionNumber) + '__' + IDS.rand4(rng) + '.json';
   }
 
-  /** @param {{file:string,state:string,doc?:Object}[]} entries loaded version entries @param {string} productId @param {string} versionNumber @returns {string|null} file of an existing version with that product + number */
+  const trimmed = (v) => (typeof v === 'string' ? v.trim() : v);
+
+  /** @param {{file:string,state:string,doc?:Object}[]} entries loaded version entries @param {string} productId @param {string} versionNumber @returns {string|null} file of an existing version with that product + number (compared trimmed); files without those details are skipped */
   function findDuplicate(entries, productId, versionNumber) {
-    const hit = entries.find((e) => e.state === 'ok' && e.doc.meta && e.doc.meta.productId.value === productId && e.doc.meta.versionNumber.value === versionNumber);
+    const valueOf = (e, k) => (e.doc && e.doc.meta && e.doc.meta[k] ? trimmed(e.doc.meta[k].value) : undefined);
+    const hit = entries.find((e) => e.state === 'ok' && valueOf(e, 'productId') !== undefined && valueOf(e, 'versionNumber') !== undefined &&
+      valueOf(e, 'productId') === trimmed(productId) && valueOf(e, 'versionNumber') === trimmed(versionNumber));
     return hit ? hit.file : null;
+  }
+
+  /** The details a save of an existing version may not make invalid (the same rules as creating one). */
+  const CHECKED_DETAILS = ['name', 'versionNumber', 'productId'];
+
+  /**
+   * Why the pending edits of the version details may not be saved. Only details changed in this session are checked (old bad data never blocks an unrelated edit).
+   * @param {{working:Object, dirty:Object}} session version session @param {{file:string,state:string,doc?:Object}[]} entries loaded version entries @param {string} ownFile this version's file name (never its own duplicate)
+   * @returns {{blank:('name'|'versionNumber')[], duplicate:string|null}} duplicate = the file of the other version with this system and number
+   */
+  function detailsProblems(session, entries, ownFile) {
+    const changed = (k) => !!session.dirty['meta.' + k];
+    const value = (k) => (session.working.meta[k] ? session.working.meta[k].value : undefined);
+    const blank = ['name', 'versionNumber'].filter((k) => changed(k) && !String(value(k) || '').trim());
+    const numberChanged = changed('versionNumber') || changed('productId');
+    const duplicate = numberChanged && blank.indexOf('versionNumber') === -1 ? findDuplicate(entries.filter((e) => e.file !== ownFile), value('productId'), value('versionNumber')) : null;
+    return { blank, duplicate };
   }
 
   /** @param {Object} doc @returns {boolean} true unless the status is released or cancelled */
@@ -221,7 +242,7 @@
 
   /**
    * One dashboard row for a version.
-   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(templateId:string)=>Object|undefined}} ctx tagName: '' for a deleted tag; riskRule: the risk rule of the template the version was made from, looked up live by origin.templateId (templates.riskRuleIndex), absent/invalid = the default @param {Date|string|number} now
+   * @param {Object} doc @param {{productName:(id:string)=>string, userName:(id:string)=>string, tagName?:(id:string)=>string, riskRule?:(templateId:string)=>Object|undefined, isActiveUser?:((userId:string)=>boolean)|null}} ctx isActiveUser: who can act (users.activeCheck; absent = everyone on the team counts as staffing); tagName: '' for a deleted tag; riskRule: the risk rule of the template the version was made from, looked up live by origin.templateId (templates.riskRuleIndex), absent/invalid = the default @param {Date|string|number} now
    * @returns {{id:string, productName:string, name:string, versionNumber:string, tags:string[], tagIds:string[], status:string, plannedRelease:string,
    *   progressPercent:number, riskRule:{blocked:boolean, soonRules:{stage:string,days:number}[]}, stageStates:{id:string,title:string,state:string}[], alerts:string[], blockedItems:Object[], overdueStages:Object[], pastDue:boolean, unstaffed:number, unstaffedPositions:string[], health:string, currentStage:Object|null, teamUserIds:string[], teamDamaged:boolean, teamMapDamaged:boolean}}
    *   health = compute.versionHealth under the template's risk rule (riskRule = the rule it was judged by); currentStage = compute.stageForNow (null without visible stages); teamUserIds = the distinct visible members of the version team
@@ -236,7 +257,7 @@
     const teamIdx = TEAM.teamIndex(doc);
     const m = (k) => doc.meta[k].value;
     const tagIds = doc.meta.tags && Array.isArray(doc.meta.tags.value) ? doc.meta.tags.value.filter((x) => typeof x === 'string') : [];
-    const unstaffedIds = TEAM.unstaffedPositions(doc, teamIdx);
+    const unstaffedIds = TEAM.unstaffedPositions(doc, TEAM.activeIndex(teamIdx, ctx.isActiveUser));
     const alerts = [];
     if (st.blockedItems.length) alerts.push('שדה חסום');
     if (st.overdueStages.length) alerts.push('שלב באיחור');
@@ -255,7 +276,7 @@
   }
 
   const api = {
-    META_FIELDS, createVersionFromTemplate, versionFileName, findDuplicate, isActive,
+    META_FIELDS, CHECKED_DETAILS, createVersionFromTemplate, versionFileName, findDuplicate, detailsProblems, isActive,
     changeStatus, applyDecision, pullDiff, applyPull, summarize
   };
   const VT = (root.VT = root.VT || {});

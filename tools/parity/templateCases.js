@@ -228,7 +228,12 @@ function opCases(docs) {
     [{ op: 'set', args: { path: 'rules', content: { releaseGate: 'enforce', requireNoteOnOverride: false } } }, { op: 'set', args: { path: 'riskRule', content: { blocked: false, soonRules: [] } } },
       { op: 'patch', args: { path: 'def', partial: { name: 'שם חדש' } } }, { op: 'set', args: { path: 'component:cmp_dddddddd', content: { order: 30, hidden: false } } }, { op: 'patch', args: { path: 'component:cmp_aaaaaaaa', partial: { hidden: true } } }],
     [{ op: 'set', args: { path: 'item:' + a.id + '.access', content: { performers: 'all' } } }, { op: 'set', args: { path: 'stage:' + s1.id, content: {} } }],
-    [{ op: 'remove', args: { path: 'def' } }, { op: 'deleteField', args: { id: e.id } }, { op: 'deleteField', args: { id: d.id } }]
+    [{ op: 'remove', args: { path: 'def' } }, { op: 'deleteField', args: { id: e.id } }, { op: 'deleteField', args: { id: d.id } }],
+    // cycles through both stages and fields are refused as candidates too
+    [{ op: 'patchDef', args: { kind: 'stage', id: s1.id, partial: { dependsOn: [{ stageId: s2.id, mode: 'block' }] } } }, { op: 'patchDef', args: { kind: 'stage', id: s2.id, partial: { dependsOn: [] } } },
+      { op: 'itemCandidates', args: { id: d.id } }, { op: 'itemCandidates', args: { id: e.id } }],
+    [{ op: 'patchDef', args: { kind: 'stage', id: s1.id, partial: { dependsOn: [] } } }, { op: 'patchDef', args: { kind: 'stage', id: s2.id, partial: { dependsOn: [] } } },
+      { op: 'patchDef', args: { kind: 'item', id: d.id, partial: { dependsOn: [{ itemId: a.id, mode: 'block' }] } } }, { op: 'stageCandidates', args: { id: s1.id } }, { op: 'stageCandidates', args: { id: s2.id } }]
   ];
   // a field added in this session, then edited, moved and deleted (pending-add folding)
   scripts.push([{ op: 'addField', args: { stageId: s1.id, type: 'number', props: { label: 'n', access: { performers: ['dev'] } } } }]);
