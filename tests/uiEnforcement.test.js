@@ -282,7 +282,7 @@ test('"my positions" is read-only under enforcement unless the user holds permis
   const openMenu = async (app) => { click(findAll(app.$('topbar'), (n) => n.tag === 'button' && /user-btn/.test(n.className))[0]); click(byText(app.$('topbar'), 'button', 'התפקידים שלי')); await flush(); };
   const plain = await as(BASE);
   await openMenu(plain);
-  assert.strictEqual(modalBtn(plain, 'שמירה'), undefined);
+  assert.ok(modalBtn(plain, 'שמירה'), 'the own name stays editable');
   assert.ok(findAll(plain.$('modal-root'), (n) => n.tag === 'input' && n.attrs.type === 'checkbox').every((n) => n.disabled));
   const admin = await as(BASE.concat(['permissions.manage']));
   await openMenu(admin);

@@ -238,7 +238,7 @@ test('a failing save shows an error toast and keeps the edit dirty', async () =>
   click(byText(app.$('view'), 'button', 'שמירה'));
   await flush();
   assert.strictEqual(app.errorToasts().length, 1);
-  assert.match(app.errorToasts()[0], /simulated write failure/);
+  assert.match(app.errorToasts()[0], /השרת לא ענה/);
   assert.strictEqual(app.VT.ui.router.hasUnsaved(), true);
 });
 

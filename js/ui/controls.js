@@ -1,4 +1,4 @@
-// Small form-control and shared component builders on top of h(): select, checkbox, text/textarea, validated number, labelled row, plus icon, segmented control, switch, chip, progress ring, dropdown menu, empty state and breadcrumb (styles in css/app.css; the breadcrumb in css/shell.css).
+// Small form-control and shared component builders on top of h(): select, checkbox, text/textarea, validated number, labelled row (the label names its control), accessible names for unlabelled fields, plus icon, segmented control, switch, chip, progress ring, dropdown menu, empty state and breadcrumb (styles in css/app.css; the breadcrumb in css/shell.css).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -73,9 +73,46 @@
     return select(options, value || '', (v) => onChange(v || null));
   }
 
-  /** @param {string} label @param {Node|Node[]} control @param {string} [hint] @returns {HTMLDivElement} a .form-row with its label */
+  let labelCount = 0;
+  const tagOf = (n) => String((n && n.tagName) || '').toLowerCase();
+  const isField = (n) => ['input', 'select', 'textarea'].indexOf(tagOf(n)) !== -1;
+  const hasName = (n) => !!(n.getAttribute('aria-label') || n.getAttribute('aria-labelledby'));
+
+  /** Gives every field in (or under) `node` that has no accessible name of its own the name `name`; a field inside a <label> or with a placeholder has one already. @param {Object} node @param {string} name @returns {void} */
+  function nameFields(node, name) {
+    const tag = tagOf(node);
+    if (!tag || tag === 'label') return;
+    if (isField(node)) {
+      if (!hasName(node) && !node.getAttribute('placeholder')) node.setAttribute('aria-label', name);
+      return;
+    }
+    Array.from(node.children || []).forEach((c) => nameFields(c, name));
+  }
+
+  /** Ties the visible label of a row to its control: `for` for a single field, else the control becomes a group named by the label. */
+  function bindLabel(labelEl, text, control) {
+    const node = [].concat(control).find((n) => tagOf(n));
+    if (!node) return;
+    const id = 'row-label-' + (++labelCount);
+    if (isField(node)) {
+      if (!node.getAttribute('id')) node.setAttribute('id', id);
+      labelEl.setAttribute('for', node.getAttribute('id'));
+      return;
+    }
+    if (!hasName(node)) {
+      labelEl.setAttribute('id', id);
+      node.setAttribute('aria-labelledby', id);
+      if (!node.getAttribute('role')) node.setAttribute('role', 'group');
+    }
+    nameFields(node, text);
+  }
+
+  /** @param {string} label @param {Node|Node[]} control @param {string} [hint] @returns {HTMLDivElement} a .form-row with its label, which names the control */
   function row(label, control, hint) {
-    return h('div', { class: 'form-row' }, h('label', null, label), control, hint ? h('div', { class: 'muted' }, hint) : null);
+    const labelEl = h('label', null, label);
+    const el = h('div', { class: 'form-row' }, labelEl, control, hint ? h('div', { class: 'muted' }, hint) : null);
+    bindLabel(labelEl, label, control);
+    return el;
   }
 
   /**
@@ -293,5 +330,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, icon, removeButton, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState, crumb };
+  VT.ui.controls = { select, checkbox, text, textarea, numberInput, roleSelect, row, nameFields, icon, removeButton, seg, switch: toggleSwitch, chip, progressRing, menu, emptyState, crumb };
 })(window);

@@ -29,6 +29,10 @@
    * @param {HTMLElement} container @param {Object} ctx @param {{tab?:string}} params @returns {Promise<()=>void>} cleanup (leaves the unsaved-changes guard)
    */
   async function render(container, ctx, params) {
+    if (!VT.ui.access.can(ctx, 'mcp.manage')) { // also reached by typing the address
+      VT.dom.mount(container, h('div', { class: 'view-header' }, h('h2', null, 'כלי AI (MCP)')), h('div', { class: 'banner banner-error', role: 'alert' }, 'אין לך הרשאה לנהל את כלי ה־AI.'));
+      return undefined;
+    }
     let tab = params && params.tab === 'log' ? 'log' : 'tools';
     let catalog = null;
     let admin = { state: 'missing', doc: null };

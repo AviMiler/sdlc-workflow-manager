@@ -92,7 +92,7 @@ test('template editing end to end: add stage and field in the builder, inline va
   const insp = () => H.inspectorOf(app);
   const errorText = () => findAll(insp(), (n) => H.hasClass(n, 'form-error') && !n.hidden).map(textOf).join(' ');
 
-  click(H.btnNamed(view, '+ שלב'));
+  click(H.btnNamed(app.$('view'), '+ שלב')); // each navigation has its own #view
   await flush();
   click(H.btnNamed(insp(), 'הוספה'));
   assert.match(errorText(), /יש להזין שם לשלב/);

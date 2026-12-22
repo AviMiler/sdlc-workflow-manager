@@ -4,29 +4,34 @@
   const h = root.VT.dom.h;
   let counter = 0;
 
-  const FOCUSABLE = ['button', 'input', 'select', 'textarea', 'a'];
+  const FOCUSABLE = ['button', 'input', 'select', 'textarea', 'a', 'summary'];
+  const FIELDS = ['input', 'select', 'textarea'];
+  /** @param {Object} n @returns {string} the lower-case tag name ('' for a text node) */
+  const tagOf = (n) => String((n && n.tagName) || '').toLowerCase();
   /** @param {Object} n @returns {boolean} the node is a text-like single-line input (Enter there means "submit") */
   function isLineInput(n) {
-    return !!n && n.tag === 'input' && ['text', 'search', 'number', 'url', 'email', 'tel', 'password', 'date', undefined, null, ''].indexOf(n.type || (n.getAttribute && n.getAttribute('type'))) !== -1;
+    return tagOf(n) === 'input' && ['text', 'search', 'number', 'url', 'email', 'tel', 'password', 'date', undefined, null, ''].indexOf(n.type || (n.getAttribute && n.getAttribute('type'))) !== -1;
   }
   /** @param {Object} n @returns {boolean} the node can take focus: enabled, not hidden itself or under a hidden ancestor, not tabindex=-1 */
   function canFocus(n) {
-    if (FOCUSABLE.indexOf(n.tag) === -1 || n.disabled) return false;
-    if (n.tag === 'a' && !(n.getAttribute && n.getAttribute('href'))) return false;
-    if (n.tag === 'input' && (n.type === 'hidden' || (n.getAttribute && n.getAttribute('type') === 'hidden'))) return false;
+    const tag = tagOf(n);
+    if (FOCUSABLE.indexOf(tag) === -1 || n.disabled) return false;
+    if (tag === 'a' && !(n.getAttribute && n.getAttribute('href'))) return false;
+    if (tag === 'input' && (n.type === 'hidden' || (n.getAttribute && n.getAttribute('type') === 'hidden'))) return false;
     if (n.getAttribute && n.getAttribute('tabindex') === '-1') return false;
-    for (let x = n; x; x = x.parentNode || x.parent) if (x.hidden) return false;
+    // elements only: the walk ends at the document, whose `hidden` says whether the browser tab is in the background
+    for (let x = n; x && x.nodeType === 1; x = x.parentNode || x.parent) if (x.hidden) return false;
     return true;
   }
   /** @param {Object} node @returns {Object[]} focusable descendants in document order */
   function focusables(node) {
     const out = [];
-    (function walk(n) { Array.from(n.children || []).forEach((c) => { if (c.nodeType === 1 || c.tag) { if (canFocus(c)) out.push(c); walk(c); } }); })(node);
+    (function walk(n) { Array.from(n.children || []).forEach((c) => { if (c.nodeType === 1) { if (canFocus(c)) out.push(c); walk(c); } }); })(node);
     return out;
   }
   /** @param {Object} container @returns {void} focuses the first text-like field in it (after it is mounted) */
   function focusFirst(container) {
-    const first = focusables(container).find((n) => n.tag === 'input' || n.tag === 'textarea' || n.tag === 'select');
+    const first = focusables(container).find((n) => FIELDS.indexOf(tagOf(n)) !== -1);
     if (first) first.focus();
   }
   /**
@@ -103,7 +108,15 @@
       backdrop = h('div', { class: 'modal-backdrop' }, dialog);
       host.appendChild(backdrop);
       root.document.addEventListener('keydown', onKey);
-      focusFirst(dialog);
+      focusInitial();
+
+      /** The first field; a dialog without one focuses its primary button, else its last harmless one (a destructive confirmation starts on "ביטול", so Enter does not destroy). */
+      function focusInitial() {
+        const field = focusables(dialog).find((n) => FIELDS.indexOf(tagOf(n)) !== -1);
+        const harmless = buttons.filter((b, i) => opts.buttons[i].kind !== 'danger');
+        const target = field || buttons[opts.buttons.findIndex((b) => b.kind === 'primary')] || harmless[harmless.length - 1] || buttons[0];
+        if (target) target.focus();
+      }
     });
   }
 
@@ -128,9 +141,11 @@
   function prompt(title, label, o) {
     const opts = o || {};
     const input = opts.multiline ? h('textarea', { value: opts.initial || '' }) : h('input', { type: 'text', value: opts.initial || '' });
+    const inputId = 'modal-field-' + (++counter);
+    input.setAttribute('id', inputId);
     return open({
       title,
-      body: h('div', { class: 'form-row' }, h('label', null, label), opts.help ? h('div', { class: 'muted' }, opts.help) : null, input),
+      body: h('div', { class: 'form-row' }, h('label', { for: inputId }, label), opts.help ? h('div', { class: 'muted' }, opts.help) : null, input),
       buttons: [{ label: opts.okLabel || 'אישור', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
       validate: (v) => (v === 'ok' && opts.required !== false && !input.value.trim() ? 'יש למלא ערך' : null),
       result: (v) => (v === 'ok' ? input.value.trim() : null)
