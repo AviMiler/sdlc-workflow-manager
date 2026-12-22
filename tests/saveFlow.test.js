@@ -128,7 +128,7 @@ test('choosing theirs drops my edit: nothing of mine is written and the session 
   assert.deepStrictEqual(P.getAt(env.fs.peek(PATH), TEXT).data, { text: 'theirs' });
   assert.deepStrictEqual(P.getAt(env.mine.working, TEXT).data, { text: 'theirs' });
   assert.strictEqual(env.mine.isDirty(), false);
-  assert.ok(env.calls.notify.some((n) => /לא נשמרו|הושארו/.test(n.message)), 'tells the user a change was dropped');
+  assert.ok(env.calls.notify.some((n) => /^שינוי אחד שלך לא נשמר,/.test(n.message)), 'tells the user a change was dropped');
 });
 
 test('choosing edit returns to the form: the field is reloaded with their value, other edits stay dirty, nothing is written', async () => {
@@ -191,7 +191,7 @@ test('a write failure reports a visible error, says the edits stay in the form, 
   assert.strictEqual(env.mine.isDirty(), true);
   assert.strictEqual(env.calls.notify.length, 1);
   assert.strictEqual(env.calls.notify[0].kind, 'error');
-  assert.match(env.calls.notify[0].message, /simulated write failure/);
+  assert.match(env.calls.notify[0].message, /השרת לא ענה/);
   assert.match(env.calls.notify[0].message, /בטופס/);
 });
 

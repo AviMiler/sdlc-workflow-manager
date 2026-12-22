@@ -12,7 +12,11 @@
   const WIDTH_OPTIONS = [{ id: 'col', label: 'עמודה' }, { id: 'wide', label: 'שורה מלאה' }];
   const TYPE_HINT = 'שינוי הסוג לא ממיר ערכים שכבר הוזנו: הם מוצגים לפי הסוג הקודם עד שעורכים אותם.';
 
-  const field = (label, control, hint) => h('div', { class: 'form-row' }, h('label', null, label), control, hint ? h('div', { class: 'muted b-inspector-hint' }, hint) : null);
+  const field = (label, control, hint) => {
+    const el = root.VT.ui.controls.row(label, control);
+    if (hint) el.appendChild(h('div', { class: 'muted b-inspector-hint' }, hint));
+    return el;
+  };
   const errors = (list) => (list.length ? h('div', { class: 'form-error', role: 'alert' }, list.join('. ')) : null);
   const panel = (title, sub, ...body) => h('div', { class: 'b-inspector-inner' },
     h('div', { class: 'b-inspector-head' }, h('div', { class: 'b-inspector-titles' }, h('h3', null, title), sub ? h('span', { class: 'muted' }, sub) : null)), body);

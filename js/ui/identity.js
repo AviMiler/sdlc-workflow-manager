@@ -1,4 +1,4 @@
-// Identity UI (SPEC 5.1, 5.2א): first-run self-registration (pending approval while permissions are enforced), picking an existing user, claiming a pre-provisioned record by national id, userId in localStorage, switch user, edit own positions, the waiting and rejected-request screens; ids shown masked.
+// Identity UI (SPEC 5.1, 5.2א): first-run self-registration (pending approval while permissions are enforced), picking an existing user, claiming a pre-provisioned record by national id, userId in localStorage, switch user, edit own name and positions, the waiting and rejected-request screens; ids shown masked.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -159,12 +159,13 @@
     return user;
   }
 
-  /** Modal to edit the signed-in user's own roles (recorded as a normal element change). @param {Object} ctx @returns {Promise<void>} */
+  /** Modal to edit the signed-in user's own name and roles (recorded as a normal element change); roles are read-only when only a permissions manager assigns them. @param {Object} ctx @returns {Promise<void>} */
   async function editRoles(ctx) {
     const usersDoc = await freshUsers(ctx);
     const el = usersDoc.users[ctx.user.id];
     if (!el) throw new Error('המשתמש הנוכחי לא נמצא בקובץ המשתמשים');
     let roles = U.positionsOf(el);
+    let name = el.name;
     const positions = SET.positionsOf(ctx.settings).list;
     const allIds = positions.map((r) => r.id);
     const activeIds = SET.activeRoles(ctx.settings).map((r) => r.id);
@@ -174,13 +175,18 @@
       .map((r) => C.checkbox(r.name, roles.indexOf(r.id) !== -1, (on) => { roles = I.toggleRole(roles, r.id, on); }, locked));
     const answer = await modal.open({
       title: 'התפקידים שלי',
-      body: [h('p', { class: 'muted' }, el.name + ' (ת״ז ' + U.maskNationalId(el.nationalId) + ')'), locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
-      buttons: locked ? [{ label: 'סגירה', value: null }] : [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
-      validate: (v) => (v === 'ok' ? I.validateRolesEdit(roles, allIds, activeIds).map(I.errorText).join('\n') || null : null)
+      body: [C.row('שם מלא', C.text(name, (v) => { name = v; }, { autocomplete: 'off' })), h('p', { class: 'muted' }, 'ת״ז ' + U.maskNationalId(el.nationalId)),
+        locked ? h('p', { class: 'muted' }, 'התפקידים נקבעים על ידי מנהל הרשאות.') : null, h('div', { class: 'check-group' }, boxes)],
+      buttons: [{ label: 'שמירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],
+      validate: (v) => {
+        if (v !== 'ok') return null;
+        const codes = (name.trim() ? [] : ['name']).concat(locked ? [] : I.validateRolesEdit(roles, allIds, activeIds));
+        return codes.map(I.errorText).join('\n') || null;
+      }
     });
     if (answer !== 'ok') return;
     const session = S.createSession(usersDoc, { actor: ctx.user, now: ctx.now });
-    session.set('user:' + ctx.user.id, isModern(usersDoc) ? U.positionsContent(el, roles) : U.rolesContent(el, roles));
+    session.set('user:' + ctx.user.id, U.selfContent(el, name, locked ? null : roles, isModern(usersDoc)));
     const out = await ctx.save(USERS_PATH, session);
     if (out.status !== 'saved') return;
     ctx.setUsersDoc(session.base);

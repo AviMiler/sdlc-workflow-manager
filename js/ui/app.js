@@ -34,7 +34,7 @@
     trackSession: router.trackSession,
     untrackSession: router.untrackSession
   };
-  const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false, takeover: null }; // takeover: the node of a screen that replaces the app (waiting, rejected, "who are you")
+  const state = { name: null, params: {}, cleanup: null, token: 0, hash: '', restoring: false, takeover: null, choosing: false }; // takeover: the node of a screen that replaces the app (waiting, rejected, "who are you"); choosing: the identity screen is open
 
   ctx.save = (path, session, extra) => VT.saveFlow.runSave(Object.assign({ store: ctx.store, path, session, actor: ctx.user }, extra || {}));
   /** Rebuilds ctx.access from what ctx currently holds (no file reads). */
@@ -49,7 +49,7 @@
     ctx.permsState = r.state;
     buildAccess();
   };
-  ctx.setSettings = (doc) => { ctx.settings = doc; buildAccess(); };
+  ctx.setSettings = (doc) => { ctx.settings = doc; buildAccess(); VT.ui.topbar.render(ctx, state.name, state.params); }; // the rail lists the systems
   ctx.setUsersDoc = (doc) => { ctx.usersDoc = doc; buildAccess(); };
   ctx.setUser = (user) => { ctx.user = user; buildAccess(); VT.ui.topbar.render(ctx, state.name, state.params); };
 
@@ -58,6 +58,19 @@
     state.cleanup = null;
     if (fn) fn();
     router.unsavedSessions().forEach(router.untrackSession); // abandoned after the user agreed to leave
+  }
+
+  /** No user yet (start-up, or the "who are you" screen): no route may open, whatever the address bar says. */
+  const nobody = () => !ctx.user || state.choosing;
+
+  /**
+   * Swaps #view for an empty copy: a screen still loading keeps painting into the node it was given, which is no longer on the page.
+   * @returns {HTMLElement} the new #view
+   */
+  function freshView() {
+    const next = h('div', { id: 'view' });
+    $('view').replaceWith(next);
+    return next;
   }
 
   function showViewError(container, label, e) {
@@ -104,14 +117,14 @@
   async function navigate(name, params, mode) {
     const render = router.getView(name);
     if (!render) { toast.show('error', 'מסך לא קיים: ' + name); return false; }
+    if (nobody()) return true;
     const why = gate();
     if (why) { showGate(why); return true; } // also reached from the address bar and back/forward
     if (router.hasUnsaved() && !(await confirmLeave())) return false;
     runCleanup();
     state.takeover = null;
     const token = ++state.token;
-    const container = $('view');
-    VT.dom.clear(container);
+    const container = freshView();
     VT.dom.scrollHostToTop(); // a new screen starts at the top of the sheet (navigate is only called for route changes; in-place refreshes re-render through mount/keepScroll)
     state.name = name;
     state.params = params || {};
@@ -122,7 +135,6 @@
       const cleanup = await render(container, ctx, params || {});
       if (token !== state.token) { // a newer navigation owns the hash, or a takeover screen owns the whole view
         if (typeof cleanup === 'function') cleanup();
-        if (state.takeover) VT.dom.mount(container, state.takeover);
         return true;
       }
       if (typeof cleanup === 'function') state.cleanup = cleanup;
@@ -173,6 +185,7 @@
    * @param {string} hash @param {'replace'|'none'} mode @returns {Promise<boolean>} false when the user declined to leave unsaved edits
    */
   async function openHash(hash, mode) {
+    if (nobody()) return true; // the address stays; it is opened once a user is chosen
     const why = gate();
     if (why) { showGate(why); return true; }
     const route = VT.ui.routeHash.parseHash(hash);
@@ -211,7 +224,7 @@
     VT.ui.palette.bind(null);
     VT.ui.topbar.clear();
     state.takeover = h('div');
-    VT.dom.mount($('view'), state.takeover);
+    VT.dom.mount(freshView(), state.takeover);
     return state.takeover;
   }
 
@@ -246,7 +259,11 @@
   ctx.editRoles = () => VT.ui.identity.editRoles(ctx);
   ctx.switchUser = async () => {
     if (router.hasUnsaved()) { toast.show('warn', 'יש שינויים שלא נשמרו. שמרו או בטלו אותם לפני החלפת משתמש.'); return; }
-    await VT.ui.identity.switchUser(ctx, takeOver());
+    const screen = takeOver();
+    state.choosing = true;
+    try {
+      await VT.ui.identity.switchUser(ctx, screen);
+    } finally { state.choosing = false; }
     await ctx.reloadAccess();
     const why = gate();
     if (why) { showGate(why); return; }

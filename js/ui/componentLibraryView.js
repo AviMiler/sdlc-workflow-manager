@@ -37,8 +37,8 @@
     const name = h('input', { type: 'text', 'aria-label': 'שם הרכיב', placeholder: 'למשל: תוכנית עלייה לייצור' });
     const desc = h('textarea', { 'aria-label': 'תיאור', rows: 2, placeholder: 'אופציונלי: למה הרכיב משמש' });
     const body = h('div', { class: 'cmp-new' },
-      h('div', { class: 'form-row' }, h('label', null, 'שם'), name),
-      h('div', { class: 'form-row' }, h('label', null, 'תיאור'), desc),
+      root.VT.ui.controls.row('שם', name),
+      root.VT.ui.controls.row('תיאור', desc),
       h('p', { class: 'muted' }, 'הרכיב נוצר ריק. אחרי היצירה נפתח הבונה, ושם מוסיפים קבוצות שדות וטבלאות.'));
     return modal.open({
       title: 'רכיב חדש', body, buttons: [{ label: 'יצירה', kind: 'primary', value: 'ok' }, { label: 'ביטול', value: null }],

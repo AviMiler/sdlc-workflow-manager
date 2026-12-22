@@ -1,4 +1,4 @@
-// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill (under the template's risk rule from templateRiskRules) and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js. Also the collapse of that header into the compact bar while the page is scrolled.
+// Version page header (SPEC 5.4): breadcrumb, title with version tag, health pill (under the template's risk rule from templateRiskRules) and progress ring, the "עריכת פרטים" and "⋯" actions, and the read-only key facts (release date and how far, status, managers, unstaffed positions, system, Jira, tags, notes); the editable fields live in versionDetailsDrawer.js. Also the collapse of that header into the compact bar while the page is scrolled.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -9,6 +9,7 @@
   const SET = root.VT.settings;
   const VA = root.VT.versionAccess;
   const U = root.VT.urls;
+  const TEAM = root.VT.team;
 
   const NOTES_MAX = 90;
   const COLLAPSE_BELOW_H = 900; // window height in px: from here up there is room for the full header, which then never collapses
@@ -17,6 +18,9 @@
 
   /** @param {string} ymd "YYYY-MM-DD" @returns {string} "dd/mm/yyyy" (string split: no time zone shifts) */
   const dmy = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? ymd.slice(8) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : ymd || '');
+
+  /** @param {number} n at least 1 @returns {string} "N תפקידים לא משובצים" (SPEC 5.2ב) */
+  const unstaffedText = (n) => (n === 1 ? 'תפקיד אחד לא משובץ' : n + ' תפקידים לא משובצים');
 
   /**
    * @typedef {Object} VersionHeaderOptions
@@ -178,12 +182,15 @@
       const tags = SET.tagNames(ctx.settings, meta('tags'));
       const people = VA.ownersOf(ctx.settings, meta('productId')).concat(VA.managersOf(doc)).filter((id, i, all) => all.indexOf(id) === i).map((id) => O.userName(ctx, id));
       const jira = jiraValue();
+      const staffing = TEAM.activeIndex(TEAM.teamIndex(doc), root.VT.users.activeCheck(ctx.usersDoc));
+      const unstaffed = TEAM.unstaffedPositions(doc, staffing).length;
       const notes = String(meta('notes') || '').trim();
       root.VT.dom.mount(crumbSlot, C.crumb([{ label: o.archived ? 'ארכיון' : 'שחרורים', onClick: () => ctx.nav(o.archived ? 'archive' : 'dashboard') }], SET.productName(ctx.settings, meta('productId')) || '—'));
       root.VT.dom.mount(facts,
         fact('שחרור', validPlanned ? h('span', { class: 'ltr-num' + (late ? ' is-late' : '') }, dmy(planned) + (active && FMT.versionDueText(meta('status'), planned, CMP.todayStr(now)) ? ' · ' + FMT.versionDueText(meta('status'), planned, CMP.todayStr(now)) : '')) : '—'),
         fact('שלב', stageText(doc)),
         fact('מנהלים', people.join(', ') || '—'),
+        unstaffed ? fact('צוות', h('span', { class: 'chip chip-warn vh-unstaffed' }, unstaffedText(unstaffed))) : null,
         jira ? fact('Jira', jira) : null,
         tags.length ? fact('תגיות', h('span', { class: 'tag-list' }, tags.map((t) => C.chip(t, 'neutral')))) : null,
         notes ? fact('הערות', h('span', { class: 'vh-notes', title: notes }, notes.length > NOTES_MAX ? notes.slice(0, NOTES_MAX) + '…' : notes)) : null);
@@ -204,5 +211,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.versionHeader = { create, dmy };
+  VT.ui.versionHeader = { create, dmy, unstaffedText };
 })(window);

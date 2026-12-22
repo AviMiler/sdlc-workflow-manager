@@ -117,7 +117,7 @@
     function cellEditor(id, col, data) {
       const v = col.get(data);
       const label = { 'aria-label': col.label };
-      const reg = (kind, el) => { controls[id][col.key] = { kind, el }; return el; };
+      const reg = (kind, el) => { C.nameFields(el, col.label); controls[id][col.key] = { kind, el }; return el; };
       switch (col.kind) {
         case 'bool': return reg('bool', h('input', { type: 'checkbox', checked: v === true, onChange: (e) => edit(id, col.key, e.target.checked), 'aria-label': col.label }));
         case 'number': return reg('number', C.numberInput(v, (n) => edit(id, col.key, n), { int: col.key === 'seq' }));

@@ -1,4 +1,4 @@
-// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction (self-registered, pending, provisioned), claim/approve/reject/resend/position edits, status and positions-or-roles reading.
+// Users (config/users.json): Israeli national-id validation and masking, registration checks, user element construction (self-registered, pending, provisioned), claim/approve/reject/resend/position and own-name edits, status and positions-or-roles reading.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -175,9 +175,15 @@
     return Object.assign(E.contentOf(userEl), { roles: roles.slice() });
   }
 
+  /** @param {Object} userEl user element @param {string} name @param {string[]|null} roles null = leave the positions alone (only a permissions manager changes them) @param {boolean} modern schema 2 users file @returns {Object} content of the user's own edit */
+  function selfContent(userEl, name, roles, modern) {
+    const content = roles === null ? E.contentOf(userEl) : modern ? positionsContent(userEl, roles) : rolesContent(userEl, roles);
+    return Object.assign(content, { name: String(name).trim() });
+  }
+
   const api = {
     validateNationalId, maskNationalId, findByNationalId, validateRegistration, positionsOf, statusOf, activeCheck, buildUser, buildProvisionedUser, findClaimable,
-    claimContent, approveContent, rejectContent, resendContent, positionsContent, listUsers, userRef, hasRole, rolesContent
+    claimContent, approveContent, rejectContent, resendContent, positionsContent, listUsers, userRef, hasRole, rolesContent, selfContent
   };
   const VT = (root.VT = root.VT || {});
   VT.users = api;

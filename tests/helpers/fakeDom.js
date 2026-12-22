@@ -17,7 +17,7 @@ function createFakeDocument() {
       click() { fire(n, 'click'); },
       contains(x) { for (let c = x; c; c = c.parent) if (c === n) return true; return false; },
       remove() { if (n.parent) n.parent.removeChild(n); },
-      replaceWith(x) { const p = n.parent; if (!p) return; if (x.parent) x.parent.removeChild(x); p.children.splice(p.children.indexOf(n), 1, x); x.parent = p; n.parent = null; },
+      replaceWith(x) { const p = n.parent; if (!p) return; if (x.parent) x.parent.removeChild(x); p.children.splice(p.children.indexOf(n), 1, x); x.parent = p; n.parent = null; if (byId[n.attrs.id] === n) byId[n.attrs.id] = x; },
       setAttribute(k, v) { n.attrs[k] = String(v); },
       getAttribute(k) { return Object.prototype.hasOwnProperty.call(n.attrs, k) ? n.attrs[k] : null; },
       removeAttribute(k) { delete n.attrs[k]; },
@@ -30,16 +30,23 @@ function createFakeDocument() {
     return n;
   }
   const byId = {};
+  let body = null;
   const doc = {
     focused: null,
     get activeElement() { return doc.focused; },
     listeners: {},
-    createElement: (tag) => node(1, { tag }),
-    createElementNS: (ns, tag) => node(1, { tag, namespaceURI: ns }),
+    createElement: (tag) => node(1, { tag, tagName: tag.toUpperCase() }),
+    createElementNS: (ns, tag) => node(1, { tag, tagName: tag, namespaceURI: ns }),
     createTextNode: (text) => node(3, { text: String(text) }),
     getElementById: (id) => byId[id] || null,
     /** Test helper: registers a container element under an id (like an element present in tracker.html). */
-    register: (id, tag) => { byId[id] = doc.createElement(tag || 'div'); return byId[id]; },
+    register: (id, tag) => {
+      const el = doc.createElement(tag || 'div');
+      el.setAttribute('id', id);
+      (body || (body = doc.createElement('body'))).appendChild(el);
+      byId[id] = el;
+      return el;
+    },
     addEventListener(type, fn) { (doc.listeners[type] = doc.listeners[type] || []).push(fn); },
     removeEventListener(type, fn) { doc.listeners[type] = (doc.listeners[type] || []).filter((x) => x !== fn); }
   };

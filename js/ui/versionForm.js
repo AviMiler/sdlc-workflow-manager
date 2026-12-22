@@ -100,7 +100,23 @@
       if (ctx.setRouteParams) ctx.setRouteParams({ file: routeParams.file, archived: archived || undefined, tab: view.tab === 'form' ? undefined : view.tab, stage: view.routeStage || undefined });
     }
 
+    /** The shown stages and fields, as the form is built from them. */
+    const formShape = () => JSON.stringify(ST.stagesOf(session.working).filter((s) => !s.def.hidden).map((s) => [s.id, ST.itemsOf(s).filter((i) => !i.def.hidden).map((i) => i.id)]));
+    const createStepper = () => root.VT.ui.stageStepper.create({ session, currentId: view.stageId, marks: {}, onPick: (id) => showStage(id, { user: true, scroll: true }) });
+
+    /** A stage or field added, deleted, hidden or moved in the "מבנה" tab: the panels and the pipeline hold the old ones, so they are built again. */
+    function syncShape() {
+      if (view.shape === formShape()) return;
+      view.stageId = VE.resolveStage(session.working, view.stageId);
+      if (view.routeStage && view.routeStage !== view.stageId) { view.routeStage = null; syncRoute(); }
+      buildForm();
+      const stepper = createStepper();
+      view.stepper.el.replaceWith(stepper.el);
+      view.stepper = stepper;
+    }
+
     function updateAll() {
+      syncShape();
       view.stale = VE.staleDirtyPaths(session);
       const marks = VE.stageMarks(session, view.stale);
       view.header.update();
@@ -113,11 +129,11 @@
       view.stepper.update(view.stageId, marks);
       view.panels.forEach((s) => s.update());
       const staffing = TEAM.activeIndex(TEAM.teamIndex(session.working), root.VT.users.activeCheck(ctx.usersDoc));
-      const unstaffed = TEAM.unstaffedPositions(session.working, staffing).length;
+      const unstaffed = TEAM.unstaffedPositions(session.working, staffing).length; // the header says it in words (versionHeader)
       // the number is drawn by css (data-count), so the tab's text stays "צוות"; its accessible name carries the count
       view.teamBadge.setAttribute('data-count', String(unstaffed));
       view.teamBadge.hidden = !unstaffed;
-      if (unstaffed) view.teamBtn.setAttribute('aria-label', TAB_LABEL.team + ', ' + (unstaffed === 1 ? 'תפקיד אחד לא משובץ' : unstaffed + ' תפקידים לא משובצים'));
+      if (unstaffed) view.teamBtn.setAttribute('aria-label', TAB_LABEL.team + ', ' + root.VT.ui.versionHeader.unstaffedText(unstaffed));
       else view.teamBtn.removeAttribute('aria-label');
       if (view.saveBar) view.saveBar.update(!readOnly && (view.tab === 'form' || view.tab === 'team'));
     }
@@ -126,6 +142,7 @@
 
     /** Every shown (not hidden) stage is built and numbered; only the current one is visible. */
     function buildForm() {
+      view.shape = formShape();
       const shown = ST.stagesOf(session.working).filter((s) => !s.def.hidden);
       const total = shown.length;
       const brief = (s) => (s ? { id: s.id, title: s.def.title } : null);
@@ -319,7 +336,7 @@
       view.formArea = h('div', { class: 'stage-list' });
       view.teamTab = root.VT.ui.versionTeamTab.create({ session, ctx, readOnly, canManage: canManage(), onChange: () => updateAll() });
       buildForm();
-      view.stepper = root.VT.ui.stageStepper.create({ session, currentId: view.stageId, marks: {}, onPick: (id) => showStage(id, { user: true, scroll: true }) });
+      view.stepper = createStepper();
       view.saveBar = readOnly ? null : root.VT.ui.versionSaveBar.create({ session, onSave: guard('שמירה', save), onDiscard: () => { session.accept(session.base); editor.refresh(); draw(); } });
       view.teamBadge = h('span', { class: 'tab-badge', hidden: true, 'aria-hidden': 'true' });
       const tabBtn = (id) => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': view.tab === id ? 'true' : 'false', class: 'tab-btn' + (view.tab === id ? ' is-active' : ''), onClick: setTab(id) },

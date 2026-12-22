@@ -1,4 +1,4 @@
-// Save flow shared by every editing screen: runs storage.save, loops through conflict choices and override notes via injected dialogs, reports failures visibly.
+// Save flow shared by every editing screen: runs storage.save, loops through conflict choices, edits of deleted items and override notes via injected dialogs, reports failures visibly.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -11,6 +11,7 @@
    * @typedef {Object} SaveDialogs
    * @property {(conflicts:Object[], info:{fresh:Object,session:Object,viewer?:string})=>Promise<null|Object<string,{choice:'mine'|'theirs'|'edit', note?:string}>>} resolveConflicts
    *   one choice per conflict path, or null to cancel the save
+   * @property {(labels:string[], othersLeft:boolean)=>Promise<boolean>} [confirmDropDeleted] edits of items someone else deleted can never be saved: true = give them up (and save the rest), false = keep everything; default: a modal
    * @property {(paths:string[], info:{fresh:Object,session:Object,viewer?:string})=>Promise<null|Object<string,string>>} askNote note per path, or null to cancel
    * @typedef {{status:'saved', doc:Object, applied:Object[], dropped:string[]} | {status:'cancelled'} | {status:'edit', paths:string[]} |
    *   {status:'forbidden', reason:string, denied:Object[], error:string, message:string} |
@@ -53,9 +54,23 @@
     return 'אין לך הרשאה לבצע את הפעולה. נדרשת אחת מההרשאות: ' + labels.join(', ') + '.' + KEPT;
   }
 
+  /** Technical error texts (the transport's and the JSON reader's, English) and what the user reads instead. */
+  const TECHNICAL = [
+    [/^JSON parse failed/, 'תוכן הקובץ אינו JSON תקין'],
+    [/^The server did not answer/, 'השרת לא ענה'],
+    [/^Unexpected answer from the server/, 'התקבלה תשובה לא צפויה מהשרת']
+  ];
+
+  /** @param {string} [error] @returns {string} Hebrew for a technical error; a message the server wrote itself is kept as it is */
+  function errorText(error) {
+    const err = String(error || '');
+    const hit = TECHNICAL.find((t) => t[0].test(err));
+    return hit ? hit[1] : err;
+  }
+
   /** @param {{status:string, error?:string, reason?:string, denied?:Object[]}} result failed/corrupt/readonly/missing/forbidden @returns {string} Hebrew message; always says the edits stay in the form */
   function messageFor(result) {
-    const err = result.error || '';
+    const err = errorText(result.error);
     switch (result.status) {
       case 'forbidden': return forbiddenMessage(result);
       case 'corrupt': return 'הקובץ פגום ולא נדרס: ' + err + '\nהשינויים נשארו בטופס, אך לא ניתן לשמור אותם עד שהקובץ יתוקן.';
@@ -102,7 +117,7 @@
   }
 
   function droppedMessage(doc, dropped, viewer) {
-    return dropped.length + ' שינויים שלך לא נשמרו, כי נבחר להשאיר את הערך של המשתמש האחר: ' + dropped.map((p) => F.pathLabel(doc, p, viewer)).join(', ');
+    return (dropped.length === 1 ? 'שינוי אחד שלך לא נשמר' : dropped.length + ' שינויים שלך לא נשמרו') + ', כי נבחר להשאיר את הערך של המשתמש האחר: ' + dropped.map((p) => F.pathLabel(doc, p, viewer)).join(', ');
   }
 
   /** A successful save closes the open error toasts of earlier failed attempts (QA 27). */
@@ -114,6 +129,27 @@
   function reportSaved(notify, r, viewer) {
     if (r.applied.some((a) => !a.already)) notify('success', 'נשמר');
     if (r.dropped.length) notify('warn', droppedMessage(r.doc, r.dropped, viewer));
+  }
+
+  const GONE = 'פריט שנמחק';
+
+  /**
+   * Name of an edit whose item someone else deleted, read from the user's own copy; never an internal path or id.
+   * @param {Object} session @param {string} path @param {string} [viewer] @returns {string}
+   */
+  function goneLabel(session, path, viewer) {
+    for (const doc of [session.working, session.base]) {
+      const label = F.pathLabel(doc, path, viewer);
+      // an unresolved path comes back as it is, or with the raw id of the missing row in it
+      if (label !== path && !/(^|[^A-Za-z])[a-z]{2,5}_[a-z0-9_]{4,}/.test(label)) return label;
+    }
+    return GONE;
+  }
+
+  /** @param {string[]} labels @param {boolean} othersLeft other unsaved changes remain @returns {Promise<boolean>} */
+  function defaultConfirmDrop(labels, othersLeft) {
+    return root.VT.ui.modal.confirm('פריטים שנמחקו', 'מישהו אחר מחק לצמיתות פריטים שערכתם, ולכן אי אפשר לשמור את השינויים בהם:\n' + labels.join('\n') +
+      '\n\n' + (othersLeft ? 'לוותר על השינויים האלה ולשמור את השאר?' : 'לוותר על השינויים האלה?'), { okLabel: othersLeft ? 'ויתור עליהם ושמירה' : 'ויתור על השינויים', cancelLabel: 'ביטול', danger: true });
   }
 
   /**
@@ -153,7 +189,16 @@
         return { status: 'edit', paths: r.paths };
       }
       if (r.status === 'conflicts') {
-        if (r.conflicts.some((c) => c.orphan)) return fail('failed', 'הפריט שהשינוי שייך אליו כבר לא קיים בקובץ: ' + r.conflicts.filter((c) => c.orphan).map((c) => c.path).join(', '));
+        const gone = r.conflicts.filter((c) => c.orphan).map((c) => c.path);
+        if (gone.length) {
+          const labels = Array.from(new Set(gone.map((p) => goneLabel(session, p, viewerId))));
+          const othersLeft = Object.keys(session.dirty).some((p) => gone.indexOf(p) === -1);
+          if (!(await (dialogs.confirmDropDeleted || defaultConfirmDrop)(labels, othersLeft))) return { status: 'cancelled' };
+          session.rebase(r.fresh, gone); // the deleted items leave the screen; every other edit stays pending
+          notify('warn', 'השינויים בפריטים שנמחקו לא נשמרו: ' + labels.join(', '));
+          if (!session.isDirty()) return { status: 'saved', doc: r.fresh, applied: [], dropped: gone };
+          continue;
+        }
         const choices = await dialogs.resolveConflicts(r.conflicts, { fresh: r.fresh, session, viewer: viewerId });
         if (!choices) return { status: 'cancelled' };
         Object.assign(resolutions, buildResolutions(r.conflicts, choices));

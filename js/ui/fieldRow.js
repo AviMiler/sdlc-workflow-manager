@@ -146,7 +146,9 @@
       const naRow = h('div', { class: 'list-row na-row', hidden: !na }, h('span', { class: 'na-label' }, 'לא רלוונטי'), reason, cue);
       showCue(!!na, na && na.reason);
       naUi = { reason, show: (on) => { naRow.hidden = !on; reason.value = on ? lastReason : ''; showCue(on, lastReason); } };
-      return h('fieldset', { class: 'field-editor' }, root.VT.ui.fieldRenderers.render(item(), env), def.allowNA && !TEAM.isSlotted(item()) ? naRow : null);
+      const box = h('fieldset', { class: 'field-editor', 'aria-label': def.label }, root.VT.ui.fieldRenderers.render(item(), env), def.allowNA && !TEAM.isSlotted(item()) ? naRow : null);
+      C.nameFields(box, def.label);
+      return box;
     }
     // SPEC 5.10: what the user may not edit is shown as plain data, never as a disabled control. The editor is mounted only while the field is open to the user.
     const valueSlot = h('div', { class: 'field-value' });
