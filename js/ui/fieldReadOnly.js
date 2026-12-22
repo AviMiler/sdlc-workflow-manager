@@ -1,4 +1,4 @@
-// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the due date line and the responsible people (derived from the field's team positions, never typed).
+// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the one-line plain-text summary of a compact field and the responsible people (derived from the field's team positions, never typed).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -10,6 +10,7 @@
   const LB = root.VT.ui.linkButton;
   const FMT = root.VT.format;
   const VE = root.VT.versionEdit;
+  const CMP = root.VT.compute;
 
   const EMPTY = '—';
   const dataOf = (item) => (item.value && item.value.data) || {};
@@ -33,10 +34,10 @@
     return (withTime ? FMT.formatDateTime(local) : FMT.formatDate(local)) || s;
   }
 
-  /** Checklist: one line per entry (the visible ones, plus a hidden one that is already checked), "☑" / "☐" in front. */
-  function checklist(item) {
+  /** @returns {string[]} one line per entry (the visible ones, plus a hidden one that is already checked), "☑" / "☐" in front */
+  function checklistLines(item) {
     const entries = (cfgOf(item).entries || []).filter((e) => !e.hidden || entryData(item, e.id).checked === true);
-    return lines(entries.map((e) => (entryData(item, e.id).checked === true ? '☑ ' : '☐ ') + e.label));
+    return entries.map((e) => (entryData(item, e.id).checked === true ? '☑ ' : '☐ ') + e.label);
   }
 
   /** @param {Object} item @param {string} key @returns {string} " · <name>" of whoever recorded the slot's decision, or '' */
@@ -45,26 +46,28 @@
     return e && e.by && e.by.name ? ' · ' + e.by.name : '';
   }
 
-  /** Approval: the decision with its comment ("any"), or one line per position ("all"). */
-  function approval(item, env) {
+  /** @returns {string[]} approval of kind "all": one line per position */
+  function approvalLines(item, env) {
     const T = root.VT.ui.fieldRenderers.TEXTS;
-    if (TEAM.approvalModeOf(item) !== 'all') return value(F.csvValue(item, textCtx(env)));
-    return lines(TEAM.slotKeys(item).map((k) => {
+    return TEAM.slotKeys(item).map((k) => {
       const d = entryData(item, k);
       const decision = d.decision || 'pending';
       return SET.roleName(env.ctx.settings, k) + ': ' + (T.DECISION_TEXT[decision] || decision) + (decision === 'approved' ? by(item, k) : '') + (d.comment ? ' (' + d.comment + ')' : '');
-    }));
+    });
   }
 
-  /** Go / No-Go: one line per position with its vote. */
-  function gonogo(item, env) {
+  /** @returns {string[]} Go / No-Go: one line per position with its vote */
+  function gonogoLines(item, env) {
     const T = root.VT.ui.fieldRenderers.TEXTS;
-    return lines(TEAM.slotKeys(item).map((k) => {
+    return TEAM.slotKeys(item).map((k) => {
       const d = entryData(item, k);
       const vote = d.vote || 'pending';
       return SET.roleName(env.ctx.settings, k) + ': ' + (T.VOTE_TEXT[vote] || vote) + (vote !== 'pending' ? by(item, k) : '') + (d.comment ? ' (' + d.comment + ')' : '');
-    }));
+    });
   }
+
+  /** Approval: the decision with its comment ("any"), or one line per position ("all"). */
+  const approval = (item, env) => (TEAM.approvalModeOf(item) !== 'all' ? value(F.csvValue(item, textCtx(env))) : lines(approvalLines(item, env)));
 
   /** Status as text, with the reason under a blocked one. */
   function statusView(item, env) {
@@ -105,15 +108,35 @@
     if (!F.isKnown(type)) return h('div', { class: 'muted' }, 'סוג שדה לא מוכר: ' + type);
     if (F.isList(type)) return list(item, env);
     switch (type) {
-      case 'checklist': return checklist(item);
+      case 'checklist': return lines(checklistLines(item));
       case 'approval': return approval(item, env);
-      case 'gonogo': return gonogo(item, env);
+      case 'gonogo': return lines(gonogoLines(item, env));
       case 'link': return link(item);
       case 'date': return value(displayDate(dataOf(item).date));
       case 'datetime': return value(displayDate(dataOf(item).datetime, true));
       case 'status': return statusView(item, env);
       default: return value(F.csvValue(item, textCtx(env)));
     }
+  }
+
+  /** @returns {string} the value of a completed field as text, lines still separated by line breaks */
+  function summaryLines(item, env) {
+    const na = item.value && item.value.na;
+    if (na && CMP.hasValidNA(item)) return 'לא רלוונטי: ' + na.reason;
+    if (CMP.hasValidNoContent(item)) return 'אין תוכן — ' + item.value.noContent.reason;
+    const type = item.def.type;
+    if (type === 'checklist') return checklistLines(item).join('\n');
+    if (type === 'gonogo') return gonogoLines(item, env).join('\n');
+    if (type === 'approval' && TEAM.approvalModeOf(item) === 'all') return approvalLines(item, env).join('\n');
+    if (type === 'date') return displayDate(dataOf(item).date);
+    if (type === 'datetime') return displayDate(dataOf(item).datetime, true);
+    if (type === 'link') return dataOf(item).label || dataOf(item).url || '';
+    return F.csvValue(item, textCtx(env));
+  }
+
+  /** @param {Object} item @param {Object} env FieldEnv @returns {string} the value on one line of plain text ("—" when empty), for the compact field row */
+  function summary(item, env) {
+    return summaryLines(item, env).split('\n').map((t) => t.trim()).filter(Boolean).join(' · ') || EMPTY;
   }
 
   /**
@@ -126,9 +149,8 @@
     return TEAM.performersSpec(item).mode === 'all' ? 'כל חברי הגירסה' : names.join(', ');
   }
 
-  /** @param {Object} item @param {Object} env @returns {HTMLElement} "יעד: <date> · אחראי: <names>" as plain text ("—" for an empty one) */
+  /** @param {Object} item @param {Object} env @returns {HTMLElement} "אחראי: <names>" as plain text ("—" when nobody) */
   function planning(item, env) {
-    const v = item.value || {};
     return h('span', { class: 'field-planning-ro' }, 'אחראי: ' + responsibleText(item, env));
   }
 
@@ -140,5 +162,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldReadOnly = { render, planning, responsibleText, naNote, displayDate };
+  VT.ui.fieldReadOnly = { render, summary, planning, responsibleText, naNote, displayDate };
 })(window);

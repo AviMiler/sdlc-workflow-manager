@@ -1,4 +1,4 @@
-// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field plus one target date per visible stage (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
+// "עריכת פרטים" drawer of the version page (SPEC 5.4): every editable meta field plus one target date per visible stage in one collapsible group (name, number, system, tags, planned date, Jira, notes; the status lives in the page's "⋯" menu, not here); edits go to the version session and the floating save bar saves them (the footer "שמור" runs the same save). Lives inside the view (not #modal-root) so Ctrl+S and the tour still find it.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -9,6 +9,13 @@
   const toast = root.VT.ui.toast;
 
   const entryText = (e) => e.stageTitle + ' › ' + e.label;
+
+  /** @param {*} v @returns {boolean} a real calendar date written "YYYY-MM-DD" */
+  function isDate(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    const t = new Date(v + 'T00:00:00Z');
+    return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v;
+  }
 
   /**
    * Moves meta.status through versions.changeStatus: a blocking gate explains what is missing, a warning gate asks for confirmation.
@@ -40,8 +47,8 @@
   }
 
   /**
-   * @param {{session:Object, ctx:Object, readOnly:boolean, perm?:Object, open?:boolean, onChange:()=>void, onSave:()=>void, onClose:()=>void}} o perm = what the user may do (meta, status, release, gateOverride); open = start open; onSave runs the page's save from the footer "שמור"; onClose is called after it closed (give the focus back there)
-   * @returns {{el:HTMLElement, update:()=>void, open:()=>void, close:()=>void, focusFirst:()=>void, isOpen:()=>boolean, destroy:()=>void}} update() marks the edited rows and syncs the status select without rebuilding inputs
+   * @param {{session:Object, ctx:Object, readOnly:boolean, perm?:Object, open?:boolean, onChange:()=>void, onSave:()=>void, onClose:()=>void, datesOpen?:boolean}} o perm = what the user may do (meta, status, release, gateOverride); open = start open; onSave runs the page's save from the footer "שמור"; onClose is called after it closed (give the focus back there)
+   * @returns {{el:HTMLElement, update:()=>void, open:()=>void, close:()=>void, focusFirst:()=>void, isOpen:()=>boolean, datesOpen:()=>boolean, destroy:()=>void}} update() marks the edited rows and syncs the status select without rebuilding inputs
    */
   function create(o) {
     const { session, ctx } = o;
@@ -61,9 +68,18 @@
       const k = 'stage:' + s.id + '.def';
       const input = h('input', { type: 'date', value: root.VT.compute.stageTarget(s) || '', disabled: stageDis, 'aria-label': 'תאריך יעד לשלב ' + (s.def.title || s.id),
         onChange: (e) => { session.patch(k, { targetDate: e.target.value || null }); o.onChange(); } });
+      const stored = s.def.targetDate;
+      const bad = !!stored && !isDate(stored);
+      if (bad) input.setAttribute('aria-invalid', 'true');
       rows[k] = C.row('יעד לשלב: ' + (s.def.title || s.id), input);
+      if (bad) rows[k].appendChild(h('div', { class: 'form-error' }, 'התאריך השמור אינו תקין: ' + stored));
       return rows[k];
     });
+    const datesCount = h('span', { class: 'vh-dates-count' });
+    const datesSummary = h('summary', { class: 'vh-dates-head' }, h('span', null, 'תאריכי יעד לשלבים'), datesCount);
+    const dates = stageRows.length ? h('details', { class: 'vh-dates' }, datesSummary, stageRows) : null;
+    const stages = () => root.VT.compute.visibleStages(session.working);
+    if (dates) dates.open = !!o.datesOpen || stages().some((s) => !!s.def.targetDate && !isDate(s.def.targetDate));
     const grid = h('div', { class: 'vh-fields form-grid' },
       field('name', 'שם', C.text(meta('name'), setMeta('name'), dis)),
       field('versionNumber', 'מספר גירסה', C.text(meta('versionNumber'), setMeta('versionNumber'), dis)),
@@ -72,7 +88,7 @@
       field('jiraLink', 'קישור Jira / Epic', C.text(meta('jiraLink'), setMeta('jiraLink'), Object.assign({ class: 'ltr' }, dis))),
       field('tags', 'תגיות', root.VT.ui.multiCombo.create(O.tagOptions(ctx), meta('tags') || [], setMeta('tags'), { readOnly: dis.disabled, label: 'תגיות' })),
       field('notes', 'הערות', C.textarea(meta('notes'), setMeta('notes'), dis)),
-      stageRows);
+      dates);
 
     let opened = !!o.open;
     const onDocKey = (e) => { if (e.key === 'Escape' && !modalOpen()) close(); };
@@ -108,9 +124,14 @@
     function update() {
       saveBtn.disabled = root.VT.versionEdit.dirtyCount(session) === 0;
       Object.keys(rows).forEach((k) => { rows[k].className = 'form-row' + (k === 'notes' ? ' form-row-wide' : '') + (session.dirty[k.indexOf('stage:') === 0 ? k : 'meta.' + k] ? ' dirty' : ''); });
+      if (dates) {
+        const all = stages();
+        datesCount.textContent = all.filter((s) => isDate(s.def.targetDate)).length + ' מתוך ' + all.length + ' מוגדרים';
+        datesSummary.className = 'vh-dates-head' + (all.some((s) => session.dirty['stage:' + s.id + '.def']) ? ' dirty' : '');
+      }
     }
     update();
-    return { el, update, open, close, focusFirst, isOpen: () => opened, destroy: () => root.document.removeEventListener('keydown', onDocKey) };
+    return { el, update, open, close, focusFirst, isOpen: () => opened, datesOpen: () => !!dates && dates.open === true, destroy: () => root.document.removeEventListener('keydown', onDocKey) };
   }
 
   const VT = (root.VT = root.VT || {});

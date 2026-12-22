@@ -149,6 +149,15 @@
       return true;
     }
 
+    /** A link to one field (My Tasks, the `field` route param): shows its stage and opens, highlights and scrolls to it; an unknown or hidden field is ignored. */
+    function revealField(id) {
+      if (!id || view.tab !== 'form') return;
+      const panel = view.panels.find((p) => p.rows.some((x) => x.id === id));
+      if (!panel) return;
+      showStage(panel.id);
+      panel.rows.find((x) => x.id === id).reveal();
+    }
+
     const guard = (label, fn) => () => { Promise.resolve().then(fn).catch((e) => toast.reportError(label, e)); };
 
     /** A "⋯" lifecycle action (release through the gate, hold / resume / cancel): an edit of meta.status in the session, saved with the save bar like any other edit. */
@@ -261,8 +270,9 @@
       }
       // the "עריכת פרטים" drawer is rebuilt with the view (its inputs follow session.working) and stays open if it was
       const detailsWasOpen = !!view.details && view.details.isOpen();
+      const datesWereOpen = !!view.details && view.details.datesOpen();
       if (view.details) view.details.destroy();
-      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
+      view.details = root.VT.ui.versionDetailsDrawer.create({ session, ctx, readOnly, perm: p, open: detailsWasOpen, datesOpen: datesWereOpen, onChange: () => updateAll(), onSave: guard('שמירה', save), onClose: () => view.header.detailsBtn.focus() });
       if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv)
@@ -374,6 +384,7 @@
 
     draw();
     if (requestedStage && view.stageId === requestedStage) view.routeStage = requestedStage; // a link to a stage keeps it in the hash
+    revealField(routeParams.field);
     if (!archived) schedule();
     return () => {
       view.closed = true;
