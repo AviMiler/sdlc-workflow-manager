@@ -61,9 +61,10 @@
       };
       const combo = edit && used && free.length ? VT.ui.multiCombo.create(free, [], addMany, { label, placeholder: unstaffed ? '+ שיבוץ (חובה)' : '+ הוספה', emptyCatalogText: '' }) : null;
       if (combo) combos[positionId] = combo; else delete combos[positionId];
-      const add = edit && used ? h('span', { class: 'team-add-wrap' + (unstaffed ? ' is-need' : '') }, combo,
+      // nobody left to add: a staffed position shows nothing, an empty one says why it cannot be staffed
+      const add = edit && used && (combo || !users.length) ? h('span', { class: 'team-add-wrap' + (unstaffed ? ' is-need' : '') }, combo,
         me ? h('button', { type: 'button', class: 'btn btn-small team-me', onClick: () => assign(positionId, me) }, 'שבצו אותי') : null,
-        combo || me ? null : h('span', { class: 'muted' }, users.length ? 'אין משתמשים נוספים בתפקיד' : 'אין משתמשים בתפקיד זה')) : null;
+        combo ? null : h('span', { class: 'muted' }, 'אין משתמשים בתפקיד זה')) : null;
       const count = used ? (unstaffed ? 'לא משובץ · ' + (locked === 1 ? 'שדה אחד נעול' : locked + ' שדות נעולים') : fields === 1 ? 'שדה אחד' : fields + ' שדות') : '';
       return h('div', { class: 'team-row' + (unstaffed ? ' is-unstaffed' : '') + (used ? '' : ' is-unused'), dataset: { position: positionId } },
         h('div', { class: 'team-pos' }, h('strong', { class: 'team-pos-name' }, TC.label(ctx, positionId)),

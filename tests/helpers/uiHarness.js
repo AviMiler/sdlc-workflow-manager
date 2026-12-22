@@ -90,6 +90,9 @@ const modalOpen = (app) => app.$('modal-root').children.length > 0;
 const modalBtn = (app, label) => byText(app.$('modal-root'), 'button', label);
 const viewText = (app) => textOf(app.$('view'));
 
+/** Chooses a template on the new-version screen (none is preselected when there are several). @param {Object} view @param {string} [id] */
+const chooseTemplate = (view, id) => setSelect(selects(rowByLabel(view, 'תבנית'))[0], id || 'tpl_default_regular');
+
 /** Boots the app and registers a user (default role QA) through the real registration form. */
 async function bootSignedIn(roleLabels) {
   const app = await boot();
@@ -203,6 +206,6 @@ async function bootAs(userId, opts) {
 module.exports = {
   seedWorld, bootAs,
   boot, bootSignedIn, flush, goHash, click, typeInto, setSelect, setChecked, comboOf, openCombo, pickUser, inputs, selects, rowByLabel, checkboxOf, tab, modalOpen, modalBtn, viewText,
-  tplPathByName, templateCard, openTemplate, createDataFolder,
+  tplPathByName, templateCard, openTemplate, createDataFolder, chooseTemplate,
   hasClass, ofClass, btnNamed, titleIn, stageCard, fieldCard, fieldLabels, inspectorOf, savebarOf, menuItem, pickMenu, pickType, switchNamed
 };

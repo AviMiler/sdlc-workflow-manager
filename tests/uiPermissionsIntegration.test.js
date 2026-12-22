@@ -18,6 +18,7 @@ async function createVersion(app, name, number) {
   const view = app.$('view');
   typeInto(inputs(rowByLabel(view, 'שם הגירסה'))[0], name);
   typeInto(inputs(rowByLabel(view, 'מספר גירסה'))[0], number);
+  H.chooseTemplate(view);
   click(byText(view, 'button', 'צור גירסה'));
   await flush();
 }

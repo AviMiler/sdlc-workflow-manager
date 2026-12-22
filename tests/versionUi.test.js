@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test } = require('./helpers/harness.js');
 const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
-const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass } = H;
+const { bootSignedIn, flush, click, typeInto, setSelect, setChecked, inputs, selects, rowByLabel, modalBtn, modalOpen, viewText, ofClass, chooseTemplate } = H;
 const { makeVersionDoc, YOSI, T0 } = require('./helpers/fixtures.js');
 const SESSION = require('../js/core/session.js');
 const { otherClient } = require('./helpers/otherClient.js');
@@ -82,6 +82,7 @@ test('version creation: validates, checks duplicates, writes the file from the t
 
   typeInto(inputs(rowByLabel(view, 'שם הגירסה'))[0], 'גבייה 5');
   typeInto(inputs(rowByLabel(view, 'מספר גירסה'))[0], '5.0.0');
+  chooseTemplate(view);
   click(byText(view, 'button', 'צור גירסה'));
   await flush();
   const files = Array.from(app.mem.files.keys()).filter((k) => k.startsWith('versions/'));
@@ -98,6 +99,7 @@ test('version creation: validates, checks duplicates, writes the file from the t
   await flush();
   typeInto(inputs(rowByLabel(app.$('view'), 'שם הגירסה'))[0], 'שוב');
   typeInto(inputs(rowByLabel(app.$('view'), 'מספר גירסה'))[0], '5.0.0');
+  chooseTemplate(app.$('view'));
   click(byText(app.$('view'), 'button', 'צור גירסה'));
   await flush();
   assert.match(viewText(app), /כבר קיימת/);
