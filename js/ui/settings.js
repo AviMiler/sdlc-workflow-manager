@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo), rename/hide actions; tags, roles, parameters) for products (add/rename/hide), owners, tags (add/rename/delete), roles (add/rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo); tags, roles, parameters; a row's actions sit in its "⋯" menu) for products (add/rename/hide), owners, tags (add/rename/delete), roles (add by name only, the id is generated; rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,7 +11,7 @@
   const PATH = 'config/settings.json';
   const PRODUCT_ERRORS = { name: 'יש להזין שם', duplicate: 'מערכת בשם הזה כבר קיימת', unknown: 'המערכת לא נמצאה' };
   const TAG_ERRORS = { name: 'יש להזין שם', duplicate: 'תגית בשם הזה כבר קיימת', unknown: 'התגית לא נמצאה' };
-  const ROLE_ERRORS = { id: 'מזהה תפקיד: אותיות לטיניות קטנות, ספרות וקו תחתון, מתחיל באות', name: 'יש להזין שם', duplicate: 'תפקיד עם המזהה הזה כבר קיים', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
+  const ROLE_ERRORS = { name: 'יש להזין שם', unknown: 'התפקיד לא נמצא', in_use: 'התפקיד בשימוש ולא ניתן למחוק אותו. אפשר להסתיר אותו במקום (הסתרה).' };
 
   /** Inline error line of a card (role=alert, hidden when there is no message). @param {string} [text] @returns {HTMLElement} */
   function errorLine(text) {
@@ -19,24 +19,30 @@
   }
 
   /**
-   * A card with a table of items (name, optional id, hidden badge, actions) and the add form under it.
+   * The last cell of a row: one "⋯" menu (C.menu) with rename, then hide/restore and delete when the list supports them.
+   * @param {{name:string,hidden?:boolean}} item @param {{rename:function, toggle?:function, remove?:function}} actions
+   * @returns {HTMLTableCellElement}
+   */
+  function actionsCell(item, actions) {
+    const items = [{ label: 'שינוי שם', icon: 'edit', onSelect: () => actions.rename(item) }];
+    if (actions.toggle) items.push({ label: item.hidden ? 'שחזור' : 'הסתרה', icon: item.hidden ? 'eye' : 'eye-off', onSelect: () => actions.toggle(item) });
+    if (actions.remove) items.push('separator', { label: 'מחיקה', icon: 'trash', danger: true, onSelect: () => actions.remove(item) });
+    return h('td', { class: 'settings-actions' }, C.menu({ icon: 'more', title: 'פעולות: ' + item.name }, items));
+  }
+
+  /**
+   * A card with a table of items (name, hidden badge, "⋯" menu) and the add form under it.
    * @param {string} title @param {{id:string,name:string,hidden?:boolean}[]} items
-   * @param {{readOnly:boolean, showId?:boolean, onRename:function, onToggle:function, onDelete?:function, addForm:Node, hint?:string, dot?:(x:Object)=>Node, wide?:boolean, error?:HTMLElement}} o onDelete adds a delete button; hint = a line under the title; dot = a marker before the name; wide = the panel spans the whole grid row
+   * @param {{readOnly:boolean, idTip?:boolean, onRename:function, onToggle?:function, onDelete?:function, addForm:Node, hint?:string, wide?:boolean, error?:HTMLElement}} o idTip shows each item's id as the name's tooltip; onDelete adds a delete entry; hint = a line under the title; wide = the panel spans the whole grid row
    */
   function listCard(title, items, o) {
-    const actions = (x) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
-      h('button', { type: 'button', class: 'btn btn-small', onClick: () => o.onRename(x) }, 'שינוי שם'),
-      o.onToggle ? h('button', { type: 'button', class: 'btn btn-small', onClick: () => o.onToggle(x) }, x.hidden ? 'שחזור' : 'הסתרה') : null,
-      o.onDelete ? h('button', { type: 'button', class: 'btn btn-small settings-delete', onClick: () => o.onDelete(x) }, 'מחיקה') : null));
     const rows = items.map((x) => h('tr', { class: x.hidden ? 'is-hidden' : '' },
-      h('td', { class: 'settings-name' }, o.dot ? o.dot(x) : null, x.name),
-      o.showId ? h('td', { class: 'settings-id' }, h('code', null, x.id)) : null,
+      h('td', { class: 'settings-name', title: o.idTip ? 'מזהה: ' + x.id : null }, x.name),
       h('td', { class: 'settings-status' }, x.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
-      o.readOnly ? null : actions(x)));
+      o.readOnly ? null : actionsCell(x, { rename: o.onRename, toggle: o.onToggle, remove: o.onDelete })));
     const table = h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table' },
       h('thead', null, h('tr', null,
-        h('th', { class: 'settings-name' }, 'שם'), o.showId ? h('th', { class: 'settings-id' }, 'מזהה') : null,
-        h('th', { class: 'settings-status' }, 'סטטוס'), o.readOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
+        h('th', { class: 'settings-name' }, 'שם'), h('th', { class: 'settings-status' }, 'סטטוס'), o.readOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
       h('tbody', null, rows)));
     return h('div', { class: 'card settings-panel' + (o.wide ? ' is-wide' : '') }, h('h3', null, title), o.hint ? h('p', { class: 'muted settings-hint' }, o.hint) : null, rows.length ? table : h('p', { class: 'muted' }, 'אין פריטים'), o.readOnly ? null : o.addForm, o.error || null);
   }
@@ -99,8 +105,7 @@
       const notes = ['בדקנו משתמשים, תבניות וגירסאות פעילות, ולא נמצא שימוש בתפקיד.'];
       if (docs.unreadable) notes.push('שימו לב: ' + docs.unreadable + ' קבצים לא נקראו ולא נבדקו.');
       const ok = await modal.confirm('מחיקת תפקיד', 'למחוק את התפקיד "' + r.name + '" (' + r.id + ')?\n' + notes.join(' ') +
-        '\nהמחיקה היא סופית. גירסאות בארכיון ותבניות מוסתרות לא נבדקו ועדיין עשויות להפנות לתפקיד, ולכן הסתרה בטוחה יותר.' +
-        '\nאין להוסיף מחדש תפקיד עם אותו מזהה.', { okLabel: 'מחיקה', danger: true });
+        '\nהמחיקה היא סופית. גירסאות בארכיון ותבניות מוסתרות לא נבדקו ועדיין עשויות להפנות לתפקיד, ולכן הסתרה בטוחה יותר.', { okLabel: 'מחיקה', danger: true });
       if (ok) applyResult('roles', SET.positionsPath(settings()), SET.deleteRole(settings(), r.id, usage), ROLE_ERRORS);
     }
 
@@ -117,10 +122,13 @@
     }
 
     function roleForm() {
-      const id = C.text('', () => {}, { placeholder: 'מזהה (למשל team_lead)', class: 'ltr', 'data-tour': 'role-id' });
-      const name = C.text('', () => {}, { placeholder: 'שם תפקיד', 'data-tour': 'role-name' });
-      const add = () => { if (applyResult('roles', SET.positionsPath(settings()), SET.addRole(settings(), id.value.trim(), name.value), ROLE_ERRORS)) { id.value = ''; name.value = ''; } };
-      return h('div', { class: 'list-row' }, id, name, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'role-add', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
+      const name = C.text('', () => {}, { placeholder: 'שם תפקיד חדש', 'data-tour': 'role-name' });
+      const add = () => {
+        const held = Object.values((ctx.usersDoc && ctx.usersDoc.users) || {}).flatMap(root.VT.users.positionsOf); // an id a user still holds is never handed out again
+        const id = SET.newPositionId(settings(), name.value, held);
+        if (applyResult('roles', SET.positionsPath(settings()), SET.addRole(settings(), id, name.value), ROLE_ERRORS)) name.value = '';
+      };
+      return h('div', { class: 'list-row' }, name, h('button', { type: 'button', class: 'btn btn-small', 'data-tour': 'role-add', onClick: guard('הוספת תפקיד', add) }, '+ הוספה'));
     }
 
     function paramsCard() {
@@ -138,7 +146,7 @@
       };
       const numberOpts = (key, extra) => Object.assign({ disabled: settingsReadOnly, onInvalid: () => showError(key) }, extra);
       return h('div', { class: 'card form-grid settings-panel' }, h('h3', { style: { gridColumn: '1 / -1' } }, 'פרמטרים'),
-        C.row('ארכוב גירסאות released/cancelled אחרי (ימים)', C.numberInput(params.archiveAfterDays, change('archiveAfterDays'), numberOpts('archiveAfterDays', { int: true, min: 1 }))),
+        C.row('ארכוב גירסאות בסטטוס שוחרר או בוטל אחרי (ימים)', C.numberInput(params.archiveAfterDays, change('archiveAfterDays'), numberOpts('archiveAfterDays', { int: true, min: 1 }))),
         C.row('רענון אוטומטי (שניות)', C.numberInput(params.refreshSeconds, change('refreshSeconds'), numberOpts('refreshSeconds', { min: SET.MIN_REFRESH_SECONDS }))),
         error);
     }
@@ -160,7 +168,7 @@
 
     /**
      * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; an owner element is hidden, never deleted)
-     * and rename/hide; the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
+     * and a "⋯" menu (rename, hide); the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
      */
     function systemsCard() {
       const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
@@ -175,13 +183,14 @@
           draw();
         }, { readOnly: productsReadOnly, label: 'אחראי מערכת ' + p.name, placeholder: 'חיפוש משתמש…', emptyCatalogText: 'אין משתמשים' });
       };
-      const actionsCell = (p) => h('td', { class: 'settings-actions' }, h('div', { class: 'settings-actions-row' },
-        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('שינוי שם מערכת', () => renameProduct(p)) }, 'שינוי שם'),
-        h('button', { type: 'button', class: 'btn btn-small', onClick: guard('הסתרת מערכת', () => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }) }, p.hidden ? 'שחזור' : 'הסתרה')));
+      const actions = {
+        rename: guard('שינוי שם מערכת', renameProduct),
+        toggle: guard('הסתרת מערכת', (p) => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); })
+      };
       const rows = settings().products.list.map((p) => h('tr', { class: p.hidden ? 'is-hidden' : '', dataset: { product: p.id } },
         h('td', { class: 'settings-name' }, sysDot(p), p.name, p.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
         p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, ownersCell(p)),
-        productsReadOnly ? null : actionsCell(p)));
+        productsReadOnly ? null : actionsCell(p, actions)));
       const skipped = root.VT.versionAccess.malformedOwners(settings());
       return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'מערכות'),
         skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
@@ -198,8 +207,8 @@
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         h('div', { class: 'settings-grid' },
           systemsCard(),
-          listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ בדשבורד.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm(), error: errorLine(msgs.tags) }),
-          listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, showId: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult('roles', SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm(), error: errorLine(msgs.roles) }),
+          listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ במסך השחרורים.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm(), error: errorLine(msgs.tags) }),
+          listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, idTip: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult('roles', SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm(), error: errorLine(msgs.roles) }),
           paramsCard()),
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },
           h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'),

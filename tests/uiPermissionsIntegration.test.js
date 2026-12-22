@@ -99,9 +99,8 @@ test('the settings screen edits the positions list of a schema-2 file (positions
   click(tab(app, 'הגדרות'));
   await flush();
   const card = findAll(app.$('view'), (n) => n.tag === 'div' && /(^| )card( |$)/.test(n.className) && findAll(n, (h) => h.tag === 'h3' && textOf(h).trim() === 'תפקידים').length > 0)[0];
-  const [idInput, nameInput] = inputs(card).filter((n) => n.attrs.placeholder);
-  typeInto(idInput, 'architect');
-  typeInto(nameInput, 'ארכיטקט');
+  const [nameInput] = inputs(card).filter((n) => n.attrs.placeholder);
+  typeInto(nameInput, 'Architect');
   click(byText(card, 'button', '+ הוספה'));
   await flush();
   click(byText(app.$('view'), 'button', 'שמירה'));

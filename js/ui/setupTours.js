@@ -63,7 +63,6 @@
     if (id === 'roles') {
       const before = roleCount(ctx);
       return [
-        { view: 'settings', target: 'role-id', title: 'מזהה התפקיד', text: 'מזהה קצר באנגלית, בלי רווחים. הוא נשמר בקבצים ולא משתנה, למשל: qa, dev, dba.', done: typed, waitText: 'מקלידים מזהה…' },
         { view: 'settings', target: 'role-name', title: 'שם התפקיד', text: 'השם שכולם יראו, למשל "בודק QA" או "ראש צוות פיתוח".', done: typed, waitText: 'מקלידים שם…' },
         { view: 'settings', target: 'role-add', title: 'הוספה לרשימה', text: 'לחצו "הוספה". מומלץ להוסיף כבר עכשיו את כל התפקידים שמשתתפים בשחרור.', done: () => saveShown(), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'settings', target: 'save', title: 'שמירה', text: SAVE_TEXT, done: () => roleCount(ctx) > before, waitText: 'ממתין לשמירה' }

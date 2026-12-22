@@ -75,11 +75,11 @@
       h('div', { class: 'b-field-head' },
         h('span', { class: 'b-field-label', title: d.label || null }, d.label || '(' + K.typeLabel(d.type) + ')'),
         h('span', { class: 'b-field-type', title: K.typeLabel(d.type) }, K.typeLabel(d.type)),
-        dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null),
+        dirty ? h('span', { class: 'b-dirty-dot', title: 'שונה, לא נשמר', 'aria-label': 'שונה, לא נשמר' }) : null,
+        actions),
       d.help ? h('div', { class: 'b-field-help' }, d.help) : null,
       h('div', { class: 'b-chips' }, K.fieldChips(item, b.ctx, b.kind)),
-      PV.fieldPreview(d, b.ctx)),
-    actions);
+      PV.fieldPreview(d, b.ctx)));
     card.addEventListener('click', (e) => { if (!fromControl(e, card)) b.select({ kind: 'item', id: item.id }); });
     if (!b.readOnly) {
       card.addEventListener('dragstart', (e) => {

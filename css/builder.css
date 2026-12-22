@@ -136,7 +136,7 @@
 .b-field:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--c-primary); }
 .b-field.is-selected { border-color: var(--c-primary); box-shadow: var(--ring); background: var(--c-row-hover); }
 .b-field.is-hidden { background: var(--c-surface-2); border-style: dashed; }
-.b-field.is-hidden .b-field-main { opacity: .65; }
+.b-field.is-hidden .b-field-main > :not(.b-field-head), .b-field.is-hidden .b-field-head > :not(.b-card-actions) { opacity: .65; } /* never the actions: the "⋯" list would turn see-through */
 .b-field.is-dragging { opacity: .4; transform: scale(.99); }
 .b-field.is-dirty { border-inline-start: 3px solid var(--c-dirty); }
 .b-field.is-invalid { border-color: var(--c-danger); }
@@ -156,6 +156,8 @@
 .b-field-type { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--c-muted); white-space: nowrap; } /* QA 37: when the card is narrow the type name shrinks first, the field name keeps its room */
 .b-field-help { font-size: var(--fs-sm); color: var(--c-muted); }
 .b-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
+/* a field card's actions sit on its title line, so the badges and the preview below get the card's whole width */
+.b-field-head > .b-card-actions { margin-inline-start: auto; margin-block: calc(-1 * var(--sp-2)); }
 
 /* hover / selected reveal of the card actions */
 .b-card-actions { display: flex; align-items: center; gap: var(--sp-0-5); flex: none; opacity: 0; transition: opacity var(--t-fast) var(--ease); }

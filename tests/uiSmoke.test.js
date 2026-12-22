@@ -166,7 +166,7 @@ test('settings: add a product and change the archive days, save; an invalid valu
   await flush();
   assert.match(viewText(app), /מערכת גבייה/);
 
-  const days = inputs(rowByLabel(view, 'ארכוב גירסאות released/cancelled אחרי (ימים)'))[0];
+  const days = inputs(rowByLabel(view, 'ארכוב גירסאות בסטטוס שוחרר או בוטל אחרי (ימים)'))[0];
   days.value = '0';
   fire(days, 'input');
   assert.match(viewText(app), /לפחות 1/);
@@ -203,8 +203,8 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   click(tab(app, 'הגדרות'));
   await flush();
   view = app.$('view');
-  const rowOf = (id) => findAll(app.$('view'), (n) => n.tag === 'tr' && findAll(n, (c) => c.tag === 'code' && textOf(c) === id).length > 0)[0];
-  assert.deepStrictEqual(findAll(view, (n) => n.tag === 'th').map(textOf).slice(0, 4), ['שם', 'מזהה', 'סטטוס', 'פעולות']);
+  const rowOf = (id) => findAll(app.$('view'), (n) => n.tag === 'tr' && findAll(n, (c) => c.tag === 'td' && c.attrs.title === 'מזהה: ' + id).length > 0)[0];
+  assert.deepStrictEqual(findAll(view, (n) => n.tag === 'th').map(textOf).slice(-3), ['שם', 'סטטוס', 'פעולות']);
 
   click(byText(rowOf('qa'), 'button', 'מחיקה'));
   await flush();
@@ -212,8 +212,7 @@ test('settings: roles are a table; a role in use cannot be deleted, a free one i
   assert.match(textOf(app.$('view')), /הסתרה/);
   assert.ok(rowOf('qa'), 'the role in use is still listed');
 
-  typeInto(inputs(view).find((n) => n.attrs.placeholder === 'מזהה (למשל team_lead)'), 'legal');
-  typeInto(inputs(view).find((n) => n.attrs.placeholder === 'שם תפקיד'), 'משפטי');
+  typeInto(inputs(view).find((n) => n.attrs.placeholder === 'שם תפקיד חדש'), 'Legal');
   click(byText(findAll(view, (n) => n.tag === 'div' && String(n.className).indexOf('list-row') !== -1).pop(), 'button', '+ הוספה'));
   await flush();
   click(byText(rowOf('legal'), 'button', 'מחיקה'));

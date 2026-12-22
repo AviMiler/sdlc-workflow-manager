@@ -219,7 +219,7 @@ test('tour: the products part advances by itself (type, add, Ctrl+S) and ends wi
   assert.strictEqual(tourTitle(app), 'הוספת מערכות: הושלם');
   click(tourBtn(app, 'המשך: הגדרת תפקידים'));
   await flush();
-  assert.strictEqual(tourTitle(app), 'מזהה התפקיד');
+  assert.strictEqual(tourTitle(app), 'שם התפקיד');
 });
 
 test('tour: Escape ends it; it hides while a dialog is open; "הקודם" and "דלג" move between steps', async () => {

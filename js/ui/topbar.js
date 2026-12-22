@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, AI approvals, settings, permissions, MCP tools) with live counts (permissions: waiting registration requests; AI approvals: the user's pending requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, AI approvals; then, under a "ניהול" heading, settings, permissions, MCP tools) with live counts (permissions: waiting registration requests; AI approvals: the user's pending requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,9 +11,9 @@
     { id: 'components', label: 'ספריית רכיבים' },
     { id: 'archive', label: 'ארכיון' },
     { id: 'aiApprovals', label: 'אישורי AI' },
-    { id: 'settings', label: 'הגדרות' },
-    { id: 'permissions', label: 'הרשאות' },
-    { id: 'mcp', label: 'MCP' }
+    { id: 'settings', label: 'הגדרות', admin: true },
+    { id: 'permissions', label: 'הרשאות', admin: true },
+    { id: 'mcp', label: 'MCP', admin: true }
   ];
   const THEME_OPTIONS = [{ id: 'light', label: 'בהיר', icon: 'sun' }, { id: 'dark', label: 'כהה', icon: 'moon' }, { id: 'system', label: 'אוטומטי', icon: 'monitor' }];
 
@@ -136,7 +136,7 @@
       const filters = F.loadFilters();
       filters.product = currentView === 'dashboard' && filters.product === product.id ? '' : product.id;
       F.saveFilters(filters);
-      Promise.resolve(ctx.nav('dashboard')).catch((e) => toast.reportError('מעבר לדשבורד', e));
+      Promise.resolve(ctx.nav('dashboard')).catch((e) => toast.reportError('מעבר לשחרורים', e));
     } }, h('span', { class: 'sys-dot sys-' + tone, 'aria-hidden': 'true' }), h('span', { class: 'rail-sys-name' }, product.name));
     countEls.sys[product.id] = el;
     return el;
@@ -162,6 +162,9 @@
       countEls.tabs[t.id] = el;
       return el;
     };
+    const allowed = TABS.filter((t) => tabAllowed(ctx, t.id));
+    const daily = allowed.filter((t) => !t.admin);
+    const admin = allowed.filter((t) => t.admin);
     const products = ctx.settings && ctx.settings.products ? root.VT.settings.activeProducts(ctx.settings) : [];
     root.VT.dom.mount(root.document.getElementById('topbar'),
       h('div', { class: 'rail-brand' }, h('span', { class: 'app-logo', 'aria-hidden': 'true' }), h('span', { class: 'app-name' }, 'מעקב גירסאות')),
@@ -169,7 +172,9 @@
       h('button', { type: 'button', class: 'rail-find', 'aria-label': 'חיפוש ומעבר', 'aria-keyshortcuts': 'Control+K', onClick: () => root.VT.ui.palette.open(ctx) },
         icon('search'), h('span', { class: 'rail-find-label' }, 'חיפוש ומעבר'), h('kbd', { class: 'kbd' }, 'Ctrl K')),
       h('nav', { class: 'rail-nav', 'aria-label': 'ניווט ראשי' },
-        h('div', { class: 'tabs' }, TABS.filter((t) => tabAllowed(ctx, t.id)).map(tabBtn)),
+        h('div', { class: 'tabs' }, daily.map(tabBtn)),
+        admin.length ? h('div', { class: 'rail-group', id: 'rail-admin' }, 'ניהול') : null,
+        admin.length ? h('div', { class: 'tabs tabs-admin', role: 'group', 'aria-labelledby': 'rail-admin' }, admin.map(tabBtn)) : null,
         products.length ? h('div', { class: 'rail-group' }, 'מערכות') : null,
         products.length ? h('div', { class: 'rail-systems' }, products.map((p) => systemBtn(ctx, p))) : null),
       ctx.user ? h('div', { class: 'rail-me' }, userMenu(ctx, safe)) : null);

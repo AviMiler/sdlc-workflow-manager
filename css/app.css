@@ -941,12 +941,11 @@ tr.is-hidden { opacity: .55; }
 @media (max-width: 560px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
 .settings-table { table-layout: fixed; }
 .settings-table td.settings-name { white-space: normal; overflow-wrap: anywhere; }
-.settings-table th.settings-name { width: 30%; }
-.settings-table th.settings-id { width: 18%; }
-.settings-table th.settings-status { width: 10%; }
-.settings-table th.settings-actions { width: auto; }
-.settings-actions-row { display: flex; gap: var(--sp-2); justify-content: flex-start; flex-wrap: nowrap; }
-.settings-delete { color: var(--c-danger-dark); }
+.settings-systems th.settings-name { width: 30%; }
+.settings-table th.settings-status { width: 96px; }
+.settings-table th.settings-actions { width: 80px; }
+.settings-table tr.is-hidden { opacity: 1; }
+.settings-table tr.is-hidden td:not(.settings-actions) { opacity: .55; } /* not the whole row: the "⋯" list is drawn inside it and would turn see-through */
 .settings-panel .table-wrap + .list-row { margin-top: var(--sp-3); }
 
 /* ---------- message bars ---------- */
