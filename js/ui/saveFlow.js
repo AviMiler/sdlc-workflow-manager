@@ -21,9 +21,17 @@
   /** What the access tiers are called in a refusal (the server's refusal `denied` list: a tier shows as "@<tier>"). */
   const TIER_LABELS = { '@manager': 'מנהל הגירסה', '@owner': 'אחראי המערכת', '@holders': 'מחזיק בתפקיד', '@perform': 'משובץ לתפקיד המבצע', '@slot': 'משובץ לתפקיד המבצע', '@member-or-manager': 'חבר בצוות הגירסה או מנהל הגירסה' };
 
+  /** @param {{objects:string[]}[]} denied an 'in-use' refusal: each entry's objects name the places @returns {string} Hebrew: what blocks the deletion and where to remove it first */
+  function inUseMessage(denied) {
+    const places = [];
+    (denied || []).forEach((d) => (d.objects || []).forEach((p) => { if (places.indexOf(p) === -1) places.push(p); }));
+    return 'לא ניתן למחוק: הפריט עדיין בשימוש. יש להסיר אותו שם קודם:\n' + places.join('\n');
+  }
+
   /** @param {{reason?:string, denied?:{objects:string[], reason:string}[]}} result a 'forbidden' save result @returns {string} Hebrew message naming what is missing */
   function forbiddenMessage(result) {
     const denied = result.denied || [];
+    if (result.reason === 'in-use') return inUseMessage(denied) + KEPT;
     if (result.reason === 'locked') return 'קובץ ההרשאות פגום או נכתב בגירסה חדשה יותר, ולכן השמירה חסומה עד שיתוקן.' + KEPT;
     if (result.reason === 'lockout') {
       const noHolder = denied.some((d) => d.reason === 'enforcement-without-holder');
@@ -162,7 +170,7 @@
     return fail('failed', 'הנתונים השתנו שוב ושוב במהלך השמירה');
   }
 
-  const api = { runSave, messageFor, buildResolutions };
+  const api = { runSave, messageFor, inUseMessage, buildResolutions };
   const VT = (root.VT = root.VT || {});
   VT.saveFlow = api;
   if (isNode) module.exports = api;

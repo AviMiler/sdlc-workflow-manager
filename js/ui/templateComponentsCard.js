@@ -1,4 +1,4 @@
-// The "רכיבים" card of the template builder's process settings (SPEC 5.13): the library components the template attaches to its new versions (their order = the notebook's tab order), "+ הוספת רכיב" from the visible library components, reorder, and removal (a saved entry is hidden, never deleted). Edits go into the template's session at once.
+// The "רכיבים" card of the template builder's process settings (SPEC 5.13): the library components the template attaches to its new versions (their order = the notebook's tab order), "+ הוספת רכיב" from the visible library components, reorder, and removal (removing a saved entry hides it and lists it under "הוסרו" for restore; "מחיקה" deletes it). Edits go into the template's session at once.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -35,6 +35,11 @@
         else session.discard(VC.PATH(x.id));
         changed();
       };
+      const erase = async (x) => {
+        if (!(await root.VT.ui.permanentDelete.confirm('מחיקת רכיב מהתבנית', 'את הרכיב "' + nameOf(x.id) + '" מהתבנית', 'הרכיב עצמו נשאר בספרייה. המחיקה תתבצע בשמירה.'))) return;
+        session.remove(VC.PATH(x.id));
+        changed();
+      };
       const rows = list.map((x, i) => {
         const e = CL.entryOf(lib, x.id);
         const hiddenInLib = e && e.state === 'ok' && e.def.hidden;
@@ -45,8 +50,16 @@
           ro ? null : h('span', { class: 'tpl-cmp-actions' },
             h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת ' + nameOf(x.id) + ' למעלה', disabled: i === 0, onClick: () => move(i, i - 1) }, '↑'),
             h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'הזזת ' + nameOf(x.id) + ' למטה', disabled: i === list.length - 1, onClick: () => move(i, i + 1) }, '↓'),
-            C.removeButton({ onClick: () => remove(x), ariaLabel: 'הסרת ' + nameOf(x.id) })));
+            C.removeButton({ onClick: () => remove(x), ariaLabel: 'הסרת ' + nameOf(x.id) }),
+            h('button', { type: 'button', class: 'btn btn-ghost btn-small', 'aria-label': 'מחיקה לצמיתות: ' + nameOf(x.id), onClick: () => erase(x) }, 'מחיקה')));
       });
+      const gone = VC.entries(session.working, { includeHidden: true }).filter((x) => x.hidden);
+      const restorable = (id) => { const e = CL.entryOf(lib, id); return !!e && e.state === 'ok' && !e.def.hidden; };
+      const removed = ro ? null : root.VT.ui.permanentDelete.removed(gone.map((x) => ({
+        name: nameOf(x.id),
+        onRestore: restorable(x.id) ? () => { session.patch(VC.PATH(x.id), { hidden: false }); changed(); } : null,
+        onDelete: () => erase(x)
+      })));
       const shown = {};
       list.forEach((x) => { shown[x.id] = true; });
       const candidates = CL.definitions(lib).filter((d) => !shown[d.id]);
@@ -60,6 +73,7 @@
       root.VT.dom.mount(body,
         rows.length ? h('ol', { class: 'tpl-cmp-list' }, rows) : h('p', { class: 'muted tpl-cmp-empty' }, 'לא נבחרו רכיבים.'),
         add,
+        removed,
         !ro && !candidates.length && !CL.definitions(lib).length ? h('p', { class: 'muted' }, 'אין עדיין רכיבים בספרייה.', ' ',
           h('button', { type: 'button', class: 'link-btn', onClick: () => ctx.nav('components') }, 'לספריית הרכיבים')) : null);
     }

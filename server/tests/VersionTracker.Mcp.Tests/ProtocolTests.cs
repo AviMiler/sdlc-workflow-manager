@@ -61,7 +61,12 @@ namespace VersionTracker.Mcp.Tests
             "set_component_fields", "set_component_columns",
             // stage 6b: version components
             "get_version_components", "get_version_component", "add_version_component", "remove_version_component",
-            "set_version_component_value", "add_version_component_row", "update_version_component_row", "set_version_component_row_hidden"
+            "set_version_component_value", "add_version_component_row", "update_version_component_row", "set_version_component_row_hidden",
+            // permanent deletion beside the hide tools
+            "delete_template", "delete_template_component", "delete_template_field_part", "delete_team_assignment", "delete_version_manager",
+            "delete_version_stage", "delete_version_field", "delete_version_field_part", "delete_list_row",
+            "delete_side_list", "delete_side_list_row", "delete_side_list_part", "delete_linked_screen", "delete_system", "delete_system_owner",
+            "delete_component", "delete_component_block", "delete_component_part", "delete_version_component", "delete_version_component_row"
         };
 
         private const int ReadToolCount = 13;

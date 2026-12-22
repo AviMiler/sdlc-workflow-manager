@@ -12,9 +12,9 @@
 
   /**
    * @param {{cmpId:string, def:Object, session:Object, ctx:Object, editable:boolean, why:string, state:{showHidden:boolean}, onChange:()=>void, isStale?:(path:string)=>boolean,
-   *   fullScreen?:{get:()=>boolean, set:(on:boolean)=>void}|null, onRemove?:(()=>void)|null, onEditComponent?:(()=>void)|null, preview?:boolean}} o
+   *   fullScreen?:{get:()=>boolean, set:(on:boolean)=>void}|null, onRemove?:(()=>void)|null, onDelete?:(()=>void)|null, onEditComponent?:(()=>void)|null, preview?:boolean}} o
    *   editable: the user may edit now; why: the line shown when the tab is read-only for a reason the user should know ('' for none);
-   *   onRemove: "הסרת הרכיב מהגירסה" (null when the user may not); onEditComponent: a link to this component's editor (components.manage holders, null otherwise); preview: the builder's preview (no tools)
+   *   onRemove: "הסרת הרכיב מהגירסה", onDelete: "מחיקה" of it with its data (both null when the user may not); onEditComponent: a link to this component's editor (components.manage holders, null otherwise); preview: the builder's preview (no tools)
    * @returns {{el:HTMLElement, update:()=>void}}
    */
   function create(o) {
@@ -31,7 +31,8 @@
       hasTable ? { label: state.showHidden ? 'הסתרת שורות שהוסרו' : 'הצגת שורות שהוסרו', icon: 'eye', onSelect: () => { state.showHidden = !state.showHidden; o.onChange(); } } : null,
       o.onEditComponent ? { label: 'עריכת הרכיב בספרייה', icon: 'settings', onSelect: o.onEditComponent } : null,
       o.onRemove ? 'separator' : null,
-      o.onRemove ? { label: 'הסרת הרכיב מהגירסה', icon: 'trash', danger: true, onSelect: o.onRemove } : null
+      o.onRemove ? { label: 'הסרת הרכיב מהגירסה', icon: 'trash', danger: true, onSelect: o.onRemove } : null,
+      o.onDelete ? { label: 'מחיקה', icon: 'x', danger: true, onSelect: o.onDelete } : null
     ].filter(Boolean);
     const tools = o.preview ? null : h('div', { class: 'cmp-tab-tools' }, fullBtn, menuItems.length ? C.menu({ icon: 'more', title: 'פעולות נוספות' }, menuItems) : null);
 

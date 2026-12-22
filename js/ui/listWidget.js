@@ -14,7 +14,7 @@
   /**
    * The list editor. Built once and never redrawn on a keystroke (the cell inputs keep focus); only the table body is redrawn when a row is added, removed or restored.
    * Every edit goes through env.setRow (whole row content), so adding a row writes only that row's element and never touches the field value (parallel adds never conflict).
-   * @param {Object} item the list item (type + config) @param {import('./fieldRenderers.js').FieldEnv} env FieldEnv plus setRow / patchValue / discardRow / isSavedRow / now
+   * @param {Object} item the list item (type + config) @param {import('./fieldRenderers.js').FieldEnv} env FieldEnv plus setRow / patchValue / discardRow / deleteRow / isSavedRow / now
    * @returns {HTMLElement}
    */
   /** @param {{key:string, kind:string, main?:boolean}[]} cols @returns {?string} the key of the one wide column: the type's main column, else (list_table) the first text column; null when there is none (QA 37) */
@@ -155,13 +155,21 @@
       paintChrome();
     }
 
+    async function eraseRow(id) {
+      if (!(await root.VT.ui.permanentDelete.confirm('מחיקת שורה', 'את השורה', 'המחיקה תתבצע בשמירה.'))) return;
+      env.deleteRow(id);
+      drawBody();
+      paintChrome();
+    }
+
     function buildRow(row, cols) {
       controls[row.id] = {};
       const act = row.hidden
         ? h('button', { type: 'button', class: 'btn btn-small btn-ghost', onClick: () => { commit(row.id, { hidden: false }); drawBody(); paintChrome(); } }, 'שחזור')
         : C.removeButton({ onClick: () => removeRow(row.id) });
+      const erase = env.isSavedRow(row.id) ? h('button', { type: 'button', class: 'btn btn-small btn-ghost', 'aria-label': 'מחיקת שורה לצמיתות', onClick: () => { eraseRow(row.id).catch((e) => root.VT.ui.toast.reportError('מחיקת שורה', e)); } }, 'מחיקה') : null;
       const mainKey = mainColumnKey(cols);
-      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind + (c.key === mainKey ? ' lw-main' : '') + (c.key === 'seq' ? ' lw-seq' : '') }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act));
+      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind + (c.key === mainKey ? ' lw-main' : '') + (c.key === 'seq' ? ' lw-seq' : '') }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act, erase));
       trs[row.id] = tr;
       return tr;
     }

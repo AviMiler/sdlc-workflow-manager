@@ -25,7 +25,8 @@ test('a settings row has one "⋯" button and its actions in the menu; delete lo
   assert.ok(rows(app).length > 0);
   rows(app).forEach((r) => assert.strictEqual(findAll(findAll(r, (n) => hasCls(n, 'settings-actions'))[0], (n) => n.tag === 'button' && !hasCls(n, 'menu-item')).length, 1, 'the "⋯" button is the only one on the row'));
   const system = rowNamed(app, 'גבייה');
-  assert.deepStrictEqual(items(system).map((n) => textOf(n).trim()), ['שינוי שם', 'הסתרה']);
+  assert.deepStrictEqual(items(system).map((n) => textOf(n).trim()), ['שינוי שם', 'הסתרה', 'מחיקה']);
+  assert.ok(hasCls(items(system)[2], 'menu-item-danger'));
   const trigger = findAll(system, (n) => hasCls(n, 'menu-trigger'))[0];
   assert.strictEqual(trigger.attrs['aria-label'], 'פעולות: גבייה');
   const position = findAll(app.$('view'), (n) => n.tag === 'td' && String(n.attrs.title || '').indexOf('מזהה: ') === 0)[0];

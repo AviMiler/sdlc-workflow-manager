@@ -1,4 +1,4 @@
-// Tests for permanent deletion of template stages/fields: structure.deleteField/deleteStage, session.remove, the merge and the save through the real API of a deletion entry (rev check, theirs wins), never in a version. The authorizer rules (template.edit) are the server's (C# tests).
+// Tests for permanent deletion of template stages/fields: structure.deleteField/deleteStage, session.remove, the merge and the save through the real API of a deletion entry (rev check, theirs wins), and a version field. The authorizer rules (template.edit) are the server's (C# tests).
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -122,10 +122,13 @@ test('deleting a stage that gained a field meanwhile is a conflict; an already-d
   assert.deepStrictEqual(m.applied, [{ path: 'item:itm_gone0001', deleted: true, already: true }]);
 });
 
-test('a version document never accepts a deletion (session, merge, storage)', async () => {
+test('a version field is deleted like a template one, with its value; meta is not deletable', async () => {
   const doc = makeVersionDoc();
   const s = open(doc);
-  assert.throws(() => s.remove('item:itm_text0001'), /hide/);
-  assert.throws(() => ST.deleteField(s, 'itm_text0001'), /./);
-  assert.throws(() => M.mergeDirty(doc, { 'item:itm_text0001': { baseRev: 1, deleted: true, newContent: null } }, { actor: YOSI, now: T2, requireNoteOnOverride: false }), /Deletion is only allowed/);
+  ST.deleteField(s, 'itm_text0001');
+  assert.strictEqual(P.findItem(s.working, 'itm_text0001'), null);
+  const m = M.mergeDirty(doc, s.dirty, { actor: YOSI, now: T2, requireNoteOnOverride: false });
+  assert.strictEqual(P.findItem(m.merged, 'itm_text0001'), null);
+  assert.throws(() => s.remove('meta.name'), /cannot be deleted/);
+  assert.throws(() => M.mergeDirty(doc, { 'meta.name': { baseRev: 1, deleted: true, newContent: null } }, { actor: YOSI, now: T2, requireNoteOnOverride: false }), /cannot be deleted/);
 });

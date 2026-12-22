@@ -1,9 +1,10 @@
-// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in the former js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules; config/mcp-admin.json entries = mcp.manage).
+// What a save needs (port of requiredObjects with versionPath / templatePath / statusRequirements in the former js/model/permissionsRequired.js): per dirty path, the catalog objects and access tiers required, exempt and invalid paths (side lists through SideListRules, component paths and library files through ComponentRules; config/mcp-admin.json entries = mcp.manage; a permanent deletion needs what hiding the element needs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
+using VersionTracker.Domain.Merge;
 using VersionTracker.Domain.Paths;
 using VersionTracker.Domain.Rules;
 using VersionTracker.Domain.Team;
@@ -42,9 +43,22 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 JsValue? entry = dirty.Get(path);
                 if (JsProps.Has(entry, "deleted"))
                 {
-                    // a deletion exists for template stages/fields only (template.edit)
-                    bool ok = kind == "template" && Js.StrictEquals(Js.Get(entry, "deleted"), JsBoolean.True) && (p.Kind == "stage" || p.Kind == "item") && Js.Get(entry, "baseRev") is JsNumber;
-                    if (ok) res.Need(path, new ObjectAlternative("template.edit", null));
+                    bool sound = Js.StrictEquals(Js.Get(entry, "deleted"), JsBoolean.True) && Deletion.Deletable(p.Kind) && Js.Get(entry, "baseRev") is JsNumber;
+                    if (!sound) res.Refuse(path, "forbidden-content");
+                    else if (kind == "template" && (p.Kind == "stage" || p.Kind == "item" || p.Kind == "component")) res.Need(path, new ObjectAlternative("template.edit", null));
+                    else if (kind == "component" && p.Kind == "block") res.Need(path, new ObjectAlternative("components.manage", null));
+                    else if (kind == "settings" && p.Kind == "owner") res.Need(path, new ObjectAlternative("products.manage", null));
+                    else if (kind == "users" && p.Kind == "user") res.Need(path, new ObjectAlternative("permissions.manage", null));
+                    else if (kind == "version" && (p.Kind == "stage" || p.Kind == "item")) res.Need(path, new ObjectAlternative("version.structure.edit", scope));
+                    else if (kind == "version" && p.Kind != "block" && p.Kind != "owner" && p.Kind != "user")
+                    {
+                        // deleting an element needs what hiding it needs: judge the same element with hidden set
+                        JsValue? node = DocumentPaths.GetAt(fresh, path);
+                        if (!Js.Truthy(node)) continue; // already gone
+                        var content = (JsObject)ElementModel.ContentOf(node)!;
+                        content.Set("hidden", JsBoolean.True);
+                        VersionPath(res, path, p, Js.Obj(("baseRev", Js.Get(entry, "baseRev")), ("newContent", content)), fresh, dirty, actor, scope!, team!, PositionsNow);
+                    }
                     else res.Refuse(path, "forbidden-content");
                     continue;
                 }

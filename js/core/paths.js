@@ -283,25 +283,28 @@
   }
 
   /**
-   * Removes a whole stage (with its fields) or a whole item from a document. Only used for template deletions (merge, session).
-   * @param {Object} doc mutated in place @param {string} path "stage:<id>" | "item:<id>"
-   * @returns {boolean} false if the element is not there or the path is not a stage/item path
+   * Removes one element (permanent deletion; merge, session): a stage with its fields, a field, a list row, or a map element. A version component takes its data along.
+   * @param {Object} doc mutated in place @param {string} path
+   * @returns {boolean} false if the element is not there or the path is not of a removable kind
    */
   function removeWhole(doc, path) {
     const p = parsePath(path);
-    if (p.kind === 'stage') {
-      const i = (doc.stages || []).findIndex((s) => s.id === p.stageId);
-      if (i === -1) return false;
-      doc.stages.splice(i, 1);
-      return true;
+    if (getAt(doc, path) === undefined) return false;
+    switch (p.kind) {
+      case 'stage': doc.stages.splice(doc.stages.findIndex((s) => s.id === p.stageId), 1); return true;
+      case 'item': { const f = findItem(doc, p.itemId); f.stage.items.splice(f.stage.items.indexOf(f.item), 1); return true; }
+      case 'entry': delete findItem(doc, p.itemId).item.value.entries[p.key]; return true;
+      case 'sideEntry': delete getAt(doc, 'sidelist:' + p.listId).entries[p.key]; return true;
+      case 'cmpRecord': delete recordsOf(doc, p.componentId, false)[p.recordId]; return true;
+      case 'user': delete doc.users[p.userId]; return true;
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'component': case 'block': {
+        const slot = slotOf(p);
+        delete doc[slot.map][slot.key];
+        if (p.kind === 'component' && isPlain(doc.componentData)) delete doc.componentData[slot.key];
+        return true;
+      }
+      default: return false;
     }
-    if (p.kind === 'item') {
-      const f = findItem(doc, p.itemId);
-      if (!f) return false;
-      f.stage.items.splice(f.stage.items.indexOf(f.item), 1);
-      return true;
-    }
-    return false;
   }
 
   const api = { parsePath, mapSlot, recordsOf, fieldsOf, findStage, findItem, getAt, setAt, ensureItemValue, addWhole, removeWhole };

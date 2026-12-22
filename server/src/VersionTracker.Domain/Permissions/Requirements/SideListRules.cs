@@ -40,7 +40,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         }
 
         /// <summary>
-        /// configOk: no config at all for a type but list_table; for a table exactly {columns}: valid, distinct ids, every saved column (of `stored`, the stored config) still there with its kind.
+        /// configOk: no config at all for a type but list_table; for a table exactly {columns}: valid, distinct ids, a saved column (of `stored`, the stored config) keeps its kind unless it is dropped (permanent deletion).
         /// </summary>
         public static bool ConfigOk(JsValue? type, JsValue? config, JsValue? stored)
         {
@@ -51,7 +51,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
             for (int i = 0; i < ids.Count; i++) if (ids.FindIndex(x => Js.StrictEquals(x, ids[i])) != i) return false;
             JsValue? storedColumns = Js.Truthy(stored) ? Js.Get(stored, "columns") : null;
             IEnumerable<JsValue> was = storedColumns is JsArray sc ? sc.Items.Where(x => x is JsObject) : Enumerable.Empty<JsValue>();
-            return was.All(s => columns.Items.Any(c => Js.StrictEquals(Js.Get(c, "id"), Js.Get(s, "id")) && Js.StrictEquals(Js.Get(c, "kind"), Js.Get(s, "kind"))));
+            return was.All(s => columns.Items.All(c => !Js.StrictEquals(Js.Get(c, "id"), Js.Get(s, "id")) || Js.StrictEquals(Js.Get(c, "kind"), Js.Get(s, "kind"))));
         }
 
         /// <summary>ownerOk: `owner` is set once, honestly, at creation (equal to the saving user when known); on a stored list it can be neither added, changed nor removed.</summary>

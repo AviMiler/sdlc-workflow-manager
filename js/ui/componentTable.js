@@ -110,8 +110,15 @@
       }
     }
 
+    async function erase(r) {
+      if (!(await root.VT.ui.permanentDelete.confirm('מחיקת שורה', 'את השורה ' + (r.num || ''), 'המחיקה תתבצע בשמירה.'))) return;
+      session.remove(path(r.id));
+      o.onChange();
+    }
+
     function rowMenu(r) {
       const items = r.hidden ? [{ label: 'שחזור', icon: 'eye', onSelect: () => setHidden(r, false) }] : [{ label: 'הסרת השורה', icon: 'trash', danger: true, onSelect: () => setHidden(r, true) }];
+      if (root.VT.paths.getAt(session.base, path(r.id))) items.push({ label: 'מחיקה', icon: 'x', danger: true, onSelect: () => { erase(r).catch((e) => root.VT.ui.toast.reportError('מחיקת שורה', e)); } });
       return C.menu({ icon: 'more', title: 'פעולות לשורה ' + (r.num || '') }, items);
     }
 

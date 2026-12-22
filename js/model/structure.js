@@ -17,8 +17,6 @@
    * @typedef {{id:string,label:string}} Candidate
    */
 
-  const DELETE_VERSION_FORBIDDEN = 'לא מוחקים מגירסה: אפשר רק להסתיר';
-
   const byOrder = (list, orderOf) => list.map((x, i) => ({ x, i })).sort((a, b) => orderOf(a.x) - orderOf(b.x) || a.i - b.i).map((p) => p.x);
 
   /** @param {Object} doc template or version @returns {Object[]} all stages (hidden included) sorted by def.order */
@@ -71,7 +69,7 @@
     session.patch(kind + ':' + id + '.def', partial, note);
   }
 
-  /** @param {Object} session @param {Kind} kind @param {string} id @param {boolean} hidden hide/restore: nothing is ever deleted, values stay */
+  /** @param {Object} session @param {Kind} kind @param {string} id @param {boolean} hidden hide/restore: values stay (deleteField / deleteStage remove for good) */
   function setHidden(session, kind, id, hidden) {
     patchDef(session, kind, id, { hidden: !!hidden });
   }
@@ -89,22 +87,20 @@
   }
 
   /**
-   * Permanently deletes a field from a TEMPLATE (versions only hide). Dependencies on it are removed from the other fields and stages.
-   * @param {Object} session over a template @param {string} itemId @throws {Error} unknown field; a version document
+   * Permanently deletes a field (with its value) from a template or a version. Dependencies on it are removed from the other fields and stages.
+   * @param {Object} session @param {string} itemId @throws {Error} unknown field
    */
   function deleteField(session, itemId) {
-    if (isVersion(session.working)) throw new Error(DELETE_VERSION_FORBIDDEN);
     if (!P.findItem(session.working, itemId)) throw new Error('Unknown field: ' + itemId);
     dropDependencies(session, [], [itemId]);
     session.remove('item:' + itemId);
   }
 
   /**
-   * Permanently deletes a stage and all its fields from a TEMPLATE. Dependencies on the stage and on its fields are removed from the others, and its soon rules from the template's risk rule.
-   * @param {Object} session over a template @param {string} stageId @throws {Error} unknown stage; a version document
+   * Permanently deletes a stage and all its fields from a template or a version. Dependencies on the stage and on its fields are removed from the others, and its soon rules from the template's risk rule.
+   * @param {Object} session @param {string} stageId @throws {Error} unknown stage
    */
   function deleteStage(session, stageId) {
-    if (isVersion(session.working)) throw new Error(DELETE_VERSION_FORBIDDEN);
     const stage = P.findStage(session.working, stageId);
     if (!stage) throw new Error('Unknown stage: ' + stageId);
     const itemIds = (stage.items || []).map((i) => i.id);

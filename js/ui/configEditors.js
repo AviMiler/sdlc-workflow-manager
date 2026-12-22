@@ -1,4 +1,4 @@
-// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, not deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel) and renderOptions (a select's options alone, for the component builder's fields); the column editor takes env.columnKinds (the component tables add a checkbox kind).
+// Per-field-type config editors: renders the controls described by VT.fieldConfig.schemaFor(type) and edits a draft config object in place; removed saved options/entries are hidden, and can also be deleted. Also exports renderColumns (the table-column editor alone, for the side lists panel) and renderOptions (a select's options alone, for the component builder's fields); the column editor takes env.columnKinds (the component tables add a checkbox kind).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -11,6 +11,18 @@
    * @property {(entryId:string)=>boolean} [isSaved] true if the option/entry exists in the saved field (removing it then hides it);
    *   default: entries present when the editor opened count as saved
    */
+
+  /** Permanent delete of a saved option / entry / column: confirmed, then `drop` removes it from the draft (it is gone when the form is saved). */
+  function erase(what, drop) {
+    root.VT.ui.permanentDelete.confirm('מחיקה', what, 'ערכים שנבחרו או מולאו בו נמחקים איתו. המחיקה תתבצע בשמירה.').then((ok) => { if (ok) drop(); });
+  }
+
+  const eraseButton = (label, onClick) => h('button', { type: 'button', class: 'btn btn-small btn-ghost', 'aria-label': 'מחיקה לצמיתות: ' + label, onClick }, 'מחיקה');
+
+  /** Takes a deleted id out of the other lists of a config that point at it (e.g. the "done" options). */
+  function forget(config, id) {
+    Object.keys(config).forEach((k) => { if (Array.isArray(config[k]) && config[k].indexOf(id) !== -1) config[k] = config[k].filter((x) => x !== id); });
+  }
 
   const roleChoices = (env, selected) => env.roles.filter((r) => !r.hidden || selected.indexOf(r.id) !== -1);
 
@@ -28,8 +40,8 @@
 
   /**
    * Editable list of {id,label} (checklist entries, select options) with add, remove/restore and reorder; calls refresh() after structural
-   * changes. Nothing saved is deleted (FIELD_TYPES): removing a saved entry sets hidden:true (restorable) so existing values stay readable;
-   * an entry that was never saved is dropped outright.
+   * changes. Removing a saved entry sets hidden:true (restorable) so existing values stay readable;
+   * "מחיקה" deletes it for good (FIELD_TYPES); an entry that was never saved is dropped outright.
    */
   function listEditor(ctl, type, config, refresh, env) {
     const host = h('div', { class: 'list-editor' });
@@ -61,6 +73,7 @@
         small('↑', () => swap(i, i - 1), 'למעלה'),
         small('↓', () => swap(i, i + 1), 'למטה'),
         entry.hidden ? small('שחזור', () => restore(entry)) : C.removeButton({ onClick: () => remove(i) }),
+        isSaved(entry.id) ? eraseButton(entry.label || '', () => erase('את "' + (entry.label || '') + '"', () => { list().splice(list().indexOf(entry), 1); forget(config, entry.id); changed(); })) : null,
         entry.hidden ? h('span', { class: 'muted' }, 'מוסתר') : null));
       const add = h('button', { type: 'button', class: 'btn btn-small', onClick: () => { list().push(FC.newEntry(type, ctl.key)); changed(); } }, '+ הוספה');
       root.VT.dom.mount(host, rows, add);
@@ -76,7 +89,7 @@
 
   /**
    * Editor of a list_table's columns: label, kind (locked once the column is saved, unless env.kindEditable: a component table, whose saved options are then kept on a non-select kind), reorder, remove/restore, and for a select column its options
-   * (the list editor above). Nothing saved is deleted: removing a saved column hides it (its cells stay in the rows); an unsaved one is dropped.
+   * (the list editor above). Removing a saved column hides it (its cells stay in the rows) and "מחיקה" deletes it with them; an unsaved one is dropped.
    */
   function columnsEditor(ctl, config, refresh, env) {
     const host = h('div', { class: 'columns-editor' });
@@ -111,6 +124,7 @@
             if (isSaved(col.id)) col.hidden = true; else list().splice(i, 1);
             changed();
           } }),
+          isSaved(col.id) ? eraseButton(col.label || '', () => erase('את העמודה "' + (col.label || '') + '"', () => { list().splice(list().indexOf(col), 1); changed(); })) : null,
           hidden ? h('span', { class: 'muted' }, 'מוסתר') : null);
         const options = col.kind === 'select' && !hidden ? h('div', { class: 'col-options' }, listEditor({ key: 'options', label: 'אפשרויות', idPrefix: 'opt' }, 'list_table', col, refresh, nested)) : null;
         return h('div', { class: 'col-row' + (hidden ? ' is-hidden' : '') }, head, options);
@@ -178,7 +192,7 @@
   }
 
   /**
-   * The options editor of a select field alone (no "done" subset): add, rename, reorder, remove or restore; a saved option is hidden, never deleted.
+   * The options editor of a select field alone (no "done" subset): add, rename, reorder, remove, restore or delete.
    * @param {{options?:Object[]}} config draft edited in place @param {ConfigEnv} env @param {()=>void} [refresh] called after each structural change @returns {HTMLElement}
    */
   function renderOptions(config, env, refresh) {

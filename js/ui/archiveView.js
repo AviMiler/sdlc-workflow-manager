@@ -1,4 +1,4 @@
-// Archive view (SPEC 5.8; only versions the user may archive/restore, version.archive): archived versions in the dashboard list look (year groups, status pill, date and how long ago) with search, read-only open, and "restore to active" (asks for a new status when it would be re-archived).
+// Archive view (SPEC 5.8; only versions the user may archive/restore, version.archive): archived versions in the dashboard list look (year groups, status pill, date and how long ago) with search, read-only open, "restore to active" (asks for a new status when it would be re-archived) and permanent delete.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -60,6 +60,12 @@
       const params = { file: e.path, archived: true };
       const open = () => Promise.resolve(ctx.nav('version', params)).catch((err) => toast.reportError('פתיחת גירסה', err));
       const doRestore = async () => { try { if (await restore(ctx, e)) await load(); } catch (err) { toast.reportError('שחזור גירסה', err); } };
+      const mayDelete = !ctx.readOnly && (!ctx.access || ctx.access.canManageTeam(e.doc));
+      const doDelete = async () => {
+        try {
+          if (await VT.ui.permanentDelete.file(ctx, e.path, e.doc, { title: 'מחיקת גירסה', what: 'את הגירסה "' + m('name') + ' ' + m('versionNumber') + '" מהארכיון' })) await load();
+        } catch (err) { toast.reportError('מחיקת גירסה', err); }
+      };
       const tags = VT.settings.tagNames(ctx.settings, e.doc.meta.tags && e.doc.meta.tags.value);
       const at = e.doc.meta.status.at;
       const day = VT.format.formatDate(at);
@@ -71,7 +77,8 @@
         h('td', null, h('span', { class: 'hpill ' + (cancelled ? 'h-neutral' : 'h-ok') }, F.statusText(m('status')))),
         h('td', null, h('span', { class: 'vrow-due-rel' }, day), ago ? h('span', { class: 'vrow-due-date' }, ago) : null),
         h('td', { class: 'archive-actions' }, h('a', Object.assign({ class: 'btn btn-small' }, VT.ui.routeHash.linkProps('version', params, open)), 'פתיחה'), ' ',
-          ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-small', onClick: doRestore }, 'שחזר לפעילות')));
+          ctx.readOnly ? null : h('button', { type: 'button', class: 'btn btn-small', onClick: doRestore }, 'שחזר לפעילות'),
+          mayDelete ? [' ', h('button', { type: 'button', class: 'btn btn-small', onClick: doDelete }, 'מחיקה')] : null));
     }
 
     function draw() {

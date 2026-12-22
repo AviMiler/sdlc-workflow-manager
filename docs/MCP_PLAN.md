@@ -468,3 +468,7 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 - **כלים שהוסרו (6):** `list_environments`, ‏`add_environment`, ‏`update_environment`, ‏`set_environment_hidden`, ‏`move_environment`, ‏`set_component_statuses`. נשארו 115 כלים (6א: 12, ‏6ב: 8).
 - **שינויי צורה:** `add_component_block` בלי `statuses`; `update_version_component_row` בלי `status`; `get_component_definition` ו־`get_version_component` בלי סטטוסים וסביבות; `get_component_block_types` בלי המגבלה `statusesPerTable`; `componentSnapshot` הוא בדיוק `{at, components}`.
 - **בלי תאימות לאחור:** המערכת עוד לא רצה בייצור, ולכן אין טיפול בקבצים או שורות בצורה הישנה: המאשר דוחה `status` בשורה, `statuses` בטבלה ו־`environments` בתמונת המצב.
+
+## 28. כלי מחיקה (2026-12-21)
+
+20 כלי `delete_*` נוספו לצד כלי ההסתרה (135 כלים; הרשימה והכללים: SPEC §5.15, §5.17). קוד: `server/src/VersionTracker.Mcp/Tools/Delete/`. אלמנט נמחק ברשומת מחיקה בשמירה רגילה (`EditSession.Remove`), קובץ שלם במתודת `delete` / `checkDelete`.

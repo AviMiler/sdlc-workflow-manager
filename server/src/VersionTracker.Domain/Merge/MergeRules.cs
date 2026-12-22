@@ -1,4 +1,4 @@
-// Element-level merge of a dirty map into a freshly read document (port of js/core/merge.js): apply, conflict detection, resolutions, override notes, template deletions, read-after-write verification, markDirty.
+// Element-level merge of a dirty map into a freshly read document (port of js/core/merge.js): apply, conflict detection, resolutions, override notes, permanent deletions, read-after-write verification, markDirty.
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -67,14 +67,16 @@ namespace VersionTracker.Domain.Merge
             }
             List<string> paths = dirty.Keys.OrderBy(Order).ToList(); // OrderBy is stable, like Array.prototype.sort
 
-            Conflict ConflictFor(string path, JsValue entry, JsValue? existing, bool orphan) => new Conflict
+            var edited = new List<(string Path, JsValue Before)>(); // cleaned up once every edit of this save is in
+
+            Conflict ConflictFor(string path, JsValue entry, JsValue? existing, bool orphan, JsValue? theirRev = null) => new Conflict
             {
                 Path = path,
                 Mine = Js.Get(entry, "newContent"),
                 BaseRev = Js.Get(entry, "baseRev"),
                 Orphan = orphan,
                 Theirs = Js.Truthy(existing) ? ElementModel.ContentOf(existing) : null,
-                TheirRev = Js.Truthy(existing) ? Js.Get(existing, "rev") : new JsNumber(0),
+                TheirRev = theirRev ?? (Js.Truthy(existing) ? Js.Get(existing, "rev") : new JsNumber(0)),
                 By = Js.Truthy(existing) ? Js.Get(existing, "by") : JsNull.Instance,
                 At = Js.Truthy(existing) ? Js.Get(existing, "at") : JsNull.Instance,
                 Note = Js.Truthy(existing) ? Js.Get(existing, "note") : new JsString("")
@@ -82,8 +84,8 @@ namespace VersionTracker.Domain.Merge
 
             void MergeDeletion(string path, ParsedPath p, JsValue entry)
             {
-                if (Js.Truthy(merged.Get("meta")) || (p.Kind != "stage" && p.Kind != "item") || Js.Get(entry, "baseRev") is not JsNumber)
-                    throw new MergeException("Deletion is only allowed for a template stage or field: " + path);
+                if (!Deletion.Deletable(p.Kind) || Js.Get(entry, "baseRev") is not JsNumber)
+                    throw new MergeException("This element cannot be deleted: " + path);
                 JsValue? node = DocumentPaths.GetAt(merged, path);
                 if (!Js.Truthy(node))
                 {
@@ -91,25 +93,40 @@ namespace VersionTracker.Domain.Merge
                     output.Applied.Add(new Applied { Path = path, Deleted = true, Already = true });
                     return;
                 }
-                JsArray nodeItems = Js.ArrayOrEmpty(Js.Get(node, "items"), "node.items");
                 bool DeletedHere(JsValue i)
                 {
                     JsValue? d = dirty.Get("item:" + Js.ToJsString(Js.Get(i, "id")));
                     return Js.Truthy(d) && Js.Truthy(Js.Get(d, "deleted"));
                 }
-                bool unseen = p.Kind == "stage" && nodeItems.Items.Any(i => !DeletedHere(i));
-                bool blocked = p.Kind == "stage" && !unseen && nodeItems.Count > 0;
+                JsArray nodeItems = Js.ArrayOrEmpty(p.Kind == "stage" ? Js.Get(node, "items") : null, "node.items");
+                bool unseen = nodeItems.Items.Any(i => !DeletedHere(i));
+                bool blocked = !unseen && nodeItems.Count > 0;
                 if (blocked) return;
-                JsValue? def = Js.Get(node, "def");
-                if (!Js.StrictEquals(Js.Get(def, "rev"), Js.Get(entry, "baseRev")) || unseen)
+                JsValue? head = Deletion.HeadRev(p, node!);
+                string? seen = Js.AsString(Js.Get(entry, "stamp"));
+                string? stamp = seen is null ? null : Deletion.StampOf(merged, p, node!);
+                JsValue? current = stamp is null ? head : new JsString(stamp);
+                if (!Js.StrictEquals(head, Js.Get(entry, "baseRev")) || (stamp is not null && stamp != seen) || unseen)
                 {
                     JsValue? res = resolutions.Get(path);
-                    if (!Js.Truthy(res) || !Js.StrictEquals(Js.Get(res, "rev"), Js.Get(def, "rev"))) { output.Conflicts.Add(ConflictFor(path, entry, def, false)); return; }
+                    if (!Js.Truthy(res) || !Js.StrictEquals(Js.Get(res, "rev"), current))
+                    {
+                        output.Conflicts.Add(ConflictFor(path, entry, p.Kind == "stage" || p.Kind == "item" ? Js.Get(node, "def") : node, false, current));
+                        return;
+                    }
                     if (Js.IsString(Js.Get(res, "choice"), "theirs")) { output.Dropped.Add(path); return; }
                     if (Js.IsString(Js.Get(res, "choice"), "edit")) { output.EditPaths.Add(path); return; }
                 }
                 DocumentPaths.RemoveWhole(merged, path);
                 output.Applied.Add(new Applied { Path = path, Deleted = true });
+            }
+
+            // true when the edit is of something that no longer exists, so writing it would bring a deleted element back
+            bool GoneByDeletion(string path, ParsedPath p, JsValue entry)
+            {
+                if (!p.Whole && Js.Get(entry, "baseRev") is JsNumber && !Js.Truthy(DocumentPaths.GetAt(merged, path))) return true;
+                return Js.Truthy(merged.Get("meta")) && (p.Kind == "cmpRecord" || p.Kind == "cmpField")
+                    && !Js.Truthy(dirty.Get("component:" + p.ComponentId)) && !Js.Truthy(DocumentPaths.GetAt(merged, "component:" + p.ComponentId));
             }
 
             foreach (string path in paths)
@@ -118,6 +135,7 @@ namespace VersionTracker.Domain.Merge
                 ParsedPath p = PathGrammar.Parse(path);
 
                 if (Js.Truthy(Js.Get(entry, "deleted"))) { MergeDeletion(path, p, entry!); continue; }
+                if (p.Kind != "scalar" && GoneByDeletion(path, p, entry!)) { output.Conflicts.Add(ConflictFor(path, entry!, null, true)); continue; }
 
                 if (p.Kind == "scalar")
                 {
@@ -183,7 +201,18 @@ namespace VersionTracker.Domain.Merge
                 if (@override && ctx.RequireNoteOnOverride && TrimIsEmpty(note)) { output.NeedsNote.Add(path); continue; }
                 JsObject next = ElementModel.ApplyChange(existing!, newContent, ctx.Actor, ctx.Now, note);
                 DocumentPaths.SetAt(merged, path, next);
+                edited.Add((path, existing!));
                 output.Applied.Add(new Applied { Path = path, Rev = next.Get("rev") });
+            }
+
+            // clean what pointed at dropped options / entries / columns, and re-read the revs of the elements this save wrote
+            foreach ((string path, JsValue before) in edited) ConfigCleanup.AfterChange(merged, path, before, DocumentPaths.GetAt(merged, path)!, ctx.Actor, ctx.Now);
+            foreach (Applied a in output.Applied)
+            {
+                if (a.Deleted || a.Rev is null) continue;
+                JsValue? el = DocumentPaths.GetAt(merged, a.Path);
+                if (Js.Truthy(el)) a.Rev = Js.Get(el, "rev");
+                else { a.Rev = null; a.Deleted = true; }
             }
 
             if (merged.Get("rev") is JsNumber rootRev && output.Applied.Any(a => !a.Already)) merged.Set("rev", rootRev.Value + 1);

@@ -109,8 +109,17 @@ namespace VersionTracker.Domain.Settings
             return taken ? Fail("duplicate") : EditEntry(list, id, e => e.Set("name", clean));
         }
 
-        /// <summary>setProductHidden (systems are hidden, never deleted).</summary>
+        /// <summary>setProductHidden (hiding keeps the system; DeleteProduct removes it).</summary>
         public static SettingsChange SetProductHidden(JsValue? settings, string id, bool hidden) => EditEntry(ProductList(settings), id, e => e.Set("hidden", hidden));
+
+        /// <summary>deleteProduct: the products content without the system, and the owner elements that go with it ("owner:prd:usr").</summary>
+        public static SettingsChange DeleteProduct(JsValue? settings, string id, out List<string> ownerPaths)
+        {
+            JsArray list = ProductList(settings);
+            ownerPaths = (Js.Get(settings, "owners") as JsObject)?.Keys.Where(k => k.StartsWith(id + ":", StringComparison.Ordinal)).Select(k => "owner:" + k).ToList() ?? new List<string>();
+            if (!list.Items.Any(p => Js.IsString(Js.Get(p, "id"), id))) return Fail("unknown");
+            return new SettingsChange(true, null, null, Content(list.Items.Where(p => !Js.IsString(Js.Get(p, "id"), id))));
+        }
 
         // ---- tags
 
@@ -149,7 +158,7 @@ namespace VersionTracker.Domain.Settings
         /// <summary>ownerPath: the dirty path of a system owner element.</summary>
         public static string OwnerPath(string productId, string userId) => "owner:" + productId + ":" + userId;
 
-        /// <summary>ownerContent: {hidden} (owners are hidden, never deleted).</summary>
+        /// <summary>ownerContent: {hidden} (removing an owner hides the entry; a deletion entry removes it).</summary>
         public static JsObject OwnerContent(bool hidden) => Js.Obj(("hidden", hidden));
 
         // ---- positions (team roles)

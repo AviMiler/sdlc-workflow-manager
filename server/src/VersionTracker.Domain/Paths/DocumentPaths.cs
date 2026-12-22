@@ -267,28 +267,50 @@ namespace VersionTracker.Domain.Paths
             return false;
         }
 
-        /// <summary>Removes a whole stage (with its fields) or a whole item. Only used for template deletions. False if absent or not a stage/item path.</summary>
+        /// <summary>Removes one element (permanent deletion): a stage with its fields, a field, a list row, or a map element; a version component takes its data along. False when it is not there or not removable.</summary>
         public static bool RemoveWhole(JsObject doc, string path)
         {
             ParsedPath p = PathGrammar.Parse(path);
-            if (p.Kind == "stage")
+            if (!Js.Truthy(GetAt(doc, path))) return false;
+            switch (p.Kind)
             {
-                JsArray stages = Js.ArrayOrEmpty(doc.Get("stages"), "doc.stages");
-                for (int i = 0; i < stages.Count; i++)
+                case "stage":
                 {
-                    if (Js.IsString(Js.Get(stages[i], "id"), p.StageId!)) { stages.Items.RemoveAt(i); return true; }
+                    JsArray stages = Js.ArrayOrEmpty(doc.Get("stages"), "doc.stages");
+                    for (int i = 0; i < stages.Count; i++)
+                    {
+                        if (Js.IsString(Js.Get(stages[i], "id"), p.StageId!)) { stages.Items.RemoveAt(i); return true; }
+                    }
+                    return false;
                 }
-                return false;
+                case "item":
+                {
+                    FoundItem f = FindItem(doc, p.ItemId!)!;
+                    JsArray items = (JsArray)Js.Get(f.Stage, "items")!;
+                    items.Items.RemoveAt(items.Items.IndexOf(f.Item));
+                    return true;
+                }
+                case "entry": return RemoveKey(Js.Get(Js.Get(FindItem(doc, p.ItemId!)!.Item, "value"), "entries"), p.Key!);
+                case "sideEntry": return RemoveKey(Js.Get(GetAt(doc, "sidelist:" + p.ListId), "entries"), p.Key!);
+                case "cmpRecord": return RemoveKey(RecordsOf(doc, p.ComponentId!, false), p.RecordId!);
+                case "user": return RemoveKey(doc.Get("users"), p.UserId!);
+                case "screen":
+                case "sideList":
+                case "team":
+                case "manager":
+                case "owner":
+                case "component":
+                case "block":
+                {
+                    MapSlot slot = SlotOf(p);
+                    RemoveKey(doc.Get(slot.Map), slot.Key);
+                    if (p.Kind == "component") RemoveKey(doc.Get("componentData"), slot.Key);
+                    return true;
+                }
+                default: return false;
             }
-            if (p.Kind == "item")
-            {
-                FoundItem? f = FindItem(doc, p.ItemId!);
-                if (f is null) return false;
-                JsArray items = (JsArray)Js.Get(f.Stage, "items")!;
-                items.Items.RemoveAt(items.Items.IndexOf(f.Item));
-                return true;
-            }
-            return false;
         }
+
+        private static bool RemoveKey(JsValue? holder, string key) => holder is JsObject o && o.Remove(key);
     }
 }

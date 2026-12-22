@@ -1,4 +1,4 @@
-// add_component_block, update_component_block, set_component_block_hidden, move_component_block (free-form builder round 2): the blocks of a component as the builder writes them (js/ui/componentEditor.js over js/model/componentLibrary.js / componentBlocks.js): `block:<blk>` = {type, title, order, hidden, config}; a field group's config is {layout, fields}, a table's {columns, numbered}. A block's type never changes; a saved block is hidden, never deleted. Who may write (components.manage) is the server's authorizer.
+// add_component_block, update_component_block, set_component_block_hidden, move_component_block (free-form builder round 2): the blocks of a component as the builder writes them (js/ui/componentEditor.js over js/model/componentLibrary.js / componentBlocks.js): `block:<blk>` = {type, title, order, hidden, config}; a field group's config is {layout, fields}, a table's {columns, numbered}. A block's type never changes; a saved block is hidden here; delete_component_block deletes it. Who may write (components.manage) is the server's authorizer.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;

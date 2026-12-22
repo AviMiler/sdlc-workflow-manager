@@ -87,6 +87,13 @@
       if (await saveChange(ctx, CL.pathOf(def.id), (s) => s.patch('def', { hidden }))) await reload();
     }
 
+    async function erase(def) {
+      const path = CL.pathOf(def.id);
+      const r = await ctx.store.readJson(path);
+      if (r.state !== 'ok') { toast.show('error', 'קובץ הרכיב אינו קריא ולא נמחק.'); return; }
+      if (await VT.ui.permanentDelete.file(ctx, path, r.doc, { title: 'מחיקת רכיב', what: 'את הרכיב "' + def.name + '" מהספרייה', note: 'גירסאות בארכיון שומרות את העתק ההגדרה שלהן.' })) await reload();
+    }
+
     function card(def) {
       const n = CLU.templateUseCount(ctx, def.id);
       const open = () => ctx.nav('component', { id: def.id });
@@ -94,7 +101,8 @@
         { label: 'עריכה', icon: 'settings', onSelect: open },
         { label: 'שכפול', icon: 'duplicate', onSelect: () => duplicate(def) },
         'separator',
-        def.hidden ? { label: 'שחזור', icon: 'eye', onSelect: () => setHidden(def, false) } : { label: 'הסתרה', icon: 'eye-off', danger: true, onSelect: () => setHidden(def, true) }
+        def.hidden ? { label: 'שחזור', icon: 'eye', onSelect: () => setHidden(def, false) } : { label: 'הסתרה', icon: 'eye-off', danger: true, onSelect: () => setHidden(def, true) },
+        { label: 'מחיקה', icon: 'x', danger: true, onSelect: guard('מחיקת רכיב', () => erase(def)) }
       ]) : null;
       return h('article', { class: 'cmp-card' + (def.hidden ? ' is-hidden' : '') },
         h('div', { class: 'cmp-card-head' }, h('span', { class: 'cmp-card-icon' }, C.icon('components')),

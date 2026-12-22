@@ -63,14 +63,13 @@ namespace VersionTracker.Domain.Permissions.Requirements
         public static bool DefOk(JsValue? c) =>
             AllKeys(c, DefKeys) && NonBlank(Js.Get(c, "name")) && Js.Get(c, "description") is JsString d && d.Value.Length <= 2000 && IsBool(Js.Get(c, "hidden"));
 
-        /// <summary>partsOk: a list of a block's config (fields or columns): an array of at most `max` entries passing `ok`, distinct ids, and every saved entry still there (its type / kind may change).</summary>
-        private static bool PartsOk(JsValue? list, JsValue? storedList, int max, Func<JsValue?, bool> ok)
+        /// <summary>partsOk: a list of a block's config (fields or columns): an array of at most `max` entries passing `ok`, distinct ids (a dropped entry is a permanent deletion; UsageScanner refuses it while versions hold data in it).</summary>
+        private static bool PartsOk(JsValue? list, int max, Func<JsValue?, bool> ok)
         {
             if (list is not JsArray arr || arr.Count > max || !arr.Items.All(ok)) return false;
             var ids = arr.Items.Select(x => Js.Get(x, "id")).ToList();
             for (int i = 0; i < ids.Count; i++) if (ids.FindIndex(x => Js.StrictEquals(x, ids[i])) != i) return false;
-            List<JsValue> was = storedList is JsArray w ? w.Items.Where(x => x is JsObject).ToList() : new List<JsValue>();
-            return was.All(wv => arr.Items.Any(x => Js.StrictEquals(Js.Get(x, "id"), Js.Get(wv, "id"))));
+            return true;
         }
 
         /// <summary>optionsFit: options required on a select; on another type optional (kept from when it was a select).</summary>
@@ -92,17 +91,16 @@ namespace VersionTracker.Domain.Permissions.Requirements
             return OptionsFit(c, Js.IsString(Js.Get(c, "kind"), "select"));
         }
 
-        /// <summary>blockOk: exactly the block keys: a known type (never changed once stored), a title (may be empty, max 200), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. No saved field or column is dropped; a saved field's type and a saved column's kind may change (owner 2026-12-21).</summary>
+        /// <summary>blockOk: exactly the block keys: a known type (never changed once stored), a title (may be empty, max 200), order, hidden, and the type's config: a field group {layout 1-3, fields}; a table {columns, numbered}. A saved field or column may be dropped (permanent deletion); a saved field's type and a saved column's kind may change (owner 2026-12-21).</summary>
         public static bool BlockOk(JsValue? c, JsValue? stored)
         {
             if (!AllKeys(c, BlockKeys) || !(Js.Get(c, "type") is JsString type && BlockTypes.Contains(type.Value)) || Js.Get(c, "title") is not JsString title || title.Value.Length > 200
                 || !IsFiniteNumber(Js.Get(c, "order")) || !IsBool(Js.Get(c, "hidden")) || Js.Get(c, "config") is not JsObject k) return false;
             JsObject? was = stored as JsObject;
             if (was is not null && !Js.StrictEquals(was.Get("type"), type)) return false;
-            JsValue? wasCfg = was is not null && was.Get("config") is JsObject wc ? wc : new JsObject();
             if (type.Value == "fields")
-                return AllKeys(k, "layout", "fields") && k.Get("layout") is JsNumber n && Layouts.Contains(n.Value) && PartsOk(k.Get("fields"), Js.Get(wasCfg, "fields"), MaxFields, FieldOk);
-            return AllKeys(k, "columns", "numbered") && IsBool(k.Get("numbered")) && PartsOk(k.Get("columns"), Js.Get(wasCfg, "columns"), MaxColumns, ColumnOk);
+                return AllKeys(k, "layout", "fields") && k.Get("layout") is JsNumber n && Layouts.Contains(n.Value) && PartsOk(k.Get("fields"), MaxFields, FieldOk);
+            return AllKeys(k, "columns", "numbered") && IsBool(k.Get("numbered")) && PartsOk(k.Get("columns"), MaxColumns, ColumnOk);
         }
 
         /// <summary>componentDocOk: a sound new component file: schemaVersion 1, id = file name, a valid def, and (when present) a map of at most 100 sound blk_ blocks.</summary>

@@ -1,4 +1,4 @@
-// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, unique position names, the random id of a new position, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
+// Settings (config/settings.json): default document (empty products and roles), product and position (formerly role) list edits (add/rename/hide, unique position names, the random id of a new position, delete of a system, guarded delete with reference counting, as new element content; reads `positions` or the legacy `roles` key), tunable parameters, and the stable colour tone of a system (productTone).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -69,9 +69,20 @@
     return taken ? { ok: false, error: 'duplicate' } : editProduct(settings, id, { name: clean });
   }
 
-  /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} products are hidden, never deleted */
+  /** @param {Object} settings @param {string} id @param {boolean} hidden @returns {{ok:boolean, content?:Object, error?:string}} hiding keeps the system; deleteProduct removes it */
   function setProductHidden(settings, id, hidden) {
     return editProduct(settings, id, { hidden: !!hidden });
+  }
+
+  /**
+   * A system removed permanently: the new products content and the system-owner elements that go with it. The server refuses it while active versions belong to the system.
+   * @param {Object} settings @param {string} id
+   * @returns {{ok:true, content:{list:Object[]}, ownerPaths:string[]} | {ok:false, error:'unknown'}}
+   */
+  function deleteProduct(settings, id) {
+    if (!settings.products.list.some((p) => p.id === id)) return { ok: false, error: 'unknown' };
+    const owners = Object.keys(settings.owners || {}).filter((k) => k.indexOf(id + ':') === 0);
+    return { ok: true, content: { list: settings.products.list.filter((p) => p.id !== id).map(copyProduct) }, ownerPaths: owners.map((k) => 'owner:' + k) };
   }
 
   /** @param {Object} settings @returns {{id:string,name:string}[]} the tag catalog (empty for a file saved before tags existed) */
@@ -123,7 +134,7 @@
   /** @param {string} productId @param {string} userId @returns {string} the path of a system-owner element in settings.json */
   const ownerPath = (productId, userId) => 'owner:' + productId + ':' + userId;
 
-  /** @param {boolean} hidden @returns {{hidden:boolean}} content of an owner element (owners are hidden, never deleted) */
+  /** @param {boolean} hidden @returns {{hidden:boolean}} content of an owner element (removing an owner hides the element; it can also be deleted) */
   const ownerContent = (hidden) => ({ hidden: !!hidden });
 
   /** @param {Object} settings @returns {{id:string,name:string,hidden:boolean}[]} non-hidden products */
@@ -272,7 +283,7 @@
   }
 
   const api = {
-    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, activeProducts, productName, productTone,
+    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, deleteProduct, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
     positionsOf, positionsPath, addRole, newPositionId, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };

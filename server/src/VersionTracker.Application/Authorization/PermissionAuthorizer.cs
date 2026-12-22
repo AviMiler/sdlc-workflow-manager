@@ -1,4 +1,4 @@
-// The real authorizer (port of check/finalize in the former js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the MCP request-file rules and the MCP admin-file rules (SPEC §5.16) and the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; finalize is the lockout guard.
+// The real authorizer (port of check/finalize in the former js/model/authorize.js): refuses letter-case variants of tool paths (server only), applies the MCP request-file rules and the MCP admin-file rules (SPEC §5.16) and the released/cancelled component lock in every mode, reads config/permissions.json, users.json and settings.json fresh on every call, gathers the archive/template facts of whole-file operations, and judges the request with the Domain requirement rules; a permanent deletion of something still in use (UsageScanner) is refused in every mode; finalize is the lockout guard.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +32,15 @@ namespace VersionTracker.Application.Authorization
 
         /// <inheritdoc />
         public async Task<Verdict> CheckAsync(AuthorizationRequest req)
+        {
+            Verdict verdict = await CheckPermissionsAsync(req).ConfigureAwait(false);
+            if (!verdict.Ok) return verdict;
+            List<UsageScanner.Blocked> inUse = await UsageScanner.ScanAsync(req, req.Io).ConfigureAwait(false);
+            return inUse.Count == 0 ? verdict : new Verdict(false, "in-use", inUse.Select(b => new DeniedItem(b.Path, b.Places.ToArray(), "in-use")).ToList(),
+                "Refused: still in use (" + string.Join("; ", inUse.Select(b => b.Path + ": " + string.Join(", ", b.Places))) + "); remove it there first");
+        }
+
+        private async Task<Verdict> CheckPermissionsAsync(AuthorizationRequest req)
         {
             IAuthorizerIo io = req.Io;
             string? folded = FileKinds.CaseVariantOf(req.Path);

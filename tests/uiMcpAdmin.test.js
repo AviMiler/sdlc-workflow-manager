@@ -40,7 +40,7 @@ test('MCP screen: tools by category with Hebrew names and the English code name,
   assert.ok(t.indexOf('כללי') !== -1 && t.indexOf('ספריית רכיבים') !== -1, 'category headings');
   assert.ok(toolRow(app, 'whoami') && toolRow(app, 'add_tag'), 'tools listed');
   assert.match(textOf(toolRow(app, 'add_tag')), /add_tag/);
-  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && n.dataset && n.dataset.tool).length, 115);
+  assert.strictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && n.dataset && n.dataset.tool).length, 135);
   typeInto(findAll(app.$('view'), (n) => n.tag === 'input' && n.attrs.type === 'text')[0], 'whoami');
   await flush();
   assert.deepStrictEqual(findAll(app.$('view'), (n) => n.tag === 'tr' && n.dataset && n.dataset.tool).map((n) => n.dataset.tool), ['whoami']);

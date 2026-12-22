@@ -396,7 +396,7 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-user { max-width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-2); height: 34px; padding-inline: var(--sp-1-5) var(--sp-3); border-radius: var(--radius-full); background: var(--c-surface-3); color: var(--c-text); font-size: var(--fs-md); }
 .team-user.is-lost { outline: 1px dashed var(--c-warn-accent); }
 .team-user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-user .avatar, .team-remove { flex: none; }
+.team-user .avatar, .team-remove, .team-user .team-delete { flex: none; }
 .team-lost, .team-inactive { order: 1; margin: 0; flex: none; } /* after the x, so the x stays beside the name when the badge wraps */
 .team-user.is-lost { flex-wrap: wrap; height: auto; min-height: 34px; padding-block: var(--sp-1); border-radius: var(--radius-lg); } /* the warning goes to its own line instead of squeezing the name out */
 .team-remove { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin: 0; border-radius: var(--radius-full); color: var(--c-faint); font-size: 0; line-height: 0; } /* the x is drawn (see .team-remove::before/::after) because the text glyph sits low in its font box */

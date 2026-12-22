@@ -40,7 +40,7 @@ namespace VersionTracker.Mcp
             .Concat(SystemTools.All()).Concat(TagTools.All()).Concat(PositionTools.All()).Concat(ParameterTools.All()) // stage 7: settings
             .Concat(ComponentLibraryTools.All()) // stage 6a: component library settings
             .Concat(VersionComponentSet.All()) // stage 6b: version components
-            .ToArray();
+            .Concat(Tools.Delete.DeleteTools.All()).ToArray();
 
         /// <summary>A uniform [0,1) random source for new ids.</summary>
         public static double SecureRandom()

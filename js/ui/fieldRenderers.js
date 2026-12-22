@@ -23,6 +23,7 @@
    * @property {(rowId:string, content:{hidden:boolean,order:number,data:Object}, note?:string)=>void} setRow replace one row's whole content (adding a row never touches item.value)
    * @property {(partial:Object, note?:string)=>void} patchValue merge keys into the item.value element itself (noContent)
    * @property {(rowId:string)=>void} discardRow drop a row that was never saved
+   * @property {(rowId:string)=>void} [deleteRow] permanently delete a saved row (applies at save)
    * @property {(rowId:string)=>boolean} isSavedRow true if the row exists in the saved document
    * @property {()=>Date|string} now current time
    */

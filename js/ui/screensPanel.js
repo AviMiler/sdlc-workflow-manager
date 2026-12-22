@@ -1,4 +1,4 @@
-// Tab "מסכים" (linked screens, always shared: no owner) of the team notebook (js/ui/sideDrawer.js): list of linked screens (add / edit / hide / restore), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
+// Tab "מסכים" (linked screens, always shared: no owner) of the team notebook (js/ui/sideDrawer.js): list of linked screens (add / edit / hide / restore / delete), a viewer for the selected one, and the print list. All logic lives in VT.linkedScreens.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -50,6 +50,13 @@
     function hide(id) {
       if (P.getAt(session.base, pathOf(id))) save(id, Object.assign(LS.contentOf(session.get(pathOf(id))), { hidden: true }));
       else { session.discard(pathOf(id)); o.onChange(); }
+    }
+
+    async function erase(s) {
+      if (!(await root.VT.ui.permanentDelete.confirm('מחיקת מסך', 'את המסך "' + s.name + '"', 'המחיקה תתבצע בשמירה.'))) return;
+      session.remove(pathOf(s.id));
+      o.onChange();
+      update();
     }
 
     function restore(id) {
@@ -105,7 +112,8 @@
       const actions = o.readOnly ? [] : [
         h('button', { type: 'button', class: 'btn btn-command', onClick: () => openForm(id) }, 'עריכה'),
         s.hidden ? h('button', { type: 'button', class: 'btn btn-command', onClick: () => { restore(id); update(); } }, 'שחזור')
-          : h('button', { type: 'button', class: 'btn btn-command', onClick: () => { hide(id); update(); } }, 'הסתרה')];
+          : h('button', { type: 'button', class: 'btn btn-command', onClick: () => { hide(id); update(); } }, 'הסתרה'),
+        h('button', { type: 'button', class: 'btn btn-command', onClick: () => { erase(s).catch((e) => root.VT.ui.toast.reportError('מחיקת מסך', e)); } }, 'מחיקה')];
       return h('li', { class: 'screens-row' + (state.selectedId === id ? ' is-selected' : '') },
         h('button', { type: 'button', class: 'screens-name', onClick: () => { state.selectedId = id; update(); } }, s.name),
         marks, h('span', { class: 'screens-actions row-hover-actions' }, actions));

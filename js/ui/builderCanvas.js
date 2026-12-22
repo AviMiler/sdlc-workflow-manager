@@ -25,12 +25,12 @@
   }
 
   /**
-   * The "מחיקה" menu entry of a TEMPLATE builder (versions only hide): asks for confirmation (permanent, irreversible) and then runs the deletion as one edit.
+   * The "מחיקה" menu entry of a builder: asks for confirmation (permanent, irreversible) and then runs the deletion as one edit.
    * @param {Object} b builder @param {string} title dialog title @param {string} message @param {(session:Object)=>void} run the structure deletion
-   * @returns {Object[]} menu items to append (empty in a version or read-only builder)
+   * @returns {Object[]} menu items to append (empty in a read-only builder)
    */
   function deleteItems(b, title, message, run) {
-    if (b.kind !== 'template' || b.readOnly) return [];
+    if (b.readOnly) return [];
     const onSelect = () => root.VT.ui.modal.confirm(title, message, { okLabel: 'מחיקה', cancelLabel: 'ביטול', danger: true })
       .then((ok) => { if (ok) b.act(title, run)(); })
       .catch((e) => root.VT.ui.toast.reportError(title, e));
@@ -63,7 +63,7 @@
       ].concat(stages.filter((s) => s.id !== stage.id).length ? ['separator'] : [], stages.filter((s) => s.id !== stage.id).map((target) => ({
         label: 'העברה לשלב "' + target.def.title + '"',
         onSelect: act('העברת שדה', (s) => ST.moveFieldToStage(s, item.id, target.id, Number.MAX_SAFE_INTEGER))
-      }))).concat(deleteItems(b, 'מחיקת שדה', 'למחוק לצמיתות את השדה "' + (d.label || K.typeLabel(d.type)) + '"? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', (s) => ST.deleteField(s, item.id)))));
+      }))).concat(deleteItems(b, 'מחיקת שדה', 'למחוק לצמיתות את השדה "' + (d.label || K.typeLabel(d.type)) + '"? המחיקה סופית ואי אפשר לשחזר אותה. ' + (b.kind === 'template' ? 'גירסאות שכבר נוצרו מהתבנית לא ישתנו.' : 'הערך שמולא בשדה נמחק איתו.'), (s) => ST.deleteField(s, item.id)))));
     const card = h('article', {
       class: 'b-field' + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : '') + (F.isDisplayOnly(d.type) ? ' is-display' : '') + (invalid ? ' is-invalid' : '') + (flagged ? ' is-flagged' : ''),
       draggable: b.readOnly ? null : 'true', tabIndex: 0, dataset: { itemId: item.id }, 'aria-label': (d.label || K.typeLabel(d.type)) + ' (' + K.typeLabel(d.type) + ')',
@@ -143,7 +143,7 @@
         { label: 'עריכת שלב', icon: 'settings', onSelect: () => b.select({ kind: 'stage', id: stage.id }) },
         { label: 'הזז למעלה', disabled: up === null, onSelect: up === null ? () => {} : moveStage(up) },
         { label: 'הזז למטה', disabled: down === null, onSelect: down === null ? () => {} : moveStage(down) }
-      ].concat(deleteItems(b, 'מחיקת שלב', 'למחוק לצמיתות את השלב "' + d.title + '" יחד עם כל ' + allItems.length + ' השדות שבו? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', (s) => ST.deleteStage(s, stage.id)))));
+      ].concat(deleteItems(b, 'מחיקת שלב', 'למחוק לצמיתות את השלב "' + d.title + '" יחד עם כל ' + allItems.length + ' השדות שבו? המחיקה סופית ואי אפשר לשחזר אותה. ' + (b.kind === 'template' ? 'גירסאות שכבר נוצרו מהתבנית לא ישתנו.' : 'הערכים שמולאו בשדות נמחקים איתם.'), (s) => ST.deleteStage(s, stage.id)))));
     const head = h('header', { class: 'b-stage-head' },
       h('span', { class: 'b-num b-num-lg' }, String(i + 1)),
       h('div', { class: 'b-stage-titles' },

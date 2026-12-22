@@ -26,7 +26,7 @@
   /**
    * @param {{api:string, fetch:(url:string, init:Object)=>Promise<{ok:boolean, status:number, text:()=>Promise<string>}>, userId?:()=>(string|null)}} opts
    *   api: base address of the API, e.g. "http://127.0.0.1:5080"; userId: the signed-in user's id (used when a call names no actor)
-   * @returns {Object} the storage API (readJson, save, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, isNotFound)
+   * @returns {Object} the storage API (readJson, save, checkSave, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, deleteDocument, checkDelete, isNotFound)
    */
   function createHttpStore(opts) {
     const base = String(opts.api).replace(/\/+$/, '');
@@ -139,9 +139,32 @@
       await call('remove', { path }, ropts && ropts.actor);
     }
 
+    /** save without writing (the same checks). @param {string} path @param {{dirty:Object, actor:Object}} req @returns {Promise<Object>} a save result, 'ok' where save would write */
+    async function checkSave(path, req) {
+      try {
+        return await call('checkSave', { path, dirty: req.dirty, resolutions: {}, actorName: req.actor ? req.actor.name : undefined }, req.actor);
+      } catch (e) {
+        if (isTransport(e)) return { status: 'failed', error: e.message };
+        throw e;
+      }
+    }
+
+    /** @param {string} method 'delete' | 'checkDelete' @returns {Promise<{status:string, reason?:string, denied?:Object[], error?:string}>} */
+    async function deleteCall(method, path, stamp, actor) {
+      try {
+        return await call(method, { path, stamp }, actor);
+      } catch (e) {
+        if (isTransport(e)) return { status: 'failed', error: e.message };
+        throw e;
+      }
+    }
+
     return {
       readJson,
       save,
+      checkSave,
+      deleteDocument: (path, stamp, actor) => deleteCall('delete', path, stamp, actor),
+      checkDelete: (path, stamp, actor) => deleteCall('checkDelete', path, stamp, actor),
       createDocument,
       writeVerified,
       migrate,

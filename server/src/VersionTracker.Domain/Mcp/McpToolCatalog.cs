@@ -59,6 +59,9 @@ namespace VersionTracker.Domain.Mcp
             W(2, "duplicate_field", "שכפול שדה בתבנית"),
             W(2, "delete_template_stage", "מחיקת שלב מתבנית"),
             W(2, "delete_template_field", "מחיקת שדה מתבנית"),
+            W(2, "delete_template", "מחיקת תבנית"),
+            W(2, "delete_template_component", "מחיקת רכיב מתבנית"),
+            W(2, "delete_template_field_part", "מחיקת אפשרות או עמודה בשדה בתבנית"),
 
             R(3, "get_version_create_options", "אפשרויות לפתיחת גירסה"),
             W(3, "create_version", "פתיחת גירסה"),
@@ -68,6 +71,8 @@ namespace VersionTracker.Domain.Mcp
             W(3, "remove_version_manager", "הסרת מנהל גירסה"),
             R(3, "get_pull_diff", "שדות חדשים בתבנית"),
             W(3, "pull_from_template", "משיכת שדות מהתבנית"),
+            W(3, "delete_team_assignment", "מחיקת שיבוץ בצוות"),
+            W(3, "delete_version_manager", "מחיקת מנהל גירסה"),
 
             R(4, "get_field", "קריאת שדה"),
             W(4, "set_field_value", "מילוי ערך שדה"),
@@ -79,6 +84,7 @@ namespace VersionTracker.Domain.Mcp
             W(4, "set_list_row_hidden", "הסרה או שחזור של שורה ברשימה"),
             W(4, "set_approval", "אישור או דחייה בשדה אישור"),
             W(4, "set_vote", "הצבעת Go / No-Go"),
+            W(4, "delete_list_row", "מחיקת שורה מרשימה"),
 
             R(5, "get_release_gate", "שער השחרור"),
             W(5, "release_version", "שחרור גירסה"),
@@ -100,6 +106,9 @@ namespace VersionTracker.Domain.Mcp
             W(6, "set_version_field_hidden", "הסתרה או שחזור של שדה בגירסה"),
             W(6, "move_version_field", "הזזת שדה בגירסה"),
             W(6, "duplicate_version_field", "שכפול שדה בגירסה"),
+            W(6, "delete_version_stage", "מחיקת שלב מגירסה"),
+            W(6, "delete_version_field", "מחיקת שדה מגירסה"),
+            W(6, "delete_version_field_part", "מחיקת אפשרות או עמודה בשדה בגירסה"),
 
             R(7, "get_side_lists", "קריאת רשימות צד"),
             R(7, "get_linked_screens", "קריאת מסכים מקושרים"),
@@ -112,6 +121,10 @@ namespace VersionTracker.Domain.Mcp
             W(7, "add_linked_screen", "הוספת מסך מקושר"),
             W(7, "update_linked_screen", "עדכון מסך מקושר"),
             W(7, "set_linked_screen_hidden", "הסתרה או שחזור של מסך מקושר"),
+            W(7, "delete_side_list", "מחיקת רשימת צד"),
+            W(7, "delete_side_list_row", "מחיקת שורה מרשימת צד"),
+            W(7, "delete_side_list_part", "מחיקת עמודה מרשימת צד"),
+            W(7, "delete_linked_screen", "מחיקת מסך מקושר"),
 
             R(8, "list_archive", "רשימת הארכיון"),
             R(8, "get_archived_version", "קריאת גירסה מהארכיון"),
@@ -131,6 +144,8 @@ namespace VersionTracker.Domain.Mcp
             W(9, "set_position_hidden", "הסתרה או שחזור של תפקיד"),
             W(9, "delete_position", "מחיקת תפקיד"),
             W(9, "set_settings_parameters", "פרמטרים כלליים"),
+            W(9, "delete_system", "מחיקת מערכת"),
+            W(9, "delete_system_owner", "מחיקת אחראי מערכת"),
 
             R(10, "list_components", "רשימת רכיבים"),
             R(10, "get_component", "קריאת רכיב"),
@@ -146,6 +161,9 @@ namespace VersionTracker.Domain.Mcp
             W(10, "move_component_block", "הזזת בלוק"),
             W(10, "set_component_fields", "שדות של קבוצת שדות"),
             W(10, "set_component_columns", "עמודות של טבלה"),
+            W(10, "delete_component", "מחיקת רכיב"),
+            W(10, "delete_component_block", "מחיקת בלוק"),
+            W(10, "delete_component_part", "מחיקת שדה או עמודה מרכיב"),
 
             R(11, "get_version_components", "רכיבי הגירסה"),
             R(11, "get_version_component", "קריאת רכיב בגירסה"),
@@ -154,7 +172,9 @@ namespace VersionTracker.Domain.Mcp
             W(11, "set_version_component_value", "מילוי ערך ברכיב"),
             W(11, "add_version_component_row", "הוספת שורה לטבלת רכיב"),
             W(11, "update_version_component_row", "עריכת שורה בטבלת רכיב"),
-            W(11, "set_version_component_row_hidden", "הסרה או שחזור של שורה בטבלת רכיב")
+            W(11, "set_version_component_row_hidden", "הסרה או שחזור של שורה בטבלת רכיב"),
+            W(11, "delete_version_component", "מחיקת רכיב מגירסה"),
+            W(11, "delete_version_component_row", "מחיקת שורה מטבלת רכיב")
         };
 
         private static readonly Dictionary<string, McpToolEntry> ByNameMap = All.ToDictionary(e => e.Name, System.StringComparer.Ordinal);

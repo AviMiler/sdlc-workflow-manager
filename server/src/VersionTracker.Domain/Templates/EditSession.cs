@@ -116,16 +116,16 @@ namespace VersionTracker.Domain.Templates
             MergeRules.MarkDirty(Dirty, Base, path, item, new JsString(""), new JsString(stageId));
         }
 
-        /// <summary>session.remove: delete a whole stage or item of a template (a deletion entry checked against the def rev; a never-saved add just disappears).</summary>
+        /// <summary>session.remove: permanently delete an element (a deletion entry checked against the rev and stamp it was read with; a never-saved add just disappears).</summary>
         public void Remove(string path)
         {
             ParsedPath p = PathGrammar.Parse(path);
-            if (p.Kind != "stage" && p.Kind != "item") throw new Exception("session.remove works on a whole stage or item: " + path);
-            if (Js.Truthy(Base.Get("meta"))) throw new Exception("Nothing is deleted from a version: hide it instead");
+            if (!Deletion.Deletable(p.Kind)) throw new Exception("This element cannot be deleted: " + path);
             string prefix = path + ".";
-            foreach (string k in Dirty.Keys.ToList()) if (k == path || k.StartsWith(prefix, StringComparison.Ordinal)) Dirty.Remove(k);
-            JsValue? saved = DocumentPaths.GetAt(Base, path);
-            if (Js.Truthy(saved)) Dirty.Set(path, Js.Obj(("baseRev", Js.Get(Js.Get(saved, "def"), "rev")), ("deleted", true), ("newContent", JsNull.Instance), ("note", "")));
+            string? data = p.Kind == "component" ? "cmp:" + p.Key + "." : null;
+            foreach (string k in Dirty.Keys.ToList())
+                if (k == path || k.StartsWith(prefix, StringComparison.Ordinal) || (data is not null && k.StartsWith(data, StringComparison.Ordinal))) Dirty.Remove(k);
+            if (Deletion.EntryFor(Base, path) is JsObject entry) Dirty.Set(path, entry);
             DocumentPaths.RemoveWhole(Working, path);
         }
     }

@@ -1,4 +1,4 @@
-// What a whole-file operation needs (port of requiredForDocument / createTemplate in the former js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage), a config file (permissions.manage) or config/mcp-admin.json (mcp.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk.
+// What a whole-file operation needs (port of requiredForDocument / createTemplate in the former js/model/permissionsRequired.js): creating a version (createVersion), a template (template.create, a sound risk rule and component list), a library file (components.manage), a config file (permissions.manage) or config/mcp-admin.json (mcp.manage); the archive and restore moves of version files, judged only from the facts the authorizer read from the other copy on disk; and the permanent deletion of a template (template.edit), a library file (components.manage) or a version (its managers, system owners, scope.all).
 using System.Linq;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
@@ -16,6 +16,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
         /// (permissions.manage); write: an archive copy of a finished version identical to the live file is exempt (archive-move); a live file that restores an archived original
         /// needs version.archive in the original's scope (and what a status change needs when the status differs); any other version-file write is forbidden-document;
         /// remove: a live file with an identical archive copy (archive-move) or an archive copy whose live file matches it (restore-move) is exempt, other version files forbidden-document.
+        /// delete (permanent): template = template.edit, library file = components.manage, live or archived version = the manager tier of that version.
         /// Anything else is unknown-path.
         /// </summary>
         public static RequiredResult Of(string op, string file, JsValue? doc, Actor? actor, DocumentFacts? facts)
@@ -43,6 +44,13 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 if (kind == "version" && f.ArchiveCopyEqual == true) res.Exempt.Add(new PathReason(file, "archive-move"));
                 else if (kind == "archivedVersion" && f.LiveCopyMatchesArchive == true) res.Exempt.Add(new PathReason(file, "restore-move"));
                 else if (kind == "archivedVersion" || kind == "version") res.Refuse(file, "forbidden-document");
+                else Bad();
+            }
+            else if (op == "delete")
+            {
+                if (kind == "template") res.Need(file, new ObjectAlternative("template.edit", null));
+                else if (kind == "component") res.Need(file, new ObjectAlternative("components.manage", null));
+                else if (kind == "version" || kind == "archivedVersion") res.Need(file, TierAlternative.Manager(PermissionRules.ScopeOfVersion(doc)));
                 else Bad();
             }
             else Bad();

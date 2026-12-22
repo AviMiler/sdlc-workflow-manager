@@ -79,7 +79,7 @@ namespace VersionTracker.Mcp.Tests
         public void The_hebrew_catalog_lists_every_tool_once_with_its_write_flag()
         {
             var tools = Program.AllTools();
-            Assert.Equal(115, tools.Length);
+            Assert.Equal(135, tools.Length);
             Assert.Equal(tools.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal), McpToolCatalog.All.Select(e => e.Name).OrderBy(n => n, StringComparer.Ordinal));
             foreach (var t in tools)
             {
@@ -94,7 +94,7 @@ namespace VersionTracker.Mcp.Tests
         public async Task Without_an_admin_file_every_tool_is_listed_and_runs()
         {
             await using McpHost h = await McpHost.StartAsync();
-            Assert.Equal(115, (await ListedAsync(h)).Length);
+            Assert.Equal(135, (await ListedAsync(h)).Length);
             await h.OkAsync("add_tag", Tag("ללא קובץ"), "saved");
         }
 
@@ -104,7 +104,7 @@ namespace VersionTracker.Mcp.Tests
             await using McpHost h = await McpHost.StartAsync();
             h.WriteFile(McpAdmin.Path, AdminDoc(("add_tag", false, false, "")));
             string[] listed = await ListedAsync(h);
-            Assert.Equal(114, listed.Length);
+            Assert.Equal(134, listed.Length);
             Assert.DoesNotContain("add_tag", listed);
             JsObject r = await h.FailAsync("add_tag", Tag("כבוי"), "disabled");
             Assert.Contains("turned off", Js.AsString(r.Get("message")));
@@ -320,7 +320,7 @@ namespace VersionTracker.Mcp.Tests
         {
             await using McpHost h = await McpHost.StartAsync();
             JsObject cat = await PageAsync(h, Dana, "mcpToolCatalog", new JsObject());
-            Assert.Equal(115, ((JsArray)cat.Get("tools")!).Count);
+            Assert.Equal(135, ((JsArray)cat.Get("tools")!).Count);
             Assert.Equal(McpToolCatalog.Categories.Length, ((JsArray)cat.Get("categories")!).Count);
             JsValue first = ((JsArray)cat.Get("tools")!)[0];
             Assert.Equal("whoami", Js.AsString(Js.Get(first, "name")));

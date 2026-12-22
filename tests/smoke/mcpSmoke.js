@@ -94,7 +94,7 @@ async function main() {
       assert.strictEqual(init.result.protocolVersion, '2025-06-18');
       rpc.notify('notifications/initialized');
       const list = await rpc.request('tools/list', {});
-      assert.strictEqual(list.result.tools.length, 115);
+      assert.strictEqual(list.result.tools.length, 135);
     });
 
     await check('whoami acts for the configured active user', async () => {
