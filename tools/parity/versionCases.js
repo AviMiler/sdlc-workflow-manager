@@ -215,6 +215,32 @@ function pullCases(t, v) {
   return out;
 }
 
+/** A version whose stage א was made to wait for stage ב, and its template after it grew a field in ב that waits for א's field (and one that does not). */
+function loopedDocs(templates, versions) {
+  const tpl = T.newTemplate({ name: 'מעגל' }, DANA, T0, { id: 'tpl_looped01' });
+  const task = (itemId, label, order, deps) => T.newItem('task', { label, order, requirement: 'block', dependsOn: deps || [], access: { performers: ['qa'] } }, DANA, T0, { id: itemId });
+  const stage = (stageId, title, order, items) => Object.assign(T.newStage({ title, order }, DANA, T0, { id: stageId }), { items });
+  tpl.stages = [stage('stg_loopa001', 'א', 10, [task('itm_loopa001', 'אחד', 10)]), stage('stg_loopb001', 'ב', 20, [task('itm_loopb001', 'שתיים', 10)])];
+  const version = seeded(1900, (rng) => V.createVersionFromTemplate(clone(tpl), { name: 'ג', versionNumber: '1', productId: 'prd_a1b2c3d4' }, DANA, T0, { rng })).value;
+  version.stages[0].def.dependsOn = [{ stageId: 'stg_loopb001', mode: 'block' }];
+  const grownLoop = clone(tpl);
+  const onOne = [{ itemId: 'itm_loopa001', mode: 'block' }];
+  grownLoop.stages[1].items.push(task('itm_loopc001', 'סוגר', 20, onOne), task('itm_loopd001', 'אחרי', 30, [{ itemId: 'itm_loopc001', mode: 'warn' }]));
+  grownLoop.stages.push(stage('stg_loopc001', 'ג', 30, [task('itm_loope001', 'חדש', 10, onOne)]));
+  templates.looped = grownLoop;
+  versions.looped = version;
+}
+
+/** applyPull over the looped pair: the offending field is skipped with 'dependency-cycle'. */
+function loopCases(t, v) {
+  const sel = { stageIds: ['stg_loopc001'], itemIds: ['itm_loopc001', 'itm_loopd001', 'itm_loope001'] };
+  return [Object.assign({ fn: 'applyPull', versionName: 'looped', templateName: 'looped', selName: 'loop', selection: sel, rand: [] }, capture(() => {
+    const session = S.createSession(clone(v.looped), { actor: DANA, now: () => T1 });
+    const result = V.applyPull(session, clone(t.looped), clone(sel), DANA, T1);
+    return { result, dirty: session.dirty };
+  }))];
+}
+
 function holderCases(app) {
   const users = {
     schemaVersion: 1,
@@ -243,9 +269,10 @@ function holderCases(app) {
 async function main() {
   const templates = makeTemplates();
   const versions = makeVersions(templates);
+  loopedDocs(templates, versions);
   const app = await H.boot({});
   const docs = Object.assign({ env: { actor: DANA, t0: T0, t1: T1 } }, templates, { versions });
-  const cases = [].concat(createCases(templates), nameCases(), dupCases(), validateCases(), pullCases(templates, versions), holderCases(app));
+  const cases = [].concat(createCases(templates), nameCases(), dupCases(), validateCases(), pullCases(templates, versions), loopCases(templates, versions), holderCases(app));
   const head = '{"generatedBy":' + JSON.stringify('tools/parity/versionCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to versions.js createVersionFromTemplate/versionFileName/findDuplicate/pullDiff/applyPull, versionEdit.validateNewVersion, teamChips.holders, templates/versionComponents copy)') + ',\n"docs":' + JSON.stringify(docs);
   fs.writeFileSync(OUT, head + ',\n"cases":[\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]}\n');
   console.log('versions.json: ' + cases.length + ' cases');

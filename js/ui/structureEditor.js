@@ -5,6 +5,7 @@
   const C = root.VT.ui.controls;
   const toast = root.VT.ui.toast;
   const modal = root.VT.ui.modal;
+  const DC = root.VT.dependencyCycles;
 
   const MODES = [{ id: 'edit', label: 'עריכה' }, { id: 'preview', label: 'תצוגה מקדימה' }];
 
@@ -31,7 +32,8 @@
    * @property {()=>void} reload rebuild the inspector draft from session.working (drops unapplied edits)
    * @property {(sel:Selection|null)=>void} commit after Apply: select `sel` with a fresh draft, re-render, notify the host
    * @property {()=>void} cancel drop the inspector draft and show the process settings
-   * @property {(label:string, fn:()=>*)=>()=>void} act wraps an edit: run it, re-render, notify; a failure becomes an error toast
+   * @property {(label:string, edit:(session:Object)=>*, done?:(result:*)=>void)=>()=>void} act wraps an edit made through the session it is given: refuse it if it introduces a dependency deadlock, else run it (done gets its result), re-render, notify; a failure becomes an error toast
+   * @property {(edit:(session:Object)=>*)=>(string|null)} refusal why an edit must not be made (tried on a copy; see dependencyCycles.js), or null
    * @property {()=>void} notify update the save bar and tell the host (no re-render)
    * @property {()=>void} refresh re-render from session.working
    * @property {(path:string)=>boolean} isDirty @property {(stageId:string)=>void} addField opens the type palette for a stage
@@ -113,7 +115,11 @@
     b.revert = () => {
       const sel = b.state.selection;
       if (sel && !isNew(sel) && b.state.origin) {
-        try { INS.restore(b, sel, b.state.origin); } catch (e) { toast.reportError('ביטול השינויים', e); }
+        try {
+          const why = b.refusal((s) => INS.restore(b, sel, b.state.origin, s));
+          if (why) { toast.show('error', 'ביטול השינויים: ' + why); return; }
+          INS.restore(b, sel, b.state.origin);
+        } catch (e) { toast.reportError('ביטול השינויים', e); }
       }
       setSelection(null);
       render();
@@ -133,8 +139,16 @@
       if (same) return;
       guarded(() => { setSelection(sel); render(); });
     };
-    b.act = (label, fn) => () => {
-      try { fn(); } catch (e) { toast.reportError(label, e); }
+    b.refusal = (edit) => DC.refusal(session, edit);
+    b.act = (label, edit, done) => () => {
+      try {
+        const why = b.refusal(edit);
+        if (why) toast.show('error', label + ': ' + why);
+        else {
+          const result = edit(session);
+          if (done) done(result);
+        }
+      } catch (e) { toast.reportError(label, e); }
       render();
       b.notify();
     };

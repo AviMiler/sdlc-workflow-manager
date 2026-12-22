@@ -316,6 +316,44 @@ namespace VersionTracker.Mcp.Tests
         }
 
         [Fact]
+        public async Task PullSkipsAFieldThatWouldCloseADependencyCycleAndAddsTheRest()
+        {
+            (McpHost h, string tpl, JsObject keys) = await WorldAsync();
+            await using McpHost owned = h;
+            string file = await CreateAsync(h, tpl);
+            string plan = Js.AsString(At(keys, "stages", "plan"))!;
+            JsObject version = Doc(h, file);
+            JsArray stages = (JsArray)version.Get("stages")!;
+            string other = Js.AsString(Js.Get(stages.Items.First(s => !Js.IsString(Js.Get(s, "id"), plan)), "id"))!;
+            JsValue planStage = stages.Items.First(s => Js.IsString(Js.Get(s, "id"), plan));
+            string anchor = Js.AsString(Js.Get(((JsArray)Js.Get(planStage, "items")!).Items[0], "id"))!;
+            // the version's own edit: the plan stage now waits for the other stage, and nothing of the other stage waits for the plan
+            foreach (JsValue s in stages.Items)
+            {
+                ((JsObject)Js.Get(s, "def")!).Set("dependsOn", new JsArray());
+                foreach (JsValue i in ((JsArray)Js.Get(s, "items")!).Items) ((JsObject)Js.Get(i, "def")!).Set("dependsOn", new JsArray());
+            }
+            ((JsObject)Js.Get(planStage, "def")!).Set("dependsOn", new JsArray(new JsValue[] { Js.Obj(("stageId", other), ("mode", "block")) }));
+            h.WriteFile("versions/" + file, version);
+
+            async Task<string> Add(string label, JsArray? deps)
+            {
+                JsObject args = Js.Obj(("templateId", tpl), ("stageId", other), ("type", "text"), ("label", label), ("requirement", "block"), ("performers", Js.StringArray(new[] { "dev" })));
+                if (deps is not null) args.Set("dependsOn", deps);
+                return Js.AsString((await h.OkAsync("add_field", args, "saved")).Get("fieldId"))!;
+            }
+            string loop = await Add("סוגר מעגל", new JsArray(new JsValue[] { Js.Obj(("itemId", anchor), ("mode", "block")) }));
+            string free = await Add("רגיל", null);
+
+            JsObject saved = await h.OkAsync("pull_from_template", Js.Obj(("file", file), ("itemIds", Js.StringArray(new[] { loop, free }))), "saved");
+            Assert.Equal(new[] { free }, ((JsArray)saved.Get("addedFields")!).Items.Select(x => Js.AsString(x)));
+            Assert.Equal(loop, Js.AsString(At(saved, "skipped", "0", "id")));
+            Assert.Equal("dependency-cycle", Js.AsString(At(saved, "skipped", "0", "reason")));
+            JsObject only = await h.OkAsync("pull_from_template", Js.Obj(("file", file), ("itemIds", Js.StringArray(new[] { loop }))), "unchanged");
+            Assert.Equal("dependency-cycle", Js.AsString(At(only, "skipped", "0", "reason")));
+        }
+
+        [Fact]
         public async Task PullFromTemplateTakesOnlyWhatWasChosen()
         {
             (McpHost h, string tpl, JsObject keys) = await WorldAsync();

@@ -53,7 +53,7 @@
       if (!drag || drag.kind !== 'item' || !ST.canMoveField(b.session.working, drag.id, stage.id)) return;
       e.preventDefault();
       b.state.drag = null;
-      b.act('העברת שדה', () => ST.moveFieldToStage(b.session, drag.id, stage.id, Number.MAX_SAFE_INTEGER))();
+      b.act('העברת שדה', (s) => ST.moveFieldToStage(s, drag.id, stage.id, Number.MAX_SAFE_INTEGER))();
     });
     return li;
   }
@@ -82,7 +82,7 @@
         b.state.drag = null;
         K.clearDrop();
         const index = K.slotToIndex(all.map((s) => s.id), stages.map((s) => s.id), slot, drag.id);
-        b.act('סידור שלבים', () => ST.moveStageTo(b.session, drag.id, index))();
+        b.act('סידור שלבים', (s) => ST.moveStageTo(s, drag.id, index))();
       });
     }
     return h('aside', { class: 'b-outline', 'aria-label': 'מתאר התהליך' },

@@ -26,7 +26,7 @@
 
   /**
    * The "מחיקה" menu entry of a TEMPLATE builder (versions only hide): asks for confirmation (permanent, irreversible) and then runs the deletion as one edit.
-   * @param {Object} b builder @param {string} title dialog title @param {string} message @param {()=>void} run the structure deletion
+   * @param {Object} b builder @param {string} title dialog title @param {string} message @param {(session:Object)=>void} run the structure deletion
    * @returns {Object[]} menu items to append (empty in a version or read-only builder)
    */
   function deleteItems(b, title, message, run) {
@@ -50,20 +50,20 @@
     const invalid = K.isInvalid(item);
     const flagged = invalid && (b.state.invalid || []).indexOf(item.id) !== -1;
     const act = b.act;
-    const moveTo = (index) => act('הזזת שדה', () => ST.moveFieldToStage(b.session, item.id, stage.id, index));
+    const moveTo = (index) => act('הזזת שדה', (s) => ST.moveFieldToStage(s, item.id, stage.id, index));
     const up = stepIndex(sib.all, sib.shown, item.id, -1);
     const down = stepIndex(sib.all, sib.shown, item.id, 1);
     const actions = b.readOnly ? null : h('div', { class: 'b-card-actions' },
-      K.iconBtn('duplicate', 'שכפול', act('שכפול שדה', () => b.selectAfter({ kind: 'item', id: ST.duplicateField(b.session, item.id, b.ctx.user, b.ctx.now()) }))),
-      K.iconBtn(d.hidden ? 'eye' : 'eye-off', d.hidden ? 'שחזור' : 'הסתרה', act('הסתרה', () => ST.setHidden(b.session, 'item', item.id, !d.hidden))),
+      K.iconBtn('duplicate', 'שכפול', act('שכפול שדה', (s) => ST.duplicateField(s, item.id, b.ctx.user, b.ctx.now()), (id) => b.selectAfter({ kind: 'item', id }))),
+      K.iconBtn(d.hidden ? 'eye' : 'eye-off', d.hidden ? 'שחזור' : 'הסתרה', act('הסתרה', (s) => ST.setHidden(s, 'item', item.id, !d.hidden))),
       C.menu({ icon: 'more', title: 'פעולות נוספות' }, [
         { label: 'עריכה', icon: 'settings', onSelect: () => b.select({ kind: 'item', id: item.id }) },
         { label: 'הזז למעלה', disabled: up === null, onSelect: up === null ? () => {} : moveTo(up) },
         { label: 'הזז למטה', disabled: down === null, onSelect: down === null ? () => {} : moveTo(down) }
-      ].concat(stages.filter((s) => s.id !== stage.id).length ? ['separator'] : [], stages.filter((s) => s.id !== stage.id).map((s) => ({
-        label: 'העברה לשלב "' + s.def.title + '"',
-        onSelect: act('העברת שדה', () => ST.moveFieldToStage(b.session, item.id, s.id, Number.MAX_SAFE_INTEGER))
-      }))).concat(deleteItems(b, 'מחיקת שדה', 'למחוק לצמיתות את השדה "' + (d.label || K.typeLabel(d.type)) + '"? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', () => ST.deleteField(b.session, item.id)))));
+      ].concat(stages.filter((s) => s.id !== stage.id).length ? ['separator'] : [], stages.filter((s) => s.id !== stage.id).map((target) => ({
+        label: 'העברה לשלב "' + target.def.title + '"',
+        onSelect: act('העברת שדה', (s) => ST.moveFieldToStage(s, item.id, target.id, Number.MAX_SAFE_INTEGER))
+      }))).concat(deleteItems(b, 'מחיקת שדה', 'למחוק לצמיתות את השדה "' + (d.label || K.typeLabel(d.type)) + '"? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', (s) => ST.deleteField(s, item.id)))));
     const card = h('article', {
       class: 'b-field' + (selected ? ' is-selected' : '') + (d.hidden ? ' is-hidden' : '') + (dirty ? ' is-dirty' : '') + (F.isDisplayOnly(d.type) ? ' is-display' : '') + (invalid ? ' is-invalid' : '') + (flagged ? ' is-flagged' : ''),
       draggable: b.readOnly ? null : 'true', tabIndex: 0, dataset: { itemId: item.id }, 'aria-label': (d.label || K.typeLabel(d.type)) + ' (' + K.typeLabel(d.type) + ')',
@@ -110,7 +110,7 @@
       b.state.drag = null;
       K.clearDrop();
       const index = K.slotToIndex(sib.all, sib.shown, slot, drag.id);
-      b.act('העברת שדה', () => ST.moveFieldToStage(b.session, drag.id, stage.id, index))();
+      b.act('העברת שדה', (s) => ST.moveFieldToStage(s, drag.id, stage.id, index))();
     });
   }
 
@@ -135,15 +135,15 @@
     const act = b.act;
     const up = stepIndex(stageSib.all, stageSib.shown, stage.id, -1);
     const down = stepIndex(stageSib.all, stageSib.shown, stage.id, 1);
-    const moveStage = (index) => act('סידור שלבים', () => ST.moveStageTo(b.session, stage.id, index));
+    const moveStage = (index) => act('סידור שלבים', (s) => ST.moveStageTo(s, stage.id, index));
     const actions = b.readOnly ? null : h('div', { class: 'b-card-actions' },
-      K.iconBtn('duplicate', 'שכפול שלב', act('שכפול שלב', () => b.selectAfter({ kind: 'stage', id: ST.duplicateStage(b.session, stage.id, b.ctx.user, b.ctx.now()) }))),
-      K.iconBtn(d.hidden ? 'eye' : 'eye-off', d.hidden ? 'שחזור שלב' : 'הסתרת שלב', act('הסתרת שלב', () => ST.setHidden(b.session, 'stage', stage.id, !d.hidden))),
+      K.iconBtn('duplicate', 'שכפול שלב', act('שכפול שלב', (s) => ST.duplicateStage(s, stage.id, b.ctx.user, b.ctx.now()), (id) => b.selectAfter({ kind: 'stage', id }))),
+      K.iconBtn(d.hidden ? 'eye' : 'eye-off', d.hidden ? 'שחזור שלב' : 'הסתרת שלב', act('הסתרת שלב', (s) => ST.setHidden(s, 'stage', stage.id, !d.hidden))),
       C.menu({ icon: 'more', title: 'פעולות שלב' }, [
         { label: 'עריכת שלב', icon: 'settings', onSelect: () => b.select({ kind: 'stage', id: stage.id }) },
         { label: 'הזז למעלה', disabled: up === null, onSelect: up === null ? () => {} : moveStage(up) },
         { label: 'הזז למטה', disabled: down === null, onSelect: down === null ? () => {} : moveStage(down) }
-      ].concat(deleteItems(b, 'מחיקת שלב', 'למחוק לצמיתות את השלב "' + d.title + '" יחד עם כל ' + allItems.length + ' השדות שבו? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', () => ST.deleteStage(b.session, stage.id)))));
+      ].concat(deleteItems(b, 'מחיקת שלב', 'למחוק לצמיתות את השלב "' + d.title + '" יחד עם כל ' + allItems.length + ' השדות שבו? המחיקה סופית ואי אפשר לשחזר אותה. גירסאות שכבר נוצרו מהתבנית לא ישתנו.', (s) => ST.deleteStage(s, stage.id)))));
     const head = h('header', { class: 'b-stage-head' },
       h('span', { class: 'b-num b-num-lg' }, String(i + 1)),
       h('div', { class: 'b-stage-titles' },

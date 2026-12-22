@@ -49,6 +49,8 @@
       if (err) { b.state.pending = true; return; }
       const now = JSON.stringify(d);
       if (now === applied && !b.state.pending) return;
+      const why = b.refusal((s) => applyExisting(b, sel, d, s));
+      if (why) { errorBox.textContent = why; errorBox.hidden = false; b.state.pending = true; return; }
       applyExisting(b, sel, d);
       applied = now;
       b.applied();
@@ -95,20 +97,20 @@
     return { def: E.deepClone(E.contentOf(P.findStage(b.session.working, sel.id).def)) };
   }
 
-  /** Puts a snapshot back (an element equal to its saved one stops being dirty). */
-  function restore(b, sel, snap) {
+  /** Puts a snapshot back (an element equal to its saved one stops being dirty). `session` = a trial copy, when only checking. */
+  function restore(b, sel, snap, session = b.session) {
     const prefix = (sel.kind === 'item' ? 'item:' : 'stage:') + sel.id;
-    b.session.set(prefix + '.def', E.deepClone(snap.def));
-    if (snap.access) b.session.set(prefix + '.access', E.deepClone(snap.access));
+    session.set(prefix + '.def', E.deepClone(snap.def));
+    if (snap.access) session.set(prefix + '.access', E.deepClone(snap.access));
   }
 
   /**
    * Writes a (valid) draft of an EXISTING stage or field into the session.
-   * @param {Object} b builder @param {{kind:'stage'|'item', id:string}} sel @param {Object} d draft
+   * @param {Object} b builder @param {{kind:'stage'|'item', id:string}} sel @param {Object} d draft @param {Object} [session] a trial copy, when only checking
    */
-  function applyExisting(b, sel, d) {
-    if (sel.kind === 'item') { root.VT.ui.builderFieldInspector.applyExisting(b, sel, d); return; }
-    ST.patchDef(b.session, 'stage', sel.id, { title: d.title.trim(), description: d.description, dependsOn: d.dependsOn });
+  function applyExisting(b, sel, d, session = b.session) {
+    if (sel.kind === 'item') { root.VT.ui.builderFieldInspector.applyExisting(b, sel, d, session); return; }
+    ST.patchDef(session, 'stage', sel.id, { title: d.title.trim(), description: d.description, dependsOn: d.dependsOn });
   }
 
   /** @param {Object} doc @returns {{label:string, value:number}[]} summary numbers of the process (visible stages and fields) */

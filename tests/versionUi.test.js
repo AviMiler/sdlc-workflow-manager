@@ -334,6 +334,28 @@ test('pull from template: a chosen field without valid performers in the templat
   assert.match(warns, /אין להם מבצעים תקינים.*"שדה בלי מבצעים"/);
 });
 
+test('pull from template: a field that would close a dependency cycle is not added, the rest is, and a warning toast names it', async () => {
+  const app = await boot2b();
+  const tpl = TPL.newTemplate({ name: 'מקור' }, YOSI, T0);
+  const stg = TPL.newStage({ title: 'שלב חדש', order: 30 }, YOSI, T0);
+  const task = (label, order, deps) => TPL.newItem('text', { label, order, requirement: 'block', dependsOn: deps, access: { performers: ['dev'] } }, YOSI, T0);
+  const first = task('שדה ראשון', 10, []);
+  const second = task('שדה שני', 20, [{ itemId: first.id, mode: 'block' }]);
+  first.def.dependsOn = [{ itemId: second.id, mode: 'block' }];
+  stg.items.push(first, second, task('שדה רגיל', 30, []));
+  tpl.stages.push(stg);
+  app.mem.put('templates/' + tpl.id + '.json', JSON.stringify(tpl));
+  await openVersion(app, (d) => { d.origin.templateId = tpl.id; });
+  click(byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית'));
+  await flush();
+  click(modalBtn(app, 'הוספת הנבחרים'));
+  await flush();
+  assert.match(viewText(app), /שדה רגיל/);
+  assert.doesNotMatch(viewText(app), /שדה שני/);
+  const warns = findAll(app.$('toast-root'), (n) => String(n.className).indexOf('toast-warn') !== -1).map(textOf).join(' ');
+  assert.match(warns, /מעגל תלויות.*"שדה שני"/);
+});
+
 test('export CSV downloads a BOM-prefixed file and print calls window.print', async () => {
   const app = await boot2b();
   await openVersion(app);

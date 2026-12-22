@@ -10,6 +10,7 @@
   const R = isNode ? require('./rules.js') : root.VT.rules;
   const TEAM = isNode ? require('../core/team.js') : root.VT.team;
   const VC = isNode ? require('./versionComponents.js') : root.VT.versionComponents;
+  const DC = isNode ? require('./dependencyCycles.js') : root.VT.dependencyCycles;
 
   const META_FIELDS = ['name', 'versionNumber', 'productId', 'tags', 'plannedRelease', 'jiraLink', 'notes', 'status'];
 
@@ -203,6 +204,7 @@
    * Adds the selected template stages/fields to a version session as whole new elements (ids and origin links preserved);
    * nothing existing is touched. Fields of a selected new stage are all added unless selection.itemIds is given.
    * A template field whose performers are missing or invalid is not copied (it would be a locked, unsaveable field): it is listed in `skipped` with reason 'no-performers'.
+   * A field whose addition would close a dependency cycle with what the version holds (dependencyCycles.newDeadlock) is not copied either: 'dependency-cycle'. Fields are judged one by one as they are added, so what remains is cycle free.
    * @param {Object} session version session
    * @param {Object} tplDoc @param {{stageIds?:string[], itemIds?:string[]}} selection template stage/field ids
    * @param {{id:string,name:string}} actor @param {string} now
@@ -215,6 +217,16 @@
     const planned = session.working.meta.plannedRelease.value;
     const diff = pullDiff(session.working, tplDoc, { includeHidden: true });
     const res = { addedStages: [], addedItems: [], skipped: [] };
+    const before = E.deepClone(session.working);
+    /** Adds one chosen template field to a stage of the version, unless it cannot be taken. */
+    const add = (stageId, source) => {
+      if (TEAM.performersSpec(source).damaged) { res.skipped.push({ id: source.id, reason: 'no-performers' }); return; }
+      const item = itemFromTemplate(source, planned, by, now, performersOf(source));
+      const withIt = { stages: session.working.stages.map((s) => (s.id === stageId ? Object.assign({}, s, { items: s.items.concat([item]) }) : s)) };
+      if (DC.newDeadlock(before, withIt).length) { res.skipped.push({ id: source.id, reason: 'dependency-cycle' }); return; }
+      session.addItem(stageId, item);
+      res.addedItems.push(source.id);
+    };
 
     diff.stages.forEach(({ stage, items }) => {
       if (stageIds.indexOf(stage.id) === -1) {
@@ -223,19 +235,10 @@
       }
       session.addStage(stageFromTemplate(stage, by, now));
       res.addedStages.push(stage.id);
-      items
-        .filter((i) => (itemIds ? itemIds.indexOf(i.id) !== -1 : !i.def.hidden))
-        .forEach((i) => {
-          if (TEAM.performersSpec(i).damaged) { res.skipped.push({ id: i.id, reason: 'no-performers' }); return; }
-          session.addItem(stage.id, itemFromTemplate(i, planned, by, now, performersOf(i)));
-          res.addedItems.push(i.id);
-        });
+      items.filter((i) => (itemIds ? itemIds.indexOf(i.id) !== -1 : !i.def.hidden)).forEach((i) => add(stage.id, i));
     });
     diff.items.forEach(({ versionStageId, item }) => {
-      if (!itemIds || itemIds.indexOf(item.id) === -1) return;
-      if (TEAM.performersSpec(item).damaged) { res.skipped.push({ id: item.id, reason: 'no-performers' }); return; }
-      session.addItem(versionStageId, itemFromTemplate(item, planned, by, now, performersOf(item)));
-      res.addedItems.push(item.id);
+      if (itemIds && itemIds.indexOf(item.id) !== -1) add(versionStageId, item);
     });
     return res;
   }

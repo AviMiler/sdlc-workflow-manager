@@ -132,14 +132,14 @@
 
   /**
    * Writes a (valid) draft of an EXISTING field into the session: its def, and its performers when they differ.
-   * @param {Object} b builder @param {{kind:'item', id:string}} sel @param {FieldDraft} d
+   * @param {Object} b builder @param {{kind:'item', id:string}} sel @param {FieldDraft} d @param {Object} [session] a trial copy, when only checking
    */
-  function applyExisting(b, sel, d) {
-    ST.patchDef(b.session, 'item', sel.id, toProps(d));
-    const item = P.findItem(b.session.working, sel.id).item;
+  function applyExisting(b, sel, d, session = b.session) {
+    ST.patchDef(session, 'item', sel.id, toProps(d));
+    const item = P.findItem(session.working, sel.id).item;
     if (!F.isDisplayOnly(d.type) && d.performers) {
       const next = draftAccess(d);
-      if (TEAM.performersSpec(item).damaged || !E.contentEquals(next, E.contentOf(item.access))) b.session.set('item:' + sel.id + '.access', next);
+      if (TEAM.performersSpec(item).damaged || !E.contentEquals(next, E.contentOf(item.access))) session.set('item:' + sel.id + '.access', next);
     }
   }
 
@@ -175,10 +175,18 @@
     const schema = FC.schemaFor(d.type);
     const configPanel = schema.length ? root.VT.ui.configEditors.render(d.type, d.config, { roles, isSaved: savedEntries(b, adding ? null : sel.id) })
       : C.emptyState({ icon: 'settings', title: 'אין הגדרות נוספות', text: 'לסוג "' + K.typeLabel(d.type) + '" אין הגדרות ייחודיות.' });
-    const depsPanel = display ? null : root.VT.ui.depsEditor.render({
-      candidates: ST.itemCandidates(b.session.working, adding ? '__new__' : sel.id, adding ? sel.stageId : undefined), deps: d.dependsOn, key: 'itemId', title: 'תלות בשדות אחרים',
-      onChange: (deps) => { d.dependsOn = deps; }
-    });
+    const depsPanel = display ? null : h('div', null);
+    let drawnRequirement = null;
+    /** A new field's stage waits for it only when it counts (not optional), so its candidates follow the requirement chosen in the draft. */
+    function drawDeps() {
+      if (!depsPanel || d.requirement === drawnRequirement) return;
+      drawnRequirement = d.requirement;
+      root.VT.dom.mount(depsPanel, root.VT.ui.depsEditor.render({
+        candidates: ST.itemCandidates(b.session.working, adding ? '__new__' : sel.id, adding && d.requirement !== 'optional' ? sel.stageId : undefined), deps: d.dependsOn, key: 'itemId', title: 'תלות בשדות אחרים',
+        onChange: (deps) => { d.dependsOn = deps; }
+      }));
+    }
+    drawDeps();
 
     const tabs = [{ id: 'general', label: 'כללי', body: general }, { id: 'config', label: 'הגדרות סוג', body: configPanel }];
     if (depsPanel) tabs.push({ id: 'deps', label: 'תלויות', body: depsPanel });
@@ -204,7 +212,10 @@
       if (errs.length) return;
       const props = toProps(d);
       if (!F.isDisplayOnly(d.type)) props.access = draftAccess(d);
-      const id = ST.addField(b.session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
+      const create = (session) => ST.addField(session, sel.stageId, d.type, props, b.ctx.user, b.ctx.now());
+      const why = b.refusal(create);
+      if (why) { showErrors([why]); return; }
+      const id = create(b.session);
       b.commit({ kind: 'item', id });
     }
     /** Existing field: every valid edit goes into the session at once; an invalid one keeps the last valid value and shows the message. */
@@ -215,7 +226,11 @@
       if (errs.length) { b.state.pending = true; return; }
       const now = JSON.stringify(d);
       if (now === applied && !b.state.pending) return;
-      try { applyExisting(b, sel, d); } catch (e) { showErrors([e.message || String(e)]); b.state.pending = true; return; }
+      try {
+        const why = b.refusal((session) => applyExisting(b, sel, d, session));
+        if (why) { showErrors([why]); b.state.pending = true; return; }
+        applyExisting(b, sel, d);
+      } catch (e) { showErrors([e.message || String(e)]); b.state.pending = true; return; }
       applied = now;
       b.applied();
     }
@@ -223,7 +238,7 @@
     const form = h(b.readOnly ? 'fieldset' : 'div', { class: 'b-inspector-form', disabled: b.readOnly ? true : null },
       h('div', { class: 'b-tabs', role: 'tablist', 'aria-label': 'הגדרות השדה' }, tabBtns), panels);
     // live preview and validation follow every edit (input/change events bubble up from the controls)
-    const onEdit = () => { drawPreview(); if (adding) { if (!errorBox.hidden) { showErrors(problems()); if (performersBlock) performersBlock.flag(performersErrors(d), false); } } else if (!b.readOnly) autoApply(); };
+    const onEdit = () => { drawPreview(); if (adding) drawDeps(); if (adding) { if (!errorBox.hidden) { showErrors(problems()); if (performersBlock) performersBlock.flag(performersErrors(d), false); } } else if (!b.readOnly) autoApply(); };
     form.addEventListener('input', onEdit);
     form.addEventListener('change', onEdit);
     form.addEventListener('click', onEdit);

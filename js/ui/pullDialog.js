@@ -36,7 +36,7 @@
   }
 
   /**
-   * The fields applyPull left out although they were chosen: no valid performers in the template (they would be locked, unsaveable fields), or their new stage was not chosen.
+   * The fields applyPull left out although they were chosen: no valid performers in the template (they would be locked, unsaveable fields), they would close a dependency cycle, or their new stage was not chosen.
    * @param {{id:string, reason:string}[]} skipped @param {Object} tpl the template @returns {string|null} a Hebrew warning naming them, or null
    */
   function skippedWarning(skipped, tpl) {
@@ -47,6 +47,8 @@
     const parts = [];
     const noPerformers = names('no-performers');
     if (noPerformers.length) parts.push('אין להם מבצעים תקינים בתבנית (יש לתקן בתבנית ולמשוך שוב): ' + noPerformers.join(', '));
+    const cycle = names('dependency-cycle');
+    if (cycle.length) parts.push('הוספתם הייתה יוצרת מעגל תלויות (יש לשנות קודם את התלויות בגירסה או בתבנית): ' + cycle.join(', '));
     const noStage = names('stage-not-selected');
     if (noStage.length) parts.push('השלב החדש שלהם לא נבחר: ' + noStage.join(', '));
     return parts.length ? 'שדות שלא נוספו. ' + parts.join('. ') : null;

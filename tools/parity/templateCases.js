@@ -10,6 +10,7 @@ const FC = require(path.join(ROOT, 'js/model/fieldConfig.js'));
 const R = require(path.join(ROOT, 'js/model/rules.js'));
 const T = require(path.join(ROOT, 'js/model/templates.js'));
 const ST = require(path.join(ROOT, 'js/model/structure.js'));
+const DC = require(path.join(ROOT, 'js/model/dependencyCycles.js'));
 const S = require(path.join(ROOT, 'js/core/session.js'));
 const E = require(path.join(ROOT, 'js/core/elements.js'));
 const C = require(path.join(ROOT, 'js/model/compute.js'));
@@ -186,6 +187,7 @@ const OPS = {
   duplicateStage: (s, a) => ST.duplicateStage(s, a.id, DANA, T1),
   stageCandidates: (s, a) => ST.stageCandidates(s.working, a.id),
   itemCandidates: (s, a) => ST.itemCandidates(s.working, a.id),
+  newDeadlock: (s) => DC.newDeadlock(s.base, s.working),
   set: (s, a) => s.set(a.path, a.content, a.note),
   patch: (s, a) => s.patch(a.path, a.partial, a.note),
   remove: (s, a) => s.remove(a.path)
@@ -277,14 +279,57 @@ function opCases(docs) {
     [{ op: 'stageCandidates', args: { id: plan.id } }, { op: 'stageCandidates', args: { id: dev.id } }, { op: 'itemCandidates', args: { id: branch.id } }, { op: 'itemCandidates', args: { id: select.id } }, { op: 'itemCandidates', args: { id: table.id } }]
   ];
   rvScripts.forEach((steps, k) => out.push(Object.assign({ fn: 'ops', docName: 'versionRich', steps }, runOps(clone(rv), steps, 1000 + k))));
-  return out;
+  return out.concat(deadlockCases(docs));
+}
+
+/** Stage א depends on stage ב; stage ג holds a field waiting for א's field. Edits that bring that field into ב close a mixed cycle. */
+function waitingTemplate(deps) {
+  const tpl = T.newTemplate({ name: 'מעגלים' }, DANA, T0, { id: 'tpl_cycle001' });
+  const stage = (id, title, order, items, props) => {
+    const s = T.newStage(Object.assign({ title, order }, props), DANA, T0, { id });
+    items.forEach(([itemId, label, extra], k) => s.items.push(T.newItem('task', Object.assign({ label, order: (k + 1) * 10, requirement: 'block' }, extra), DANA, T0, { id: itemId })));
+    return s;
+  };
+  const onOne = [{ itemId: 'itm_one00001', mode: 'block' }];
+  tpl.stages.push(
+    stage('stg_aaaaaaaa', 'א', 10, [['itm_one00001', 'אחד']], { dependsOn: [{ stageId: 'stg_bbbbbbbb', mode: 'block' }] }),
+    stage('stg_bbbbbbbb', 'ב', 20, [['itm_two00001', 'שתיים', deps && deps.two], ['itm_opt00001', 'רשות', { requirement: 'optional', dependsOn: onOne }], ['itm_hid00001', 'מוסתר', { hidden: true, dependsOn: onOne }]]),
+    stage('stg_cccccccc', 'ג', 30, [['itm_three001', 'שלוש', { dependsOn: onOne }], ['itm_four0001', 'ארבע']]));
+  return tpl;
+}
+
+function deadlockCases(docs) {
+  docs.waiting = waitingTemplate();
+  docs.cyclic = waitingTemplate({ two: { dependsOn: [{ itemId: 'itm_one00001', mode: 'warn' }] } });
+  const move = (id, stageId) => ({ op: 'moveFieldToStage', args: { id, stageId, index: 0 } });
+  const patch = (kind, id, partial) => ({ op: 'patchDef', args: { kind, id, partial } });
+  const scripts = [
+    ['waiting', [move('itm_three001', 'stg_bbbbbbbb')]],
+    ['waiting', [move('itm_four0001', 'stg_bbbbbbbb')]],
+    ['waiting', [patch('item', 'itm_opt00001', { requirement: 'warn' })]],
+    ['waiting', [patch('item', 'itm_hid00001', { hidden: false })]],
+    ['waiting', [{ op: 'duplicateField', args: { id: 'itm_hid00001' } }]],
+    ['waiting', [{ op: 'duplicateStage', args: { id: 'stg_bbbbbbbb' } }]],
+    ['waiting', [patch('stage', 'stg_aaaaaaaa', { hidden: true }), patch('item', 'itm_opt00001', { requirement: 'block' })]],
+    ['cyclic', [patch('item', 'itm_one00001', { label: 'x' })]],
+    ['cyclic', [{ op: 'addField', args: { stageId: 'stg_bbbbbbbb', type: 'task', props: { label: 'y' } } }]],
+    ['cyclic', [{ op: 'duplicateField', args: { id: 'itm_two00001' } }]],
+    ['cyclic', [move('itm_two00001', 'stg_cccccccc')]],
+    ['cyclic', [move('itm_four0001', 'stg_aaaaaaaa')]],
+    ['cyclic', [patch('item', 'itm_opt00001', { requirement: 'block' })]],
+    ['cyclic', [patch('item', 'itm_three001', { dependsOn: [{ itemId: 'itm_three001', mode: 'block' }] })]]
+  ];
+  return scripts.map(([docName, steps], k) => {
+    const all = steps.concat([{ op: 'newDeadlock', args: {} }]);
+    return Object.assign({ fn: 'ops', docName, steps: all }, runOps(clone(docs[docName]), all, 1100 + k));
+  });
 }
 
 function main() {
   const sample = sampleTemplate();
   const docs = { env: { actor: DANA, t0: T0, t1: T1 }, sample, version: makeVersionDoc(), versionRich: richVersion(sample) };
   const cases = [].concat(catalogCases(), configCases(), builderCases(docs), opCases(docs));
-  const head = '{"generatedBy":' + JSON.stringify('tools/parity/templateCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to fieldTypes/fieldConfig/listTypes/rules/templates/structure/session/compute.riskRuleOrDefault)') + ',\n"docs":' + JSON.stringify(docs);
+  const head = '{"generatedBy":' + JSON.stringify('tools/parity/templateCases.js (do not edit; re-run (TZ=Asia/Jerusalem) after any change to fieldTypes/fieldConfig/listTypes/rules/templates/structure/dependencyCycles/session/compute.riskRuleOrDefault)') + ',\n"docs":' + JSON.stringify(docs);
   fs.writeFileSync(OUT, head + ',\n"cases":[\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]}\n');
   console.log('templates.json: ' + cases.length + ' cases');
 }

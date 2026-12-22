@@ -121,6 +121,7 @@ namespace VersionTracker.Domain.Tests.Templates
                 case "duplicateStage": return new JsString(StructureOps.DuplicateStage(s, Str("id"), Dana, T1, rng.Next));
                 case "stageCandidates": return Candidates(StructureOps.StageCandidates(s.Working, Str("id")));
                 case "itemCandidates": return Candidates(StructureOps.ItemCandidates(s.Working, Str("id")));
+                case "newDeadlock": return Js.StringArray(DependencyCycles.NewDeadlock(s.Base, s.Working));
                 case "set": s.Set(Str("path"), a.Get("content"), Note()); return null;
                 case "patch": s.Patch(Str("path"), Obj("partial"), Note()); return null;
                 case "remove": s.Remove(Str("path")); return null;

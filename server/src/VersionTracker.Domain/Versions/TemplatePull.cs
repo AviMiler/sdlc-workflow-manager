@@ -30,7 +30,7 @@ namespace VersionTracker.Domain.Versions
     /// <summary>What to pull: template stage ids and template field ids. ItemIds null = "all visible fields of the selected stages".</summary>
     public sealed record PullSelection(IReadOnlyList<string>? StageIds, IReadOnlyList<string>? ItemIds);
 
-    /// <summary>A chosen field that was not added (reason 'no-performers' | 'stage-not-selected').</summary>
+    /// <summary>A chosen field that was not added (reason 'no-performers' | 'dependency-cycle' | 'stage-not-selected').</summary>
     public sealed record PullSkip(string Id, string Reason);
 
     /// <summary>applyPull's result.</summary>
@@ -80,21 +80,37 @@ namespace VersionTracker.Domain.Versions
             return new PullDiff(stages, items);
         }
 
-        private static bool AddField(EditSession session, string versionStageId, JsObject item, Actor actor, string now, PullResult result)
+        /// <summary>The document as it would be with one more field in a stage (a read-only view, for the cycle check).</summary>
+        private static JsObject WithField(JsObject doc, string stageId, JsObject item) => Js.Obj(("stages", new JsArray(Js.ArrayOrEmpty(doc.Get("stages"), "doc.stages").Items.Select(s =>
         {
-            if (TeamRules.PerformersSpecOf(item).Damaged)
+            if (Id(s) != stageId) return s;
+            var stage = new JsObject();
+            Js.AssignInto(stage, s);
+            stage.Set("items", new JsArray(Js.ArrayOrEmpty(Js.Get(s, "items"), "stage.items").Items.Append(item)));
+            return (JsValue)stage;
+        }))));
+
+        /// <summary>Adds one chosen template field to a stage of the version, unless it cannot be taken. before = the version as it was when the pull started.</summary>
+        private static void AddField(EditSession session, JsObject before, string versionStageId, JsObject source, Actor actor, string now, PullResult result)
+        {
+            if (TeamRules.PerformersSpecOf(source).Damaged)
             {
-                result.Skipped.Add(new PullSkip(Id(item), "no-performers"));
-                return false;
+                result.Skipped.Add(new PullSkip(Id(source), "no-performers"));
+                return;
             }
-            session.AddItem(versionStageId, VersionFactory.ItemFromTemplate(item, actor, now, VersionFactory.PerformersOf(item)));
-            result.AddedItems.Add(Id(item));
-            return true;
+            JsObject item = VersionFactory.ItemFromTemplate(source, actor, now, VersionFactory.PerformersOf(source));
+            if (DependencyCycles.NewDeadlock(before, WithField(session.Working, versionStageId, item)).Count > 0)
+            {
+                result.Skipped.Add(new PullSkip(Id(source), "dependency-cycle"));
+                return;
+            }
+            session.AddItem(versionStageId, item);
+            result.AddedItems.Add(Id(source));
         }
 
         /// <summary>
         /// applyPull: adds the selected template stages / fields to a version session as whole new elements (ids and origin links kept); nothing existing is touched. Fields of a selected new stage are all
-        /// added (the visible ones) unless ItemIds is given. A field whose performers are missing or invalid is not copied ('no-performers'); a chosen field of an unselected new stage is 'stage-not-selected'.
+        /// added (the visible ones) unless ItemIds is given. A field whose performers are missing or invalid is not copied ('no-performers'), nor one whose addition would close a dependency cycle ('dependency-cycle'); a chosen field of an unselected new stage is 'stage-not-selected'.
         /// </summary>
         public static PullResult Apply(EditSession session, JsObject tplDoc, PullSelection selection, Actor actor, string now)
         {
@@ -102,6 +118,7 @@ namespace VersionTracker.Domain.Versions
             IReadOnlyList<string>? itemIds = selection.ItemIds;
             PullDiff diff = Diff(session.Working, tplDoc, true);
             var result = new PullResult(new List<string>(), new List<string>(), new List<PullSkip>());
+            var before = (JsObject)Js.DeepClone(session.Working)!;
             foreach (PullStage ps in diff.Stages)
             {
                 string stageId = Id(ps.Stage);
@@ -112,12 +129,12 @@ namespace VersionTracker.Domain.Versions
                 }
                 session.AddStage(VersionFactory.StageFromTemplate(ps.Stage, actor, now));
                 result.AddedStages.Add(stageId);
-                foreach (JsObject i in ps.Items.Where(i => itemIds is not null ? itemIds.Contains(Id(i)) : !Hidden(i))) AddField(session, stageId, i, actor, now, result);
+                foreach (JsObject i in ps.Items.Where(i => itemIds is not null ? itemIds.Contains(Id(i)) : !Hidden(i))) AddField(session, before, stageId, i, actor, now, result);
             }
             foreach (PullItem pi in diff.Items)
             {
                 if (itemIds is null || !itemIds.Contains(Id(pi.Item))) continue;
-                AddField(session, pi.VersionStageId, pi.Item, actor, now, result);
+                AddField(session, before, pi.VersionStageId, pi.Item, actor, now, result);
             }
             return result;
         }

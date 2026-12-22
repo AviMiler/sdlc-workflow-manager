@@ -1,4 +1,4 @@
-// The shared write path of the template tools (docs/MCP_PLAN.md §7-§8): fresh read, stale / element-rev checks, the change built in an EditSession, whole-template validation (problems on touched elements block, others come back as warnings), then save or, with dry_run, checkSave; the server's answer mapped to the tool statuses. Resolutions are never sent: a conflict is returned, never overwritten.
+// The shared write path of the template tools (docs/MCP_PLAN.md §7-§8): fresh read, stale / element-rev checks, the change built in an EditSession, whole-template validation (problems on touched elements block, others come back as warnings; an edit that introduces a dependency deadlock is refused), then save or, with dry_run, checkSave; the server's answer mapped to the tool statuses. Resolutions are never sent: a conflict is returned, never overwritten.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,7 +72,10 @@ namespace VersionTracker.Mcp.Tools.Templates
             HashSet<string> touched = Touched(session.Dirty);
             // a stage/field cycle the file already had never blocks an unrelated edit of its elements
             var oldCycles = new HashSet<TemplateProblem>(TemplateValidator.Validate(session.Base, TemplateValidator.PositionsOf(settings), library).Where(p => p.Code == TemplateValidator.MixedCycle));
-            List<TemplateProblem> errors = problems.Where(p => touched.Contains(p.Element) && !oldCycles.Contains(p)).ToList();
+            // the validator's cycle rule is the one for CHOOSING dependencies; any other edit is judged by the deadlock it would really cause, as in the page
+            bool choosesDependencies = ctx.Args.Has("dependsOn");
+            List<TemplateProblem> errors = problems.Where(p => touched.Contains(p.Element) && !oldCycles.Contains(p) && (p.Code != TemplateValidator.MixedCycle || choosesDependencies)).ToList();
+            errors.AddRange(DependencyCycles.Problems(session.Base, session.Working));
             JsArray warnings = new JsArray(problems.Where(p => !errors.Contains(p)).Select(p => (JsValue)p.ToJs()));
             if (errors.Count > 0)
                 return Js.Obj(("status", "invalid"), ("message", "The change would leave the template invalid; nothing was written."), ("problems", new JsArray(errors.Select(p => (JsValue)p.ToJs()))), ("warnings", warnings));

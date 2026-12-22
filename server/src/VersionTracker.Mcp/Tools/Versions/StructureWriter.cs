@@ -1,4 +1,4 @@
-// The write path of the version structure tools (docs/MCP_STAGE4B_PLAN.md decisions 4, 5 and 10): the change is built in an EditSession over a fresh read, the stages and fields it touched are validated (a problem on a touched element blocks, a new problem elsewhere comes back as a warning, an old one is not mentioned), team warnings are added, then VersionWriter saves or, with dry_run, asks the server's authorizer.
+// The write path of the version structure tools (docs/MCP_STAGE4B_PLAN.md decisions 4, 5 and 10): the change is built in an EditSession over a fresh read, the stages and fields it touched are validated (a problem on a touched element blocks, a new problem elsewhere comes back as a warning, an old one is not mentioned; an edit that introduces a dependency deadlock is refused), team warnings are added, then VersionWriter saves or, with dry_run, asks the server's authorizer.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -87,7 +87,12 @@ namespace VersionTracker.Mcp.Tools.Versions
                 List<TemplateProblem> after = VersionStructureValidator.Validate(session.Working, id => saved(id) ?? (edit.Exempt.TryGetValue(id, out ISet<string>? e) ? e : null), positions);
                 HashSet<string> touched = TemplateWriter.Touched(session.Dirty);
                 List<TemplateProblem> added = VersionStructureValidator.NewProblems(before, after);
-                List<TemplateProblem> errors = after.Where(p => touched.Contains(p.Element) && ((edit.Primary.Contains(p.Element) && p.Code != TemplateValidator.MixedCycle) || added.Contains(p))).ToList();
+                // the validator's cycle rule is the one for CHOOSING dependencies; any other edit is judged by the deadlock it would really cause, as in the page
+                bool choosesDependencies = ctx.Args.Has("dependsOn");
+                List<TemplateProblem> errors = after.Where(p => touched.Contains(p.Element) && (p.Code == TemplateValidator.MixedCycle
+                    ? choosesDependencies && added.Contains(p)
+                    : edit.Primary.Contains(p.Element) || added.Contains(p))).ToList();
+                errors.AddRange(DependencyCycles.Problems(session.Base, session.Working));
                 var warnings = new JsArray(edit.Warnings.Items);
                 foreach (JsValue w in added.Where(p => !errors.Contains(p) && !touched.Contains(p.Element)).Select(p => (JsValue)Js.Obj(("at", p.Element), ("code", p.Code), ("message", p.Message)))) warnings.Add(w);
                 foreach (string w in TeamWarnings(session.Base, session.Working, UserRules.ActiveCheck(ctx.Gate.UsersDoc))) warnings.Add(w);
