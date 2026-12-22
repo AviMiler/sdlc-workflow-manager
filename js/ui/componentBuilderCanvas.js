@@ -55,7 +55,7 @@
     },
     K.typeTile(renderAs.type),
     h('div', { class: 'b-field-main' },
-      h('div', { class: 'b-field-head' }, h('span', { class: 'b-field-label' }, f.label || '(ללא שם)'), f.label && f.label !== CB.fieldLabel(f.type) ? h('span', { class: 'b-field-type' }, CB.fieldLabel(f.type)) : null),
+      h('div', { class: 'b-field-head' }, h('span', { class: 'b-field-label', title: f.label || null }, f.label || '(ללא שם)'), f.label && f.label !== CB.fieldLabel(f.type) ? h('span', { class: 'b-field-type', title: CB.fieldLabel(f.type) }, CB.fieldLabel(f.type)) : null),
       h('div', { class: 'b-chips' }, f.wide ? C.chip('שורה מלאה', 'neutral') : null, f.hidden ? C.chip('מוסתר', 'warn') : null),
       f.hidden ? null : PV.fieldPreview(renderAs, b.ctx)),
     actions);

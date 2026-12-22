@@ -80,7 +80,7 @@
     const templates = T.listTemplates(tpls);
     const allProducts = O.productOptions(ctx);
     const products = allProducts.filter((p) => root.VT.ui.access.isOwner(ctx, p.id));
-    const back = h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('dashboard') }, '← לדשבורד');
+    const back = h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('dashboard') }, '→ לדשבורד');
     const headCrumb = C.crumb([{ label: 'שחרורים', onClick: () => ctx.nav('dashboard') }], 'גירסה חדשה');
     const problem = !allProducts.length ? 'אין מערכות. יש להוסיף מערכת בלשונית "הגדרות" לפני יצירת גירסה.' : !products.length ? 'אינך אחראי של אף מערכת, ולכן אינך יכול לפתוח גירסה.' : !templates.length ? 'אין תבניות זמינות. יש ליצור תבנית בלשונית "תבניות".' : ctx.readOnly ? 'הכלי פתוח לקריאה בלבד, לא ניתן ליצור גירסה.' : '';
     if (problem) {

@@ -30,7 +30,7 @@
 /* desktop: a fixed-height workspace; each pane scrolls on its own (when the editor is 1000px wide or less the page scrolls as one, see the rules after this block).
    --builder-chrome = everything above the builder (page padding, view header, toolbar, host-specific tabs), tuned per host. */
 .structure-editor { --builder-chrome: 262px; container-type: inline-size; } /* the layout below reacts to the width the editor really gets (the rail, a docked team notebook or a narrow sheet take room from it), not to the window */
-.structure-host { --builder-chrome: 369px; }
+.structure-host { --builder-chrome: 385px; padding-top: var(--sp-4); }
 /* version "structure" tab: where the page scrolls as one (editor 1000px or narrower), the version page's compact sticky bar (--vh-sbar-h, css/version.css) covers the sheet top, so sticky panes and scrolled-to stage cards stop below it */
 @container (max-width: 1000px) {
   .structure-host .b-inspector { top: calc(var(--vh-sbar-h) + var(--sp-4) - var(--vh-lift, 0px)); max-height: calc(var(--sheet-h) - var(--vh-sbar-h) - var(--sp-8)); }
@@ -78,7 +78,7 @@
 .b-outline-item.is-dragging { opacity: .45; }
 .b-outline-item.is-drop-target .b-outline-btn { box-shadow: inset 0 0 0 2px var(--c-primary); background: var(--c-primary-tint); }
 .b-outline-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.b-outline-title { font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-outline-title { font-weight: var(--fw-medium); line-height: var(--lh-head); overflow-wrap: anywhere; } /* long names wrap: an ellipsis cut the start of an English name in RTL */
 .b-outline-count { font-size: var(--fs-xs); color: var(--c-muted); }
 .b-outline-empty { padding: var(--sp-2); }
 .b-add-stage { width: 100%; margin-top: var(--sp-3); }
@@ -274,6 +274,7 @@
 .tpl-card.is-selected { border-color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-text); }
 .tpl-card.is-hidden { background: var(--c-surface-2); border-style: dashed; }
 .tpl-card-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.tpl-card-head > .menu-wrap { margin-block: calc(-1 * var(--sp-2)); } /* the button is taller than the title line: keep them on one line */
 .tpl-card-titles { display: flex; flex: 1; flex-direction: column; gap: var(--sp-1-5); min-width: 0; }
 .tpl-card-titles h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.35; overflow-wrap: anywhere; }
 .tpl-pick { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }

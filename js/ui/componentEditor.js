@@ -129,6 +129,7 @@
       VT.dom.mount(host, toolbar(), editing ? h('div', { class: 'cb-layout' }, canvasHost, VT.ui.componentBuilderInspector.render(b)) : preview());
       VT.dom.mount(container,
         h('div', { class: 'view-header' }, C.crumb([{ label: 'ספריית רכיבים', onClick: back }], d.name || 'רכיב'),
+          h('h2', { class: 'page-title' }, d.name || 'רכיב'),
           h('span', { class: 'topbar-spacer' }), d.hidden ? C.chip('מוסתר', 'neutral') : null),
         r.state === 'newer' ? h('div', { class: 'banner banner-readonly' }, 'הרכיב נשמר בגירסה חדשה יותר של הכלי ונפתח לקריאה בלבד.') : null,
         readOnly && r.state !== 'newer' ? h('div', { class: 'banner banner-readonly' }, 'לקריאה בלבד: עריכת רכיבים דורשת הרשאת "ניהול ספריית רכיבים".') : null,

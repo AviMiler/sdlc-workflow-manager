@@ -66,7 +66,7 @@
       const cancelled = m('status') === 'cancelled';
       return h('tr', { class: 'archive-row' },
         h('td', { class: 'archive-name' }, h('b', null, m('name')),
-          h('span', { class: 'vrow-sub' }, m('versionNumber') + ' · ' + VT.settings.productName(ctx.settings, m('productId')) + (tags.length ? ' · ' + tags.join(', ') : ''))),
+          h('span', { class: 'vrow-sub' }, h('bdi', { dir: 'ltr' }, m('versionNumber')), ' · ' + VT.settings.productName(ctx.settings, m('productId')) + (tags.length ? ' · ' + tags.join(', ') : ''))),
         h('td', null, h('span', { class: 'hpill ' + (cancelled ? 'h-neutral' : 'h-ok') }, F.statusText(m('status')))),
         h('td', null, h('span', { class: 'vrow-due-rel' }, day), ago ? h('span', { class: 'vrow-due-date' }, ago) : null),
         h('td', { class: 'archive-actions' }, h('a', Object.assign({ class: 'btn btn-small' }, VT.ui.routeHash.linkProps('version', params, open)), 'פתיחה'), ' ',

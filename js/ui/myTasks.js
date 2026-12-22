@@ -69,7 +69,7 @@
     const hp = HEALTH()[group.health] || HEALTH().ok;
     const due = VT.format.dueText(group.plannedRelease, VT.compute.todayStr(ctx.now()));
     return h('section', { class: 'card task-group' },
-      h('header', { class: 'task-group-head' }, h('h3', null, group.name), h('span', { class: 'vtag' }, 'v' + group.versionNumber), h('span', { class: 'hpill ' + hp.cls }, hp.label),
+      h('header', { class: 'task-group-head' }, h('h3', null, group.name), h('span', { class: 'vtag ltr' }, 'v' + group.versionNumber), h('span', { class: 'hpill ' + hp.cls }, hp.label),
         h('span', { class: 'topbar-spacer' }), due ? h('span', { class: 'task-group-due' }, due) : null, h('span', { class: 'task-group-n' }, group.tasks.length + ' משימות')),
       h('div', { class: 'task-list' }, group.tasks.map((t) => taskRow(ctx, group, t))));
   }

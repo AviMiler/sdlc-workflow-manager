@@ -72,11 +72,11 @@ test('a new template needs template.create: no card for a viewer, created for a 
   const viewer = await bootAs('usr_sys00001', { world: w });
   click(tab(viewer, 'תבניות'));
   await flush();
-  assert.strictEqual(byText(viewer.$('view'), 'button', '+ תבנית חדשה'), undefined);
+  assert.strictEqual(byText(viewer.$('view'), 'button', 'תבנית חדשה'), undefined);
   const lead = await bootAs(LEAD, { world: w, fakeFs: H.createDataFolder() });
   click(tab(lead, 'תבניות'));
   await flush();
-  click(byText(lead.$('view'), 'button', '+ תבנית חדשה'));
+  click(byText(lead.$('view'), 'button', 'תבנית חדשה'));
   await flush();
   typeInto(inputs(lead.$('modal-root'))[0], 'תבנית מותרת');
   click(modalBtn(lead, 'אישור'));

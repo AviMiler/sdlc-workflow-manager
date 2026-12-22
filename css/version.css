@@ -349,7 +349,7 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-md); color: var(--c-muted); font-variant-numeric: tabular-nums; }
 .team-roles > p.muted { margin: var(--sp-1) 0 var(--sp-4); max-width: 68ch; }
 .team-table { border: 1px solid var(--c-border); border-radius: var(--radius-lg); } /* no overflow:hidden: it clipped the open .mc-list dropdown; corners are rounded on the head / last row below */
-.team-head, .team-row { display: grid; grid-template-columns: minmax(var(--sp-12), 170px) minmax(0, 1fr) var(--team-add-w, 250px) minmax(var(--sp-12), 160px); align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+.team-head, .team-row { display: grid; grid-template-columns: minmax(var(--sp-12), 120px) minmax(0, 1fr) var(--team-add-w, 230px) minmax(var(--sp-12), 120px); align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
 .team-head { border-radius: var(--radius-lg) var(--radius-lg) 0 0; min-height: 38px; background: var(--c-table-head); font-size: var(--fs-xs); color: var(--c-faint); font-weight: var(--fw-medium); }
 .team-row { min-height: 58px; border-top: 1px solid var(--c-border-subtle); }
 .team-head + .team-row { border-top: 0; }
@@ -365,7 +365,8 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-user.is-lost { outline: 1px dashed var(--c-warn-accent); }
 .team-user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-user .avatar, .team-remove { flex: none; }
-.team-lost { margin-inline-start: var(--sp-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-lost { order: 1; margin: 0; flex: none; } /* after the x, so the x stays beside the name when the badge wraps */
+.team-user.is-lost { flex-wrap: wrap; height: auto; min-height: 34px; padding-block: var(--sp-1); border-radius: var(--radius-lg); } /* the warning goes to its own line instead of squeezing the name out */
 .team-remove { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin: 0; border-radius: var(--radius-full); color: var(--c-faint); font-size: 0; line-height: 0; } /* the x is drawn (see .team-remove::before/::after) because the text glyph sits low in its font box */
 .team-remove::before, .team-remove::after { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 1.5px; margin: -.75px 0 0 -5px; border-radius: var(--radius-sm); background: currentColor; transform: rotate(45deg); }
 .team-remove::after { transform: rotate(-45deg); }
@@ -384,8 +385,9 @@ table.data.ro-table th, table.data.ro-table td { white-space: normal; overflow-w
 .team-managers > p.muted { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
 .team-manager-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2-5); min-height: 44px; border-top: 1px solid var(--c-border-subtle); }
 .team-manager-row .avatar { width: 28px; height: 28px; }
+.team-manager-row + .btn { margin-top: var(--sp-2); }
 .team-managers-empty { margin: var(--sp-2) 0; }
-.team-create-row { display: grid; gap: var(--sp-2); padding-block: var(--sp-2); border-bottom: 1px solid var(--c-border); }
+.team-create-row { display: grid; gap: var(--sp-2); align-content: start; padding-block: var(--sp-2); }
 .team-create-pos { font-weight: var(--fw-semibold); }
 @media (max-width: 760px) {
   .team-head { display: none; }

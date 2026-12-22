@@ -161,7 +161,7 @@
         ? h('button', { type: 'button', class: 'btn btn-small btn-ghost', onClick: () => { commit(row.id, { hidden: false }); drawBody(); paintChrome(); } }, 'שחזור')
         : C.removeButton({ onClick: () => removeRow(row.id) });
       const mainKey = mainColumnKey(cols);
-      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind + (c.key === mainKey ? ' lw-main' : '') }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act));
+      const tr = h('tr', { class: rowClass(row) }, cols.map((c) => h('td', { class: 'lw-cell lw-kind-' + c.kind + (c.key === mainKey ? ' lw-main' : '') + (c.key === 'seq' ? ' lw-seq' : '') }, cellEditor(row.id, c, row.data))), h('td', { class: 'lw-actions' }, act));
       trs[row.id] = tr;
       return tr;
     }
@@ -179,6 +179,9 @@
       root.VT.dom.mount(head, h('tr', null, cols.map((c) => h('th', { class: c.key === mainKey ? 'lw-main' : null }, c.label)), h('th', { class: 'lw-actions' }, '')));
       root.VT.dom.mount(body, rows.map((r) => buildRow(r, cols)));
       empty.hidden = rows.length > 0;
+      empty.textContent = cols.length ? 'אין שורות עדיין. אפשר להוסיף שורה.' : 'לא הוגדרו עמודות לטבלה.';
+      add.hidden = cols.length === 0;
+      head.hidden = cols.length === 0;
     }
 
     async function addRow() {

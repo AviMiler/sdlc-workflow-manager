@@ -6,8 +6,8 @@
   const C = root.VT.ui.controls;
 
   const GATES = [
-    { id: 'enforce', label: 'אכיפה: שדות "חובה חוסמת" חוסמים את המעבר ל-released' },
-    { id: 'warn', label: 'אזהרה בלבד: מוצגת רשימה והמשתמש יכול להמשיך' },
+    { id: 'enforce', label: 'אכיפה: "חובה חוסמת" עוצרת שחרור' },
+    { id: 'warn', label: 'אזהרה בלבד: אפשר להמשיך' },
     { id: 'off', label: 'כבוי: אין בדיקה' }
   ];
 

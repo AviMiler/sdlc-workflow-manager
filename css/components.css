@@ -34,6 +34,8 @@
 .cmp-field.is-wide { grid-column: 1 / -1; }
 .cmp-field-label { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
 .cmp-field-control { min-width: 0; }
+.cmp-field-control .unit-input { display: flex; }
+.cmp-field-control input:not([type='checkbox']), .cmp-field-control select { width: 100%; min-width: 0; }
 .cmp-table-wrap { overflow-x: auto; border-radius: var(--radius-md); scrollbar-width: thin; }
 .cmp-table-wrap:focus-visible { outline: none; box-shadow: var(--ring); }
 .cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
@@ -75,13 +77,16 @@
 .cb-canvas .b-stage-body > .menu-wrap { align-self: flex-start; }
 .cb-canvas .menu { max-height: min(60vh, 420px); overflow-y: auto; }
 /* column editor in the table inspector: name, type and the three icon buttons on one row */
-.cb-inspector .col-row { padding-block: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); }
-.cb-inspector .col-head { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--sp-1); }
-.cb-inspector .col-head > input { flex: 1 1 0; min-width: 0; }
-.cb-inspector .col-head > select { flex: 0 1 7rem; min-width: 0; }
-.cb-inspector .col-head > .btn { flex: none; min-width: var(--control-h-sm); justify-content: center; padding-inline: var(--sp-1-5); }
-.cb-inspector .col-options { margin-block-start: var(--sp-2); }
-.cb-inspector .columns-editor > .btn { margin-block-start: var(--sp-2); }
+.b-inspector .col-row { padding-block: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); }
+.b-inspector .col-head { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--sp-1); }
+.b-inspector .col-head > input { flex: 1 1 0; min-width: 0; }
+.b-inspector .col-head > select { flex: 0 1 6rem; min-width: 0; }
+.b-inspector .col-head > .btn { flex: none; min-width: var(--control-h-sm); justify-content: center; padding-inline: var(--sp-1-5); }
+.b-inspector .col-options { margin-block-start: var(--sp-2); }
+.b-inspector .list-editor .list-row { flex-wrap: nowrap; }
+.b-inspector .list-editor .list-row > input { flex: 1 1 0; min-width: 0; }
+.b-inspector .list-editor .list-row > .btn { flex: none; padding-inline: var(--sp-1-5); }
+.b-inspector .columns-editor > .btn { margin-block-start: var(--sp-2); }
 .cb-fields { display: grid; gap: var(--sp-3); }
 .cb-cols-1 { grid-template-columns: minmax(0, 1fr); }
 .cb-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -128,10 +128,10 @@
         root.VT.dom.mount(viewPane, h('span', { class: 'link-empty muted' }, '—'));
       } else if (safe) {
         root.VT.dom.mount(viewPane,
-          h('a', { class: 'btn btn-small btn-primary link-btn', href: safe, target: '_blank', rel: 'noopener noreferrer', title: (isEmpty(label) ? '' : label.trim() + '\n') + safe }, isEmpty(label) ? hostOf(safe) : label.trim()),
+          h('a', { class: 'btn btn-small btn-primary link-open', href: safe, target: '_blank', rel: 'noopener noreferrer', title: (isEmpty(label) ? '' : label.trim() + '\n') + safe }, isEmpty(label) ? hostOf(safe) : label.trim()),
           change);
       } else {
-        root.VT.dom.mount(viewPane, h('span', { class: 'link-text ltr', title: url.trim() }, url.trim()), copyControl(), h('span', { class: 'link-note muted', title: NOT_CLICKABLE }, 'לא לחיץ: ' + NOT_CLICKABLE), change);
+        root.VT.dom.mount(viewPane, h('span', { class: 'link-text ltr', title: url.trim() + '\n' + NOT_CLICKABLE }, url.trim()), copyControl(), h('span', { class: 'link-note muted', title: NOT_CLICKABLE }, 'לא לחיץ', h('span', { class: 'link-why' }, ': ' + NOT_CLICKABLE)), change);
       }
     }
 

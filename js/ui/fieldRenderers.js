@@ -76,11 +76,15 @@
     return h('div', { class: 'status-field' }, seg.el, reason);
   }
 
+  /** @param {string} text @returns {HTMLElement} shown instead of an empty control when the template defined nothing to choose from */
+  const emptyChoice = (text) => h('p', { class: 'muted field-empty' }, text);
+
   /** Toggle rows (real checkboxes) with an "n/m" progress meter. */
   function checklist(item, env) {
     const entries = offered(cfgOf(item).entries, (id) => entryData(item, id).checked === true);
     const meter = W.miniProgress();
     const refresh = () => meter.update(entries.filter((e) => entryData(env.item(), e.id).checked === true).length, entries.length);
+    if (!entries.length) return emptyChoice('לא הוגדרו פריטים לצ׳קליסט.');
     const rows = entries.map((e) => {
       const input = h('input', { type: 'checkbox', class: 'check-input', onChange: (ev) => { env.setEntry(e.id, { checked: ev.target.checked }); refresh(); } });
       input.checked = entryData(item, e.id).checked === true;
@@ -240,7 +244,9 @@
   function multiselect(item, env) {
     const chosen = () => (dataOf(env.item()).selected || []).slice();
     const start = (dataOf(item).selected || []);
-    return h('div', { class: 'chip-group', role: 'group' }, offered(cfgOf(item).options, (id) => start.indexOf(id) !== -1).map((o) =>
+    const options = offered(cfgOf(item).options, (id) => start.indexOf(id) !== -1);
+    if (!options.length) return emptyChoice('לא הוגדרו אפשרויות לבחירה.');
+    return h('div', { class: 'chip-group', role: 'group' }, options.map((o) =>
       W.chipToggle(o.label, start.indexOf(o.id) !== -1, (on) => env.setData({ selected: chosen().filter((x) => x !== o.id).concat(on ? [o.id] : []) }))));
   }
 

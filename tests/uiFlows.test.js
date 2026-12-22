@@ -184,7 +184,7 @@ test('template list: new template opens its editor, clone adds a copy, rename an
   click(tab(app, 'תבניות'));
   await flush();
 
-  click(byText(app.$('view'), 'button', '+ תבנית חדשה'));
+  click(byText(app.$('view'), 'button', 'תבנית חדשה'));
   await flush();
   typeInto(inputs(app.$('modal-root'))[0], 'תבנית ניסיון');
   click(modalBtn(app, 'אישור'));

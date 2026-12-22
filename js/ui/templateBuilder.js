@@ -144,7 +144,7 @@
         if (await createTemplate(ctx, doc, 'נוצרה תבנית')) ctx.nav('templates', { templateId: doc.id });
       };
       const newCard = ctx.readOnly || !root.VT.ui.access.can(ctx, 'template.create') ? null : h('button', { type: 'button', class: 'tpl-card tpl-new', 'data-tour': 'tpl-new', onClick: () => create().catch((e) => toast.reportError('יצירת תבנית', e)) },
-        h('span', { class: 'tpl-new-icon', 'aria-hidden': 'true' }, C.icon('add')), '+ תבנית חדשה');
+        h('span', { class: 'tpl-new-icon', 'aria-hidden': 'true' }, C.icon('add')), 'תבנית חדשה');
       root.VT.dom.mount(container,
         h('div', { class: 'view-header dash-head' },
           h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'תבניות'), h('p', { class: 'view-subtitle muted' }, 'תבנית מגדירה את שלבי התהליך ואת השדות בכל שלב. גירסה חדשה מקבלת עותק של התבנית.')),
