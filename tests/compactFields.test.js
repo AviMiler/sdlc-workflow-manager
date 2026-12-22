@@ -44,6 +44,31 @@ test('compact: a completed field starts as one line with its value as text; an i
   assert.deepStrictEqual(app.errorToasts(), []);
 });
 
+test('compact: a safe link is clickable in the line itself, beside the button (never inside it); the row stays compact', async () => {
+  const app = await open([
+    withValue(item('itm_link0001', 'link', 'קישור'), { data: { url: 'https://jira.corp/x', label: 'ABC-1' } }),
+    withValue(item('itm_link0002', 'link', 'נתיב'), { data: { url: '\\\\server\\share' } }),
+    withValue(item('itm_link0003', 'link', 'לא רלוונטי כאן', { allowNA: true }), { data: { url: 'https://jira.corp/y' }, na: { reason: 'אין' } })
+  ]);
+  const row = rowOf(app, 'קישור');
+  assert.ok(has(row, 'is-compact'));
+  const link = all(row, 'field-compact-link')[0];
+  assert.strictEqual(link.tag, 'a');
+  assert.strictEqual(link.hidden, false);
+  assert.strictEqual(textOf(link), 'ABC-1');
+  assert.strictEqual(link.attrs.href, 'https://jira.corp/x');
+  assert.strictEqual(link.attrs.target, '_blank');
+  assert.match(link.attrs.rel, /noopener/);
+  assert.strictEqual(all(all(row, 'field-compact')[0], 'field-compact-link').length, 0);
+  assert.strictEqual(compactValue(app, 'קישור'), '');
+  H.click(link);
+  assert.ok(has(row, 'is-compact'), 'following the link does not open the field');
+  ['נתיב', 'לא רלוונטי כאן'].forEach((label) => {
+    assert.strictEqual(all(rowOf(app, label), 'field-compact-link')[0].hidden, true, label);
+    assert.notStrictEqual(compactValue(app, label), '', label);
+  });
+});
+
 test('compact: warnings, locks and value problems keep a completed field open', async () => {
   const app = await open([
     item('itm_task0001', 'task', 'קודם'),
@@ -133,6 +158,20 @@ test('my tasks: groups come by planned release, earliest first, without a date l
   };
   const groups = app.VT.ui.myTasks.groupTasks(app.VT.ui.app.ctx, [make('ver_none0001', ''), make('ver_late0001', '2027-02-01'), make('ver_soon0001', '2026-12-01')]);
   assert.deepStrictEqual(Array.from(groups, (g) => g.id), ['ver_soon0001', 'ver_late0001', 'ver_none0001']);
+});
+
+test('my tasks: one task reads "משימה אחת" on the group and in the subtitle', async () => {
+  const app = await H.bootSignedIn();
+  const me = app.VT.ui.app.ctx.user.id;
+  const doc = makeVersionDoc();
+  doc.team = { ['dev:' + me]: E.newElement({ hidden: false }, DANA, T0) };
+  doc.stages[0].items = [item('itm_text0001', 'text', 'שדה', { performers: ['dev'] })];
+  doc.stages.slice(1).forEach((s) => { s.items = []; });
+  app.mem.put('versions/' + VFILE, JSON.stringify(doc));
+  await app.VT.ui.app.ctx.nav('myTasks');
+  await H.flush();
+  assert.strictEqual(textOf(all(app.$('view'), 'task-group-n')[0]), 'משימה אחת');
+  assert.match(textOf(all(app.$('view'), 'view-subtitle')[0]), /^משימה אחת בשלב הנוכחי/);
 });
 
 test('version details: the stage dates are one group, closed, counting the dates set; it opens by itself for an invalid stored date', async () => {

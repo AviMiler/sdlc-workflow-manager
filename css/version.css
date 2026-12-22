@@ -164,21 +164,27 @@
 .field-menu:focus-within { z-index: 3; }
 .field-label, .field-compact { padding-inline-end: var(--sp-8); }
 /* a completed field as one line (js/ui/fieldRow.js): only on screen, paper always gets the full row */
-.field-compact { display: none; }
+.field-compact, .field-compact-link { display: none; }
 @media screen {
   .field-row.is-compact .field-menu { top: 0; bottom: 0; display: flex; align-items: center; }
   .field-row.is-compact .field-compact { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-4); width: 100%; padding-block: 0; padding-inline-start: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.5; text-align: start; cursor: pointer; }
-  .field-row.is-compact .field-body > :not(.field-compact) { display: none; }
+  .field-row.is-compact .field-body > :not(.field-compact):not(.field-compact-link) { display: none; }
   .field-compact::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); } /* the whole card opens the field */
   .field-compact:focus-visible { outline: none; }
   .field-compact:focus-visible::after { box-shadow: var(--ring); }
   .field-compact:hover::after { background: var(--c-hover); opacity: .35; }
   .field-compact-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
   .field-compact-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text-2); unicode-bidi: plaintext; text-align: right; }
+  /* a safe link field: the link takes the value column beside the button, above the button's card-wide click area */
+  .field-row.is-compact.has-compact-link .field-body { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-4); }
+  .field-row.is-compact.has-compact-link .field-compact { grid-template-columns: minmax(0, 1fr); padding-inline-end: 0; }
+  .field-row.is-compact .field-compact-link:not([hidden]) { display: block; position: relative; z-index: 1; justify-self: start; min-width: 0; max-width: calc(100% - var(--sp-8)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; unicode-bidi: plaintext; }
 }
 @media screen {
   @container sheet (max-width: 700px) {
     .field-row.is-compact .field-compact { grid-template-columns: minmax(0, 1fr); }
+    .field-row.is-compact.has-compact-link .field-body { grid-template-columns: minmax(0, 1fr); }
+    .field-row.is-compact.has-compact-link .field-compact { padding-inline-end: var(--sp-8); }
   }
 }
 .dirty-note { color: var(--c-warn); font-weight: var(--fw-semibold); }

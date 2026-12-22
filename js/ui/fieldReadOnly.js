@@ -1,4 +1,4 @@
-// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the one-line plain-text summary of a compact field and the responsible people (derived from the field's team positions, never typed).
+// Read-only view of a field the user may not edit (SPEC 5.10 "שדה שאינו ניתן לעריכה הוא נתון, לא שדה"): plain text (no input, select or button), "—" when empty; the link widget stays; also the one-line plain-text summary (and safe link address) of a compact field and the responsible people (derived from the field's team positions, never typed).
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -8,6 +8,7 @@
   const SET = root.VT.settings;
   const TEAM = root.VT.team;
   const LB = root.VT.ui.linkButton;
+  const U = root.VT.urls;
   const FMT = root.VT.format;
   const VE = root.VT.versionEdit;
   const CMP = root.VT.compute;
@@ -139,6 +140,12 @@
     return summaryLines(item, env).split('\n').map((t) => t.trim()).filter(Boolean).join(' · ') || EMPTY;
   }
 
+  /** @param {Object} item @returns {string|null} the web address when the summary of the item is its link (a link field with a safe url, not "not relevant" / "no content"), else null */
+  function summaryUrl(item) {
+    if (item.def.type !== 'link' || CMP.hasValidNA(item) || CMP.hasValidNoContent(item)) return null;
+    return U.webUrl(dataOf(item).url);
+  }
+
   /**
    * @param {Object} item @param {Object} env FieldEnv (env.doc() supplies the version team)
    * @returns {string} the people who perform the field, derived from its performers: the names of the holders of its positions, "כל חברי הגירסה" for "all", "—" when nobody (unstaffed, damaged)
@@ -162,5 +169,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldReadOnly = { render, summary, planning, responsibleText, naNote, displayDate };
+  VT.ui.fieldReadOnly = { render, summary, summaryUrl, planning, responsibleText, naNote, displayDate };
 })(window);

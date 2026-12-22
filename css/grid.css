@@ -1,6 +1,6 @@
 /* Data grids and list filtering: my-tasks groups and rows, the archive list, KPI tiles (permissions overview), the dashboard's "more filters" panel, generic filters, table rows (sticky header, hover), progress bars, stage cells, alert badges and the empty state inside a grid. The dashboard itself is in dashboard.css. */
 
-/* ---------- my tasks: one card per version, a row per open task with its own "פתיחה" button ---------- */
+/* ---------- my tasks: one card per version, a row per open task, the whole row a link ---------- */
 .task-group { padding: var(--sp-4) var(--sp-5) var(--sp-2); border-radius: var(--radius-lg); }
 .task-group-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2-5); padding-bottom: var(--sp-3); }
 .task-group-head h3 { margin: 0; font-size: var(--fs-lg); }
@@ -17,7 +17,7 @@
 .task-flags .badge { margin: 0; }
 .task-due { font-size: var(--fs-sm); color: var(--c-muted); }
 .task-due.is-late { color: var(--c-danger-dark); font-weight: var(--fw-semibold); }
-@media (max-width: 760px) { .task-flags { grid-template-columns: repeat(2, auto); justify-content: start; } .slot-empty { display: none; } .task-row { grid-template-columns: minmax(0, 1fr) auto; } .task-flags { grid-column: 1; grid-row: 2; } .task-open { grid-column: 2; grid-row: 1 / span 2; } }
+@media (max-width: 760px) { .task-flags { grid-template-columns: repeat(2, auto); justify-content: start; } .slot-empty { display: none; } .task-row { grid-template-columns: minmax(0, 1fr) auto; } .task-flags { grid-column: 1; grid-row: 2; } }
 
 /* ---------- archive: the dashboard's list look (no card, hairline rows, 62px high) ---------- */
 .archive-year { margin-bottom: var(--sp-4); }

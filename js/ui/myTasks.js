@@ -8,6 +8,9 @@
 
   const HEALTH = () => VT.ui.dashboardList.HEALTH;
 
+  /** @param {number} n at least 1 @returns {string} */
+  const tasksText = (n) => (n === 1 ? 'משימה אחת' : n + ' משימות');
+
   /** @param {Object} ctx @param {Object[]} entries @returns {{id:string, file:string, name:string, versionNumber:string, plannedRelease:string, health:string, tasks:Object[]}[]} my tasks grouped by version, earliest planned release first (no date last, ties in file order); health is the saved document's under its template's risk rule (compute.healthOfDoc, templateRiskRules) */
   function groupTasks(ctx, entries, prefs) {
     const split = D.splitEntries(entries);
@@ -70,7 +73,7 @@
     const due = VT.format.dueText(group.plannedRelease, VT.compute.todayStr(ctx.now()));
     return h('section', { class: 'card task-group' },
       h('header', { class: 'task-group-head' }, h('h3', null, group.name), h('span', { class: 'vtag ltr' }, 'v' + group.versionNumber), h('span', { class: 'hpill ' + hp.cls }, hp.label),
-        h('span', { class: 'topbar-spacer' }), due ? h('span', { class: 'task-group-due' }, due) : null, h('span', { class: 'task-group-n' }, group.tasks.length + ' משימות')),
+        h('span', { class: 'topbar-spacer' }), due ? h('span', { class: 'task-group-due' }, due) : null, h('span', { class: 'task-group-n' }, tasksText(group.tasks.length))),
       h('div', { class: 'task-list' }, group.tasks.map((t) => taskRow(ctx, group, t))));
   }
 
@@ -95,8 +98,8 @@
       const groups = groupTasks(ctx, entries, prefs);
       const unreadable = D.splitEntries(entries).warnings.length;
       const open = groups.reduce((n, g) => n + g.tasks.length, 0);
-      const what = prefs.scope === 'current' ? 'בשלב הנוכחי (באיחור מוצג תמיד)' : 'פתוחות';
-      subtitle.textContent = open ? open + ' משימות ' + what + ' בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
+      const what = prefs.scope === 'current' ? 'בשלב הנוכחי (באיחור מוצג תמיד)' : open === 1 ? 'פתוחה' : 'פתוחות';
+      subtitle.textContent = open ? tasksText(open) + ' ' + what + ' בתפקידים שלך, לפי גירסה ותאריך יעד.' : 'שדות פתוחים בתפקידים שלך, לפי גירסה ותאריך יעד.';
       VT.dom.mount(body,
         unreadable ? h('div', { class: 'banner banner-warn', role: 'alert' }, unreadable + ' קבצי גירסה לא נקראו ולכן לא נכללו (פרטים בשחרורים).') : null,
         groups.length ? groups.map((g) => groupEl(ctx, g))

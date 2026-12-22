@@ -1,4 +1,4 @@
-// One field row of the version form (checklist style): a completed field is one compact line (label + value as text) until opened; otherwise label with "חובה", positions · type and the responsible people, the type editor (read-only data for a user who may not edit), the "not relevant" reason, the "updated by" footer, notices, dirty / locked state, and a "⋯" menu (history, "not relevant").
+// One field row of the version form (checklist style): a completed field is one compact line (label + value as text, a safe link field as a link) until opened; otherwise label with "חובה", positions · type and the responsible people, the type editor (read-only data for a user who may not edit), the "not relevant" reason, the "updated by" footer, notices, dirty / locked state, and a "⋯" menu (history, "not relevant").
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -183,14 +183,17 @@
     const meta = h('div', { class: 'field-meta' }, dirtyNote, staleNote, updated);
     const compactValue = h('span', { class: 'field-compact-value' });
     const compactBtn = h('button', { type: 'button', class: 'field-compact', 'aria-expanded': 'false', onClick: () => open() }, h('span', { class: 'field-compact-name' }, def.label), compactValue);
+    // a sibling of the button, never inside it: the link opens in a new tab and leaves the row compact
+    const compactLink = h('a', { class: 'field-compact-link', target: '_blank', rel: 'noopener noreferrer', hidden: true });
+    let linked = false;
     const menuSlot = h('div', { class: 'field-menu' });
-    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, compactBtn, label, valueSlot, meta, waitingLine, note), menuSlot);
+    const row = h('div', { class: 'field-row' }, markSlot, h('div', { class: 'field-body' }, compactBtn, compactLink, label, valueSlot, meta, waitingLine, note), menuSlot);
     let shownMark = null;
     let shownMenu = null;
     let compact = null; // decided by the first update(); after that it can only turn off
     let highlighted = false;
     let baseClass = 'field-row';
-    const paintClass = () => { row.className = baseClass + (compact ? ' is-compact' : '') + (highlighted ? ' is-target' : ''); };
+    const paintClass = () => { row.className = baseClass + (compact ? ' is-compact' : '') + (compact && linked ? ' has-compact-link' : '') + (highlighted ? ' is-target' : ''); };
 
     /** @param {Object} el gives it the keyboard focus without moving the page */
     const focusOn = (el) => { if (el && typeof el.focus === 'function') el.focus({ preventScroll: true }); };
@@ -248,7 +251,13 @@
       const quiet = (kind === 'done' || kind === 'na') && !lines.length && !spec().damaged && !dirty && !stale && !hasValueWarning(item());
       compact = compact === null ? quiet : compact && quiet;
       if (compact) {
-        compactValue.textContent = root.VT.ui.fieldReadOnly.summary(item(), env);
+        const text = root.VT.ui.fieldReadOnly.summary(item(), env);
+        const url = root.VT.ui.fieldReadOnly.summaryUrl(item());
+        linked = url !== null;
+        compactValue.textContent = linked ? '' : text;
+        compactLink.textContent = linked ? text : '';
+        compactLink.hidden = !linked;
+        if (linked) { compactLink.setAttribute('href', url); compactLink.setAttribute('title', url); }
         compactBtn.title = 'אחראי: ' + root.VT.ui.fieldReadOnly.responsibleText(item(), env);
       }
       baseClass = 'field-row' + (dirty ? ' dirty' : '') + (stale ? ' bg-changed' : '') + (es.locked ? ' is-disabled' : '') + (kind === 'locked' ? ' is-locked' : '') + (shown.value === 'view' ? ' is-readonly' : '') + (waiting.length ? ' is-waiting' : '');
