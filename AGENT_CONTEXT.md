@@ -45,3 +45,4 @@ Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): TFS (wri
 10. UX review batch (2026-12-22): not checked in real Chrome on Windows, real printing or a screen reader.
 11. Manual-test fixes (2026-12-22): not checked in a visible real Chrome (dialog keyboard, structure delete, deleted-item dialog, header count, screen reader, real printing and dark-mode print). The "המחיקה תתבצע בשמירה on an immediately-saving screen" item was not located.
 12. Template-pull chip and the manager's pull-only right (2026-12-23): not checked in a real browser or on the live data folder; no tracking of changed or removed template fields (by decision).
+13. 2026-12-23 picker position, team chips without "מחיקה", template card highlight: not checked by the owner in the running app (picker and cards checked in headless Chrome harness pages only).

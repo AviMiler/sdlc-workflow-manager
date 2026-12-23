@@ -1,5 +1,5 @@
 // The "צוות" tab of a version: the roles table (a row per position the version's fields use - unstaffed first - with its people chips and "×" / "+" / "+ שיבוץ (חובה)" for a manager and the number of its fields, and a muted group of assigned positions no field uses any more)
-// beside the managers card; removed team and manager entries are listed for restore or permanent delete; warnings for a damaged team and for fields with no performers. Edits go through the version session (team:<position>:<user> and manager:<user> elements).
+// beside the managers card; removed team and manager entries are listed for restore or permanent delete (the only place to delete them for good); warnings for a damaged team and for fields with no performers. Edits go through the version session (team:<position>:<user> and manager:<user> elements).
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -36,7 +36,6 @@
     function erase(path, what) {
       VT.ui.permanentDelete.confirm('מחיקת שיבוץ', what, 'המחיקה תתבצע בשמירה.').then((ok) => { if (ok) { session.remove(path); refresh(); } }).catch(fail('מחיקת שיבוץ'));
     }
-    const eraseButton = (label, onClick) => h('button', { type: 'button', class: 'link-btn team-delete', 'aria-label': 'מחיקה לצמיתות: ' + label, onClick }, 'מחיקה');
 
     /** @param {string} name @returns {string} up to two initials of the name */
     const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('') || '?';
@@ -51,8 +50,7 @@
         avatar(name, userId), h('span', { class: 'team-user-name', title: name }, name),
         stale ? h('span', { class: 'badge badge-warn team-lost' }, 'אינו מחזיק עוד בתפקיד') : null,
         inactive ? h('span', { class: 'badge badge-warn team-inactive' }, 'לא פעיל') : null,
-        edit ? h('button', { type: 'button', class: 'link-btn team-remove', 'aria-label': 'הסרת ' + name + ' מ' + TC.label(ctx, positionId), onClick: () => unassign(positionId, userId) }, '\u00d7') : null,
-        edit ? eraseButton(name, () => erase('team:' + TEAM.teamKey(positionId, userId), 'את השיבוץ של ' + name + ' ל' + TC.label(ctx, positionId))) : null);
+        edit ? h('button', { type: 'button', class: 'link-btn team-remove', 'aria-label': 'הסרת ' + name + ' מ' + TC.label(ctx, positionId), onClick: () => unassign(positionId, userId) }, '\u00d7') : null);
     }
 
     function positionRow(positionId, used, idx) {
@@ -149,8 +147,8 @@
       const owners = VA.ownersOf(ctx.settings, productId);
       const managers = VA.managersOf(doc());
       const nameOf = (id) => TC.userName(ctx, id);
-      const row = (id, tag, onRemove, onDelete) => h('div', { class: 'team-manager-row' }, avatar(nameOf(id), id), h('strong', null, nameOf(id)), tag ? h('span', { class: 'badge' }, tag) : null,
-        edit && onRemove ? root.VT.ui.controls.removeButton({ ariaLabel: 'הסרת ' + nameOf(id) + ' מהמנהלים', onClick: onRemove }) : null, edit && onDelete ? eraseButton(nameOf(id), onDelete) : null);
+      const row = (id, tag, onRemove) => h('div', { class: 'team-manager-row' }, avatar(nameOf(id), id), h('strong', null, nameOf(id)), tag ? h('span', { class: 'badge' }, tag) : null,
+        edit && onRemove ? root.VT.ui.controls.removeButton({ ariaLabel: 'הסרת ' + nameOf(id) + ' מהמנהלים', onClick: onRemove }) : null);
       const skipped = VA.malformedManagers(doc());
       const extraManagers = managers.filter((id) => owners.indexOf(id) === -1);
       return h('aside', { class: 'panel team-managers' }, h('h3', null, 'מנהלי הגירסה'),
@@ -159,7 +157,7 @@
         owners.length || managers.length ? null : h('div', { class: 'banner banner-warn', role: 'alert' }, 'לגירסה זו אין מנהל. אחראי המערכת או בעל גישה לכל הגירסאות יכולים להוסיף מנהל.'),
         owners.length || extraManagers.length ? null : h('p', { class: 'muted team-managers-empty' }, 'אין מנהלים בגירסה זו.'),
         owners.map((id) => row(id, 'אחראי מערכת', null)),
-        extraManagers.map((id) => row(id, '', () => { session.set('manager:' + id, { hidden: true }); refresh(); }, () => erase('manager:' + id, 'את ' + nameOf(id) + ' ממנהלי הגירסה'))),
+        extraManagers.map((id) => row(id, '', () => { session.set('manager:' + id, { hidden: true }); refresh(); })),
         edit ? h('button', { type: 'button', class: 'btn btn-small', onClick: () => {
           TC.managerPicker(ctx, managers).then((uid) => { if (uid) { session.set('manager:' + uid, { hidden: false }); refresh(); } }).catch(fail('הוספת מנהל'));
         } }, 'הוספת מנהל') : null,

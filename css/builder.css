@@ -270,11 +270,12 @@
 .tpl-card {
   display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5);
   background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg);
-  transition: box-shadow var(--t) var(--ease), border-color var(--t) var(--ease);
+  transition: box-shadow var(--t) var(--ease), border-color var(--t) var(--ease), background-color var(--t) var(--ease);
+  cursor: pointer;
 }
-.tpl-card:hover { border-color: var(--c-border-strong); }
-.tpl-card.is-selected { border-color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-text); }
 .tpl-card.is-hidden { background: var(--c-surface-2); border-style: dashed; }
+.tpl-card.is-selected { border-color: var(--c-primary-soft-border); background: var(--c-primary-tint); }
+.tpl-card:hover, .tpl-card:has(:focus-visible) { border-color: var(--c-primary); box-shadow: var(--shadow-lg); }
 .tpl-card-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
 .tpl-card-head > .menu-wrap { margin-block: calc(-1 * var(--sp-2)); } /* the button is taller than the title line: keep them on one line */
 .tpl-card-titles { display: flex; flex: 1; flex-direction: column; gap: var(--sp-1-5); min-width: 0; }

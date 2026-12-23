@@ -273,3 +273,31 @@ test('a removed manager can be deleted for good from the "הוסרו" list', asy
   assert.deepStrictEqual(app.errorToasts(), []);
   assert.strictEqual(disk(app, w).managers[QA1], undefined);
 });
+
+test('active chips and manager rows carry only "×"; a removed one (also one never saved) is listed under "הוסרו" with "מחיקה"', async () => {
+  const w = world();
+  w.docs.a1.team['qa:' + QA1] = el({ hidden: false });
+  w.docs.a1.managers = Object.assign({}, w.docs.a1.managers, { [QA1]: el({ hidden: false }) });
+  const app = await openTeam(LEAD, w);
+  const deletes = (cls) => ofClass(ofClass(app.$('view'), cls)[0], 'removed-item').length;
+  const eraseIn = (n) => findAll(n, (x) => x.tag === 'button' && textOf(x) === 'מחיקה');
+  assert.strictEqual(eraseIn(app.$('view')).length, 0, 'nothing is removed yet, so no "מחיקה" anywhere on the tab');
+  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && has(n, 'team-remove'))[0]);
+  click(findAll(ofClass(app.$('view'), 'team-managers')[0], (n) => n.tag === 'button' && n.attrs['aria-label'] === 'הסרת בודק מהמנהלים')[0]);
+  click(H.openCombo(teamRow(app, 'qa')).find((o) => textOf(o).indexOf('בודקת') !== -1));
+  await flush();
+  click(findAll(teamRow(app, 'qa'), (n) => n.tag === 'button' && has(n, 'team-remove'))[0]);
+  await flush();
+  assert.strictEqual(deletes('team-roles'), 2, 'the saved and the never saved assignment');
+  assert.strictEqual(deletes('team-managers'), 1);
+  for (const cls of ['team-roles', 'team-roles', 'team-managers']) {
+    click(eraseIn(ofClass(app.$('view'), cls)[0])[0]);
+    await flush();
+    click(modalBtn(app, 'מחיקה'));
+    await flush();
+  }
+  await save(app);
+  assert.deepStrictEqual(app.errorToasts(), []);
+  assert.strictEqual(Object.keys(disk(app, w).team).filter((k) => k.indexOf('qa:') === 0).length, 0);
+  assert.strictEqual(disk(app, w).managers[QA1], undefined);
+});

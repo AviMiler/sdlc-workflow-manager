@@ -132,6 +132,5 @@
 /* permanent delete: entries removed earlier that can still be deleted, and paired actions */
 .removed-list { margin-block-start: var(--sp-1); }
 .removed-item { display: inline-block; margin-inline-end: var(--sp-3); }
-.team-delete { margin-inline-start: var(--sp-1); }
 .cmp-unavailable-actions { display: flex; gap: var(--sp-2); justify-content: center; }
 .nb-removed:not(:empty) { padding: var(--sp-1) var(--sp-3); }

@@ -1,4 +1,4 @@
-// Floating dropdown placement: pins a combo/picker listbox (.mc-list, position:fixed) under its anchor, flips it upward when there is no room below, clamps its height to the viewport, and follows scroll/resize while open, so modal bodies/footers and scroll containers never clip it.
+// Floating dropdown placement: pins a combo/picker listbox (.mc-list, position:fixed) under its anchor, flips it upward when there is no room below, clamps its height to the viewport, and follows scroll/resize (and the end of an ancestor's animation or transition) while open, so modal bodies/footers and scroll containers never clip it.
 (function (root) {
   'use strict';
 
@@ -13,6 +13,9 @@
    */
   function attach(anchor, list) {
     const onMove = (e) => { if (e && e.target && e.target !== root.document && list.contains && list.contains(e.target)) return; place(); };
+    // A dialog focuses its first field while it is still popping in: its transform makes it the containing block of the "fixed" list, and the position computed then is wrong once the transform is gone. Place again when an ancestor's animation or transition ends.
+    const onSettled = (e) => { if (e && e.target && e.target.contains && e.target.contains(anchor)) place(); };
+    const SETTLED = ['animationend', 'transitionend'];
 
     function place() {
       if (typeof anchor.getBoundingClientRect !== 'function' || !list.style) return;
@@ -47,11 +50,13 @@
     }
     function start() {
       place();
+      if (root.document && root.document.addEventListener) SETTLED.forEach((type) => root.document.addEventListener(type, onSettled, true));
       if (typeof root.addEventListener !== 'function') return;
       root.addEventListener('scroll', onMove, true);
       root.addEventListener('resize', onMove);
     }
     function stop() {
+      if (root.document && root.document.removeEventListener) SETTLED.forEach((type) => root.document.removeEventListener(type, onSettled, true));
       if (typeof root.removeEventListener !== 'function') return;
       root.removeEventListener('scroll', onMove, true);
       root.removeEventListener('resize', onMove);

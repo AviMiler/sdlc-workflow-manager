@@ -71,3 +71,13 @@ test('templates: leaving the tab before the versions count is read does not pain
   assert.ok(!H.templateCard(app, 'חירום'), 'the late count must not remount the templates');
   assert.strictEqual(textOf(app.$('view')), before);
 });
+
+test('templates: a click anywhere on a card selects it, not only a click on its name', async () => {
+  const app = await H.bootSignedIn();
+  H.click(H.tab(app, 'תבניות'));
+  await H.flush();
+  H.click(H.templateCard(app, 'חירום'));
+  await H.flush();
+  assert.match(textOf(structure(app)), /^מבנה: חירום/);
+  assert.match(H.templateCard(app, 'חירום').className, / is-selected( |$)/);
+});

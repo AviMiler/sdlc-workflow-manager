@@ -91,7 +91,7 @@
     const remove = () => root.VT.ui.permanentDelete.file(ctx, pathOf(doc.id), doc, { title: 'מחיקת תבנית', what: 'את התבנית "' + info.name + '"', note: 'גירסאות בארכיון לא נבדקו.' });
     const stat = (label, value, title) => h('div', { class: 'tpl-stat', title: title || null }, h('dt', null, label), h('dd', { class: 'tabular' }, value));
     const active = o.activeCounts ? String(o.activeCounts[info.id] || 0) : '—';
-    return h('article', { class: 'tpl-card' + (info.hidden ? ' is-hidden' : '') + (o.selected ? ' is-selected' : '') },
+    const card = h('article', { class: 'tpl-card' + (info.hidden ? ' is-hidden' : '') + (o.selected ? ' is-selected' : '') },
       h('header', { class: 'tpl-card-head' },
         h('div', { class: 'tpl-card-titles' }, h('h3', null, h('button', { type: 'button', class: 'tpl-pick', 'aria-pressed': o.selected ? 'true' : 'false', title: 'הצגת מבנה התבנית', onClick: () => o.select(info.id) }, info.name)),
           info.hidden ? h('div', { class: 'b-chips' }, C.chip('מוסתרת', 'warn')) : null),
@@ -102,6 +102,10 @@
         stat('עודכנה', sum.updatedAt ? FMT.relativeTime(sum.updatedAt) : '—', 'רוויזיה ' + info.rev)),
       h('footer', { class: 'tpl-card-foot' },
         h('button', { type: 'button', class: 'btn', onClick: () => ctx.nav('templates', { templateId: info.id }) }, 'פתיחה בבונה')));
+    // the whole card picks the template; its own controls (the name button, the "⋯" menu, the footer) keep their own action
+    const controls = ['.tpl-card-titles h3', '.menu-wrap', '.tpl-card-foot button'];
+    card.addEventListener('click', (e) => { if (!o.selected && !(e.target.closest && e.target.closest(controls.join(',')))) o.select(info.id); });
+    return card;
   }
 
   function loadProblems(entries) {
