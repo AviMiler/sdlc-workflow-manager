@@ -979,8 +979,6 @@ tr.is-hidden { opacity: .55; }
 .banner-success { background: var(--bg-ok); border-color: var(--bd-ok); display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .banner-success::before { background: var(--c-ok); }
 .banner-success .stage-done-text { flex: 1 1 auto; font-weight: var(--fw-medium); }
-.pull-banner:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-.pull-banner-text { flex: 1 1 auto; font-weight: var(--fw-medium); }
 .banner-error { background: var(--bg-error); border-color: var(--bd-error); }
 .banner-error::before { background: var(--c-danger); -webkit-mask-image: var(--icon-error); mask-image: var(--icon-error); }
 

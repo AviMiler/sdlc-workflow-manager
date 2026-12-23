@@ -95,7 +95,7 @@
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
 
-    const pullBanner = root.VT.ui.pullBanner.create({ session, ctx, canPull: () => !readOnly && perm().pull, onPull: () => guard('משיכת שדות', pull)() });
+    const pullIndicator = root.VT.ui.pullIndicator.create({ session, ctx, canPull: () => !readOnly && perm().pull, onPull: () => guard('משיכת שדות', pull)() });
 
     const metaValue = (k) => (session.working.meta && session.working.meta[k] && session.working.meta[k].value) || '';
 
@@ -139,7 +139,7 @@
       view.teamBadge.hidden = !unstaffed;
       if (unstaffed) view.teamBtn.setAttribute('aria-label', TAB_LABEL.team + ', ' + root.VT.ui.versionHeader.unstaffedText(unstaffed));
       else view.teamBtn.removeAttribute('aria-label');
-      pullBanner.update();
+      pullIndicator.update();
       // the structure tab has its own save bar only when its editor is editable: a pull made there by a manager without it is saved from the page's bar
       if (view.saveBar) view.saveBar.update(!readOnly && (view.tab !== 'structure' || !first.structure));
     }
@@ -239,7 +239,7 @@
 
     async function pull() {
       if (await root.VT.ui.pullDialog.open(session, ctx)) { editor.refresh(); draw(); }
-      await pullBanner.load(); // the dialog read the template as it is now
+      await pullIndicator.load(); // the dialog read the template as it is now
     }
 
     function exportCsv() {
@@ -337,7 +337,7 @@
       view.details.showProblems(view.detailsProblems);
       if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
-        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv),
+        session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), pullChips: pullIndicator, onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv),
         onDelete: !ctx.readOnly && r.state === 'ok' && canManage() ? guard('מחיקת גירסה', deleteVersion) : null
       });
       view.formArea = h('div', { class: 'stage-list' });
@@ -354,7 +354,6 @@
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.problemBanner,
-        pullBanner.el,
         stageDoneBanner(),
         view.header.sticky,
         view.header.el,
@@ -427,7 +426,7 @@
     async function refreshOnce() {
       if (view.busy || view.closed || root.VT.ui.embedFrame.isActive()) return;
       const ruleBefore = JSON.stringify(RR.ruleOfDoc(ctx, session.working));
-      const [fresh] = await Promise.all([ctx.store.readJson(path), RR.load(ctx), pullBanner.load()]);
+      const [fresh] = await Promise.all([ctx.store.readJson(path), RR.load(ctx), pullIndicator.load()]);
       if (view.closed) return;
       reportReadState(fresh.state);
       if (fresh.state !== 'ok' || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) {
@@ -447,7 +446,7 @@
     }
 
     draw();
-    pullBanner.load().catch((e) => toast.reportError('בדיקת שינויים בתבנית', e));
+    pullIndicator.load().catch((e) => toast.reportError('בדיקת שינויים בתבנית', e));
     if (requestedStage && view.stageId === requestedStage) view.routeStage = requestedStage; // a link to a stage keeps it in the hash
     revealField(routeParams.field);
     if (!archived) schedule();

@@ -26,6 +26,7 @@
    * @typedef {Object} VersionHeaderOptions
    * @property {Object} session @property {Object} ctx @property {boolean} readOnly @property {boolean} archived opened from the archive (the crumb goes back to it)
    * @property {Object} perm what the user may do (exportV, structure ...) @property {()=>void} onOpenDetails @property {()=>void} onPull @property {()=>void} onPrint @property {()=>void} onExport
+   * @property {{header:HTMLElement, bar:HTMLElement}} [pullChips] the "the template changed" chip (pullIndicator), placed after the health chip in the title row and in the compact bar; its owner shows and hides it
    * @property {(()=>void)|null} [onDelete] "מחיקת גירסה" (null when the user may not)
    * @property {{id:string,label:string}[]} [tabs] @property {string} [activeTab] @property {(id:string)=>void} [onTab] the tabs repeated in the compact sticky bar (QA 48)
    */
@@ -89,6 +90,7 @@
       root.VT.dom.mount(stickyBar,
         h('span', { class: 'vh-sbar-name' }, h('strong', null, meta('name') || ''), meta('versionNumber') ? h('span', { class: 'vtag ltr' }, 'v' + meta('versionNumber')) : null),
         h('span', { class: 'hpill ' + hp.cls }, life === 'active' ? hp.label : O.statusLabel(life)),
+        o.pullChips ? o.pullChips.bar : null,
         h('span', { class: 'vh-sbar-stage' }, stageLine),
         validPlanned ? h('span', { class: 'vh-sbar-date ltr-num' }, dmy(planned)) : null,
         h('span', { class: 'topbar-spacer' }),
@@ -205,7 +207,7 @@
       if (stuck) drawSticky();
     }
     update();
-    const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, progressEl, h('span', { class: 'topbar-spacer' }), actions), facts);
+    const el = h('header', { class: 'vh view-header' }, crumbSlot, h('div', { class: 'vh-title-row' }, title, vtag, pill, o.pullChips ? o.pullChips.header : null, progressEl, h('span', { class: 'topbar-spacer' }), actions), facts);
     if (observer) observer.observe(el);
     function expand() {
       if (!stuck || !scrollsAlone()) return false;

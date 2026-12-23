@@ -44,4 +44,4 @@ Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): TFS (wri
 9. Known mismatch (QA P4, 2026-12-21): the MCP server now rejects pending users in list-row person cells (active + visible only, like form person fields), but the page's person picker (`js/ui/versionOptions.js` userOptions) still offers pending users in list cells and form fields. Owner may want to align the page.
 10. UX review batch (2026-12-22): not checked in real Chrome on Windows, real printing or a screen reader.
 11. Manual-test fixes (2026-12-22): not checked in a visible real Chrome (dialog keyboard, structure delete, deleted-item dialog, header count, screen reader, real printing and dark-mode print). The "המחיקה תתבצע בשמירה on an immediately-saving screen" item was not located.
-12. Template-pull banner and the manager's pull-only right (2026-12-23): not checked in a real browser or on the live data folder; no banner tracking of changed or removed template fields (by decision).
+12. Template-pull chip and the manager's pull-only right (2026-12-23): not checked in a real browser or on the live data folder; no tracking of changed or removed template fields (by decision).

@@ -1,4 +1,4 @@
-// The version page's template-pull banner and the pull-only right of a version manager / system owner (SPEC 5.2ב, 5.4), saved through the real server authorizer.
+// The version page's template-pull chip and the pull-only right of a version manager / system owner (SPEC 5.2ב, 5.4), saved through the real server authorizer.
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
@@ -35,22 +35,27 @@ async function open(role, over) {
   return { app, file: w.files.a1, stg, stages: doc.stages.length };
 }
 
-const banner = (app) => findAll(app.$('view'), (n) => String(n.className).indexOf('pull-banner') !== -1 && String(n.className).indexOf('pull-banner-text') === -1)[0];
-const shown = (app) => !!banner(app) && !banner(app).hidden;
+const chips = (app) => findAll(app.$('view'), (n) => n.tag === 'button' && String(n.className).split(' ').indexOf('pull-chip') !== -1);
+const chip = (app) => chips(app)[0];
+const shown = (app) => !!chip(app) && !chip(app).hidden;
 const menuPull = (app) => byText(app.$('view'), 'button', 'משוך שדות חדשים מהתבנית');
 
 for (const role of ['manager', 'owner']) {
-  test('pull-only: a ' + role + ' with only template.view sees the banner, pulls and saves; the banner goes away once saved', async () => {
+  test('pull-only: a ' + role + ' with only template.view sees the chip, pulls from it and saves; the chip goes away once saved', async () => {
     const { app, file, stg, stages } = await open(role);
     assert.ok(shown(app));
-    assert.ok(textOf(banner(app)).indexOf('התבנית השתנתה: נוספו שלב אחד ו־2 שדות שאינם בגירסה.') !== -1, textOf(banner(app)));
+    const sentence = 'התבנית השתנתה: נוספו שלב אחד ו־2 שדות שאינם בגירסה.';
+    assert.strictEqual(textOf(chip(app)).trim(), 'עדכון בתבנית · 3');
+    assert.strictEqual(chip(app).attrs['aria-label'], sentence);
+    assert.strictEqual(chip(app).title, sentence);
+    assert.strictEqual(findAll(app.$('view'), (n) => String(n.className).indexOf('vh-title-row') !== -1 && findAll(n, (c) => c === chip(app)).length === 1).length, 1, 'in the title row');
     assert.ok(menuPull(app));
-    click(byText(banner(app), 'button', 'משוך שדות חדשים'));
+    click(chip(app));
     await flush();
     click(modalBtn(app, 'הוספת הנבחרים'));
     await flush();
     assert.ok(shown(app), 'still there until saved');
-    assert.strictEqual(byText(banner(app), 'button', 'משוך שדות חדשים').disabled, true);
+    assert.strictEqual(chip(app).disabled, true);
     click(byText(app.$('view'), 'button', 'שמירה'));
     await flush();
     assert.deepStrictEqual(app.errorToasts(), []);
@@ -62,13 +67,13 @@ for (const role of ['manager', 'owner']) {
   });
 }
 
-test('pull-only: a team member who is not a manager gets neither the banner nor the menu item', async () => {
+test('pull-only: a team member who is not a manager gets neither the chip nor the menu item', async () => {
   const { app } = await open('member');
   assert.ok(!shown(app));
   assert.ok(!menuPull(app));
 });
 
-test('released and cancelled versions show no banner', async () => {
+test('released and cancelled versions show no chip', async () => {
   for (const status of ['released', 'cancelled']) {
     const { app } = await open('manager', { status });
     assert.ok(!shown(app), status);
