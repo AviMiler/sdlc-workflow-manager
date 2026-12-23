@@ -54,7 +54,7 @@
         const LOOK = { release: ['שחרור', 'check'], hold: ['השהיה', 'clock'], resume: ['חידוש', 'back'], reactivate: ['החזרה לפעילות', 'back'], cancel: ['ביטול גירסה', 'x'] };
         CMP.lifecycleMoves(meta('status')).filter((m) => o.perm[m.perm]).forEach((m) => items.push({ label: LOOK[m.id][0], icon: LOOK[m.id][1], onSelect: () => o.onStatus(m.to) }));
       }
-      if (!o.readOnly && o.perm.structure) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
+      if (!o.readOnly && o.perm.pull) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
       if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
       if (o.onDelete) items.push({ label: 'מחיקת גירסה', icon: 'x', danger: true, onSelect: o.onDelete });
       return items;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using VersionTracker.Domain.Ids;
 using VersionTracker.Domain.Json;
 using VersionTracker.Domain.Mcp;
 using VersionTracker.Domain.Permissions;
@@ -64,6 +65,7 @@ namespace VersionTracker.Application.Authorization
                 ? RequiredObjects.Of(req.Dirty ?? new JsObject(), req.Fresh ?? new JsObject(), req.Path, req.Actor)
                 : RequiredForDocument.Of(req.Op, req.Path, req.Doc, req.Actor, await FactGatherer.GatherAsync(req.Op, req.Path, req.Doc, io, zone).ConfigureAwait(false));
             if (required.Requirements.Count == 0 && required.Invalid.Count == 0) return Verdict.Allow;
+            if (save && kind == "version" && TemplatePullRule.Applies(required)) await WidenForPull(required, req, io).ConfigureAwait(false);
             if (mode == "locked") return new Verdict(false, "locked", new DeniedItem[0], "Permissions are locked: config/permissions.json is " + (perms.State == "ok" ? "invalid" : perms.State));
             JsValue? usersDoc = req.Path == UsersPath && save ? req.Fresh : (await io.ReadJsonAsync(UsersPath).ConfigureAwait(false)).Doc;
             JsObject? user = PermissionRules.UserRecord(usersDoc, req.Actor is null ? null : new JsString(req.Actor.Id));
@@ -128,6 +130,15 @@ namespace VersionTracker.Application.Authorization
         {
             ReadOutcome r = await io.ReadJsonAsync(SettingsPath).ConfigureAwait(false);
             return r.State == "ok" ? r.Doc : null;
+        }
+
+        /// <summary>A version manager may pull from the template (SPEC 5.4): reads the version's own template and lets the rule widen the matching additions; no readable template = no widening.</summary>
+        private static async Task WidenForPull(RequiredResult required, AuthorizationRequest req, IAuthorizerIo io)
+        {
+            string? templateId = Js.AsString(Js.Get(req.Fresh?.Get("origin"), "templateId"));
+            if (templateId is null || !IdFactory.IsId(templateId, "tpl")) return;
+            ReadOutcome template = await io.ReadJsonAsync("templates/" + templateId + ".json").ConfigureAwait(false);
+            if (template.State == "ok") TemplatePullRule.Widen(required, req.Dirty!, req.Fresh!, template.Doc!);
         }
 
         /// <summary>resolveRefs: replaces {ref:'version'} scopes by the real scope of the version file they name; an unreadable or oddly named file drops that alternative.</summary>

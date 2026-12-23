@@ -79,7 +79,9 @@
       const can = (object) => root.VT.ui.access.can(ctx, object, scope);
       return {
         meta: can('version.meta.edit'), status: can('version.status.set'), release: can('version.release'), gateOverride: can('version.gate.override'),
-        screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: true // viewing and exporting are open to everyone
+        screens: can('version.screens.edit'), structure: can('version.structure.edit'), rules: can('version.rules.edit'), exportV: true, // viewing and exporting are open to everyone
+        // pulling from the template needs no object from a manager of the version or an owner of its system (judged on the SAVED managers, as the server does)
+        pull: can('version.structure.edit') || !ctx.access || ctx.access.isManager(session.base)
       };
     };
     const first = perm();
@@ -92,6 +94,8 @@
     const editor = root.VT.ui.StructureEditor.create({
       session, kind: 'version', ctx, readOnly: readOnly || !first.structure, rulesReadOnly: readOnly || !first.rules, onChange: () => updateAll(), onSave: () => save(), onDiscard: () => { session.accept(session.base); draw(); }
     });
+
+    const pullBanner = root.VT.ui.pullBanner.create({ session, ctx, canPull: () => !readOnly && perm().pull, onPull: () => guard('משיכת שדות', pull)() });
 
     const metaValue = (k) => (session.working.meta && session.working.meta[k] && session.working.meta[k].value) || '';
 
@@ -135,7 +139,9 @@
       view.teamBadge.hidden = !unstaffed;
       if (unstaffed) view.teamBtn.setAttribute('aria-label', TAB_LABEL.team + ', ' + root.VT.ui.versionHeader.unstaffedText(unstaffed));
       else view.teamBtn.removeAttribute('aria-label');
-      if (view.saveBar) view.saveBar.update(!readOnly && (view.tab === 'form' || view.tab === 'team'));
+      pullBanner.update();
+      // the structure tab has its own save bar only when its editor is editable: a pull made there by a manager without it is saved from the page's bar
+      if (view.saveBar) view.saveBar.update(!readOnly && (view.tab !== 'structure' || !first.structure));
     }
 
     const rowOptions = { session, ctx, readOnly, onChange: () => updateAll(), isStale: (id) => view.stale.some((p) => p.indexOf('item:' + id) === 0) };
@@ -233,6 +239,7 @@
 
     async function pull() {
       if (await root.VT.ui.pullDialog.open(session, ctx)) { editor.refresh(); draw(); }
+      await pullBanner.load(); // the dialog read the template as it is now
     }
 
     function exportCsv() {
@@ -347,6 +354,7 @@
         archived ? h('div', { class: 'banner banner-readonly' }, 'גירסה בארכיון, לקריאה בלבד. לשחזור לפעילות השתמשו במסך הארכיון.') : null,
         notOnTeam() ? h('div', { class: 'banner banner-readonly team-not-member', role: 'status' }, 'אינך משובץ בגירסה זו. המנהלים: ' + managersLine()) : null,
         view.problemBanner,
+        pullBanner.el,
         stageDoneBanner(),
         view.header.sticky,
         view.header.el,
@@ -419,7 +427,7 @@
     async function refreshOnce() {
       if (view.busy || view.closed || root.VT.ui.embedFrame.isActive()) return;
       const ruleBefore = JSON.stringify(RR.ruleOfDoc(ctx, session.working));
-      const [fresh] = await Promise.all([ctx.store.readJson(path), RR.load(ctx)]);
+      const [fresh] = await Promise.all([ctx.store.readJson(path), RR.load(ctx), pullBanner.load()]);
       if (view.closed) return;
       reportReadState(fresh.state);
       if (fresh.state !== 'ok' || view.busy || E.contentEquals(fresh.doc, session.base) || isTyping(container)) {
@@ -439,6 +447,7 @@
     }
 
     draw();
+    pullBanner.load().catch((e) => toast.reportError('בדיקת שינויים בתבנית', e));
     if (requestedStage && view.stageId === requestedStage) view.routeStage = requestedStage; // a link to a stage keeps it in the hash
     revealField(routeParams.field);
     if (!archived) schedule();

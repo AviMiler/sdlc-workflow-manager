@@ -1,4 +1,4 @@
-// get_pull_diff and pull_from_template (docs/MCP_STAGE2_PLAN.md §2): what the version's template gained since the version was created, and adding the chosen stages / fields. Same rules as the page's "pull new fields" dialog (TemplatePull = pullDiff / applyPull); the page keeps the pull in the session until "save", the tool saves at once (dry_run previews). An explicit selection is required. The server's authorizer decides (structure edit permission and valid performers).
+// get_pull_diff and pull_from_template (docs/MCP_STAGE2_PLAN.md §2): what the version's template gained since the version was created, and adding the chosen stages / fields. Same rules as the page's "pull new fields" dialog (TemplatePull = pullDiff / applyPull); the page keeps the pull in the session until "save", the tool saves at once (dry_run previews). An explicit selection is required. The server's authorizer decides: structure edit permission, or a manager of the version (or owner of its system) whose additions match the template; and valid performers.
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;

@@ -131,7 +131,7 @@ test('version form: a granted manager of the version gets the controls (name inp
   const name = (app) => inputs(rowByLabel(app.$('view'), 'שם'))[0];
   const status = (app) => { click(H.btnNamed(app.$('view'), 'פעולות נוספות')); const labels = findAll(app.$('view'), (n) => n.attrs.role === 'menuitem').map((n) => textOf(n).trim()); return { disabled: labels.indexOf('השהיה') === -1 && labels.indexOf('שחרור') === -1, labels }; };
   const none = await openA1As(ONE, null, true);
-  assert.ok(name(none).disabled && status(none).disabled && !pull(none), 'manager without grants: as today');
+  assert.ok(name(none).disabled && status(none).disabled && pull(none), 'manager without grants: only the pull from the template');
   const member = await openA1As(ONE, ['version.meta.edit', 'version.status.set', 'version.release', 'version.structure.edit'], false);
   assert.ok(name(member).disabled && status(member).disabled && !pull(member), 'a team member is not a manager');
   const granted = await openA1As(ONE, ['version.meta.edit', 'version.status.set', 'version.release', 'version.structure.edit'], true);
@@ -139,5 +139,5 @@ test('version form: a granted manager of the version gets the controls (name inp
   assert.ok(!status(granted).disabled && status(granted).labels.indexOf('שחרור') !== -1, 'status.set and release granted');
   assert.ok(pull(granted), 'structure.edit granted');
   const partial = await openA1As(ONE, ['version.meta.edit'], true);
-  assert.ok(!name(partial).disabled && status(partial).disabled && !pull(partial), 'only what is granted');
+  assert.ok(!name(partial).disabled && status(partial).disabled && pull(partial), 'only what is granted, plus the pull');
 });

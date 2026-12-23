@@ -27,7 +27,7 @@
   function managerPanel(env) {
     const on = current(env);
     const can = editable(env);
-    const intro = h('p', { class: 'muted' }, 'מנהל גירסה מנהל כברירת מחדל רק את הצוות ואת רשימת המנהלים של הגירסה. סמנו מה עוד הוא רשאי לעשות בגירסה שהוא מנהל שלה. ההגדרה גלובלית: היא חלה על כל הגירסאות ועל כל המערכות, ורק בגירסאות שבהן הוא ברשימת המנהלים.');
+    const intro = h('p', { class: 'muted' }, 'מנהל גירסה מנהל כברירת מחדל את הצוות ואת רשימת המנהלים של הגירסה, ומושך שדות חדשים מהתבנית. סמנו מה עוד הוא רשאי לעשות בגירסה שהוא מנהל שלה. ההגדרה גלובלית: היא חלה על כל הגירסאות ועל כל המערכות, ורק בגירסאות שבהן הוא ברשימת המנהלים.');
     const limits = h('p', { class: 'muted' }, 'ההענקה אינה כוללת מילוי שדות, אישורים והצבעות: אלה נשארים בידי המשובצים לתפקיד. אחראי מערכת ומי שמחזיק "גישה לכל המערכות והגירסאות" אינם מושפעים.');
     const objects = MG.ALLOWED.map((id) => PERM.CATALOG_BY_ID[id]);
     const set = (next) => { env.settingsSession.set(PATH, MG.content(next)); env.redraw(); };
@@ -39,7 +39,7 @@
         return h('div', { class: 'obj-row' }, box, h('div', { class: 'muted obj-desc' }, o.description), h('code', { class: 'obj-id' }, o.id));
       })
       : on.length ? objects.filter((o) => on.indexOf(o.id) !== -1).map((o) => h('div', { class: 'obj-row', dataset: { object: o.id } }, h('strong', null, o.label), h('div', { class: 'muted obj-desc' }, o.description), h('code', { class: 'obj-id' }, o.id)))
-        : [h('p', { class: 'muted obj-empty' }, 'לא הוענקו הרשאות נוספות: מנהל גירסה מנהל רק את הצוות והמנהלים.')];
+        : [h('p', { class: 'muted obj-empty' }, 'לא הוענקו הרשאות נוספות: מנהל גירסה מנהל את הצוות והמנהלים ומושך שדות חדשים מהתבנית.')];
     const bulk = can ? K.focusKey(env, 'vmg:bulk', h('button', { type: 'button', class: 'link-btn', onClick: () => set(on.length === objects.length ? [] : MG.ALLOWED.slice()) }, on.length === objects.length ? 'ניקוי הכול' : 'בחירת הכול')) : null;
     const unreadable = env.settingsSession ? null : h('p', { class: 'banner banner-readonly' }, 'קובץ ההגדרות לא נקרא לעריכה (פגום, או נכתב בגירסה חדשה יותר), ולכן ההרשאות מוצגות לקריאה בלבד.');
     return h('div', { class: 'card perm-version-manager' }, h('h3', null, 'מנהל גירסה'), intro, limits, unreadable,
