@@ -8,6 +8,7 @@ Version Tracker: single-HTML dashboard + dynamic version forms; JSON files in a 
 | `docs/DATA_MODEL.md` | Folder layout on M:, JSON shapes (settings, users, templates, versions), element/rev model, save + conflict algorithm, archive. |
 | `docs/FIELD_TYPES.md` | Field-type catalog: common properties, config, value shape, "complete" rule per type. |
 | `docs/DEFAULT_TEMPLATES.md` | Seed templates: regular release, hotfix, emergency. |
+| `docs/TESTING_PLAN.md` | Planning only (2026-12-25): the build agent writes tests from time to time, not every round; open questions inside. |
 | `docs/PERMISSIONS_DESIGN.md` | Permissions design (built 2026-12-01): positions vs roles vs the object catalog (20 in Layer A, 16 now), enforcement switch, data and build order, rationale; body is historical where later layers override it (inheritance, view gating, join requests, `version.fill`). SPEC §5.2א/§5.2ב and DATA_MODEL §10 win on conflict. |
 | `docs/VERSION_ACCESS_DESIGN.md` | Historical Layer B design (2026-12-02): responsible/approvers lists, restrict, suggestions, members. Replaced by VERSION_TEAM_DESIGN; still valid: open viewing, system owners, only owners open versions, no release manager. |
 | `docs/MCP_STAGE6B_PLAN.md` | MCP stage 6b design (version components: component list, plan records, general-info values, copy a plan; the owner waived the plan approval, every decision marked builder's choice), built 2026-12-20 (MCP_PLAN §22). |
