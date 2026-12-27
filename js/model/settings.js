@@ -75,14 +75,14 @@
   }
 
   /**
-   * A system removed permanently: the new products content and the system-owner elements that go with it. The server refuses it while active versions belong to the system.
+   * A system removed permanently: the new products content and the system-owner and team-lead elements that go with it (both listed in ownerPaths). The server refuses it while active versions belong to the system.
    * @param {Object} settings @param {string} id
    * @returns {{ok:true, content:{list:Object[]}, ownerPaths:string[]} | {ok:false, error:'unknown'}}
    */
   function deleteProduct(settings, id) {
     if (!settings.products.list.some((p) => p.id === id)) return { ok: false, error: 'unknown' };
-    const owners = Object.keys(settings.owners || {}).filter((k) => k.indexOf(id + ':') === 0);
-    return { ok: true, content: { list: settings.products.list.filter((p) => p.id !== id).map(copyProduct) }, ownerPaths: owners.map((k) => 'owner:' + k) };
+    const pathsOf = (map, kind) => Object.keys(map || {}).filter((k) => k.indexOf(id + ':') === 0).map((k) => kind + ':' + k);
+    return { ok: true, content: { list: settings.products.list.filter((p) => p.id !== id).map(copyProduct) }, ownerPaths: pathsOf(settings.owners, 'owner').concat(pathsOf(settings.leads, 'lead')) };
   }
 
   /** @param {Object} settings @returns {{id:string,name:string}[]} the tag catalog (empty for a file saved before tags existed) */
@@ -133,6 +133,9 @@
 
   /** @param {string} productId @param {string} userId @returns {string} the path of a system-owner element in settings.json */
   const ownerPath = (productId, userId) => 'owner:' + productId + ':' + userId;
+
+  /** @param {string} productId @param {string} userId @returns {string} the path of a team-lead element in settings.json (its content is ownerContent) */
+  const leadPath = (productId, userId) => 'lead:' + productId + ':' + userId;
 
   /** @param {boolean} hidden @returns {{hidden:boolean}} content of an owner element (removing an owner hides the element; it can also be deleted) */
   const ownerContent = (hidden) => ({ hidden: !!hidden });
@@ -283,7 +286,7 @@
   }
 
   const api = {
-    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, deleteProduct, activeProducts, productName, productTone,
+    DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, leadPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, deleteProduct, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
     positionsOf, positionsPath, addRole, newPositionId, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
   };

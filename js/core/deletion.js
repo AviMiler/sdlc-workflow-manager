@@ -3,7 +3,7 @@
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
 
-  const KINDS = ['stage', 'item', 'entry', 'sideEntry', 'sideList', 'screen', 'team', 'manager', 'owner', 'component', 'block', 'cmpRecord', 'user'];
+  const KINDS = ['stage', 'item', 'entry', 'sideEntry', 'sideList', 'screen', 'team', 'manager', 'owner', 'lead', 'component', 'block', 'cmpRecord', 'user'];
 
   /** @param {string} kind parsed path kind @returns {boolean} true when an element of this kind can be permanently deleted */
   const deletable = (kind) => KINDS.indexOf(kind) !== -1;

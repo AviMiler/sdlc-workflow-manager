@@ -191,12 +191,12 @@
   /**
    * What the UI asks: the signed-in user's view of the permissions. Everything is allowed while enforcement is off (or the file is missing). The manager / owner / field questions
    * are the same tier rules the server's authorizer applies (versionAccess.tierAllows), so the UI only mirrors what the save would decide.
-   * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners
+   * @param {{perms:Object|null, permsState:string, usersDoc:Object|null, userId:string|null, settings?:Object|null}} src settings supplies the system owners and team leads
    * @returns {{enforcement:'on'|'off'|'locked', user:Object|null, objects:string[], can:(objectId:string, scope?:Object|null)=>boolean, canAnywhere:(objectId:string)=>boolean,
    *   isManager:(doc:Object)=>boolean, isOwner:(productId:string)=>boolean, ownsAny:()=>boolean, isMember:(doc:Object)=>boolean,
    *   canPerform:(doc:Object, item:Object)=>boolean, canActForSlot:(doc:Object, item:Object, key:string)=>boolean, canManageTeam:(doc:Object)=>boolean, canUseSideLists:(doc:Object)=>boolean,
    *   mine:(list:Object[])=>Object[]}}
-   *   mine keeps the versions (documents or loaded entries) the user is a member or manager of; entries that did not load are kept only for a scope.all holder; enforcement off keeps everything.
+   *   mine keeps the versions (documents or loaded entries) the user is a member or manager of, or an owner or team lead of their system; entries that did not load are kept only for a scope.all holder; enforcement off keeps everything.
    */
   function createAccess(src) {
     const VA = isNode ? require('./versionAccess.js') : root.VT.versionAccess; // loaded on first use: versionAccess itself requires this module
@@ -226,7 +226,7 @@
         return list.filter((it) => {
           const failed = !!it && it.state !== undefined && it.state !== 'ok';
           if (failed || !(it && (it.doc || it.meta))) return seesAll();
-          return VA.isMine(user, it.doc || it);
+          return VA.isMine(user, it.doc || it, src.settings);
         });
       }
     };

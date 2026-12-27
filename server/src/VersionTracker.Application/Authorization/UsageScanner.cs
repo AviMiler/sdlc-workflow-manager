@@ -1,4 +1,4 @@
-// Where an item that is about to be permanently deleted is still used (templates, active versions, users, system owners, position-role mappings): a non-empty answer blocks the deletion. Which hidden things count is per kind (SPEC §5.17): hidden entries of a list, version or settings file do not, a hidden template or system does; archived versions are not scanned.
+// Where an item that is about to be permanently deleted is still used (templates, active versions, users, system owners and team leads, position-role mappings): a non-empty answer blocks the deletion. Which hidden things count is per kind (SPEC §5.17): hidden entries of a list, version or settings file do not, a hidden template or system does; archived versions are not scanned.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -144,13 +144,16 @@ namespace VersionTracker.Application.Authorization
             {
                 var places = versions.Where(v => v.Json is null || VersionNames(v.Json, id)).Select(VersionName).ToList();
                 if (settings.State != "ok" && settings.State != "missing") places.Add("קובץ שלא ניתן לקרוא: config/settings.json");
-                JsValue? owners = settings.IsOk ? settings.Doc!.Get("owners") : null;
                 JsValue? products = settings.IsOk ? Get(settings.Doc!.Get("products"), "list") : null;
-                foreach (string key in Keys(owners).Where(k => k.EndsWith(":" + id, StringComparison.Ordinal) && Visible(Get(owners, k))))
+                foreach ((string map, string label) in new[] { ("owners", "בעלים של המערכת: "), ("leads", "ראש צוות במערכת: ") })
                 {
-                    string productId = key.Substring(0, key.Length - id.Length - 1);
-                    JsValue? product = Items(products).FirstOrDefault(p => Js.IsString(Get(p, "id"), productId));
-                    if (product is not null) places.Add("בעלים של המערכת: " + Text(Get(product, "name")));
+                    JsValue? people = settings.IsOk ? settings.Doc!.Get(map) : null;
+                    foreach (string key in Keys(people).Where(k => k.EndsWith(":" + id, StringComparison.Ordinal) && Visible(Get(people, k))))
+                    {
+                        string productId = key.Substring(0, key.Length - id.Length - 1);
+                        JsValue? product = Items(products).FirstOrDefault(p => Js.IsString(Get(p, "id"), productId));
+                        if (product is not null) places.Add(label + Text(Get(product, "name")));
+                    }
                 }
                 Add(found, path, places);
             }

@@ -135,6 +135,8 @@ namespace VersionTracker.Domain.Mcp
             W(9, "set_system_hidden", "הסתרה או שחזור של מערכת"),
             W(9, "add_system_owner", "הוספת אחראי מערכת"),
             W(9, "remove_system_owner", "הסרת אחראי מערכת"),
+            W(9, "add_system_team_lead", "הוספת ראש צוות"),
+            W(9, "remove_system_team_lead", "הסרת ראש צוות"),
             W(9, "add_tag", "הוספת תגית"),
             W(9, "rename_tag", "שינוי שם תגית"),
             W(9, "delete_tag", "מחיקת תגית"),
@@ -146,6 +148,7 @@ namespace VersionTracker.Domain.Mcp
             W(9, "set_settings_parameters", "פרמטרים כלליים"),
             W(9, "delete_system", "מחיקת מערכת"),
             W(9, "delete_system_owner", "מחיקת אחראי מערכת"),
+            W(9, "delete_system_team_lead", "מחיקת ראש צוות"),
 
             R(10, "list_components", "רשימת רכיבים"),
             R(10, "get_component", "קריאת רכיב"),

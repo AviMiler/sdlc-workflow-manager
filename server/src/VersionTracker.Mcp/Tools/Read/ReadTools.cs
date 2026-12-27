@@ -45,25 +45,30 @@ namespace VersionTracker.Mcp.Tools.Read
             ReadDoc perms = await DataReader.ReadAsync(ctx.Api, DataReader.PermissionsPath).ConfigureAwait(false);
             string enforcement = PermissionRules.EnforcementOf(perms.Doc, perms.State);
             JsObject? settings = await DataReader.SettingsAsync(ctx.Api).ConfigureAwait(false);
-            var owned = new JsArray();
-            if (settings?.Get("owners") is JsObject owners)
-            {
-                foreach (string key in owners.Keys)
-                {
-                    int colon = key.IndexOf(':');
-                    if (colon < 0 || key.Substring(colon + 1) != Js.AsString(user.Get("id")) || Js.Truthy(Js.Get(owners.Get(key), "hidden"))) continue;
-                    string pid = key.Substring(0, colon);
-                    owned.Add(Js.Obj(("id", pid), ("name", ProductName(settings, pid))));
-                }
-            }
             return Ok(
                 ("user", Js.Obj(("id", user.Get("id")), ("name", user.Get("name")), ("status", UserRules.StatusOf(user)), ("positions", new JsArray(UserRules.PositionsOf(user))))),
                 ("enforcement", enforcement),
                 ("permissionsFile", perms.State),
                 ("effectiveObjects", Js.StringArray(PermissionRules.EffectiveObjects(user, perms.Doc))),
                 ("note", enforcement == "off" ? "Enforcement is off: the server allows every write, as in the page." : enforcement == "locked" ? "The permissions file cannot be used: every write is refused until it is fixed." : "Enforcement is on: a write needs the matching permission object; the server decides."),
-                ("ownedSystems", owned),
+                ("ownedSystems", SystemsOf(settings, "owners", user)),
+                ("teamLeadSystems", SystemsOf(settings, "leads", user)),
                 ("apiUrl", ctx.Api.BaseUrl));
+        }
+
+        /// <summary>{id, name} of the systems the user has a non-hidden entry for in settings.owners / settings.leads.</summary>
+        private static JsArray SystemsOf(JsObject? settings, string map, JsObject user)
+        {
+            var found = new JsArray();
+            if (settings?.Get(map) is not JsObject people) return found;
+            foreach (string key in people.Keys)
+            {
+                int colon = key.IndexOf(':');
+                if (colon < 0 || key.Substring(colon + 1) != Js.AsString(user.Get("id")) || Js.Truthy(Js.Get(people.Get(key), "hidden"))) continue;
+                string pid = key.Substring(0, colon);
+                found.Add(Js.Obj(("id", pid), ("name", ProductName(settings, pid))));
+            }
+            return found;
         }
 
         private static JsValue ProductName(JsObject settings, string id)

@@ -168,7 +168,7 @@ test('settings: the systems card has no risk rule (no column, no checkboxes, no 
   const app = await openSettings(BOSS);
   const card = systemsCard(app);
   assert.ok(card);
-  assert.deepStrictEqual(findAll(card, (n) => n.tag === 'th').map((n) => textOf(n).trim()), ['מערכת', 'אחראים', 'פעולות']);
+  assert.deepStrictEqual(findAll(card, (n) => n.tag === 'th').map((n) => textOf(n).trim()), ['מערכת', 'אחראים', 'ראשי צוות', 'פעולות']);
   assert.strictEqual(findAll(card, (n) => n.tag === 'input' && (n.attrs.type === 'checkbox' || n.attrs.type === 'number')).length, 0);
   assert.ok(textOf(card).indexOf('בבונה התבניות') !== -1, 'the hint points to the template builder');
 });
