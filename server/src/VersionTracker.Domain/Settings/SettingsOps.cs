@@ -112,11 +112,12 @@ namespace VersionTracker.Domain.Settings
         /// <summary>setProductHidden (hiding keeps the system; DeleteProduct removes it).</summary>
         public static SettingsChange SetProductHidden(JsValue? settings, string id, bool hidden) => EditEntry(ProductList(settings), id, e => e.Set("hidden", hidden));
 
-        /// <summary>deleteProduct: the products content without the system, and the owner elements that go with it ("owner:prd:usr").</summary>
+        /// <summary>deleteProduct: the products content without the system, and the owner and team-lead elements that go with it ("owner:prd:usr", "lead:prd:usr", all in ownerPaths).</summary>
         public static SettingsChange DeleteProduct(JsValue? settings, string id, out List<string> ownerPaths)
         {
             JsArray list = ProductList(settings);
-            ownerPaths = (Js.Get(settings, "owners") as JsObject)?.Keys.Where(k => k.StartsWith(id + ":", StringComparison.Ordinal)).Select(k => "owner:" + k).ToList() ?? new List<string>();
+            IEnumerable<string> PathsOf(string map, string kind) => (Js.Get(settings, map) as JsObject)?.Keys.Where(k => k.StartsWith(id + ":", StringComparison.Ordinal)).Select(k => kind + ":" + k) ?? Enumerable.Empty<string>();
+            ownerPaths = PathsOf("owners", "owner").Concat(PathsOf("leads", "lead")).ToList();
             if (!list.Items.Any(p => Js.IsString(Js.Get(p, "id"), id))) return Fail("unknown");
             return new SettingsChange(true, null, null, Content(list.Items.Where(p => !Js.IsString(Js.Get(p, "id"), id))));
         }
@@ -160,6 +161,9 @@ namespace VersionTracker.Domain.Settings
 
         /// <summary>ownerContent: {hidden} (removing an owner hides the entry; a deletion entry removes it).</summary>
         public static JsObject OwnerContent(bool hidden) => Js.Obj(("hidden", hidden));
+
+        /// <summary>leadPath: the dirty path of a team-lead element (its content is OwnerContent).</summary>
+        public static string LeadPath(string productId, string userId) => "lead:" + productId + ":" + userId;
 
         // ---- positions (team roles)
 

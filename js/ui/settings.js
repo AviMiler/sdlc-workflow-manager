@@ -1,4 +1,4 @@
-// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners (searchable combo); tags, roles, parameters; a row's actions sit in its "⋯" menu) for products (add/rename/hide/delete), owners (removed ones can be deleted), tags (add/rename/delete), roles (add by name only, the id is generated; rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
+// Settings tab (SPEC 5.1/5.4): panels in a grid (ONE systems card: a row per system with colour dot + name, owners and team leads (searchable combos, ui/systemPeople.js); tags, roles, parameters; a row's actions sit in its "⋯" menu) for products (add/rename/hide/delete), owners (removed ones can be deleted), tags (add/rename/delete), roles (add by name only, the id is generated; rename/hide/guarded delete), archive-after-days and refresh seconds; form errors show in a line inside the card (never as a toast); saved to config/settings.json via saveFlow.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -79,11 +79,7 @@
       };
       const PD = root.VT.ui.permanentDelete;
       if (await PD.inUse(ctx, PATH, session.base, remove)) return;
-      if (await PD.confirm('מחיקת מערכת', 'את המערכת "' + p.name + '"', 'אחראי המערכת יוסרו איתה. גירסאות בארכיון לא נבדקו, ובהן יוצג מזהה במקום שם המערכת. המחיקה תתבצע בשמירה.')) remove(session);
-    }
-    /** A removed (hidden) owner stays in the file; this deletes the record. */
-    async function deleteOwner(p, id, name) {
-      if (await root.VT.ui.permanentDelete.confirm('מחיקת אחראי מערכת', 'את הרשומה של ' + name + ' כאחראי "' + p.name + '"', 'המחיקה תתבצע בשמירה.')) session.remove(SET.ownerPath(p.id, id));
+      if (await PD.confirm('מחיקת מערכת', 'את המערכת "' + p.name + '"', 'אחראי המערכת וראשי הצוותים יוסרו איתה. גירסאות בארכיון לא נבדקו, ובהן יוצג מזהה במקום שם המערכת. המחיקה תתבצע בשמירה.')) remove(session);
     }
     async function renameTag(t) {
       const name = await modal.prompt('שינוי שם תגית', 'שם התגית', { initial: t.name });
@@ -183,24 +179,11 @@
     const sysDot = (p) => h('span', { class: 'sys-dot sys-' + SET.productTone(settings(), p.id), 'aria-hidden': 'true' });
 
     /**
-     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners (searchable multi-select; removing an owner hides the element, which can then be deleted)
+     * The single "מערכות" card (SPEC 5.1): a row per system with colour dot + name, owners and team leads (ui/systemPeople.js)
      * and a "⋯" menu (rename, hide, delete); the add form is under the table. Errors show in a line inside the card. The risk rule is set per template (template builder), not here.
      */
     function systemsCard() {
-      const users = (ctx.usersDoc && ctx.usersDoc.users) || {};
-      const nameOf = (id) => (users[id] ? users[id].name : id);
-      const active = Object.keys(users).filter((id) => !users[id].hidden && root.VT.users.statusOf(users[id]) === 'active');
-      const ownersCell = (p) => {
-        const owners = root.VT.versionAccess.ownersOf(settings(), p.id);
-        const options = active.concat(owners.filter((id) => active.indexOf(id) === -1 && users[id])).map((id) => ({ id, label: nameOf(id) }));
-        const removed = Object.keys(settings().owners || {}).filter((k) => k.indexOf(p.id + ':') === 0 && settings().owners[k].hidden).map((k) => k.slice(p.id.length + 1));
-        const combo = root.VT.ui.multiCombo.create(options, owners, (ids) => {
-          owners.filter((id) => ids.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(true)));
-          ids.filter((id) => owners.indexOf(id) === -1).forEach((id) => session.set(SET.ownerPath(p.id, id), SET.ownerContent(false)));
-          draw();
-        }, { readOnly: productsReadOnly, label: 'אחראי מערכת ' + p.name, placeholder: 'חיפוש משתמש…', emptyCatalogText: 'אין משתמשים' });
-        return [combo, productsReadOnly ? null : root.VT.ui.permanentDelete.removed(removed.map((id) => ({ name: nameOf(id), onDelete: guard('מחיקת אחראי מערכת', () => deleteOwner(p, id, nameOf(id))) })))];
-      };
+      const people = root.VT.ui.systemPeople.create({ ctx, session, readOnly: productsReadOnly, redraw: draw, guard });
       const actions = {
         rename: guard('שינוי שם מערכת', renameProduct),
         toggle: guard('הסתרת מערכת', (p) => { applyResult('systems', 'products', SET.setProductHidden(settings(), p.id, !p.hidden), PRODUCT_ERRORS); }),
@@ -208,14 +191,17 @@
       };
       const rows = settings().products.list.map((p) => h('tr', { class: p.hidden ? 'is-hidden' : '', dataset: { product: p.id } },
         h('td', { class: 'settings-name' }, sysDot(p), p.name, p.hidden ? h('span', { class: 'badge badge-readonly' }, 'מוסתר') : null),
-        p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, ownersCell(p)),
+        p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, people.owners(p)),
+        p.hidden ? h('td', { class: 'muted' }, '') : h('td', null, people.leads(p)),
         productsReadOnly ? null : actionsCell(p, actions)));
       const skipped = root.VT.versionAccess.malformedOwners(settings());
+      const skippedLeads = root.VT.versionAccess.malformedLeads(settings());
       return h('div', { class: 'card settings-panel is-wide' }, h('h3', null, 'מערכות'),
         skipped.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי אחראי מערכת פגומים דולגו: ' + skipped.join(', ')) : null,
-        h('p', { class: 'muted settings-hint' }, 'לכל מערכת: אחראים (פותחים בה גירסאות ומנהלים את כולן; מינוי מוסיף ולא מחליף). כלל הסיכון ("בסיכון") נקבע בכל תבנית, בבונה התבניות.'),
+        skippedLeads.length ? h('div', { class: 'banner banner-warn', role: 'alert' }, 'ערכי ראש צוות פגומים דולגו: ' + skippedLeads.join(', ')) : null,
+        h('p', { class: 'muted settings-hint' }, 'לכל מערכת: אחראים (פותחים בה גירסאות ומנהלים את כולן; מינוי מוסיף ולא מחליף) וראשי צוות (לתצוגה בלבד, בלי הרשאות נוספות: גירסאות המערכת מופיעות אצלם ב"שלי"; אפשר לשייך את מי שיש לו "ניהול מערכות ותגיות"). כלל הסיכון ("בסיכון") נקבע בכל תבנית, בבונה התבניות.'),
         rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data settings-table settings-systems' },
-          h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'אחראים'), productsReadOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
+          h('thead', null, h('tr', null, h('th', { class: 'settings-name' }, 'מערכת'), h('th', null, 'אחראים'), h('th', null, 'ראשי צוות'), productsReadOnly ? null : h('th', { class: 'settings-actions' }, 'פעולות'))),
           h('tbody', null, rows))) : h('p', { class: 'muted' }, 'אין מערכות'),
         productsReadOnly ? null : productForm(), errorLine(msgs.systems));
     }

@@ -15,7 +15,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
 
         private static bool IsEmptyList(JsValue? v) => v is null || (v is JsArray a && a.Count == 0);
 
-        /// <summary>settingsPath: products/tags = products.manage; positions/roles/archiveAfterDays/refreshSeconds = settings.manage; versionManagerGrants = permissions.manage (exact {list} of unique allowed ids); owner = products.manage ({hidden} only).</summary>
+        /// <summary>settingsPath: products/tags = products.manage; positions/roles/archiveAfterDays/refreshSeconds = settings.manage; versionManagerGrants = permissions.manage (exact {list} of unique allowed ids); owner / lead = products.manage ({hidden} only).</summary>
         public static void SettingsPath(RequiredResult res, string path, ParsedPath p, JsValue? entry)
         {
             if (p.Kind == "list" && (p.Name == "products" || p.Name == "tags")) res.Need(path, Global("products.manage"));
@@ -26,7 +26,7 @@ namespace VersionTracker.Domain.Permissions.Requirements
                 if (!RequiredAccess.OnlyKeys(c, "list") || !ManagerGrants.Validate(Js.Get(c, "list")).Ok) res.Refuse(path, "forbidden-content");
                 else res.Need(path, Global("permissions.manage"));
             }
-            else if (p.Kind == "owner")
+            else if (p.Kind == "owner" || p.Kind == "lead")
             {
                 JsValue? c = Js.Get(entry, "newContent");
                 if (!RequiredAccess.OnlyKeys(c, "hidden") || Js.Get(c, "hidden") is not JsBoolean) res.Refuse(path, "forbidden-content");

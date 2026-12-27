@@ -91,6 +91,7 @@ namespace VersionTracker.Domain.Schema
                 if (!IsObject(Js.Get(d, "products"))) err.Add("products must be an object");
                 if (Js.Get(d, "positions") is not null ? !IsObject(Js.Get(d, "positions")) : !IsObject(Js.Get(d, "roles"))) err.Add("positions (or the legacy roles) must be an object");
                 if (Js.Get(d, "owners") is not null && !IsObject(Js.Get(d, "owners"))) err.Add("owners must be an object");
+                if (Js.Get(d, "leads") is not null && !IsObject(Js.Get(d, "leads"))) err.Add("leads must be an object");
             },
             ["users"] = (d, err) =>
             {

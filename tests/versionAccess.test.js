@@ -210,3 +210,14 @@ test('malformed owner and manager entries are skipped (never crash) and reported
   assert.deepStrictEqual(VA.managersOf(d), ['usr_b']);
   assert.deepStrictEqual(VA.malformedManagers(d), ['usr_a']);
 });
+
+test('team leads: "mine" counts system owners and leads; who may be made a lead follows products.manage', () => {
+  const s = { owners: { [PRD + ':usr_o']: el({ hidden: false }) }, leads: { [PRD + ':usr_l']: el({ hidden: false }), [PRD + ':usr_gone']: el({ hidden: true }), [PRD2 + ':usr_x']: el({ hidden: false }) } };
+  const d = { meta: { productId: { value: PRD } } };
+  assert.deepStrictEqual(['usr_o', 'usr_l', 'usr_gone', 'usr_x'].map((id) => VA.isMine({ id }, d, s)), [true, true, false, false]);
+  assert.strictEqual(VA.isOwner(U('usr_dev00001'), PRD, { perms, enforcement: 'on', settings: { leads: { [PRD + ':usr_dev00001']: el({ hidden: false }) } }, usersDoc }), false, 'a lead gets no access');
+  const p = makePerms({ roles: { m: ['products.manage'] }, positionRoles: { dev: ['m'] } });
+  assert.deepStrictEqual(VA.leadCandidates(p, 'ok', usersDoc), ['usr_dev00001', 'usr_multi001']);
+  assert.strictEqual(VA.leadCandidates(null, 'missing', usersDoc).indexOf('usr_view0001') !== -1, true, 'no permissions file: every active user');
+  assert.strictEqual(VA.leadCandidates(null, 'corrupt', usersDoc), null);
+});
