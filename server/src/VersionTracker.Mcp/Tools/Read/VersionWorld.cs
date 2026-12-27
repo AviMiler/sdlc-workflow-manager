@@ -97,8 +97,8 @@ namespace VersionTracker.Mcp.Tools.Read
         /// <summary>The risk rule of a template id (the default for an unknown, hidden or unreadable template).</summary>
         public JsObject RuleFor(string? templateId) => templateId is not null && riskRules.TryGetValue(templateId, out JsObject? r) ? r : RiskRules.OrDefault(null);
 
-        /// <summary>access.mine for one version: enforcement off = every version; locked = none; on = a team member or manager of it, or an owner or team lead of its system.</summary>
-        public bool IsMine(JsValue doc) => Enforcement == "off" || (Enforcement == "on" && VersionAccess.IsMine(User, doc, Settings));
+        /// <summary>access.mine for one version: enforcement off = every version; locked = none; on = a team member or manager of it.</summary>
+        public bool IsMine(JsValue doc) => Enforcement == "off" || (Enforcement == "on" && VersionAccess.IsMine(User, doc));
 
         /// <summary>Who can act, for judging whether a position is staffed (UserRules.ActiveCheck over users.json).</summary>
         public System.Func<string, bool>? IsActiveUser => UserRules.ActiveCheck(UsersDoc);

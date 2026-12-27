@@ -26,7 +26,7 @@ namespace VersionTracker.Domain.Paths
         private static readonly Regex Block = new Regex(@"^block:(blk_[a-z0-9]{8})\z", Opt);
         private static readonly Regex SideList = new Regex(@"^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?\z", Opt);
         // JS "." matches anything but line terminators
-        private static readonly Regex MapKind = new Regex(@"^(team|manager|owner|lead|membership|positionRole|mcpTool|mcpRequest):([^\n\r\u2028\u2029]+)\z", Opt);
+        private static readonly Regex MapKind = new Regex(@"^(team|manager|owner|membership|positionRole|mcpTool|mcpRequest):([^\n\r\u2028\u2029]+)\z", Opt);
         private static readonly Regex User = new Regex(@"^user:([a-z0-9_]+)\z", Opt);
 
         private static readonly string[] Reserved = { "__proto__", "constructor", "prototype" };
@@ -34,7 +34,7 @@ namespace VersionTracker.Domain.Paths
         /// <summary>Map-element kinds: document key.</summary>
         public static readonly IReadOnlyDictionary<string, string> MapNames = new Dictionary<string, string>
         {
-            ["team"] = "team", ["manager"] = "managers", ["owner"] = "owners", ["lead"] = "leads", ["membership"] = "memberships", ["positionRole"] = "positionRoles",
+            ["team"] = "team", ["manager"] = "managers", ["owner"] = "owners", ["membership"] = "memberships", ["positionRole"] = "positionRoles",
             ["mcpTool"] = "tools", ["mcpRequest"] = "requests"
         };
 
@@ -43,7 +43,6 @@ namespace VersionTracker.Domain.Paths
             ["team"] = new Regex(@"^[a-z][a-z0-9_]*:[a-z0-9_]+\z", Opt),
             ["manager"] = new Regex(@"^[a-z0-9_]+\z", Opt),
             ["owner"] = new Regex(@"^[a-z0-9_]+:[a-z0-9_]+\z", Opt),
-            ["lead"] = new Regex(@"^[a-z0-9_]+:[a-z0-9_]+\z", Opt),
             ["membership"] = new Regex(@"^[a-z0-9_]+:[a-z0-9_]+\z", Opt),
             ["positionRole"] = new Regex(@"^[a-z][a-z0-9_]*\z", Opt),
             ["mcpTool"] = new Regex(@"^[a-z][a-z0-9_]*\z", Opt),

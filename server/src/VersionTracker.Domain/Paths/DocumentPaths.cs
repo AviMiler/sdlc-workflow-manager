@@ -17,7 +17,7 @@ namespace VersionTracker.Domain.Paths
     public static class DocumentPaths
     {
         private static bool IsMapKind(string kind) =>
-            kind == "screen" || kind == "sideList" || kind == "team" || kind == "manager" || kind == "owner" || kind == "lead" || kind == "membership"
+            kind == "screen" || kind == "sideList" || kind == "team" || kind == "manager" || kind == "owner" || kind == "membership"
             || kind == "positionRole" || kind == "component" || kind == "block" || kind == "mcpTool" || kind == "mcpRequest";
 
         private static MapSlot SlotOf(ParsedPath p)
@@ -299,7 +299,6 @@ namespace VersionTracker.Domain.Paths
                 case "team":
                 case "manager":
                 case "owner":
-                case "lead":
                 case "component":
                 case "block":
                 {

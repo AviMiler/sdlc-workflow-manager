@@ -1,4 +1,4 @@
-// Version access rules (pure): system owners, system team leads (display only), version managers, and the access tiers (manager, owner, holders, perform, slot, member-or-manager) asked by the UI to hide what the server's authorizer (its C# port of these rules) would refuse.
+// Version access rules (pure): system owners, version managers, and the access tiers (manager, owner, holders, perform, slot, member-or-manager) asked by the UI to hide what the server's authorizer (its C# port of these rules) would refuse.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -16,7 +16,6 @@
    */
 
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const LEAD_OBJECT = 'products.manage';
 
   /** @param {Object|null} settings @param {string} productId @returns {string[]} ids of the non-hidden owners of the system (`settings.owners["<prd>:<usr>"]`); no owners element = nobody */
   function ownersOf(settings, productId) {
@@ -29,27 +28,6 @@
   function malformedOwners(settings) {
     const owners = settings && isPlain(settings.owners) ? settings.owners : {};
     return Object.keys(owners).filter((k) => !isPlain(owners[k]));
-  }
-
-  /** @param {Object|null} settings @param {string} productId @returns {string[]} ids of the non-hidden team leads of the system (`settings.leads["<prd>:<usr>"]`). Display only: a lead gets no access from this */
-  function leadsOf(settings, productId) {
-    return ownersOf({ owners: settings ? settings.leads : null }, productId);
-  }
-
-  /** @param {Object|null} settings @returns {string[]} the keys of team-lead entries that are not objects */
-  function malformedLeads(settings) {
-    return malformedOwners({ owners: settings ? settings.leads : null });
-  }
-
-  /**
-   * Who may be made a team lead: the active, visible users whose positions or direct roles give LEAD_OBJECT, with enforcement on or off. No permissions file (permissions never set up,
-   * everything open): every active, visible user. A file that cannot be used: unknown.
-   * @param {Object|null} perms @param {string} permsState @param {{users?:Object}|null} usersDoc @returns {string[]|null} null = unknown
-   */
-  function leadCandidates(perms, permsState, usersDoc) {
-    if (permsState !== 'ok' && permsState !== 'missing') return null;
-    const users = (usersDoc && usersDoc.users) || {};
-    return Object.keys(users).filter((id) => isActiveUser(users[id]) && (permsState === 'missing' || PERM.effectiveObjects(PERM.userRecord(usersDoc, id), perms).indexOf(LEAD_OBJECT) !== -1));
   }
 
   /** @param {Object|null} doc a version document @returns {string[]} the ids of manager entries that are not objects (skipped as malformed) */
@@ -65,14 +43,12 @@
   }
 
   /**
-   * "My versions" (design 6): the user is assigned to a position on the version team, is a manager of it, or is an owner or team lead of its system. Holding a position without being assigned does not count.
-   * @param {{id:string}|null} user @param {Object|null} doc a version document @param {Object|null} [settings] supplies the system owners and team leads @returns {boolean}
+   * "My versions" (design 6): the user is assigned to a position on the version team, or is a manager of it. Holding a position without being assigned does not count.
+   * @param {{id:string}|null} user @param {Object|null} doc a version document @returns {boolean}
    */
-  function isMine(user, doc, settings) {
+  function isMine(user, doc) {
     if (!user || !doc) return false;
-    if (TEAM.teamIndex(doc).members.indexOf(user.id) !== -1 || managersOf(doc).indexOf(user.id) !== -1) return true;
-    const productId = doc.meta && doc.meta.productId ? doc.meta.productId.value : undefined;
-    return !!productId && (ownersOf(settings, productId).indexOf(user.id) !== -1 || leadsOf(settings, productId).indexOf(user.id) !== -1);
+    return TEAM.teamIndex(doc).members.indexOf(user.id) !== -1 || managersOf(doc).indexOf(user.id) !== -1;
   }
 
   const isActiveUser = (user) => !!user && !user.hidden && U.statusOf(user) === 'active';
@@ -137,7 +113,7 @@
   /** @param {Object|null} user @param {Object} doc a version document (its team and managers are read) @param {AccessCtx} ctx @returns {boolean} may use the version's side lists: on its team, or a manager (incl. owner, scope.all) */
   const canUseSideLists = (user, doc, ctx) => tierAllows(user, { tier: 'member-or-manager', scope: PERM.scopeOfVersion(doc), team: TEAM.teamIndex(doc) }, ctx);
 
-  const api = { ownersOf, leadsOf, leadCandidates, managersOf, malformedOwners, malformedLeads, malformedManagers, isMine, tierAllows, ownsAny, isManager, canManageTeam, isOwner, canPerform, canActForSlot, canUseSideLists };
+  const api = { ownersOf, managersOf, malformedOwners, malformedManagers, isMine, tierAllows, ownsAny, isManager, canManageTeam, isOwner, canPerform, canActForSlot, canUseSideLists };
   const VT = (root.VT = root.VT || {});
   VT.versionAccess = api;
   if (isNode) module.exports = api;

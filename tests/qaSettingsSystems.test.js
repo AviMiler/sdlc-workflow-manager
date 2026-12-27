@@ -32,16 +32,3 @@ test('settings: a duplicate system name shows an inline error in the card, not a
   const alerts = findAll(W.cardOf(app, 'מערכות'), (n) => n.attrs.role === 'alert' && !n.hidden);
   assert.ok(alerts.some((n) => /כבר קיימת/.test(textOf(n))), 'inline message');
 });
-
-test('settings: team leads are offered to holders of products.manage only, and are saved', async () => {
-  const app = await open();
-  const cell = () => findAll(W.cardOf(app, 'מערכות'), (n) => n.tag === 'tr' && n.dataset.product === W.PRD_A)[0].children[2];
-  const options = H.openCombo(cell());
-  assert.deepStrictEqual(options.map((o) => textOf(o).indexOf('מנהל על') !== -1), [true], 'only the holder');
-  H.click(options[0]);
-  await H.flush();
-  H.click(W.btn(app.$('view'), 'שמירה'));
-  await H.flush();
-  assert.deepStrictEqual(app.errorToasts(), []);
-  assert.ok(textOf(cell()).indexOf('מנהל על') !== -1 && textOf(cell()).indexOf('כבר לא עומדים') === -1);
-});

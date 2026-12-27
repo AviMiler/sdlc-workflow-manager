@@ -115,7 +115,7 @@ namespace VersionTracker.Mcp.Tests
             await h.FailAsync("list_versions", Js.Obj(("status", "ready")), "invalid");
             h.WriteFile("config/permissions.json", Js.Obj(("schemaVersion", 1), ("enforcement", "on"), ("roles", El(Js.Obj(("list", new JsArray())))), ("positionRoles", new JsObject()), ("memberships", new JsObject())));
             JsObject mine = await h.OkAsync("list_versions", Js.Obj(("mine", true)));
-            Assert.Equal(new[] { V1, V2 }, ((JsArray)mine.Get("versions")!).Items.Select(x => Js.AsString(Js.Get(x, "file")))); // V2 through owning its system
+            Assert.Equal(new[] { V1 }, ((JsArray)mine.Get("versions")!).Items.Select(x => Js.AsString(Js.Get(x, "file"))));
         }
 
         [Fact]

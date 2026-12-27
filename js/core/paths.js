@@ -44,7 +44,7 @@
     if ((m = /^sidelist:(lst_[a-z0-9]{8})(?:\.entries\.(row_[a-z0-9]{8}))?$/.exec(path))) {
       return m[2] ? { kind: 'sideEntry', listId: m[1], key: m[2], whole: false } : { kind: 'sideList', listId: m[1], whole: false };
     }
-    const mapKind = /^(team|manager|owner|lead|membership|positionRole|mcpTool|mcpRequest):(.+)$/.exec(path);
+    const mapKind = /^(team|manager|owner|membership|positionRole|mcpTool|mcpRequest):(.+)$/.exec(path);
     if (mapKind && MAP_KEYS[mapKind[1]].test(mapKind[2])) {
       mapKind[2].split(':').forEach((part) => safe(path, part));
       return { kind: mapKind[1], map: MAP_NAMES[mapKind[1]], key: mapKind[2], whole: false };
@@ -55,8 +55,8 @@
 
   const RESERVED = ['__proto__', 'constructor', 'prototype'];
   /** Map-element kinds besides linked screens: document key and the shape of the element key (membership and owner keys are "<prd>:<usr>", a team key "<position>:<usr>"). */
-  const MAP_NAMES = { team: 'team', manager: 'managers', owner: 'owners', lead: 'leads', membership: 'memberships', positionRole: 'positionRoles', mcpTool: 'tools', mcpRequest: 'requests' };
-  const MAP_KEYS = { team: /^[a-z][a-z0-9_]*:[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, lead: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/, mcpTool: /^[a-z][a-z0-9_]*$/, mcpRequest: /^apr_[a-z0-9]{8}$/ };
+  const MAP_NAMES = { team: 'team', manager: 'managers', owner: 'owners', membership: 'memberships', positionRole: 'positionRoles', mcpTool: 'tools', mcpRequest: 'requests' };
+  const MAP_KEYS = { team: /^[a-z][a-z0-9_]*:[a-z0-9_]+$/, manager: /^[a-z0-9_]+$/, owner: /^[a-z0-9_]+:[a-z0-9_]+$/, membership: /^[a-z0-9_]+:[a-z0-9_]+$/, positionRole: /^[a-z][a-z0-9_]*$/, mcpTool: /^[a-z][a-z0-9_]*$/, mcpRequest: /^apr_[a-z0-9]{8}$/ };
 
   /** @param {string} path @param {string} key a captured path segment @returns {string} key; throws if it is a reserved object key */
   function safe(path, key) {
@@ -134,7 +134,7 @@
       case 'stageDef': { const s = findStage(doc, p.stageId); return s ? s.def : undefined; }
       case 'stageAccess': { const s = findStage(doc, p.stageId); return s ? s.access : undefined; }
       case 'user': return doc.users ? doc.users[p.userId] : undefined;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'lead': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
         const slot = slotOf(p);
         return isPlain(doc[slot.map]) && Object.prototype.hasOwnProperty.call(doc[slot.map], slot.key) ? doc[slot.map][slot.key] : undefined;
       }
@@ -196,7 +196,7 @@
       case 'templateDef': doc.def = el; return true;
       case 'list': case 'scalar': doc[p.name] = el; return true;
       case 'user': doc.users = doc.users || {}; doc.users[p.userId] = el; return true;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'lead': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'membership': case 'positionRole': case 'component': case 'block': case 'mcpTool': case 'mcpRequest': {
         const slot = slotOf(p);
         if (!isPlain(doc[slot.map])) doc[slot.map] = {};
         doc[slot.map][slot.key] = el;
@@ -297,7 +297,7 @@
       case 'sideEntry': delete getAt(doc, 'sidelist:' + p.listId).entries[p.key]; return true;
       case 'cmpRecord': delete recordsOf(doc, p.componentId, false)[p.recordId]; return true;
       case 'user': delete doc.users[p.userId]; return true;
-      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'lead': case 'component': case 'block': {
+      case 'screen': case 'sideList': case 'team': case 'manager': case 'owner': case 'component': case 'block': {
         const slot = slotOf(p);
         delete doc[slot.map][slot.key];
         if (p.kind === 'component' && isPlain(doc.componentData)) delete doc.componentData[slot.key];

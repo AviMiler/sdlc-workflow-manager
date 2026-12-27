@@ -225,7 +225,6 @@
     if (p.kind === 'team') return 'שיבוץ בצוות: ' + p.key.replace(':', ' / ');
     if (p.kind === 'manager') return 'מנהל גירסה: ' + p.key;
     if (p.kind === 'owner') return 'אחראי מערכת: ' + p.key;
-    if (p.kind === 'lead') return 'ראש צוות: ' + p.key;
     if (p.kind === 'membership') return 'חברות במערכת: ' + p.key;
     if (p.kind === 'positionRole') return 'רולים של תפקיד: ' + p.key;
     if (p.kind === 'sideList' || p.kind === 'sideEntry') {

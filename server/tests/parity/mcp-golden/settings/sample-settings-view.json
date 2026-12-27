@@ -8,8 +8,7 @@
       "owners": [
         "usr_dana0001",
         "usr_eli00001"
-      ],
-      "teamLeads": []
+      ]
     },
     {
       "id": "prd_hbt0fpd1",
@@ -17,15 +16,13 @@
       "hidden": false,
       "owners": [
         "usr_dana0001"
-      ],
-      "teamLeads": []
+      ]
     },
     {
       "id": "prd_szbb8lg0",
       "name": "סליקה",
       "hidden": true,
-      "owners": [],
-      "teamLeads": []
+      "owners": []
     }
   ],
   "positions": [

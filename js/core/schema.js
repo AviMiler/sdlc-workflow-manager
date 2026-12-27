@@ -61,7 +61,6 @@
       if (!isObject(d.products)) err.push('products must be an object');
       if (d.positions !== undefined ? !isObject(d.positions) : !isObject(d.roles)) err.push('positions (or the legacy roles) must be an object');
       if (d.owners !== undefined && !isObject(d.owners)) err.push('owners must be an object');
-      if (d.leads !== undefined && !isObject(d.leads)) err.push('leads must be an object');
     },
     users: (d, err) => {
       if (!isObject(d.users)) err.push('users must be an object');

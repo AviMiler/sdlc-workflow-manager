@@ -47,10 +47,10 @@ namespace VersionTracker.Domain.Permissions.Requirements
                     if (!sound) res.Refuse(path, "forbidden-content");
                     else if (kind == "template" && (p.Kind == "stage" || p.Kind == "item" || p.Kind == "component")) res.Need(path, new ObjectAlternative("template.edit", null));
                     else if (kind == "component" && p.Kind == "block") res.Need(path, new ObjectAlternative("components.manage", null));
-                    else if (kind == "settings" && (p.Kind == "owner" || p.Kind == "lead")) res.Need(path, new ObjectAlternative("products.manage", null));
+                    else if (kind == "settings" && p.Kind == "owner") res.Need(path, new ObjectAlternative("products.manage", null));
                     else if (kind == "users" && p.Kind == "user") res.Need(path, new ObjectAlternative("permissions.manage", null));
                     else if (kind == "version" && (p.Kind == "stage" || p.Kind == "item")) res.Need(path, new ObjectAlternative("version.structure.edit", scope));
-                    else if (kind == "version" && p.Kind != "block" && p.Kind != "owner" && p.Kind != "lead" && p.Kind != "user")
+                    else if (kind == "version" && p.Kind != "block" && p.Kind != "owner" && p.Kind != "user")
                     {
                         // deleting an element needs what hiding it needs: judge the same element with hidden set
                         JsValue? node = DocumentPaths.GetAt(fresh, path);

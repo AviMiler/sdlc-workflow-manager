@@ -1,4 +1,4 @@
-// delete_system, delete_system_owner and delete_system_team_lead: the permanent counterparts of set_system_hidden, remove_system_owner and remove_system_team_lead. The server refuses a system that still has active versions.
+// delete_system and delete_system_owner: the permanent counterparts of set_system_hidden and remove_system_owner. The server refuses a system that still has active versions.
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Json;
@@ -16,12 +16,10 @@ namespace VersionTracker.Mcp.Tools.Delete
 
         internal static IEnumerable<ToolSpec> All() => new[]
         {
-            DeleteSupport.Tool("delete_system", "Delete system", "Permanently delete a system and its owner and team lead entries. Refused while an active version belongs to it (verdict.denied lists them; archived versions are not checked). Needs products.manage.",
+            DeleteSupport.Tool("delete_system", "Delete system", "Permanently delete a system and its owner entries. Refused while an active version belongs to it (verdict.denied lists them; archived versions are not checked). Needs products.manage.",
                 new[] { SystemIdArg, ("rev", Schema.Rev("The systems list's rev from get_settings revs.systems")) }, new[] { "systemId", "rev" }, SystemAsync),
             DeleteSupport.Tool("delete_system_owner", "Delete system owner", "Permanently delete an owner entry of a system (one removed earlier too). No such entry = unchanged. Needs products.manage.",
-                new[] { SystemIdArg, ("userId", Schema.Str("User id (usr_xxxxxxxx)")) }, new[] { "systemId", "userId" }, OwnerAsync),
-            DeleteSupport.Tool("delete_system_team_lead", "Delete system team lead", "Permanently delete a team lead entry of a system (one removed earlier too). No such entry = unchanged. Needs products.manage.",
-                new[] { SystemIdArg, ("userId", Schema.Str("User id (usr_xxxxxxxx)")) }, new[] { "systemId", "userId" }, LeadAsync)
+                new[] { SystemIdArg, ("userId", Schema.Str("User id (usr_xxxxxxxx)")) }, new[] { "systemId", "userId" }, OwnerAsync)
         };
 
         private static Task<JsObject> SystemAsync(ToolContext c)
@@ -39,20 +37,16 @@ namespace VersionTracker.Mcp.Tools.Delete
             });
         }
 
-        private static Task<JsObject> OwnerAsync(ToolContext c) => PersonAsync(c, SettingsOps.OwnerPath, "owner");
-
-        private static Task<JsObject> LeadAsync(ToolContext c) => PersonAsync(c, SettingsOps.LeadPath, "team lead");
-
-        private static Task<JsObject> PersonAsync(ToolContext c, System.Func<string, string, string> pathOf, string role)
+        private static Task<JsObject> OwnerAsync(ToolContext c)
         {
             string systemId = c.Args.Id("systemId", "prd");
             string userId = c.Args.Id("userId", "usr");
-            string path = pathOf(systemId, userId);
+            string path = SettingsOps.OwnerPath(systemId, userId);
             return SettingsWriter.EditAsync(c, (session, extras) =>
             {
                 extras.Set("systemId", systemId);
                 extras.Set("userId", userId);
-                if (DocumentPaths.GetAt(session.Base, path) is not JsObject) { extras.Set("message", "The user has no " + role + " entry for this system; nothing to delete."); return; }
+                if (DocumentPaths.GetAt(session.Base, path) is not JsObject) { extras.Set("message", "The user has no owner entry for this system; nothing to delete."); return; }
                 session.Remove(path);
             });
         }

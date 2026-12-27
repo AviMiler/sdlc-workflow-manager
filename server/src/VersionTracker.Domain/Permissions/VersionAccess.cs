@@ -45,24 +45,12 @@ namespace VersionTracker.Domain.Permissions
             return managers.Keys.Where(id => Js.IsPlain(managers.Get(id)) && !Js.Truthy(Js.Get(managers.Get(id), "hidden"))).ToList();
         }
 
-        /// <summary>leadsOf: ids of the non-hidden team leads of the system (settings.leads["&lt;prd&gt;:&lt;usr&gt;"]). Display only.</summary>
-        public static List<string> LeadsOf(JsValue? settings, JsValue? productId) =>
-            OwnersOf(Js.Obj(("owners", Js.Truthy(settings) ? Js.Get(settings, "leads") ?? JsNull.Instance : JsNull.Instance)), productId);
-
-        /// <summary>May the user be made a team lead: active, visible and holding products.manage (every such user when there is no permissions file; nobody when it cannot be used).</summary>
-        public static bool MayBeLead(JsValue? user, JsValue? perms, string permsState) =>
-            IsActiveUser(user) && (permsState == "missing" || (permsState == "ok" && PermissionRules.EffectiveObjects((JsObject)user!, (JsObject?)perms).Contains("products.manage")));
-
-        /// <summary>isMine: assigned to a position on the version team, a manager of it, or an owner or team lead of its system.</summary>
-        public static bool IsMine(JsValue? user, JsValue? doc, JsValue? settings = null)
+        /// <summary>isMine: assigned to a position on the version team, or a manager of it.</summary>
+        public static bool IsMine(JsValue? user, JsValue? doc)
         {
             if (!Js.Truthy(user) || !Js.Truthy(doc)) return false;
             JsValue? id = Js.Get(user, "id");
-            if (JsProps.Includes(TeamRules.TeamIndexOf(doc).Members, id) || JsProps.Includes(ManagersOf(doc), id)) return true;
-            JsValue? meta = Js.Get(doc, "meta");
-            JsValue? product = Js.Truthy(meta) ? Js.Get(meta, "productId") : null;
-            JsValue? productId = Js.Truthy(product) ? Js.Get(product, "value") : null;
-            return Js.Truthy(productId) && (JsProps.Includes(OwnersOf(settings, productId), id) || JsProps.Includes(LeadsOf(settings, productId), id));
+            return JsProps.Includes(TeamRules.TeamIndexOf(doc).Members, id) || JsProps.Includes(ManagersOf(doc), id);
         }
 
         private static bool IsActiveUser(JsValue? user) => Js.Truthy(user) && !Js.Truthy(Js.Get(user, "hidden")) && UserRules.StatusOf(user) == "active";
