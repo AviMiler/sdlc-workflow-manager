@@ -93,3 +93,4 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-27 — Built team leads per system (`settings.leads`); "שלי" now includes system owners and leads in the page and MCP (the code had missed owners); lead eligibility is checked by the page and the MCP tool, not by the server authorizer (display only); no permissions file = every active user can be picked.
 - 2026-12-27 — Team leads per system shelved (owner: maybe unnecessary): reverted from `main`/`develop`, kept on branch `feature/team-leads`.
 - 2026-12-27 — Team leads per system restored to `main` (owner wants to see it running); replaces the shelving above.
+- 2026-12-27 — Team leads: fix the clipped warning box and the horizontal scroll of the "מערכות" table; eligibility stays `products.manage` holders, not changed (owner).
