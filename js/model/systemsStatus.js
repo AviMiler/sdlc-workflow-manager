@@ -1,4 +1,4 @@
-// State of all systems (SPEC 5.18): pure aggregation of version rows per system - active versions by health, history, last release, next planned release, releases per month and the totals. No DOM, no file access; the clock is passed in.
+// State of the systems (SPEC 5.18): pure aggregation of version rows per system - active versions by health, history, last release, next planned release, releases per month, the totals, and one system's history totals and years. No DOM, no file access; the clock is passed in.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -103,6 +103,25 @@
     };
   }
 
+  /**
+   * The figures of one system's screen that the overview does not need.
+   * @param {SystemState} system @param {Date|string|number} now
+   * @returns {{released:number, cancelled:number, months:Month[], years:{year:string, rows:Row[]}[]}} years: the history by the calendar year of the status change, newest first; year "" = no readable date (last)
+   */
+  function detail(system, now) {
+    const years = new Map();
+    system.history.forEach((r) => { // already newest first
+      const year = dayOf(r.statusAt).slice(0, 4);
+      if (!years.has(year)) years.set(year, []);
+      years.get(year).push(r);
+    });
+    const count = (status) => system.history.filter((r) => r.status === status).length;
+    return {
+      released: count('released'), cancelled: count('cancelled'), months: releasesByMonth(system.history, now),
+      years: Array.from(years, ([year, rows]) => ({ year, rows }))
+    };
+  }
+
   /** @param {SystemState[]} states @param {string} text @param {(userId:string)=>string} userName @returns {SystemState[]} those whose name or an owner's name holds every word of the text */
   function search(states, text, userName) {
     const words = String(text || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -112,7 +131,7 @@
     });
   }
 
-  const api = { MONTHS, HEALTHS, rowsFrom, build, search };
+  const api = { MONTHS, HEALTHS, rowsFrom, build, detail, search };
   const VT = (root.VT = root.VT || {});
   VT.systemsStatus = api;
   if (isNode) module.exports = api;

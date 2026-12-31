@@ -92,7 +92,7 @@
    * @param {Object} ctx @param {Object} row dashboard row @param {{today:string, userName:(id:string)=>string, positionName:(id:string)=>string}} env @returns {HTMLElement}
    */
   function rowEl(ctx, row, env) {
-    const params = { file: row.file };
+    const params = row.archived ? { file: row.file, archived: true } : { file: row.file };
     const open = () => Promise.resolve(ctx.nav('version', params)).catch((e) => toast.reportError('פתיחת גירסה', e));
     const hp = HEALTH[row.health] || HEALTH.ok;
     const note = noteOf(row, env.positionName);
@@ -102,6 +102,9 @@
       stageCell(row), dueCell(row, env.today), teamCell(row, env.userName),
       h('div', { class: 'vrow-note', title: note.title || null }, note.text, h('span', { class: 'vrow-alerts visually-hidden' }, alertBadges(row))));
   }
+
+  /** @returns {HTMLElement} the column titles without sorting, for a list that has a fixed order */
+  const staticHead = () => h('div', { class: 'vlist-head', role: 'row' }, COLUMNS.map((c) => h('span', { class: c.cls, role: 'columnheader' }, c.label)));
 
   /**
    * The grouped list. An empty list shows `empty` (an emptyState node).
@@ -121,5 +124,5 @@
       g.rows.map((r) => rowEl(ctx, r, env)))));
   }
 
-  VT.ui.dashboardList = { createList, dmy, noteOf, HEALTH, ALERT_TEXT };
+  VT.ui.dashboardList = { createList, rowEl, staticHead, dmy, noteOf, HEALTH, ALERT_TEXT };
 })(window);

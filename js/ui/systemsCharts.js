@@ -1,4 +1,4 @@
-// Charts of the systems screen (SPEC 5.18): active versions per system stacked by health, and versions released per month. HTML bars, so the page's RTL direction places the earliest month on the right; every value is also written as text.
+// Charts of the systems screens (SPEC 5.18): active versions per system stacked by health (each a link to the system), one system's active versions by health, and versions released per month. HTML bars, so the page's RTL direction places the earliest month on the right; every value is also written as text.
 (function (root) {
   'use strict';
   const VT = root.VT;
@@ -11,20 +11,23 @@
   /** @param {string} title @param {...*} body @returns {HTMLElement} a card with a heading */
   const panel = (title, ...body) => h('section', { class: 'card sys-chart', 'aria-label': title }, h('h3', null, title), body);
 
+  /** The title of one system's health chart. */
+  const HEALTH_TITLE = 'גירסאות פעילות לפי מצב';
+
   /**
-   * One button per system (a click goes to its card): a bar of its active versions, segments by health, scaled to the busiest system, and the counts in words under it.
-   * @param {Object} ctx @param {Object[]} systems systemsStatus.build().systems @param {(systemId:string)=>void} onPick
+   * One link per system (to its screen): a bar of its active versions, segments by health, scaled to the busiest system, and the counts in words under it.
+   * @param {Object} ctx @param {Object[]} systems systemsStatus.build().systems
    * @returns {HTMLElement}
    */
-  function healthChart(ctx, systems, onPick) {
+  function healthChart(ctx, systems) {
     const max = Math.max(1, ...systems.map((s) => s.active.length));
     const legend = h('ul', { class: 'sys-legend', 'aria-label': 'מקרא' }, M.HEALTHS.map((k) => h('li', null, h('span', { class: 'sys-key is-' + k, 'aria-hidden': 'true' }), healthOf(k).label)));
     const row = (s) => {
       const total = s.active.length;
       const parts = M.HEALTHS.filter((k) => s.counts[k] > 0);
       const words = parts.map((k) => s.counts[k] + ' ' + healthOf(k).label).join(' · ');
-      return h('li', null, h('button', { type: 'button', class: 'sys-bar-row', dataset: { system: s.id }, title: 'מעבר לכרטיס של ' + s.name,
-        'aria-label': s.name + ': ' + (total ? countWord(total) + ' (' + words + ')' : 'אין גירסאות פעילות') + '. מעבר לכרטיס המערכת', onClick: () => onPick(s.id) },
+      return h('li', null, h('a', Object.assign({ class: 'sys-bar-row', dataset: { system: s.id }, title: 'פתיחת המסך של ' + s.name,
+        'aria-label': s.name + ': ' + (total ? countWord(total) + ' (' + words + ')' : 'אין גירסאות פעילות') + '. פתיחת מסך המערכת' }, VT.ui.systemsParts.systemLink(ctx, s.id)),
         h('span', { class: 'sys-bar-name' }, h('span', { class: 'sys-dot sys-' + VT.settings.productTone(ctx.settings, s.id), 'aria-hidden': 'true' }), h('span', null, s.name)),
         h('span', { class: 'sys-bar-track', 'aria-hidden': 'true' },
           total ? h('span', { class: 'sys-bar', style: { width: (total / max) * 100 + '%' } }, parts.map((k) => h('span', { class: 'sys-seg is-' + k, style: { flexGrow: String(s.counts[k]) } }))) : null),
@@ -32,6 +35,16 @@
         h('span', { class: 'sys-bar-words' }, words || 'אין גירסאות פעילות')));
     };
     return panel('גירסאות פעילות לפי מערכת', legend, h('ul', { class: 'sys-bars' }, systems.map(row)));
+  }
+
+  /** @param {Object} system one of systemsStatus.build().systems @returns {HTMLElement} one bar per health value, with its name and count written beside it */
+  function systemHealthChart(system) {
+    if (!system.active.length) return panel(HEALTH_TITLE, h('p', { class: 'sys-chart-note' }, 'אין גירסאות פעילות.'));
+    const max = Math.max(...M.HEALTHS.map((k) => system.counts[k]));
+    return panel(HEALTH_TITLE, h('ul', { class: 'sys-bars' }, M.HEALTHS.map((k) => h('li', { class: 'sys-health-row', dataset: { health: k } },
+      h('span', null, healthOf(k).label),
+      h('span', { class: 'sys-bar-track', 'aria-hidden': 'true' }, system.counts[k] ? h('span', { class: 'sys-bar', style: { width: (system.counts[k] / max) * 100 + '%' } }, h('span', { class: 'sys-seg is-' + k, style: { flexGrow: '1' } })) : null),
+      h('b', { class: 'sys-bar-total' }, String(system.counts[k]))))));
   }
 
   /**
@@ -59,5 +72,5 @@
     return panel(title, h('p', { class: 'sys-chart-note' }, 'בסך הכל: ' + total), h('ol', { class: 'sys-months' }, months.map(column)));
   }
 
-  VT.ui.systemsCharts = { healthChart, monthsChart };
+  VT.ui.systemsCharts = { healthChart, systemHealthChart, monthsChart };
 })(window);

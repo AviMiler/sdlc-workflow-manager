@@ -1,4 +1,4 @@
-/* Systems screen (SPEC 5.18): the figures row, the two bar charts (health colours are the health tokens) and the system cards with their version rows. */
+/* Systems screens (SPEC 5.18): the figures row, the bar charts (health colours are the health tokens), the overview's list of systems, and one system's header, facts, active versions and history by year. */
 
 .sys-notices:empty { display: none; }
 .sys-notices { margin-bottom: var(--sp-4); }
@@ -46,32 +46,52 @@
 .sys-toolbar[hidden] { display: none; }
 .sys-toolbar h3 { margin: 0; font-size: var(--fs-xl); }
 
-.sys-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); gap: var(--gap); align-items: start; }
-.sys-card { min-width: 0; margin: 0; }
-.sys-card:focus-visible, .sys-card:focus { outline: 2px solid var(--c-focus); outline-offset: 2px; }
-.sys-card-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
-.sys-card-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.sys-card h4 { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
-.sys-facts { margin: 0; }
-.sys-fact { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: var(--sp-0-5) 0; }
+/* ---------- overview: one linked row per system ---------- */
+.sys-list-box, .sys-active { container-type: inline-size; }
+.sys-list { margin: 0; padding: 0; list-style: none; }
+.sys-list-head, .sys-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1.2fr) 70px 90px minmax(0, 1.2fr) minmax(0, 1.2fr); gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); }
+.sys-list-head { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--c-muted); border-bottom: 1px solid var(--c-border); }
+.sys-row { min-height: 56px; border-bottom: 1px solid var(--c-border-subtle); color: var(--c-text); }
+.sys-row:hover, a.sys-row:hover { background: var(--c-hover); color: var(--c-text); text-decoration: none; }
+.sys-row:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.sys-cell { min-width: 0; overflow-wrap: anywhere; }
+.sys-cell-name { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-semibold); }
+.sys-cell-num { font-variant-numeric: tabular-nums; }
+.sys-cell-num.is-danger { color: var(--c-danger); font-weight: var(--fw-semibold); }
+.sys-release small { display: block; color: var(--c-muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.sys-missing { font-weight: var(--fw-semibold); color: var(--c-warn); }
+.sys-none { margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }
+.sys-cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- one system ---------- */
+.sys-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.sys-title h2 { min-width: 0; overflow-wrap: anywhere; }
+.sys-facts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-8); margin: 0 0 var(--sp-5); }
+.sys-fact { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); min-width: 0; }
 .sys-fact dt { color: var(--c-muted); }
 .sys-fact dt::after { content: ":"; }
 .sys-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.sys-missing { font-weight: var(--fw-semibold); color: var(--c-warn); }
-.sys-none { margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }
-
+.sys-health-row { display: grid; grid-template-columns: 8ch minmax(0, 1fr) 3ch; align-items: center; column-gap: var(--sp-3); padding: var(--sp-1-5) var(--sp-2); }
+.sys-section { margin-top: var(--sp-6); }
+.sys-section h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-xl); }
+.sys-active .vrow-note { white-space: normal; }
+.sys-year { margin-bottom: var(--sp-2); }
+.sys-year summary { padding: var(--sp-2) var(--sp-1); font-weight: var(--fw-semibold); cursor: pointer; }
+.sys-year summary:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.sys-year summary span { display: inline-block; margin-inline-start: var(--sp-2); font-weight: var(--fw-regular); color: var(--c-muted); }
 .sys-vers { margin: 0; padding: 0; list-style: none; }
-.sys-ver { display: grid; grid-template-columns: minmax(0, 1.2fr) 90px minmax(0, 1.2fr) 11ch; grid-template-areas: "name health stage date"; align-items: center; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); color: var(--c-text); text-decoration: none; }
+.sys-ver { display: grid; grid-template-columns: minmax(0, 1fr) 90px 11ch; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); color: var(--c-text); }
 .sys-ver:hover, a.sys-ver:hover { background: var(--c-hover); color: var(--c-text); text-decoration: none; }
 .sys-ver:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
-.sys-ver-name { grid-area: name; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.sys-ver-health { grid-area: health; }
-.sys-ver-stage { grid-area: stage; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); overflow-wrap: anywhere; }
-.sys-ver-date { grid-area: date; display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.sys-ver-date small { color: var(--c-muted); font-size: var(--fs-2xs); }
-.sys-more { margin-top: var(--sp-2); }
+.sys-ver-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.sys-ver-date { text-align: end; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
-@media (max-width: 560px) {
-  .sys-ver { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name health" "stage date"; }
-  .sys-ver.is-past { grid-template-areas: "name health" ". date"; }
+/* ---------- narrow: a system row becomes a small block with its labels shown ---------- */
+@container (max-width: 780px) {
+  .sys-list-head { display: none; }
+  .sys-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); padding: var(--sp-3); }
+  .sys-cell-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; display: block; color: var(--c-muted); font-size: var(--fs-2xs); font-weight: var(--fw-regular); }
+  .sys-cell-name .sys-cell-label, .sys-cell-state .sys-cell-label { display: none; }
+  .sys-cell-state { justify-self: end; }
+  .sys-cell-owners { grid-column: 1 / -1; }
 }

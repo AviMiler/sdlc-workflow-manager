@@ -145,7 +145,7 @@
 
   /**
    * Renders #topbar as the side rail: brand, search trigger (Ctrl+K), navigation tabs, the systems list and the user menu at the bottom.
-   * A view that is not a tab (e.g. a version form) keeps the previously highlighted tab.
+   * A view that is not a tab (e.g. a version form) keeps the previously highlighted tab; one system's screen sits under the systems tab.
    * @param {Object} ctx app context (user, readOnly, settings, nav, switchUser, editRoles) @param {string} viewName current view id
    * @param {Object} [params] view params; an archived version always sits under the archive tab (also when restored from the URL)
    * @returns {void}
@@ -153,6 +153,7 @@
   function render(ctx, viewName, params) {
     if (TABS.some((t) => t.id === viewName)) lastTab = viewName;
     else if (viewName === 'version' && params && params.archived) lastTab = 'archive';
+    else if (viewName === 'system') lastTab = 'systems';
     openMenu = null;
     currentView = viewName;
     countEls = { tabs: {}, sys: {} };

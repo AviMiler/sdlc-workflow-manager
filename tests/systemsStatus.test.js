@@ -98,3 +98,15 @@ test('systems: search matches the system name or an owner name', () => {
   assert.deepStrictEqual(M.search(states, ' גבי ', nameOf).map((s) => s.id), ['גבייה']);
   assert.strictEqual(M.search(states, '', nameOf).length, 2);
 });
+
+test('systems: one system\'s detail counts its releases and cancellations and groups the history by year, newest first', () => {
+  const rows = [
+    row('a', 'released', { versionNumber: '1.0', statusAt: at(2024, 3, 1) }), row('a', 'cancelled', { versionNumber: '2.0', statusAt: at(2026, 2, 1) }),
+    row('a', 'released', { versionNumber: '3.0', statusAt: at(2026, 5, 1) }), row('a', 'released', { versionNumber: '4.0', statusAt: '' }),
+    row('a', 'development'), row('b', 'released', { statusAt: at(2026, 6, 1) })
+  ];
+  const d = M.detail(only(M.build([sys('a'), sys('b')], rows, NOW), 'a'), NOW);
+  assert.deepStrictEqual([d.released, d.cancelled], [3, 1]);
+  assert.deepStrictEqual(d.years.map((y) => [y.year, y.rows.map((r) => r.versionNumber)]), [['2026', ['3.0', '2.0']], ['2024', ['1.0']], ['', ['4.0']]]);
+  assert.strictEqual(d.months.reduce((n, m) => n + m.rows.length, 0), 1, 'this system only');
+});
