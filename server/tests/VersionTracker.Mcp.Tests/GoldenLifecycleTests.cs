@@ -1,4 +1,4 @@
-// Golden released version (docs/MCP_STAGE4_PLAN.md §4, the reverse direction): a version taken through the stage-4 tools (details edited, a stage target date, version rules set to enforce, hold, resume, the blocking field filled, release over the warnings with confirm) with a fixed clock and id seed must equal server/tests/parity/mcp-golden/versions/sample-lifecycle-version.json byte for byte, and get_release_gate's answer on it is written next to it (sample-lifecycle-gate.json); tests/mcpLifecycle.test.js then checks in JS that the page reads the file, sees it released and computes the same gate. VT_UPDATE_GOLDEN=1 rewrites both files.
+// Golden released version (docs/MCP_STAGE4_PLAN.md §4, the reverse direction): a version taken through the stage-4 tools (details edited, a stage target date, version rules set to enforce, hold, resume, the blocking field filled, released over the warnings by a page save, as the MCP server has no release tool) with a fixed clock and id seed must equal server/tests/parity/mcp-golden/versions/sample-lifecycle-version.json byte for byte, and get_release_gate's answer on it is written next to it (sample-lifecycle-gate.json); tests/mcpLifecycle.test.js then checks in JS that the page reads the file, sees it released and computes the same gate. VT_UPDATE_GOLDEN=1 rewrites both files.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -32,9 +32,9 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("set_version_rules", Args(("rev", Js.Get(version.Get("rules"), "rev")), ("releaseGate", "enforce")), "saved");
             await h.OkAsync("hold_version", Args(), "saved");
             await h.OkAsync("reactivate_version", Args(), "saved");
-            await h.FailAsync("release_version", Args(("confirm", true)), "gate-blocked");
+            Assert.False(Js.Truthy(Js.Get((await h.OkAsync("get_release_gate", Args())).Get("gate"), "allowed"))); // blocked until the field is filled
             await w.SetAsync("task", Js.Obj(("done", true)));
-            await h.OkAsync("release_version", Args(("confirm", true), ("note", "גרסה מוכנה")), "saved");
+            Assert.Equal("saved", await w.ReleaseInPageAsync(Stage3World.Dana, "גרסה מוכנה"));
             JsObject gate = (JsObject)(await h.OkAsync("get_release_gate", Args())).Get("gate")!;
 
             // the server stamps what it saves with its own clock: every stamp but the fixed one becomes a fixed later one

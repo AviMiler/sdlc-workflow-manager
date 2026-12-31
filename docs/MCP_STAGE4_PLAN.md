@@ -16,12 +16,14 @@
 
 ## 2. הכלים
 
+> **עודכן 2026-12-31:** `release_version` הוסר (בעל המוצר), ואיתו הסטטוס `gate-blocked` של הכלים. שחרור נעשה רק מהדף, כי הוא שומר את קבצי הסיום (SPEC §5.9). **אזהרה:** לא להחזיר את הכלי בלי לחבר אליו את שמירת הקבצים.
+
 כל כלי כתיבה מקבל `dry_run?` ו־`note?`. התוצאה כמו בשלבים הקודמים; סטטוס חדש אחד: `gate-blocked` (שער השחרור חוסם; מפרט את החוסמים).
 
 | כלי | קלט | כותב | סימון |
 |---|---|---|---|
 | `get_release_gate` (קריאה) | `file` | מחזור חיים נוכחי, המעברים שהמסך מציע (`moves`), והשער על הקובץ השמור: `mode`, ‏`allowed`, ‏`needsConfirm`, חוסמים ואזהרות (שלב, שדה, סוג, דרישה) | `readOnlyHint` |
-| `release_version` | `file`, ‏`confirm?` | `meta.status` = `released` | `destructiveHint` (יכול לעקוף שער) |
+| ~~`release_version`~~ (הוסר 2026-12-31) | `file`, ‏`confirm?` | `meta.status` = `released` | `destructiveHint` (יכול לעקוף שער) |
 | `hold_version` | `file` | `meta.status` = `on_hold` | רגיל |
 | `reactivate_version` | `file` | `meta.status` = `planning`; חידוש ממושהה או החזרה משוחררת או מבוטלת | רגיל |
 | `cancel_version` | `file`, ‏`confirm` | `meta.status` = `cancelled` | `destructiveHint`, ‏`confirm` חובה |

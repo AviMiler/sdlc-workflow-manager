@@ -76,6 +76,7 @@ VersionTracker/
 - תפקיד יכול להיות `hidden: true`, וגם ניתן למחיקה (`deleteRole`). רשימת התפקידים הפעילים (`activeRoles`) לא כוללת מוסתרים; תפקיד מוסתר שכבר משויך נשמר.
 - **מחיקת תפקיד** נחסמת כשהתפקיד בשימוש (`roleUsage`): משתמשים לא מוסתרים (`users.json`), ותבניות (גם מוסתרות) וגירסאות פעילות שבשלבים ושדות גלויים משתמשים בו (מזהי תפקיד ב־`performers` של `item.access` ובמפתחות `team`, §11). **לא נסרקים:** גירסאות בארכיון, שלבים ושדות מוסתרים ומשתמשים מוסתרים. קובץ שלא ניתן לקרוא: השרת חוסם את המחיקה (SPEC §5.17); הבדיקה המקדימה של הדף רק מזהירה. דיאלוג האישור מציין זאת ומציע הסתרה כחלופה בטוחה. תפקיד שנמחק ונוסף מחדש מקבל מזהה חדש (אקראי, לעיל). מערכות: הסתרה, או מחיקה לצמיתות (SPEC §5.17; נחסמת כשיש גירסה פעילה של המערכת).
 - `archiveAfterDays` ו־`refreshSeconds` הם ערכים סקלריים בקובץ, ללא `rev`: האחרון שכותב גובר (last-writer-wins).
+- `exportFolder` ו־`backupFolder` (אופציונליים, נוספו 2026-12-31, SPEC §5.9): סקלרים באותו אופן. מחרוזת: נתיב Windows מלא (`X:\…` או `\\server\share…`), או ריק = לא הוגדרה. כתיבה דורשת `settings.manage`; נתיב לא מלא נדחה.
 - **נבנה (§10):** `roles` מקבל את השם `positions`, ו־`schemaVersion` עולה ל־2 (ב"אתחול").
 
 ## 4. `config/users.json`
@@ -218,7 +219,7 @@ VersionTracker/
 
 ## 7. אלגוריתם שמירה
 **מצב בזיכרון:** `base`, התוכן כפי שנטען; `dirty`, מפה של `path → { baseRev, newContent }`.
-נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`, `component:<cmpId>`, `cmp:<cmpId>.rec:<recId>`, `cmp:<cmpId>.field:<fldId>` (גירסה), `def`, `block:<blkId>` (קובץ רכיב); הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays` ו־`refreshSeconds` נכתבים כ־last-writer-wins.
+נתיבי `dirty`: `meta.<field>`, `rules`, `stage:<id>.def`, `item:<id>.def`, `item:<id>.access`, `team:<positionId>:<usrId>`, `manager:<usrId>`, `item:<id>.value`, `item:<id>.value.entries.<key>`, `screen:<scrId>`, `component:<cmpId>`, `cmp:<cmpId>.rec:<recId>`, `cmp:<cmpId>.field:<fldId>` (גירסה), `def`, `block:<blkId>` (קובץ רכיב); הוספה של שלב/שדה/משתמש שלמים: `stage:<id>`, `item:<id>`, `user:<id>`. (אין `member:` ואין `stage:<id>.access`.) בהגדרות, `archiveAfterDays`, ‏`refreshSeconds`, ‏`exportFolder` ו־`backupFolder` נכתבים כ־last-writer-wins.
 
 1. **קריאה טרייה** של הקובץ מהדיסק → `fresh`.
 2. לכל אלמנט ב־`dirty`:

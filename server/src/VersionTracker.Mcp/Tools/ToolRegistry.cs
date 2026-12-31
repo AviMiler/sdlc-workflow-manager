@@ -15,7 +15,7 @@ namespace VersionTracker.Mcp.Tools
     {
         private static readonly HashSet<string> ErrorStatuses = new HashSet<string>(StringComparer.Ordinal)
         {
-            "invalid", "duplicate", "conflict", "stale", "needs-note", "locked", "gate-blocked", "forbidden", "not-active", "unavailable", "failed", "not-found", "disabled", "pending-approval"
+            "invalid", "duplicate", "conflict", "stale", "needs-note", "locked", "forbidden", "not-active", "unavailable", "failed", "not-found", "disabled", "pending-approval"
         };
 
         private readonly Dictionary<string, ToolSpec> byName;

@@ -87,7 +87,6 @@ namespace VersionTracker.Domain.Mcp
             W(4, "delete_list_row", "מחיקת שורה מרשימה"),
 
             R(5, "get_release_gate", "שער השחרור"),
-            W(5, "release_version", "שחרור גירסה"),
             W(5, "hold_version", "השהיית גירסה"),
             W(5, "reactivate_version", "החזרת גירסה לפעילות"),
             W(5, "cancel_version", "ביטול גירסה"),

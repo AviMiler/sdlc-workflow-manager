@@ -9,9 +9,11 @@ using Microsoft.Extensions.Logging;
 using VersionTracker.Api.Endpoints;
 using VersionTracker.Application.Authorization;
 using VersionTracker.Application.Bootstrap;
+using VersionTracker.Application.Exports;
 using VersionTracker.Application.Identity;
 using VersionTracker.Application.Storage;
 using VersionTracker.Application.Time;
+using VersionTracker.Infrastructure.Exports;
 using VersionTracker.Infrastructure.Files;
 
 namespace VersionTracker.Api.Hosting
@@ -36,6 +38,11 @@ namespace VersionTracker.Api.Hosting
             builder.Services.AddSingleton<ActorResolver>();
             builder.Services.AddSingleton<PermissionsSetup>();
             builder.Services.AddSingleton<FolderBootstrap>();
+            builder.Services.AddSingleton<IPdfPrinter>(_ => new BrowserPdfPrinter());
+            builder.Services.AddSingleton<IExportFolders>(_ => new ExportFolders(options.DataFolder!));
+            builder.Services.AddSingleton<IFolderPicker>(_ => new WindowsFolderPicker(IPAddress.IsLoopback(IPAddress.Parse(options.BindAddress))));
+            builder.Services.AddSingleton(sp => new CompletionExporter(sp.GetRequiredService<StorageService>(), sp.GetRequiredService<IPdfPrinter>(), sp.GetRequiredService<IExportFolders>()));
+            builder.Services.AddSingleton<ExportMethods>();
             builder.Services.AddSingleton<StoreMethods>();
             if (options.AllowedOrigins.Count > 0)
             {

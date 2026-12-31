@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using VersionTracker.Domain.Elements;
+using VersionTracker.Domain.Exports;
 using VersionTracker.Domain.Json;
 using VersionTracker.Domain.Paths;
 using VersionTracker.Domain.Users;
@@ -15,11 +16,16 @@ namespace VersionTracker.Domain.Permissions.Requirements
 
         private static bool IsEmptyList(JsValue? v) => v is null || (v is JsArray a && a.Count == 0);
 
-        /// <summary>settingsPath: products/tags = products.manage; positions/roles/archiveAfterDays/refreshSeconds = settings.manage; versionManagerGrants = permissions.manage (exact {list} of unique allowed ids); owner = products.manage ({hidden} only).</summary>
+        /// <summary>settingsPath: products/tags = products.manage; positions/roles/archiveAfterDays/refreshSeconds = settings.manage; exportFolder/backupFolder = settings.manage (a full folder path or ""); versionManagerGrants = permissions.manage (exact {list} of unique allowed ids); owner = products.manage ({hidden} only).</summary>
         public static void SettingsPath(RequiredResult res, string path, ParsedPath p, JsValue? entry)
         {
             if (p.Kind == "list" && (p.Name == "products" || p.Name == "tags")) res.Need(path, Global("products.manage"));
             else if ((p.Kind == "list" && (p.Name == "positions" || p.Name == "roles")) || (p.Kind == "scalar" && (p.Name == "archiveAfterDays" || p.Name == "refreshSeconds"))) res.Need(path, Global("settings.manage"));
+            else if (p.Kind == "scalar" && (p.Name == "exportFolder" || p.Name == "backupFolder"))
+            {
+                if (Js.Get(entry, "newContent") is not JsString folder || (folder.Value.Length > 0 && !ExportNames.IsFolderPath(folder.Value))) res.Refuse(path, "forbidden-content");
+                else res.Need(path, Global("settings.manage"));
+            }
             else if (p.Kind == "list" && p.Name == "versionManagerGrants")
             {
                 JsValue? c = Js.Get(entry, "newContent");

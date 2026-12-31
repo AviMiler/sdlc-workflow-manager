@@ -222,13 +222,14 @@
 
     function draw() {
       root.VT.dom.mount(container,
-        h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'הגדרות'), h('p', { class: 'view-subtitle muted' }, 'מערכות, תגיות, תפקידים ופרמטרים. שינוי כאן חל על כל הגירסאות.')), status, h('span', { class: 'topbar-spacer' }),
+        h('div', { class: 'view-header dash-head' }, h('div', { class: 'view-title' }, h('h2', { class: 'page-title' }, 'הגדרות'), h('p', { class: 'view-subtitle muted' }, 'מערכות, תגיות, תפקידים, פרמטרים ותיקיות ייצוא. שינוי כאן חל על כל הגירסאות.')), status, h('span', { class: 'topbar-spacer' }),
           productsReadOnly && settingsReadOnly ? h('span', { class: 'badge badge-readonly' }, 'לקריאה בלבד') : null),
         h('div', { class: 'settings-grid' },
           systemsCard(),
           listCard('תגיות', SET.tagsOf(settings()), { readOnly: productsReadOnly, hint: 'לסינון ולקיבוץ במסך השחרורים.', onRename: guard('שינוי שם תגית', renameTag), onDelete: guard('מחיקת תגית', deleteTag), addForm: tagForm(), error: errorLine(msgs.tags) }),
           listCard('תפקידים', SET.positionsOf(settings()).list, { readOnly: settingsReadOnly, wide: true, idTip: true, onDelete: guard('מחיקת תפקיד', deleteRole), onRename: guard('שינוי שם תפקיד', renameRole), onToggle: guard('הסתרת תפקיד', (r) => { applyResult('roles', SET.positionsPath(settings()), SET.setRoleHidden(settings(), r.id, !r.hidden), ROLE_ERRORS); }), addForm: roleForm(), error: errorLine(msgs.roles) }),
-          paramsCard()),
+          paramsCard(),
+          root.VT.ui.settingsExportFolders.create({ session, ctx, readOnly: settingsReadOnly, onChange: updateStatus })),
         productsReadOnly && settingsReadOnly ? null : (savebar = h('div', { class: 'savebar', hidden: true },
           h('span', { class: 'savebar-text', role: 'status' }, '● שינויים שלא נשמרו'),
           h('button', { type: 'button', class: 'btn btn-ghost', onClick: guard('ביטול שינויים', discard) }, 'בטל שינויים'),

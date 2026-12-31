@@ -212,7 +212,7 @@ namespace VersionTracker.Mcp.Tests
         {
             Stage3World w = await WorldAsync(Dana);
             await using McpHost h = w.H;
-            await h.OkAsync("release_version", Args(w, ("confirm", true)), "saved");
+            Assert.Equal("saved", await w.ReleaseInPageAsync(Dana));
             JsObject r = await h.OkAsync("add_version_stage", Args(w, ("title", "אחרי השחרור")), "saved");
             Assert.NotNull(r.Get("stageId"));
             string stageId = Js.AsString(r.Get("stageId"))!;

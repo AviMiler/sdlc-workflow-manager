@@ -1,4 +1,4 @@
-// The stage-4 tools against the real API over a temp folder (docs/MCP_STAGE4_PLAN.md): get_release_gate, release_version (gate blocked / warning with and without confirm / off), hold, reactivate and cancel (the moves the menu offers, unchanged, confirm), dry_run that writes nothing, the authorizer with enforcement on, a lost race, update_version_details, set_stage_target_date and set_version_rules (revs, validation, warnings).
+// The stage-4 tools against the real API over a temp folder (docs/MCP_STAGE4_PLAN.md): get_release_gate, no release tool (releasing is a page save), hold, reactivate and cancel (the moves the menu offers, unchanged, confirm), dry_run that writes nothing, the authorizer with enforcement on, a lost race, update_version_details, set_stage_target_date and set_version_rules (revs, validation, warnings).
 using System.Linq;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Elements;
@@ -63,62 +63,22 @@ namespace VersionTracker.Mcp.Tests
         }
 
         [Fact]
-        public async Task ReleaseOverAWarningGateNeedsConfirm()
+        public async Task ReleasingIsOnlyInThePage()
         {
             Stage3World w = await Stage3World.CreateAsync(Dana);
             await using McpHost h = w.H;
-            string before = w.Text();
-            JsObject refused = await h.FailAsync("release_version", Args(w), "invalid");
-            Assert.True(Js.Truthy(refused.Get("requiresConfirm")));
-            Assert.Equal(before, w.Text());
-            JsObject dry = await h.OkAsync("release_version", Args(w, ("dry_run", true)), "dry-run");
-            Assert.True(Js.Truthy(dry.Get("requiresConfirm")));
-            Assert.True(((JsArray)At(dry, "gate", "warnings")!).Count > 5);
-            Assert.Equal(before, w.Text());
-            JsObject done = await h.OkAsync("release_version", Args(w, ("confirm", true), ("note", "ship it")), "saved");
-            Assert.Equal("released", Js.AsString(done.Get("to")));
-            Assert.Equal("active", Js.AsString(done.Get("from")));
-            Assert.True(Js.Truthy(done.Get("componentsLocked")));
-            Assert.Contains(((JsArray)done.Get("warnings")!).Items, x => Js.AsString(x)!.Contains("overridden"));
-            Assert.Equal("released", Stored(w));
-            Assert.Equal(2, Js.ToNumber(done.Get("rev")));
-            Assert.Equal("ship it", Js.AsString(At(w.Doc(), "meta", "status", "note")));
+            Assert.DoesNotContain(Program.AllTools(), t => t.Name == "release_version");
+            JsObject r = await h.OkAsync("get_release_gate", Args(w));
+            JsValue release = ((JsArray)r.Get("moves")!)[0];
+            Assert.True(Js.Get(release, "tool") is JsNull);
+            Assert.True(Js.Truthy(Js.Get(release, "pageOnly")));
+            Assert.Equal("saved", await w.ReleaseInPageAsync(Dana));
+            Assert.Equal(new[] { "reactivate" }, Ids((await h.OkAsync("get_release_gate", Args(w))).Get("moves")));
             Assert.Equal("released", Js.AsString(At((await h.OkAsync("get_version", Args(w))).Get("version"), "computed", "lifecycle")));
-            await h.OkAsync("release_version", Args(w, ("confirm", true)), "unchanged");
             await h.FailAsync("hold_version", Args(w), "invalid");
             await h.FailAsync("cancel_version", Args(w, ("confirm", true)), "invalid");
             await h.OkAsync("reactivate_version", Args(w), "saved");
             Assert.Equal("planning", Stored(w));
-        }
-
-        [Fact]
-        public async Task BlockingGateStopsTheReleaseEvenForDryRun()
-        {
-            Stage3World w = await Stage3World.CreateAsync(Dana);
-            await using McpHost h = w.H;
-            await RulesAsync(w, "enforce");
-            string before = w.Text();
-            JsObject blocked = await h.FailAsync("release_version", Args(w, ("confirm", true)), "gate-blocked");
-            Assert.Equal(1, ((JsArray)At(blocked, "gate", "blockers")!).Count);
-            await h.FailAsync("release_version", Args(w, ("dry_run", true)), "gate-blocked");
-            Assert.Equal(before, w.Text());
-            // completing the blocking field leaves warnings only
-            await w.SetAsync("task", Js.Obj(("done", true)));
-            JsObject warnOnly = await h.FailAsync("release_version", Args(w), "invalid");
-            Assert.True(Js.Truthy(warnOnly.Get("requiresConfirm")));
-            await h.OkAsync("release_version", Args(w, ("confirm", true)), "saved");
-        }
-
-        [Fact]
-        public async Task GateOffReleasesWithoutConfirm()
-        {
-            Stage3World w = await Stage3World.CreateAsync(Dana);
-            await using McpHost h = w.H;
-            await RulesAsync(w, "off");
-            JsObject done = await h.OkAsync("release_version", Args(w), "saved");
-            Assert.Equal("released", Stored(w));
-            Assert.False(Js.Truthy(done.Get("requiresConfirm")));
-            Assert.Equal(0, ((JsArray)At(done, "gate", "warnings")!).Count);
         }
 
         [Fact]
@@ -133,8 +93,6 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("hold_version", Args(w), "saved");
             Assert.Equal("on_hold", Stored(w));
             await h.OkAsync("hold_version", Args(w), "unchanged");
-            JsObject notOffered = await h.FailAsync("release_version", Args(w, ("confirm", true)), "invalid"); // the menu has no release on hold
-            Assert.Equal(new[] { "resume", "cancel" }, Ids(notOffered.Get("moves")));
             JsObject resumed = await h.OkAsync("reactivate_version", Args(w), "saved");
             Assert.Equal("on_hold", Js.AsString(resumed.Get("from")));
             Assert.Equal("planning", Stored(w));
@@ -193,14 +151,13 @@ namespace VersionTracker.Mcp.Tests
             await h.OkAsync("hold_version", Args(w, ("dry_run", true)), "dry-run");
             await h.OkAsync("hold_version", Args(w), "saved");
             await h.OkAsync("reactivate_version", Args(w), "saved");
-            // releasing needs version.release, and overriding a warning gate also version.gate.override
-            await h.FailAsync("release_version", Args(w, ("confirm", true)), "forbidden");
+            // releasing (a page save) needs version.release, and overriding a warning gate also version.gate.override
+            Assert.Equal("forbidden", await w.ReleaseInPageAsync(Dana));
             Grant(h, "version.view", "version.status.set", "version.release");
-            JsObject noOverride = await h.FailAsync("release_version", Args(w, ("confirm", true)), "forbidden");
-            Assert.Contains("gate.override", JsonWriter.Stringify(noOverride));
+            Assert.Equal("forbidden", await w.ReleaseInPageAsync(Dana));
             Assert.Equal("planning", Stored(w));
             Grant(h, "version.view", "version.status.set", "version.release", "version.gate.override");
-            await h.OkAsync("release_version", Args(w, ("confirm", true)), "saved");
+            Assert.Equal("saved", await w.ReleaseInPageAsync(Dana));
             Assert.Equal("released", Stored(w));
         }
 
@@ -373,7 +330,7 @@ namespace VersionTracker.Mcp.Tests
             Stage3World w = await Stage3World.CreateAsync(Dana);
             await using McpHost h = w.H;
             await RulesAsync(w, "off");
-            await h.OkAsync("release_version", Args(w), "saved");
+            Assert.Equal("saved", await w.ReleaseInPageAsync(Dana));
             await w.SetAsync("text", Js.Obj(("text", "ABC"))); // as on the page: field values stay editable
             Assert.Equal("ABC", Js.AsString(At(w.ValueEl("text"), "data", "text")));
             Assert.True(Js.Truthy((await h.OkAsync("get_release_gate", Args(w))).Get("componentsLocked")));

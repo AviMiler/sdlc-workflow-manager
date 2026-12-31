@@ -181,7 +181,7 @@
     name: 'שם', versionNumber: 'מספר גירסה', productId: 'מערכת', tags: 'תגיות', plannedRelease: 'תאריך שחרור מתוכנן',
     releaseManager: 'מנהל שחרור', jiraLink: 'קישור Jira', notes: 'הערות', status: 'סטטוס'
   };
-  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון', versionManagerGrants: 'הרשאות מנהל גירסה', statuses: 'סטטוסים של הרכיב' };
+  const LIST_LABELS = { products: 'מערכות', tags: 'תגיות', roles: 'תפקידים', positions: 'תפקידים', enforcement: 'אכיפת הרשאות', archiveAfterDays: 'ימים עד ארכוב', refreshSeconds: 'שניות רענון', exportFolder: 'תיקיית ייצוא', backupFolder: 'תיקיית גיבוי', versionManagerGrants: 'הרשאות מנהל גירסה', statuses: 'סטטוסים של הרכיב' };
 
   /** @param {string} id a cmp_ id @returns {string} "רכיב "<name>"" from the library the page last loaded (js/ui/componentLibrary.js, read at call time), else "רכיב" */
   function componentText(id) {

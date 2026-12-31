@@ -87,3 +87,14 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-23 — Fixed the user picker list opening far above a dialog: the first field is focused while the dialog still pops in (transform), so the floating list was placed against the dialog; it is now placed again when an ancestor animation / transition ends (js/ui/floatingList.js, also covers the multi-select combo).
 - 2026-12-23 — Team tab: active assignment chips and manager rows carry only "×"; permanent delete of an assignment or a manager only from the "הוסרו" row (SPEC §5.17) — owner.
 - 2026-12-23 — Templates screen: a click anywhere on a card selects it (only the name did, so the frame seemed stuck); hover and keyboard focus highlight the card; the selected card has a soft accent background and border instead of the dark frame — owner.
+- 2026-12-31 — Releasing a version automatically writes all version exports (CSV + a new PDF) into an export folder and a second backup folder, both one setting for everyone, set in the settings screen — owner.
+- 2026-12-31 — Folder layout: year/month (of the release)/"system - version", system name always — owner; avoids two systems colliding on a version name.
+- 2026-12-31 — The PDF holds all content of the version that is shared by everyone; personal notes (owner-only side lists) never appear — owner.
+- 2026-12-31 — Already released versions get a manual "ייצוא לתיקייה" button (filed under the original release month), no automatic backfill — owner.
+- 2026-12-31 — The MCP release tool (release_version) is removed; release only from the page — owner: a release must write the export files. Restoring it requires wiring that export first.
+- 2026-12-31 — Completion export: a re-release overwrites within the same month, a later month gets a new folder, nothing is deleted; month folder is year\MM — owner.
+- 2026-12-31 — The completion PDF shows the current state plus an appendix with the change history; hidden items excluded — owner.
+- 2026-12-31 — A missing or failing export folder never blocks release; each folder is written separately and the result is reported, pointing to the manual button — owner.
+- 2026-12-31 — "ייצוא לתיקייה" is visible to everyone; both folders are chosen in settings by a typed path with a check button, plus a browse button that opens a Windows folder dialog through the local server — owner.
+- 2026-12-31 — Built the completion export (SPEC §5.9) and removed the MCP release tool; the PDF is printed by the installed Chrome/Edge, see ARCHITECTURE.md.
+- 2026-12-31 — get_release_gate stays as a read-only MCP tool and marks the release as page-only — so an agent can still say what blocks a release.

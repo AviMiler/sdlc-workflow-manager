@@ -221,11 +221,13 @@
       view.busy = true;
       let out = null;
       const before = JSON.parse(JSON.stringify(session.base));
+      const releasing = !!session.dirty['meta.status'] && session.working.meta.status.value === 'released';
       try { out = await ctx.save(path, session); } finally { view.busy = false; }
       if (out && out.status === 'saved') view.stageDone = VE.completedStage(before, out.doc, view.stageId); // QA 46: a save that completes a stage says so (no automatic move); any other save clears the old message
       if (out && out.status === 'saved') { try { root.VT.ui.dashboard.noteSaved(ctx, String(path).replace(/^versions\//, ''), out.doc); } catch (e) { /* the rail numbers are a convenience */ } }
       editor.refresh();
       draw();
+      if (releasing && out && out.status === 'saved' && out.doc.meta.status.value === 'released') root.VT.ui.completionExport.run(ctx, path, { doc: out.doc, released: true }); // not awaited: the page stays usable, the result comes as a toast
     }
 
     /** "מחיקת גירסה": for good, as it is on screen; unsaved edits go with it. */
@@ -338,6 +340,7 @@
       if (view.header) view.header.destroy();
       view.header = root.VT.ui.versionHeader.create({
         session, ctx, readOnly, archived, perm: p, tabs: TABS.map((id) => ({ id, label: TAB_LABEL[id] })), activeTab: view.tab, onTab: (id) => setTab(id)(), onOpenDetails: () => view.details.open(), pullChips: pullIndicator, onOpenNotebook: () => view.drawer.setOpen(!view.drawerState.open), onStatus: changeLifecycle, onPull: guard('משיכת שדות', pull), onPrint: () => root.print(), onExport: guard('ייצוא CSV', exportCsv),
+        onExportFolder: guard('ייצוא לתיקייה', () => root.VT.ui.completionExport.run(ctx, path, { archived, unsaved: session.isDirty() })),
         onDelete: !ctx.readOnly && r.state === 'ok' && canManage() ? guard('מחיקת גירסה', deleteVersion) : null
       });
       view.formArea = h('div', { class: 'stage-list' });

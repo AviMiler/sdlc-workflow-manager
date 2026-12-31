@@ -940,6 +940,12 @@ tr.is-hidden { opacity: .55; }
 .settings-grid > .card { margin-bottom: 0; }
 .settings-panel.is-wide { grid-column: 1 / -1; }
 .settings-hint { margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); font-size: var(--fs-sm); }
+.export-folder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-2); align-items: end; margin-bottom: var(--sp-4); }
+.export-folder .form-row { margin-bottom: 0; }
+.export-folder-actions { display: flex; gap: var(--sp-2); }
+.export-folder-msg { grid-column: 1 / -1; font-size: var(--fs-sm); }
+.export-folder-msg:not(:empty) { margin-top: var(--sp-1-5); }
+.export-folder-msg.is-ok { color: var(--c-ok-ink); }
 .settings-table .sys-dot { display: inline-block; margin-inline-end: var(--sp-2); vertical-align: 1px; }
 @media (max-width: 560px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
 .settings-table { table-layout: fixed; }

@@ -120,7 +120,7 @@
     }
   }
 
-  /** @returns {string} the value of a completed field as text, lines still separated by line breaks */
+  /** @returns {string} the value of a field as text, lines still separated by line breaks ('' when empty) */
   function summaryLines(item, env) {
     const na = item.value && item.value.na;
     if (na && CMP.hasValidNA(item)) return 'לא רלוונטי: ' + na.reason;
@@ -169,5 +169,5 @@
 
   const VT = (root.VT = root.VT || {});
   VT.ui = VT.ui || {};
-  VT.ui.fieldReadOnly = { render, summary, summaryUrl, planning, responsibleText, naNote, displayDate };
+  VT.ui.fieldReadOnly = { render, summary, text: summaryLines, summaryUrl, planning, responsibleText, naNote, displayDate };
 })(window);

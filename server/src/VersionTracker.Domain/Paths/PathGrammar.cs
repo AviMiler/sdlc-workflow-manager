@@ -58,7 +58,7 @@ namespace VersionTracker.Domain.Paths
             if (path == "riskRule") return new ParsedPath { Kind = "riskRule" };
             if (path == "def") return new ParsedPath { Kind = "templateDef" };
             if (path == "products" || path == "tags" || path == "roles" || path == "positions" || path == "versionManagerGrants" || path == "statuses") return new ParsedPath { Kind = "list", Name = path };
-            if (path == "archiveAfterDays" || path == "refreshSeconds" || path == "enforcement") return new ParsedPath { Kind = "scalar", Name = path };
+            if (path == "archiveAfterDays" || path == "refreshSeconds" || path == "exportFolder" || path == "backupFolder" || path == "enforcement") return new ParsedPath { Kind = "scalar", Name = path };
             if ((m = Stage.Match(path)).Success)
             {
                 string id = Safe(path, m.Groups[1].Value);

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using VersionTracker.Domain.Elements;
 using VersionTracker.Domain.Json;
+using VersionTracker.Mcp.Api;
 
 namespace VersionTracker.Mcp.Tests
 {
@@ -113,6 +114,14 @@ namespace VersionTracker.Mcp.Tests
         public JsObject Doc() => H.ReadFile("versions/" + File);
 
         public string Text() => H.FileText("versions/" + File);
+
+        /// <summary>Releases the version as the page does (a save of meta.status): the MCP server has no release tool.</summary>
+        public async Task<string> ReleaseInPageAsync(string user, string note = "")
+        {
+            using var page = new ApiClient(H.BaseUrl, user);
+            JsObject dirty = Js.Obj(("meta.status", Js.Obj(("baseRev", At(Doc(), "meta", "status", "rev")), ("newContent", Js.Obj(("value", "released"))), ("note", note))));
+            return Str(Js.Get(await page.CallAsync("save", Js.Obj(("path", "versions/" + File), ("dirty", dirty))), "status"));
+        }
 
         /// <summary>get_field's field object.</summary>
         public async Task<JsObject> FieldAsync(string key, bool history = false) =>

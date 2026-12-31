@@ -27,6 +27,7 @@
    * @property {Object} session @property {Object} ctx @property {boolean} readOnly @property {boolean} archived opened from the archive (the crumb goes back to it)
    * @property {Object} perm what the user may do (exportV, structure ...) @property {()=>void} onOpenDetails @property {()=>void} onPull @property {()=>void} onPrint @property {()=>void} onExport
    * @property {{header:HTMLElement, bar:HTMLElement}} [pullChips] the "the template changed" chip (pullIndicator), placed after the health chip in the title row and in the compact bar; its owner shows and hides it
+   * @property {()=>void} [onExportFolder] "ייצוא לתיקייה", offered to everyone on a version saved as released (also from the archive)
    * @property {(()=>void)|null} [onDelete] "מחיקת גירסה" (null when the user may not)
    * @property {{id:string,label:string}[]} [tabs] @property {string} [activeTab] @property {(id:string)=>void} [onTab] the tabs repeated in the compact sticky bar (QA 48)
    */
@@ -57,6 +58,7 @@
       }
       if (!o.readOnly && o.perm.pull) items.push({ label: 'משוך שדות חדשים מהתבנית', icon: 'pull', onSelect: o.onPull });
       if (o.perm.exportV) items.push({ label: 'הדפסה', icon: 'print', onSelect: o.onPrint }, { label: 'ייצוא CSV', icon: 'download', onSelect: o.onExport });
+      if (o.onExportFolder && session.base.meta.status.value === 'released') items.push({ label: 'ייצוא לתיקייה', icon: 'download', onSelect: o.onExportFolder });
       if (o.onDelete) items.push({ label: 'מחיקת גירסה', icon: 'x', danger: true, onSelect: o.onDelete });
       return items;
     }

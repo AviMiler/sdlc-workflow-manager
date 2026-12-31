@@ -6,7 +6,7 @@
    * Parses a dirty path.
    * @param {string} path
    * @returns {{kind:string, whole:boolean, field?:string, name?:string, stageId?:string, itemId?:string, key?:string, userId?:string}}
-   * kinds: meta, rules, riskRule (the template's risk rule element, template files only), templateDef, list (products|tags|roles|positions|versionManagerGrants), scalar (archiveAfterDays|refreshSeconds|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
+   * kinds: meta, rules, riskRule (the template's risk rule element, template files only), templateDef, list (products|tags|roles|positions|versionManagerGrants), scalar (archiveAfterDays|refreshSeconds|exportFolder|backupFolder|enforcement), stage, stageDef, stageAccess (`stage:<id>.access`),
    * item, itemDef, itemValue, itemAccess (`item:<id>.access`), entry, user, screen (a linked screen element, `screen:<scr_id>`), sideList (`sidelist:<lst_id>`) and sideEntry (`sidelist:<lst_id>.entries.<row_id>`, a row of a side list), and the map-element kinds team
    * (`team:<position>:<usr>`) and manager (`manager:<usr>`) (version file), component (`component:<cmp_id>`, a component on the list of a version or template: map `components`), cmpRecord (`cmp:<cmp_id>.rec:<rec_id>`, a record of a component in a version:
    * `componentData.<cmp>.records.<rec>`), cmpField (`cmp:<cmp_id>.field:<fld_id>`, the value of a component field: `componentData.<cmp>.fields.<fld>`) and cmpFieldEntry (`cmp:<cmp_id>.field:<fld_id>.entries.<row_id>`, a row of a list value (no component field type has rows; the authorizer refuses it): `componentData.<cmp>.fields.<fld>.entries.<row>`),
@@ -20,7 +20,7 @@
     if (path === 'riskRule') return { kind: 'riskRule', whole: false };
     if (path === 'def') return { kind: 'templateDef', whole: false };
     if (path === 'products' || path === 'tags' || path === 'roles' || path === 'positions' || path === 'versionManagerGrants' || path === 'statuses') return { kind: 'list', name: path, whole: false };
-    if (path === 'archiveAfterDays' || path === 'refreshSeconds' || path === 'enforcement') return { kind: 'scalar', name: path, whole: false };
+    if (path === 'archiveAfterDays' || path === 'refreshSeconds' || path === 'exportFolder' || path === 'backupFolder' || path === 'enforcement') return { kind: 'scalar', name: path, whole: false };
     if ((m = /^stage:([a-z0-9_]+)(\.def|\.access)?$/.exec(path))) {
       safe(path, m[1]);
       if (m[2]) return { kind: m[2] === '.def' ? 'stageDef' : 'stageAccess', stageId: m[1], whole: false };

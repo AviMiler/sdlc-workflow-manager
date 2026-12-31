@@ -282,10 +282,20 @@
     return errors;
   }
 
+  /**
+   * The same rule as the server's ExportNames.IsFolderPath.
+   * @param {string} text @returns {boolean} a full Windows folder path ("M:\\exports", "\\\\server\\share"), not a relative or device path
+   */
+  function isFolderPath(text) {
+    if (text.length > 400 || /[*?"<>|\x00-\x1f]/.test(text)) return false;
+    if (!/^[A-Za-z]:[\\/]/.test(text) && !/^\\\\[^\\/.?][^\\/]*[\\/][^\\/]+/.test(text)) return false;
+    return text.indexOf(':', 2) === -1 && !text.split(/[\\/]/).some((p) => p === '.' || p === '..');
+  }
+
   const api = {
     DEFAULT_ROLES, MIN_REFRESH_SECONDS, ownerPath, ownerContent, defaultSettings, addProduct, renameProduct, setProductHidden, deleteProduct, activeProducts, productName, productTone,
     tagsOf, activeTags, tagName, tagNames, addTag, renameTag, deleteTag,
-    positionsOf, positionsPath, addRole, newPositionId, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams
+    positionsOf, positionsPath, addRole, newPositionId, renameRole, setRoleHidden, deleteRole, roleUsage, activeRoles, roleName, getArchiveAfterDays, getRefreshSeconds, validateParams, isFolderPath
   };
   const VT = (root.VT = root.VT || {});
   VT.settings = api;

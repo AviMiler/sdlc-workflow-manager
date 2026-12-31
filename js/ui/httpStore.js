@@ -26,7 +26,7 @@
   /**
    * @param {{api:string, fetch:(url:string, init:Object)=>Promise<{ok:boolean, status:number, text:()=>Promise<string>}>, userId?:()=>(string|null)}} opts
    *   api: base address of the API, e.g. "http://127.0.0.1:5080"; userId: the signed-in user's id (used when a call names no actor)
-   * @returns {Object} the storage API (readJson, save, checkSave, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, deleteDocument, checkDelete, isNotFound)
+   * @returns {Object} the storage API (readJson, save, checkSave, createDocument, writeVerified, migrate, loadDir, loadVersions, loadTemplates, list, exists, remove, deleteDocument, checkDelete, exportVersion, checkFolder, pickFolder, isNotFound)
    */
   function createHttpStore(opts) {
     const base = String(opts.api).replace(/\/+$/, '');
@@ -175,6 +175,12 @@
       exists: (path) => call('exists', { path }),
       /** @returns {Promise<{categories:string[], tools:{name:string, category:string, label:string, write:boolean}[]}>} the Hebrew catalog of the MCP tools (SPEC 5.16) */
       mcpToolCatalog: () => call('mcpToolCatalog', {}),
+      /** Writes the CSV and PDF of a released version into the export folders (SPEC 5.9). @param {string} path @param {{csv:string, html:string}} files @param {Object} actor @returns {Promise<Object>} see CompletionExporter.cs */
+      exportVersion: (path, files, actor) => call('exportVersion', { path, csv: files.csv, html: files.html }, actor),
+      /** @returns {Promise<{status:'ok'|'invalid'|'data-folder'|'missing'|'denied'}>} */
+      checkFolder: (folder, actor) => call('checkFolder', { folder }, actor),
+      /** Opens the Windows folder dialog on this computer. @returns {Promise<{status:'picked'|'cancelled'|'busy'|'unavailable', folder?:string}>} */
+      pickFolder: (start, actor) => call('pickFolder', { start }, actor),
       remove,
       isNotFound
     };

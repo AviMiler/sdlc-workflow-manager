@@ -109,7 +109,7 @@
     ])));
   }
 
-  const api = { BOM, escapeCell, toCsv, versionRows, versionCsv, dashboardCsv };
+  const api = { BOM, escapeCell, toCsv, statusText, versionRows, versionCsv, dashboardCsv };
   const VT = (root.VT = root.VT || {});
   VT.csv = api;
   if (isNode) module.exports = api;

@@ -26,7 +26,7 @@ namespace VersionTracker.Api.Endpoints
         private readonly Dictionary<string, Func<RequestBody, Caller, Task<JsValue>>> table;
 
         /// <summary>Creates the method table.</summary>
-        public StoreMethods(StorageService storage, ActorResolver actors, PermissionsSetup setup)
+        public StoreMethods(StorageService storage, ActorResolver actors, PermissionsSetup setup, ExportMethods exports)
         {
             this.storage = storage;
             this.actors = actors;
@@ -48,7 +48,10 @@ namespace VersionTracker.Api.Endpoints
                 ["checkCreate"] = CheckCreate,
                 ["checkWrite"] = CheckWrite,
                 ["checkDelete"] = CheckDelete,
-                ["mcpToolCatalog"] = McpToolCatalogAsync
+                ["mcpToolCatalog"] = McpToolCatalogAsync,
+                ["exportVersion"] = exports.ExportVersion,
+                ["checkFolder"] = exports.CheckFolder,
+                ["pickFolder"] = exports.PickFolder
             };
         }
 
