@@ -9,6 +9,7 @@
   const SET = root.VT.settings;
   const L = root.VT.listTypes;
   const TEAM = root.VT.team;
+  const E = root.VT.elements;
 
   /**
    * What a renderer may use. All edits go through the session; the host updates its chrome after each one.
@@ -19,6 +20,7 @@
    * @property {(partial:Object, note?:string)=>void} setData merge keys into value.data (empty values remove the key)
    * @property {(key:string, partial:Object, note?:string)=>void} setEntry same for value.entries[key].data (checklist entries, go-no-go roles)
    * @property {(input:Object)=>{ok:boolean, reason?:string}} decide versions.applyDecision for the current user
+   * @property {(entryKey:string|null)=>(Object|undefined)} [savedElement] the value element (or slot entry) as last saved; absent = the shown one is the saved one
    * Dynamic list types (listWidget.js) also use:
    * @property {(rowId:string, content:{hidden:boolean,order:number,data:Object}, note?:string)=>void} setRow replace one row's whole content (adding a row never touches item.value)
    * @property {(partial:Object, note?:string)=>void} patchValue merge keys into the item.value element itself (noContent)
@@ -143,8 +145,14 @@
   /** @param {Object} env @param {string|null} entryKey the position of an "all" approval / go-no-go slot (null: the single decision of an ordinary approval) @returns {boolean} the decision buttons are disabled (the user is not a performer; for a slot, not assigned to that position) */
   const blockedFor = (env, entryKey) => !!env.performReadOnly || (!!entryKey && !env.canActForSlot(entryKey));
 
-  /** @param {Object|undefined} el element (value or slot entry) @returns {{by:string, at:string}} who/when of its last write */
-  const stampOf = (el) => ({ by: el && el.by && el.by.name ? el.by.name : '', at: (el && el.at) || '' });
+  /** @param {Object} env @param {string|null} entryKey slot position (null: the value element) @returns {{by:string, at:string}} who/when of the saved decision; empty while the shown one is not saved */
+  function stampOf(env, entryKey) {
+    const value = env.item().value;
+    const shown = entryKey ? value && value.entries && value.entries[entryKey] : value;
+    const saved = env.savedElement ? env.savedElement(entryKey) : shown;
+    const same = !!shown && !!saved && E.contentEquals(saved.data || {}, shown.data || {});
+    return { by: same && saved.by && saved.by.name ? saved.by.name : '', at: (same && saved.at) || '' };
+  }
   const APPROVAL_TEXT = { approved: '✓ אושר', rejected: '✕ נדחה' };
   const undoLabelOf = (decision) => (decision === 'rejected' ? 'ביטול הדחייה' : 'ביטול האישור');
 
@@ -159,7 +167,7 @@
         const d = dataOf(env.item());
         const decision = d.decision || 'pending';
         const done = decision === 'approved' || decision === 'rejected';
-        return Object.assign({ text: done ? APPROVAL_TEXT[decision] : DECISION_TEXT[decision] || decision, comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision), decided: done, undoLabel: undoLabelOf(decision) }, done ? stampOf(env.item().value) : {});
+        return Object.assign({ text: done ? APPROVAL_TEXT[decision] : DECISION_TEXT[decision] || decision, comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision), decided: done, undoLabel: undoLabelOf(decision) }, done ? stampOf(env, null) : {});
       };
       return decisionBox(stateOf, buttons, names, (decision, comment) => env.decide({ decision, comment }), { hint: hint || 'אישור של מבצע אחד', blocked: () => blockedFor(env, null) });
     }
@@ -168,11 +176,10 @@
     if (!keys.length) wrap.appendChild(h('div', { class: 'muted' }, 'לא הוגדרו תפקידים מאשרים'));
     keys.forEach((key) => {
       const stateOf = () => {
-        const cur = env.item();
-        const d = entryData(cur, key);
+        const d = entryData(env.item(), key);
         const decision = d.decision || 'pending';
         const done = decision === 'approved' || decision === 'rejected';
-        return Object.assign({ text: done ? APPROVAL_TEXT[decision] : DECISION_TEXT[decision] || decision, comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision), decided: done, undoLabel: undoLabelOf(decision) }, done ? stampOf(cur.value && cur.value.entries && cur.value.entries[key]) : {});
+        return Object.assign({ text: done ? APPROVAL_TEXT[decision] : DECISION_TEXT[decision] || decision, comment: d.comment, badge: badgeOf(decision), tone: toneOf(decision), decided: done, undoLabel: undoLabelOf(decision) }, done ? stampOf(env, key) : {});
       };
       const label = SET.roleName(env.ctx.settings, key);
       wrap.appendChild(h('div', { class: 'list-row approval-slot', dataset: { position: key } }, h('strong', null, label),
@@ -190,12 +197,11 @@
         const d = entryData(env.item(), role);
         const vote = d.vote || 'pending';
         const done = vote === 'go' || vote === 'no_go';
-        const cur = env.item();
         return Object.assign({
           text: done ? (vote === 'go' ? '✓ ' : '✕ ') + VOTE_TEXT[vote] : VOTE_TEXT[vote] || vote, comment: d.comment,
           badge: vote === 'go' ? 'badge-ok' : vote === 'no_go' ? 'badge-rejected' : '', tone: vote === 'go' ? 'ok' : vote === 'no_go' ? 'danger' : 'muted',
           decided: done, undoLabel: 'ביטול ההצבעה'
-        }, done ? stampOf(cur.value && cur.value.entries && cur.value.entries[role]) : {});
+        }, done ? stampOf(env, role) : {});
       };
       const label = SET.roleName(env.ctx.settings, role);
       wrap.appendChild(h('div', { class: 'list-row', dataset: { position: role } }, h('strong', null, label),

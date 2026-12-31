@@ -107,3 +107,5 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-31 — get_release_gate stays as a read-only MCP tool and marks the release as page-only — so an agent can still say what blocks a release.
 - 2026-12-31 — The completion PDF does not name system team leads — follows 2026-12-27: their names are shown only in the "מערכות" card.
 - 2026-12-31 — Fixed the failing archive-permission UI test: it ran on the real clock, so from 2026-12-30 restoring asked for a status before reaching the server; it now pins the test clock. Code unchanged, no permission hole.
+- 2026-12-31 — Fixed: an unsaved approval / vote shows no who/when line (it showed the previous writer's) — owner approved the fix of the browser-test faults.
+- 2026-12-31 — Fixed: the tour name steps advance when "+ הוספה" is clicked right after typing; a setup part ends with "הושלם" only when computeSteps says done, else "לא הושלם" with "חזרה למדריך" / "ניסיון נוסף" (wording by agent); tour save texts say "שמירה" — same approval.

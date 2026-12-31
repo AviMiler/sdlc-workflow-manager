@@ -19,6 +19,19 @@
     if (!filled(el)) return false;
     return enterPressed.has(el) || root.document.activeElement !== el;
   }
+  /** @returns {(el:Object)=>boolean} done-check of a list-name step: `typed`, and it stays true once the field was left holding a name ("הוספה" empties and redraws it before the next poll) */
+  function nameEntered() {
+    let left = false;
+    const watched = new WeakSet();
+    return (el) => {
+      if (el && !watched.has(el) && typeof el.addEventListener === 'function') {
+        watched.add(el);
+        // a blur of the whole window leaves the field active: that is still typing
+        el.addEventListener('blur', () => { if (filled(el) && root.document.activeElement !== el) left = true; });
+      }
+      return typed(el) || left;
+    };
+  }
   const present = (name) => !!tour.findTarget(name);
   const saveShown = () => !!VT.ui.shortcuts.saveButton(root.document);
   const route = () => VT.ui.routeHash.parseHash((root.location && root.location.hash) || '') || { name: 'dashboard', params: {} };
@@ -30,7 +43,7 @@
     const switches = inputs.filter((i) => i.getAttribute('role') === 'switch');
     return inputs.some((i) => i.checked && i.getAttribute('role') !== 'switch') || (!!switches[0] && !!switches[0].checked);
   }
-  const SAVE_TEXT = 'לחצו "שמור" בשורת השמירה, או פשוט Ctrl+S.';
+  const SAVE_TEXT = 'לחצו "שמירה" בשורת השמירה, או פשוט Ctrl+S.';
 
   /** @param {Object} ctx @returns {number} */
   const productCount = (ctx) => SET.activeProducts(ctx.settings).length;
@@ -55,7 +68,7 @@
     if (id === 'products') {
       const before = productCount(ctx);
       return [
-        { view: 'settings', target: 'product-name', title: 'שם המערכת', text: 'הקלידו כאן את שם המערכת שאתם משחררים לה גירסאות, למשל "שכר" או "גבייה".', done: typed, waitText: 'מקלידים שם…' },
+        { view: 'settings', target: 'product-name', title: 'שם המערכת', text: 'הקלידו כאן את שם המערכת שאתם משחררים לה גירסאות, למשל "שכר" או "גבייה".', done: nameEntered(), waitText: 'מקלידים שם…' },
         { view: 'settings', target: 'product-add', title: 'הוספה לרשימה', text: 'לחצו "הוספה". המערכת תופיע בטבלה, ואפשר להוסיף עוד מערכות באותה דרך.', done: () => saveShown(), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'settings', target: 'save', title: 'שמירה', text: 'השינוי עדיין לא נשמר בשרת. ' + SAVE_TEXT, done: () => productCount(ctx) > before, waitText: 'ממתין לשמירה' }
       ];
@@ -63,7 +76,7 @@
     if (id === 'roles') {
       const before = roleCount(ctx);
       return [
-        { view: 'settings', target: 'role-name', title: 'שם התפקיד', text: 'השם שכולם יראו, למשל "בודק QA" או "ראש צוות פיתוח".', done: typed, waitText: 'מקלידים שם…' },
+        { view: 'settings', target: 'role-name', title: 'שם התפקיד', text: 'השם שכולם יראו, למשל "בודק QA" או "ראש צוות פיתוח".', done: nameEntered(), waitText: 'מקלידים שם…' },
         { view: 'settings', target: 'role-add', title: 'הוספה לרשימה', text: 'לחצו "הוספה". מומלץ להוסיף כבר עכשיו את כל התפקידים שמשתתפים בשחרור.', done: () => saveShown(), waitText: 'ממתין ללחיצה על "הוספה"' },
         { view: 'settings', target: 'save', title: 'שמירה', text: SAVE_TEXT, done: () => roleCount(ctx) > before, waitText: 'ממתין לשמירה' }
       ];
@@ -109,8 +122,13 @@
     return [];
   }
 
-  /** The closing bubble of a part: on to the next open setup step, or the "all done" bubble. */
-  function closing(ctx, title, nextModel) {
+  /** The closing bubble of a part: "not completed" with a retry while its setup step is not done, else on to the next open step, or "all done". */
+  function closing(ctx, id, title, nextModel) {
+    const toGuide = { label: 'חזרה למדריך', run: () => { tour.stop('finished'); return ctx.nav('setup'); } };
+    if (!nextModel.steps.find((s) => s.id === id).done) {
+      return { tone: '', title: title + ': לא הושלם', text: 'השלב עדיין לא הושלם. אפשר לנסות שוב, או לחזור למדריך ההקמה.',
+        actions: [toGuide, { label: 'ניסיון נוסף', primary: true, run: () => startPart(ctx, id) }] };
+    }
     const next = nextModel.steps.find((s) => s.id === nextModel.currentId);
     if (!next) {
       return { tone: 'success', title: 'המערכת מוכנה!', text: 'כל שלבי ההקמה הושלמו והגירסה הראשונה נוצרה. מעכשיו העבודה מתנהלת במסך "שחרורים" ובטופס הגירסה. המדריך זמין תמיד מתפריט המשתמש.',
@@ -118,7 +136,7 @@
     }
     return { tone: 'success', title: title + ': הושלם', text: 'השלב הבא: ' + next.title + '. ' + next.text,
       actions: [
-        { label: 'חזרה למדריך', run: () => { tour.stop('finished'); return ctx.nav('setup'); } },
+        toGuide,
         { label: 'המשך: ' + next.title, primary: true, run: () => startPart(ctx, next.id) }
       ] };
   }
@@ -133,7 +151,7 @@
     const steps = stepsFor(ctx, id);
     if (!part || !steps.length) return;
     // the closing bubble is filled in when it is reached: the folder has changed by then
-    const finish = { title: '', text: '', prepare: async (s) => Object.assign(s, closing(ctx, part.title, VT.setupSteps.computeSteps(await VT.ui.setupGuide.loadFacts(ctx)))) };
+    const finish = { title: '', text: '', prepare: async (s) => Object.assign(s, closing(ctx, id, part.title, VT.setupSteps.computeSteps(await VT.ui.setupGuide.loadFacts(ctx)))) };
     await tour.start(ctx, steps.concat([finish]), { label: part.title });
   }
 

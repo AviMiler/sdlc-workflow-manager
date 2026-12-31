@@ -120,6 +120,7 @@
         o.onChange();
       },
       isSavedRow: (rowId) => !!P.getAt(session.base, valuePath + '.entries.' + rowId),
+      savedElement: (entryKey) => P.getAt(session.base, entryKey ? valuePath + '.entries.' + entryKey : valuePath),
       now: () => ctx.now()
     };
 

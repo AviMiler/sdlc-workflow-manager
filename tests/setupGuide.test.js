@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert');
 const { test } = require('./helpers/harness.js');
-const { findAll, textOf, byText } = require('./helpers/fakeDom.js');
+const { findAll, textOf, byText, fire } = require('./helpers/fakeDom.js');
 const H = require('./helpers/uiHarness.js');
 const S = require('../js/model/setupSteps.js');
 const SET = require('../js/model/settings.js');
@@ -220,6 +220,79 @@ test('tour: the products part advances by itself (type, add, Ctrl+S) and ends wi
   click(tourBtn(app, 'המשך: הגדרת תפקידים'));
   await flush();
   assert.strictEqual(tourTitle(app), 'שם התפקיד');
+});
+
+/** What Chrome does on a click of "+ הוספה": the focused field blurs (still holding the text), then the button's click runs. */
+async function clickAdd(app, field, button) {
+  field.blur();
+  fire(field, 'blur');
+  click(button);
+  await flush();
+}
+
+test('tour: typing a name and clicking "+ הוספה" directly advances the name step (products and roles), though the field is emptied', async () => {
+  const app = await bootClean();
+  click(tourBtn(app, 'התחלת ההדרכה'));
+  await flush();
+  for (const [name, addBtn, title, next] of [['product-name', 'product-add', 'שם המערכת', 'המשך: הגדרת תפקידים'], ['role-name', 'role-add', 'שם התפקיד', null]]) {
+    await tick(app);
+    assert.strictEqual(tourTitle(app), title);
+    const field = app.VT.ui.tour.findTarget(name);
+    field.focus();
+    typeInto(field, 'שכר');
+    fire(field, 'blur'); // the window lost focus: the field stays the active element
+    await tick(app);
+    assert.strictEqual(tourTitle(app), title, 'still typing: the bubble stays');
+    await clickAdd(app, field, app.VT.ui.tour.findTarget(addBtn));
+    await tick(app);
+    await tick(app);
+    assert.strictEqual(tourTitle(app), 'שמירה', 'not stuck on the name step');
+    if (!next) break;
+    keydown(app, { ctrlKey: true, key: 's', code: 'KeyS' });
+    await flush();
+    await tick(app);
+    click(tourBtn(app, next));
+    await flush();
+  }
+});
+
+test('tour: skipping every step never claims completion: "לא הושלם", back to the guide or retry', async () => {
+  const app = await bootClean();
+  const ST = app.VT.ui.setupTours;
+  const ctx = app.VT.ui.app.ctx;
+  app.VT.ui.tour.stop('closed');
+  const skipAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      const b = tourBtn(app, 'דלג') || tourBtn(app, 'הבא');
+      if (!b) return;
+      click(b);
+      await flush();
+    }
+  };
+  for (const [id, title] of [['products', 'הוספת מערכות'], ['roles', 'הגדרת תפקידים'], ['people', 'שיוך אנשים לתפקידים'], ['template', 'בניית תבנית תהליך'], ['permissions', 'ניהול הרשאות'], ['version', 'יצירת הגירסה הראשונה']]) {
+    await ST.startPart(ctx, id);
+    await flush();
+    await skipAll();
+    assert.strictEqual(tourTitle(app), title + ': לא הושלם', id);
+    assert.ok(tourBtn(app, 'חזרה למדריך') && tourBtn(app, 'ניסיון נוסף'), id);
+    assert.doesNotMatch(textOf(tourRoot(app)), /השלב הבא/, id);
+  }
+  await ST.startPart(ctx, 'products');
+  await flush();
+  await skipAll();
+  click(tourBtn(app, 'ניסיון נוסף'));
+  await flush();
+  assert.strictEqual(tourTitle(app), 'שם המערכת');
+  app.VT.ui.tour.stop('closed');
+});
+
+test('tour: the save steps name the button as it is labelled ("שמירה")', async () => {
+  const app = await bootClean();
+  for (const id of ['products', 'roles', 'template']) {
+    const save = app.VT.ui.setupTours.stepsFor(app.VT.ui.app.ctx, id).find((s) => s.target === 'save');
+    assert.match(save.text, /לחצו "שמירה"/, id);
+    assert.doesNotMatch(save.text, /"שמור"/, id);
+  }
 });
 
 test('tour: Escape ends it; it hides while a dialog is open; "הקודם" and "דלג" move between steps', async () => {
