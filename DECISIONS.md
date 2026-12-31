@@ -87,6 +87,13 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-23 — Fixed the user picker list opening far above a dialog: the first field is focused while the dialog still pops in (transform), so the floating list was placed against the dialog; it is now placed again when an ancestor animation / transition ends (js/ui/floatingList.js, also covers the multi-select combo).
 - 2026-12-23 — Team tab: active assignment chips and manager rows carry only "×"; permanent delete of an assignment or a manager only from the "הוסרו" row (SPEC §5.17) — owner.
 - 2026-12-23 — Templates screen: a click anywhere on a card selects it (only the name did, so the frame seemed stuck); hover and keyboard focus highlight the card; the selected card has a soft accent background and border instead of the dark frame — owner.
+- 2026-12-25 — Planning only (owner): the build agent writes the tests, not every build round but from time to time, and states what needs to be checked (docs/TESTING_PLAN.md).
+- 2026-12-27 — Team leads per system (owner, to be built): a "ראשי צוות" choice per system inside the settings "מערכות" card, next to "אחראים"; display only, no new permissions; only holders of the team-lead position can be picked.
+- 2026-12-27 — System team leads (owner), replaces the 2026-12-27 "only holders of the team-lead position": eligible = users who hold `products.manage` (no position marking); one who lost it stays assigned with a warning; names shown only in the "מערכות" card; MCP tools read and write them; "שלי" (dashboard) includes both system owners (fixes the SPEC/code mismatch) and team leads.
+- 2026-12-27 — Built team leads per system (`settings.leads`); "שלי" now includes system owners and leads in the page and MCP (the code had missed owners); lead eligibility is checked by the page and the MCP tool, not by the server authorizer (display only); no permissions file = every active user can be picked.
+- 2026-12-27 — Team leads per system shelved (owner: maybe unnecessary): reverted from `main`/`develop`, kept on branch `feature/team-leads`.
+- 2026-12-27 — Team leads per system restored to `main` (owner wants to see it running); replaces the shelving above.
+- 2026-12-27 — Team leads: fix the clipped warning box and the horizontal scroll of the "מערכות" table; eligibility stays `products.manage` holders, not changed (owner).
 - 2026-12-31 — Releasing a version automatically writes all version exports (CSV + a new PDF) into an export folder and a second backup folder, both one setting for everyone, set in the settings screen — owner.
 - 2026-12-31 — Folder layout: year/month (of the release)/"system - version", system name always — owner; avoids two systems colliding on a version name.
 - 2026-12-31 — The PDF holds all content of the version that is shared by everyone; personal notes (owner-only side lists) never appear — owner.
@@ -98,3 +105,4 @@ One line per decision or action, newest at the bottom. History before 2026-12-17
 - 2026-12-31 — "ייצוא לתיקייה" is visible to everyone; both folders are chosen in settings by a typed path with a check button, plus a browse button that opens a Windows folder dialog through the local server — owner.
 - 2026-12-31 — Built the completion export (SPEC §5.9) and removed the MCP release tool; the PDF is printed by the installed Chrome/Edge, see ARCHITECTURE.md.
 - 2026-12-31 — get_release_gate stays as a read-only MCP tool and marks the release as page-only — so an agent can still say what blocks a release.
+- 2026-12-31 — The completion PDF does not name system team leads — follows 2026-12-27: their names are shown only in the "מערכות" card.

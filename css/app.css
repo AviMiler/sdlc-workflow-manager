@@ -950,7 +950,7 @@ tr.is-hidden { opacity: .55; }
 @media (max-width: 560px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
 .settings-table { table-layout: fixed; }
 .settings-table td.settings-name { white-space: normal; overflow-wrap: anywhere; }
-.settings-systems th.settings-name { width: 30%; }
+.settings-systems th.settings-name { width: 24%; }
 .settings-table th.settings-status { width: 96px; }
 .settings-table th.settings-actions { width: 80px; }
 .settings-table tr.is-hidden { opacity: 1; }
@@ -1071,7 +1071,8 @@ table.data.archive-list td.archive-name, table.data.archive-list td:first-child 
 .print-only { display: none; }
 /* Print-only text blocks (side lists, linked-screens list): hidden on screen, shown by css/print.css. */
 .print-block { display: none; }
-table.data.settings-systems td { vertical-align: middle; padding-block: var(--sp-1-5); }
+table.data.settings-systems td { vertical-align: middle; padding-block: var(--sp-1-5); white-space: normal; overflow-wrap: anywhere; } /* the picker cells and the lead warning wrap, so the fixed columns never scroll sideways */
+.settings-systems .mc-chip { max-width: 100%; height: auto; min-height: 22px; line-height: var(--lh-head); white-space: normal; } /* a long user name wraps inside its chip */
 
 /* ---------- user picker (VT.ui.userPicker, QA 50): one search input, the same listbox as the combo; position beside the name ---------- */
 .up-input { width: 100%; }

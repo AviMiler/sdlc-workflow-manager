@@ -11,7 +11,7 @@ namespace VersionTracker.Domain.Merge
     {
         private static readonly HashSet<string> Kinds = new HashSet<string>(StringComparer.Ordinal)
         {
-            "stage", "item", "entry", "sideEntry", "sideList", "screen", "team", "manager", "owner", "component", "block", "cmpRecord", "user"
+            "stage", "item", "entry", "sideEntry", "sideList", "screen", "team", "manager", "owner", "lead", "component", "block", "cmpRecord", "user"
         };
 
         /// <summary>True when an element of this path kind can be permanently deleted.</summary>

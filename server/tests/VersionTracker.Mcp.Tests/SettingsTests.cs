@@ -165,6 +165,24 @@ namespace VersionTracker.Mcp.Tests
         }
 
         [Fact]
+        public async Task TeamLeadsAreAddedRemovedAndDeleted()
+        {
+            Stage3World w = await WorldAsync(Eli);
+            await using McpHost h = w.H;
+            string prd = Stage3World.Product;
+            JsObject added = await h.OkAsync("add_system_team_lead", Args(("systemId", prd), ("userId", Eli)), "saved");
+            Assert.Equal(new[] { Eli }, Strings(added.Get("teamLeads")));
+            Assert.Equal(new[] { Eli }, Strings(At(await SettingsViewAsync(h), "systems", "0", "teamLeads")));
+            Assert.Equal(prd, Js.AsString(At(await h.OkAsync("whoami"), "teamLeadSystems", "0", "id")));
+            await h.OkAsync("add_system_team_lead", Args(("systemId", prd), ("userId", Eli)), "unchanged");
+            await h.FailAsync("add_system_team_lead", Args(("systemId", prd), ("userId", Stage3World.Pend)), "invalid");
+            JsObject removed = await h.OkAsync("remove_system_team_lead", Args(("systemId", prd), ("userId", Eli)), "saved");
+            Assert.Empty(Strings(removed.Get("teamLeads")));
+            await h.OkAsync("delete_system_team_lead", Args(("systemId", prd), ("userId", Eli), ("confirm", true)), "saved");
+            Assert.False(((JsObject)h.ReadFile(Settings).Get("leads")!).Has(prd + ":" + Eli));
+        }
+
+        [Fact]
         public async Task AFileWithoutOwnersGetsTheMapOnTheFirstOwner()
         {
             Stage3World w = await WorldAsync(Eli);

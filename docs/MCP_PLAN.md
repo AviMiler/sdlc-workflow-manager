@@ -473,4 +473,4 @@ server/tests/VersionTracker.Mcp.Tests/ בדיקות פרוטוקול, זהות �
 
 ## 28. כלי מחיקה (2026-12-21)
 
-20 כלי `delete_*` נוספו לצד כלי ההסתרה (135 כלים אז, 134 מאז הסרת `release_version` ב־2026-12-31; הרשימה והכללים: SPEC §5.15, §5.17). קוד: `server/src/VersionTracker.Mcp/Tools/Delete/`. אלמנט נמחק ברשומת מחיקה בשמירה רגילה (`EditSession.Remove`), קובץ שלם במתודת `delete` / `checkDelete`.
+20 כלי `delete_*` נוספו לצד כלי ההסתרה (135 כלים אז, 137 כיום: שלושה כלי ראשי צוות נוספו ב־2026-12-27 ו־`release_version` הוסר ב־2026-12-31; הרשימה והכללים: SPEC §5.15, §5.17). קוד: `server/src/VersionTracker.Mcp/Tools/Delete/`. אלמנט נמחק ברשומת מחיקה בשמירה רגילה (`EditSession.Remove`), קובץ שלם במתודת `delete` / `checkDelete`.

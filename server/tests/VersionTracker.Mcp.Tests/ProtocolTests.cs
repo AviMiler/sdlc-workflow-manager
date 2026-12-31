@@ -53,7 +53,7 @@ namespace VersionTracker.Mcp.Tests
             "get_side_lists", "get_linked_screens", "add_side_list", "update_side_list", "set_side_list_hidden", "add_side_list_row", "update_side_list_row", "set_side_list_row_hidden",
             "add_linked_screen", "update_linked_screen", "set_linked_screen_hidden",
             "restore_archived_version",
-            "add_system", "rename_system", "set_system_hidden", "add_system_owner", "remove_system_owner", "add_tag", "rename_tag", "delete_tag", // stage 7: settings
+            "add_system", "rename_system", "set_system_hidden", "add_system_owner", "remove_system_owner", "add_system_team_lead", "remove_system_team_lead", "add_tag", "rename_tag", "delete_tag", // stage 7: settings
             "get_position_usage", "add_position", "rename_position", "set_position_hidden", "delete_position", "set_settings_parameters",
             // stage 6a: component library settings
             "get_component_definition", "get_component_block_types", "create_component", "clone_component", "update_component", "set_component_hidden",
@@ -65,7 +65,7 @@ namespace VersionTracker.Mcp.Tests
             // permanent deletion beside the hide tools
             "delete_template", "delete_template_component", "delete_template_field_part", "delete_team_assignment", "delete_version_manager",
             "delete_version_stage", "delete_version_field", "delete_version_field_part", "delete_list_row",
-            "delete_side_list", "delete_side_list_row", "delete_side_list_part", "delete_linked_screen", "delete_system", "delete_system_owner",
+            "delete_side_list", "delete_side_list_row", "delete_side_list_part", "delete_linked_screen", "delete_system", "delete_system_owner", "delete_system_team_lead",
             "delete_component", "delete_component_block", "delete_component_part", "delete_version_component", "delete_version_component_row"
         };
 

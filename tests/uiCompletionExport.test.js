@@ -59,6 +59,23 @@ test('report: the appendix holds older values with who, when and the note; hidde
   assert.strictEqual(csv.indexOf(X.SECRET + ' של'), -1);
 });
 
+test('report: names the system owners but not its team leads, who are shown only in the settings card', async () => {
+  const person = (name) => ({ name, nationalId: '', roles: [], hidden: false, status: 'active' });
+  const app = await open({ status: 'released', mutate: (w) => {
+    const prd = w.doc.meta.productId.value;
+    Object.assign(w.users.users, { usr_ownr0009: Object.assign({}, w.users.users.usr_boss0001, person('אחראית לבדיקה')), usr_tled0009: Object.assign({}, w.users.users.usr_boss0001, person('ראש צוות לבדיקה')) });
+    w.owners = (w.owners || []).concat(prd + ':usr_ownr0009');
+  } });
+  const prd = app.w.doc.meta.productId.value;
+  app.ctx.settings.leads = { [prd + ':usr_tled0009']: { rev: 1, by: { id: 'usr_boss0001', name: 'x' }, at: '', history: [], hidden: false } };
+  assert.deepStrictEqual([...app.VT.versionAccess.leadsOf(app.ctx.settings, prd)], ['usr_tled0009']);
+  H.pickMenu(app.$('view'), 'פעולות נוספות', 'ייצוא לתיקייה');
+  await flush();
+  const { html } = app.calls[0].files;
+  assert.ok(html.indexOf('אחראית לבדיקה') !== -1, 'the owner is named');
+  assert.strictEqual(html.indexOf('ראש צוות לבדיקה'), -1);
+});
+
 test('releasing exports once, after the save, from the saved version; other saves and a cancel export nothing', async () => {
   const app = await open();
   assert.strictEqual(menuLabels(app).indexOf('ייצוא לתיקייה'), -1, 'not offered before the release');
