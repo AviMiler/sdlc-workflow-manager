@@ -159,6 +159,7 @@ test('archive: the tab is always offered; without version.archive even a member 
   const w = archivedWorld();
   w.perms.roles.list.find((r) => r.id === 'viewer').objects = ['template.view'];
   const app = await bootAs('usr_sys00001', { world: w });
+  app.VT.ui.app.ctx.now = () => W.NOW; // on the real clock 3.0.0 is past the archive age and restoring asks for a status first
   assert.ok(tab(app, 'ארכיון'), 'the tab is offered');
   await app.VT.ui.app.ctx.nav('archive');
   await flush();
