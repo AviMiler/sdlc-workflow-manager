@@ -273,7 +273,7 @@
     };
   }
 
-  const api = { render, loadEntries, cachedEntries, rowContext, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved, loadTaskPrefs, saveTaskPrefs };
+  const api = { render, loadEntries, cachedEntries, rowContext, warningEls, downloadText, dmy: L.dmy, publishCounts, refreshCounts, noteSaved, loadTaskPrefs, saveTaskPrefs };
   VT.ui.dashboard = api;
   VT.ui.registerView('dashboard', render);
 })(window);

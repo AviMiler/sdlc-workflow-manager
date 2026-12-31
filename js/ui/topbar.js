@@ -1,4 +1,4 @@
-// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, my tasks, templates, component library, archive, AI approvals; then, under a "ניהול" heading, settings, permissions, MCP tools) with live counts (permissions: waiting registration requests; AI approvals: the user's pending requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
+// App shell: the side rail (#topbar): brand, Ctrl+K search trigger, navigation tabs (releases, state of the systems, my tasks, templates, component library, archive, AI approvals; then, under a "ניהול" heading, settings, permissions, MCP tools) with live counts (permissions: waiting registration requests; AI approvals: the user's pending requests), the systems list (filters the dashboard), and the user menu (roles / theme switch / setup guide / switch-user) at the bottom.
 (function (root) {
   'use strict';
   const h = root.VT.dom.h;
@@ -6,6 +6,7 @@
 
   const TABS = [
     { id: 'dashboard', label: 'שחרורים' },
+    { id: 'systems', label: 'מצב המערכות' },
     { id: 'myTasks', label: 'המשימות שלי' },
     { id: 'templates', label: 'תבניות' },
     { id: 'components', label: 'ספריית רכיבים' },

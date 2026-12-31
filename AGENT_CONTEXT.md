@@ -47,3 +47,4 @@ Rest of the component library (docs/COMPONENT_LIBRARY_SCOPING.md §10): TFS (wri
 12. Template-pull chip and the manager's pull-only right (2026-12-23): not checked in a real browser or on the live data folder; no tracking of changed or removed template fields (by decision).
 13. 2026-12-23 picker position, team chips without "מחיקה", template card highlight: not checked by the owner in the running app (picker and cards checked in headless Chrome harness pages only).
 14. Completion export (SPEC §5.9, 2026-12-31): not checked by the owner on real M: folders, and the "עיון…" Windows folder dialog was never opened for real (tests use a fake picker).
+15. "מצב המערכות" screen (SPEC §5.18, 2026-12-31): not checked by the owner, on real data, in real Chrome on Windows or with a screen reader. On Linux the real-PDF export test fails, and the CSV-date test needs `TZ=Asia/Jerusalem`.

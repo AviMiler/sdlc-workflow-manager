@@ -1,0 +1,77 @@
+/* Systems screen (SPEC 5.18): the figures row, the two bar charts (health colours are the health tokens) and the system cards with their version rows. */
+
+.sys-notices:empty { display: none; }
+.sys-notices { margin-bottom: var(--sp-4); }
+
+.sys-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-4); margin: 0 0 var(--sp-5); padding: 0; list-style: none; }
+.sys-tile { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
+.sys-tile-label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--c-muted); }
+.sys-tile-value { font-family: var(--font-display); font-size: var(--fs-kpi); line-height: var(--lh-head); font-weight: var(--fw-semibold); }
+.sys-tile.is-danger .sys-tile-value { color: var(--c-danger); }
+.sys-tile.is-warn .sys-tile-value { color: var(--c-warn); }
+
+.sys-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: var(--gap); align-items: start; margin-bottom: var(--sp-4); }
+.sys-chart { min-width: 0; margin: 0; }
+.sys-chart-note { margin: 0 0 var(--sp-3); color: var(--c-muted); font-size: var(--fs-sm); }
+
+.sys-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-3); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--c-muted); }
+.sys-legend li { display: flex; align-items: center; gap: var(--sp-1-5); }
+.sys-key { width: 10px; height: 10px; border-radius: var(--radius-dot); }
+.sys-key.is-ok, .sys-seg.is-ok { background: var(--h-ok-dot); }
+.sys-key.is-risk, .sys-seg.is-risk { background: var(--h-risk-dot); }
+.sys-key.is-late, .sys-seg.is-late { background: var(--h-late-dot); }
+.sys-key.is-on_hold, .sys-seg.is-on_hold { background: var(--h-hold-dot); }
+
+.sys-bars { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow-y: auto; }
+.sys-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 3ch; align-items: center; column-gap: var(--sp-3); width: 100%; padding: var(--sp-1-5) var(--sp-2); border: 0; border-radius: var(--radius); background: none; color: var(--c-text); font: inherit; text-align: start; cursor: pointer; }
+.sys-bar-row:hover { background: var(--c-hover); }
+.sys-bar-row:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.sys-bar-name { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
+.sys-bar-track { display: flex; height: 14px; border-bottom: 1px solid var(--c-border); }
+.sys-bar { display: flex; gap: var(--sp-0-5); height: 12px; }
+.sys-seg { flex-basis: 0; min-width: 4px; }
+.sys-seg:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
+.sys-bar-total { text-align: end; font-variant-numeric: tabular-nums; }
+.sys-bar-words { grid-column: 2 / -1; font-size: var(--fs-xs); color: var(--c-muted); }
+
+.sys-months { display: flex; gap: var(--sp-0-5); margin: 0; padding: 0; list-style: none; }
+.sys-month { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; }
+.sys-month-plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 180px; padding-top: var(--sp-1); border-bottom: 1px solid var(--c-border-strong); }
+.sys-month-n { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.sys-month-bar { width: min(24px, 100%); max-height: calc(100% - 20px); flex: 0 1 auto; background: var(--status-released); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.sys-month:hover .sys-month-plot { background: var(--c-hover); }
+.sys-month-label { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: var(--fs-2xs); color: var(--c-muted); font-variant-numeric: tabular-nums; }
+
+.sys-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-3); }
+.sys-toolbar[hidden] { display: none; }
+.sys-toolbar h3 { margin: 0; font-size: var(--fs-xl); }
+
+.sys-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.sys-card { min-width: 0; margin: 0; }
+.sys-card:focus-visible, .sys-card:focus { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.sys-card-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.sys-card-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.sys-card h4 { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-muted); }
+.sys-facts { margin: 0; }
+.sys-fact { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: var(--sp-0-5) 0; }
+.sys-fact dt { color: var(--c-muted); }
+.sys-fact dt::after { content: ":"; }
+.sys-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sys-missing { font-weight: var(--fw-semibold); color: var(--c-warn); }
+.sys-none { margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }
+
+.sys-vers { margin: 0; padding: 0; list-style: none; }
+.sys-ver { display: grid; grid-template-columns: minmax(0, 1.2fr) 90px minmax(0, 1.2fr) 11ch; grid-template-areas: "name health stage date"; align-items: center; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); color: var(--c-text); text-decoration: none; }
+.sys-ver:hover, a.sys-ver:hover { background: var(--c-hover); color: var(--c-text); text-decoration: none; }
+.sys-ver:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.sys-ver-name { grid-area: name; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.sys-ver-health { grid-area: health; }
+.sys-ver-stage { grid-area: stage; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); overflow-wrap: anywhere; }
+.sys-ver-date { grid-area: date; display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.sys-ver-date small { color: var(--c-muted); font-size: var(--fs-2xs); }
+.sys-more { margin-top: var(--sp-2); }
+
+@media (max-width: 560px) {
+  .sys-ver { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name health" "stage date"; }
+  .sys-ver.is-past { grid-template-areas: "name health" ". date"; }
+}

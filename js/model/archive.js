@@ -78,21 +78,26 @@
     return out;
   }
 
-  /** @param {Object} store @returns {Promise<{entries:Object[]}>} every file under archive/<year>/ (with state, doc, year, path) */
-  async function listArchive(store) {
+  /**
+   * @param {Object} store @param {Object<string,Object>} [cache] the `cache` of an earlier call: unchanged files are not read again
+   * @returns {Promise<{entries:Object[], cache:Object<string,Object>}>} every file under archive/<year>/ (with state, doc, year, path)
+   */
+  async function listArchive(store, cache) {
     let dirs;
     try {
       dirs = await store.list('archive');
     } catch (e) {
-      if (store.isNotFound(e)) return { entries: [] };
+      if (store.isNotFound(e)) return { entries: [], cache: {} };
       throw e;
     }
     const entries = [];
+    const next = {};
     for (const d of dirs.filter((x) => x.kind === 'directory')) {
-      const { entries: list } = await store.loadDir('archive/' + d.name);
-      list.forEach((e) => entries.push(Object.assign({ year: d.name }, e)));
+      const r = await store.loadDir('archive/' + d.name, cache ? cache[d.name] : undefined);
+      next[d.name] = r.cache;
+      r.entries.forEach((e) => entries.push(Object.assign({ year: d.name }, e)));
     }
-    return { entries };
+    return { entries, cache: next };
   }
 
   /**

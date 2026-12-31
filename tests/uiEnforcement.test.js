@@ -48,7 +48,7 @@ const TAB_ROWS = [
 ];
 test('tabs: each tab appears only for the object that opens it; dashboard, my tasks, the component library, the archive (open viewing) and AI approvals are always there', async () => {
   const bare = await as([NEUTRAL]);
-  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'המשימות שלי', 'ספריית רכיבים', 'ארכיון', 'אישורי AI'], 'the component library is open for reading; everyone has their own AI approvals');
+  assert.deepStrictEqual(tabs(bare), ['שחרורים', 'מצב המערכות', 'המשימות שלי', 'ספריית רכיבים', 'ארכיון', 'אישורי AI'], 'the component library is open for reading; everyone has their own AI approvals');
   for (const [label, objects] of TAB_ROWS) {
     const app = await as([NEUTRAL].concat(objects));
     assert.ok(tabs(app).indexOf(label) !== -1, label + ' with ' + objects.join());

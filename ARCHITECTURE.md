@@ -19,6 +19,10 @@
 ### Folder dialog through the local server (2026-12-31)
 - A page cannot learn a full Windows path from the browser's own picker, so the local server opens the Windows dialog. Only when the server is bound to loopback: otherwise it would open on someone else's screen.
 
+### Systems screen: derived only, live files before the archive (2026-12-31)
+- "מצב המערכות" stores nothing: `js/model/systemsStatus.js` aggregates plain version rows and the settings' systems; the view only loads and draws. Data from other sources is the owner's later step; no adapter or plugin layer until there is a real one.
+- It reads `versions/` first and the archive after it: a version the sweep moves in between is then seen twice (merged by document id), never missed.
+
 ## Data Flow
 Release: page saves `meta.status` → page builds CSV + HTML from the saved document → `exportVersion` → server resolves the target, prints the PDF, writes both folders → page shows the per-folder result. "ייצוא לתיקייה" enters at the second step.
 
